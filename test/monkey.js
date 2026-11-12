@@ -47,7 +47,7 @@ const rnd = () => {
     const info = await page.evaluate(() => {
       const st = BH.UI.state;
       const d = BH.E.decision(st);
-      const vis = (el) => !el.disabled && el.getClientRects().length > 0;
+      const vis = (el) => !el.disabled && !el.dataset.why && el.getClientRects().length > 0;
       const dialog = document.querySelector('.dialog');
       const scope = dialog || document;
       const els = Array.from(scope.querySelectorAll('[data-act]')).filter(vis);

@@ -18,7 +18,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   const note = (name, ok, extra) => { results.push({ name, ok }); console.log((ok ? '  ok  ' : 'FAIL  ') + name + (extra ? '  (' + extra + ')' : '')); };
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const click = async (sel) => { try { await page.click(sel, { timeout: 1200 }); return true; } catch (e) { return false; } };
-  const has = (sel) => ev((s) => { const el = document.querySelector(s); return !!el && !el.disabled; }, sel);
+  const has = (sel) => ev((s) => { const el = document.querySelector(s); return !!el && !el.disabled && !el.dataset.why; }, sel);
 
   // bots play every seat (including ours) until it is our main phase on or after `turn`
   const toMyMain = (turn) => ev((turn) => {

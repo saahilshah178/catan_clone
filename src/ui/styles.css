@@ -110,7 +110,8 @@ select, input[type='text'] {
 .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
 .btn.small { min-height: 30px; padding: 3px 10px; font-size: 13px; }
 .btn.on { border-color: var(--accent); background: var(--accent-soft); }
-.btn:disabled { opacity: 0.5; }
+.btn:disabled, .btn[aria-disabled='true'], .build[aria-disabled='true'] { opacity: 0.5; }
+.btn[aria-disabled='true']:hover, .build[aria-disabled='true']:hover { border-color: var(--line); }
 .cost { display: inline-flex; gap: 1px; align-items: center; }
 
 /* ---------- table layout ---------- */
@@ -376,6 +377,23 @@ select, input[type='text'] {
 .tpip.hall { border-color: var(--gold); }
 .tpip.on { background: var(--tc); border-color: var(--tc); border-style: solid; color: var(--panel); }
 .track .btn { justify-self: start; white-space: normal; text-align: left; }
+
+@media (max-width: 640px) {
+  /* phones: one tight row of eight so the build buttons stay on screen under the board */
+  .hand-chips { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+  .hand-chips .chip { grid-template-columns: auto; grid-template-areas: 'ic' 'n'; padding: 5px 2px 4px; row-gap: 2px; }
+  .hand-chips .chip span { display: none; }
+  .hand-chips .chip .ic { width: 20px; height: 20px; }
+  .hand-chips .chip b { font-size: 16px; }
+  .panel { padding: 10px 12px; }
+  .speed span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .brand h1 { font-size: 21px; }
+  .crest { width: 28px; height: 31px; }
+  .top-actions { gap: 6px; }
+  .top-actions .btn { min-height: 34px; padding: 4px 10px; }
+  .banner-row { padding: 9px 12px; min-height: 0; }
+  .app { gap: 10px; padding-block: 10px 24px; }
+}
 
 /* ---------- dialogs ---------- */
 .scrim {

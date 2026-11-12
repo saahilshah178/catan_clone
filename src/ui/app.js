@@ -441,7 +441,8 @@
       }
     }
     let hint = '';
-    if (ui.hint) {
+    const inDialog = mine && ['discard', 'give_cards', 'audit_pick', 'steal', 'pick_resource', 'deck_choice', 'discard_progress', 'trade_response', 'spy_pick', 'fair_offer', 'fair_return'].includes(d.type);
+    if (ui.hint && !inDialog) {
       hint = `<div class="hintbox">${icon('bulb')}<p>${esc(ui.hint.text)}</p>` +
         (ui.hint.action ? btn('Do it', 'hint-do', 'small primary') : '') + btn('Dismiss', 'hint-x', 'small') + `</div>`;
     }
@@ -669,7 +670,7 @@
         `<div class="tpips">${pips}</div>` +
         `<p class="tnote">${draw} ${hallTxt}</p>` +
         (lvl < 5
-          ? `<button class="btn small" data-act="improve" data-track="${t}" ${can ? '' : `disabled title="${esc(why)}"`}>Build ${esc(T.levels[lvl])} ${U.costHTML(cost)}</button>`
+          ? `<button class="btn small" data-act="improve" data-track="${t}" ${can ? '' : `aria-disabled="true" data-why="${esc(why)}" title="${esc(why)}"`}>Build ${esc(T.levels[lvl])} ${U.costHTML(cost)}</button>`
           : `<span class="muted">Complete</span>`) +
         `</div>`;
     }
@@ -687,7 +688,7 @@
       else if (!E.canAfford(st, me, cost)) why = 'Needs ' + E.listCards(cost);
       else if (!spots) why = noneMsg;
       const on = ui.mode && ui.mode.type === mode;
-      return `<button class="build${on ? ' on' : ''}" data-act="mode" data-mode="${mode}" ${why ? `disabled title="${esc(why)}"` : ''}>` +
+      return `<button class="build${on ? ' on' : ''}" data-act="mode" data-mode="${mode}" ${why ? `aria-disabled="true" data-why="${esc(label + ': ' + why.charAt(0).toLowerCase() + why.slice(1))}." title="${esc(why)}"` : ''}>` +
         `<span class="build-top">${icon(ic)}<strong>${label}</strong><em>${left}</em></span>${U.costHTML(cost)}</button>`;
     };
     const guardsLeft = pc.guards[1];
@@ -698,10 +699,10 @@
     s += item('wall', 'Palisade', 'wall', COST.wall, E.wallSpots(st, me).length, pc.walls, 'Every town already has one');
     s += item('recruit', 'Sentry', 'guard', COST.recruit, E.recruitSpots(st, me).length, guardsLeft, 'No empty crossing beside your roads');
     s += `</div><div class="me-actions">` +
-      `<button class="btn" data-act="open-trade" ${myMain ? '' : 'disabled title="Only during your own turn, after rolling"'}>${icon('swap', 'sm')} Trade</button>` +
+      `<button class="btn" data-act="open-trade" ${myMain ? '' : 'aria-disabled="true" data-why="You can trade during your own turn, after rolling." title="Only during your own turn, after rolling"'}>${icon('swap', 'sm')} Trade</button>` +
       `<button class="btn" data-act="hint" ${d.player === me && st.phase !== 'over' ? '' : 'disabled'}>${icon('bulb', 'sm')} Hint</button>` +
       `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>End turn</button></div>` +
-      `<p class="tnote costs-note">Guards: rouse ${U.costHTML(COST.activate)} · promote ${U.costHTML(COST.promote)} — click a guard on the board.</p>`;
+      `<p class="tnote costs-note">Click a guard on the board to rouse it ${U.costHTML(COST.activate)} or promote it ${U.costHTML(COST.promote)}.</p>`;
     return s;
   }
 
@@ -781,6 +782,7 @@
       if (tg) { boardClick(tg); return; }
       const el = ev.target.closest('[data-act]');
       if (!el || el.disabled) return;
+      if (el.dataset.why) { U.toast(el.dataset.why, ''); return; } // greyed-out controls explain themselves
       const fn = ACT[el.dataset.act];
       if (fn) fn(el.dataset, el, ev);
     });

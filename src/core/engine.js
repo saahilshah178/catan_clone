@@ -461,7 +461,7 @@
     const pl = state.players[p];
     if (CARDS[id].when === 'vp') {
       pl.vpCards.push(id);
-      log(state, name(state, p) + ' draws ' + cardName(id) + ' — 1 victory point.', { kind: 'card', p });
+      log(state, name(state, p) + ' draws ' + cardName(id) + ', worth 1 victory point.', { kind: 'card', p });
     } else {
       pl.cards.push(id);
       const sec = {};

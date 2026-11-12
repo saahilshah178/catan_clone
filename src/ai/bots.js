@@ -35,12 +35,12 @@
     medium: {
       id: 'medium', noise: 0.22, maxBank: 2, offers: 0, deep: false, smartCards: false, handCare: false,
       trackTrade: false, tradeMargin: 0.8, refuseVp: 11, guardW: 1, plan: 0.6, kitW: 2, firstGuard: 0, reserve: 0, wallW: 0.5, dump: 0, offer2: 0,
-      pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1,
+      pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1, accept2: 0, wasteW: 0,
     },
     hard: {
-      id: 'hard', noise: 0, maxBank: 6, offers: 2, deep: true, smartCards: true, handCare: true,
+      id: 'hard', noise: 0, maxBank: 6, offers: 4, deep: true, smartCards: true, handCare: true,
       trackTrade: true, tradeMargin: 1.2, refuseVp: 10, guardW: 0.8, plan: 1, kitW: 5, firstGuard: 1, reserve: 1, wallW: 1, dump: 1, offer2: 1,
-      pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1,
+      pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1, accept2: 1, wasteW: 0,
     },
   };
   Bot.PROFILE = PROFILE;
@@ -80,7 +80,7 @@
     const k = state.seed + ':' + state.turn + ':' + p;
     let m = MEM.get(k);
     if (!m) {
-      m = { bank: 0, got: {}, gave: {}, offers: {}, nOffers: 0, acts: 0 };
+      m = { bank: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0 };
       if (create) {
         MEM.set(k, m);
         if (MEM.size > 40) MEM.delete(MEM.keys().next().value);
@@ -92,9 +92,11 @@
     if (!a || d.type !== 'main') return;
     mem.acts++;
     if (a.t === 'bank_trade') { mem.bank++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
+    if (a.t === 'play') mem.plays++;
     if (a.t === 'offer_trade') {
       mem.nOffers++;
-      for (const g in a.give) for (const w in a.get) { mem.offers[a.to + ':' + g + ':' + w] = 1; mem.offers[a.to + ':*:' + w] = 1; }
+      mem.asked[a.to] = (mem.asked[a.to] || 0) + 1;
+      for (const w in a.get) mem.tries[a.to + ':' + w] = (mem.tries[a.to + ':' + w] || 0) + 1;
     }
   }
 
@@ -633,7 +635,7 @@
       const r = c.ratio[k];
       let s = hand[k] - (cost[k] || 0) - ((keep && keep[k]) || 0);
       if (s < r) continue;
-      const per = IS_GOOD[k] ? (goodsUseful(c, k) ? 4.5 : 0.8) : 0.8;
+      const per = IS_GOOD[k] ? (goodsUseful(c, k) ? 4.5 : 0.8) : 0.8 + c.L.wasteW * Math.min(3, c.regain[k]);
       let extra = 0;
       while (s >= r) { sets.push({ k, waste: r * per + extra }); s -= r; extra += 0.3; }
     }
@@ -1060,30 +1062,32 @@
   }
 
   // ---------------------------------------------------------------- trading with players
+  /* One offer to one rival: 1 of `give` for 1 of `get` first; a second try at the same rival offers 2 for 1.
+   * Never more than two offers to the same player in a turn, and never the same offer twice. */
   function tryOffer(c, gets, gives, forWhat) {
     const mem = c.mem, st = c.state;
     if (!c.L.offers || mem.nOffers >= c.L.offers || st.flags.offers >= 20) return null;
     let best = null;
     for (const get of gets) {
+      if (IS_GOOD[get]) continue; // nobody parts with refined goods
       for (const give of gives) {
         if (give === get || c.hand[give] < 1) continue;
+        const can2 = c.L.offer2 && c.ratio[give] >= 3 && c.hand[give] >= 2 && copyValue(c, give, c.hand[give] - 1) <= 2;
         for (const q of c.rivals) {
-          if (c.vp[q] >= c.L.refuseVp || c.sizes[q] < 1) continue;
-          if (mem.offers[q + ':' + give + ':' + get] || mem.offers[q + ':*:' + get]) continue;
-          // only ask someone who probably has it to spare and probably wants what I offer
+          if (c.vp[q] >= c.L.refuseVp || c.sizes[q] < 1 || (mem.asked[q] || 0) >= 2) continue;
+          const tries = mem.tries[q + ':' + get] || 0;
+          if (tries >= 2 || (tries === 1 && !can2)) continue;
+          // only ask someone who probably holds it, and prefer one who is short of what I offer
           const has = c.prod.rate[q][get] * 36, makes = c.prod.rate[q][give] * 36;
-          if (has < 3 || makes > 2.5 || c.sizes[q] < 2) continue;
-          if (IS_GOOD[get] && st.players[q].tracks[GOOD_TRACK[get]] < 5) continue;
-          const like = has + 0.25 * c.sizes[q] - 0.8 * makes - 0.3 * c.threat[q];
-          if (!best || like > best.like) best = { like, q, give, get };
+          if (has < 2 && c.sizes[q] < 5) continue;
+          const like = has + 0.25 * c.sizes[q] - 0.8 * makes - 0.3 * c.threat[q] + (tries ? 1 : 0);
+          if (!best || like > best.like) best = { like, q, give, get, n: tries ? 2 : 1 };
         }
       }
     }
     if (!best) return null;
-    // a second try for the same card sweetens the deal: still cheaper than the bank
-    const n = c.L.offer2 && mem.nOffers > 0 && c.ratio[best.give] >= 3 && c.hand[best.give] >= 3 && copyValue(c, best.give, c.hand[best.give] - 1) <= 2 ? 2 : 1;
-    return { a: { t: 'offer_trade', to: best.q, give: one(best.give, n), get: one(best.get) },
-      why: 'Offer ' + pname(st, best.q) + ' ' + n + ' ' + lc(best.give) + ' for 1 ' + lc(best.get) + ': far cheaper than the bank, and it gets you closer to ' + forWhat + '.' };
+    return { a: { t: 'offer_trade', to: best.q, give: one(best.give, best.n), get: one(best.get) },
+      why: 'Offer ' + pname(st, best.q) + ' ' + best.n + ' ' + lc(best.give) + ' for 1 ' + lc(best.get) + ': far cheaper than the bank, and it gets you closer to ' + forWhat + '.' };
   }
 
   function spareKinds(c, G) {
@@ -1116,7 +1120,9 @@
     let lossV = 0, gainV = 0;
     for (const k in get) for (let i = 0; i < get[k]; i++) { lossV += copyValue(c, k, h[k]); h[k]--; }
     for (const k in give) for (let i = 0; i < give[k]; i++) { h[k]++; gainV += copyValue(c, k, h[k]); }
-    const margin = L.tradeMargin + (L.deep && c.vp[from] > c.myVp + 1 ? 1.3 : 0);
+    // being handed more cards than I give is a good deal even when none of them is urgent
+    const sweet = L.accept2 && count(give) > count(get);
+    const margin = (sweet ? 0.5 : L.tradeMargin) + (L.deep && c.vp[from] > c.myVp + 1 ? 1.3 : 0);
     return gainV - lossV >= margin;
   }
 
@@ -1508,6 +1514,13 @@
       }
       case 'main':
         return easyMain(c);
+      case 'move_bandit': {
+        const stakes = hexStakes(c);
+        let opts = [];
+        for (let h = 0; h < NH; h++) if (h !== st.bandit && !stakes[h][p]) opts.push(h);
+        if (!opts.length) for (let h = 0; h < NH; h++) if (h !== st.bandit) opts.push(h);
+        return { a: { t: 'move_bandit', hex: opts[BH.randInt(box, opts.length)] } };
+      }
       case 'spy_pick': {
         const cards = st.players[d.target].cards;
         if (!cards.length) return { a: { t: 'skip' } };
@@ -1528,37 +1541,69 @@
     }
   }
 
+  /* The beginner's action phase. It builds what it happens to be able to afford, in no particular
+   * order, flipping one coin per kind of action per turn: it usually raises a town or founds a village
+   * when the cards are there, often (not always) remembers the raiders, and when it is a card short of
+   * something it wants it swaps a pile at the bank. It never saves, never weighs one build against
+   * another, never offers a trade, and puts things wherever. */
   function easyMain(c) {
     const st = c.state, p = c.p, box = c.box, mem = c.mem;
-    const end = { a: { t: 'end_turn' } };
+    const end = { a: { t: 'end_turn' }, why: 'End your turn.' };
     if (mem.acts > 25) return end;
     const acts = E.actions(st);
-    // a beginner pays no attention to the raiders until they have been burned once
-    const wary = c.g[p].n > 0 || (st.lastRaid && st.lastRaid.razed.indexOf(p) >= 0);
     const groups = {};
-    for (const a of acts) {
-      switch (a.t) {
-        case 'build_road': case 'build_village': case 'build_town': case 'build_wall': case 'improve': break;
-        case 'recruit': case 'promote': case 'activate': if (!wary) continue; break;
-        default: continue;
+    for (const a of acts) (groups[a.t] = groups[a.t] || []).push(a);
+    const coin = (kind) => hash01(st.seed, st.turn * 8 + p, strHash(kind)); // the same answer all turn
+    const me = c.g[p];
+    const left = c.fleetLeft;
+    let roads = 0;
+    for (const r of st.roads) if (r === p) roads++;
+    const vSpots = c.pieces.villages > 0 ? E.villageSpots(st, p) : [];
+    const keen = {
+      build_town: 0.9,
+      build_village: 0.85,
+      activate: left <= 2 ? 0.66 : left <= 4 ? 0.25 : 0,
+      recruit: me.n === 0 ? 0.6 : me.n === 1 ? 0.2 : 0.05,
+      build_road: roads > 3 + 2 * c.mine.length ? 0 : vSpots.length ? 0.2 : 0.7,
+      improve: 0.5,
+      promote: 0.2,
+      build_wall: 0.12,
+    };
+    const yes = (t) => coin(t) < keen[t];
+    const want = [];
+    for (const t in keen) if (groups[t] && yes(t)) want.push(t);
+    if (want.length) {
+      const list = groups[want[BH.randInt(box, want.length)]];
+      const a = list[BH.randInt(box, list.length)];
+      return { a, why: Bot.describe(st, a) + '.' };
+    }
+    // a card or two short of something it fancies this turn: swap a pile at the bank for the missing card
+    if (mem.bank < 2 && coin('bank') < 0.7) {
+      const wishes = [];
+      if (yes('build_town') && E.townSpots(st, p).length) wishes.push(COST.town);
+      if (yes('build_village') && vSpots.length) wishes.push(COST.village);
+      if (yes('recruit') && c.pieces.guards[1] > 0 && E.recruitSpots(st, p).length) wishes.push(COST.recruit);
+      if (yes('activate') && me.inactive.length) wishes.push(COST.activate);
+      if (yes('build_road') && !vSpots.length && E.roadSpots(st, p).length) wishes.push(COST.road);
+      if (wishes.length) {
+        const cost = wishes[Math.floor(coin('wish') * wishes.length)];
+        const missing = [];
+        for (const k in cost) for (let i = c.hand[k]; i < cost[k]; i++) missing.push(k);
+        let give = null, sets = 0, pile = 0;
+        for (const k of ALL) {
+          const spare = c.hand[k] - (cost[k] || 0);
+          sets += Math.floor(spare / c.ratio[k]);
+          if (spare >= c.ratio[k] && spare > pile) { pile = spare; give = k; }
+        }
+        if (missing.length >= 1 && missing.length <= 2 - mem.bank && sets >= missing.length && give && st.bank[missing[0]] > 0) {
+          const a = { t: 'bank_trade', give, get: missing[0] };
+          return { a, why: Bot.describe(st, a) + '.' };
+        }
       }
-      (groups[a.t] = groups[a.t] || []).push(a);
     }
-    if (groups.build_road) {
-      let roads = 0;
-      for (const r of st.roads) if (r === p) roads++;
-      if (roads > 3 + 2 * c.mine.length) delete groups.build_road;
-    }
-    const types = Object.keys(groups);
-    if (types.length && BH.rand(box) < 0.85) {
-      const list = groups[types[BH.randInt(box, types.length)]];
-      return { a: list[BH.randInt(box, list.length)] };
-    }
-    const plays = acts.filter((a) => a.t === 'play');
-    if (plays.length && BH.rand(box) < 0.3) return { a: plays[BH.randInt(box, plays.length)] };
-    if (mem.bank < 1 && BH.rand(box) < 0.12) {
-      const trades = acts.filter((a) => a.t === 'bank_trade' && !IS_GOOD[a.get]);
-      if (trades.length) return { a: trades[BH.randInt(box, trades.length)] };
+    if (groups.play && !mem.plays && coin('play') < 0.35) {
+      const a = groups.play[BH.randInt(box, groups.play.length)];
+      return { a, why: Bot.describe(st, a) + '.' };
     }
     return end;
   }
