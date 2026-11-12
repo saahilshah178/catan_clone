@@ -57,7 +57,7 @@
       greatRoad: null, roadLen: [],
       bank: Object.assign({}, BH.BANK_START),
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0,
-      dice: null, flags: { winds: [], offers: 0 },
+      dice: null, rolls: new Array(13).fill(0), flags: { winds: [], offers: 0 },
       pending: [], steps: [], winner: null, log: [], seq: 0,
     };
     const board = BH.generateBoard(state, opts.board || {});
@@ -986,6 +986,7 @@
     const f = BH.randInt(state, 6);
     const ev = f < 3 ? 'raid' : TRACK_IDS[f - 3];
     state.dice = { a, b, ev };
+    if (state.rolls) state.rolls[a + b]++;
     state.phase = 'rolling';
     const evText = ev === 'raid' ? 'the raider sail' : 'the ' + TRACKS[ev].name + ' crest';
     log(state, name(state, state.cur) + ' rolls ' + (a + b) + ' (' + a + ' + ' + b + ') and ' + evText + '.', { kind: 'roll', p: state.cur, dice: { a, b, ev } });

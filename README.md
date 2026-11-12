@@ -51,6 +51,10 @@ node test/sim.js 100 hard,medium,medium,medium
 ```
 
 ```bash
+node test/flows.js
+```
+
+```bash
 node test/monkey.js 2000
 ```
 
@@ -65,4 +69,5 @@ node test/monkey.js 2000
 | `test/rules.js` | Scenario tests for individual rules |
 | `test/fuzz.js` | Random-play fuzzing with invariant checks after every action |
 | `test/sim.js` | Bot-versus-bot tournaments |
-| `test/monkey.js` | Random clicking on the real page in headless Chromium (needs Playwright) |
+| `test/flows.js` | Scripted click-through of every build, guard order, trade and guild card in headless Chromium (needs Playwright) |
+| `test/monkey.js` | Random clicking on the real page; `--advisor` plays the human seat from the Hint button |

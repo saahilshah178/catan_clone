@@ -263,6 +263,15 @@ select, input[type='text'] {
 .dice.rolled .die-ev { animation-delay: 0.1s; }
 @keyframes bh-roll { 0% { transform: rotate(-90deg) scale(0.6); opacity: 0.2; } 100% { transform: none; opacity: 1; } }
 
+.hist { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 3px; align-items: end; margin-top: 10px; }
+.hbar { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.hcount { min-height: 13px; }
+.hfill { width: 100%; min-height: 2px; background: var(--ink-2); border-radius: 3px 3px 0 0; opacity: 0.55; }
+.hbar.now .hfill { background: var(--accent); opacity: 1; }
+.hbar.now .hnum { color: var(--ink); font-weight: 800; }
+.hnum { border-top: 1px solid var(--line); width: 100%; text-align: center; padding-top: 1px; }
+.hist + .tnote { margin-top: 4px; }
+
 /* ---------- standings ---------- */
 .prows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .prow { border: 1px solid var(--line); border-left: 5px solid var(--pc); border-radius: 10px; padding: 7px 9px; display: grid; gap: 4px; background: var(--panel); }

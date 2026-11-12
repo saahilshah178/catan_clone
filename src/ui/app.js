@@ -23,7 +23,7 @@
     speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'],
     shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 13,
   };
-  const SPEED = { relaxed: 1150, normal: 650, fast: 240, instant: 0 };
+  const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
   const BOT_NAMES = ['Wren', 'Osric', 'Maud'];
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
@@ -550,11 +550,24 @@
       dice = `<div class="dice${ui.rolled && ui.pulse ? ' rolled' : ''}">${die(st.dice.a, 'amber')}${die(st.dice.b, 'bone')}${eventDie(st.dice.ev)}` +
         `<span class="dice-sum${sum === 7 ? ' seven' : ''}">${sum}</span></div>`;
     }
+    let hist = '';
+    const rolls = st.rolls || [];
+    const total = rolls.reduce((a, b) => a + (b || 0), 0);
+    if (total > 0) {
+      const max = Math.max.apply(null, rolls.slice(2));
+      let bars = '';
+      for (let n = 2; n <= 12; n++) {
+        const c = rolls[n] || 0;
+        bars += `<div class="hbar${st.dice && st.dice.a + st.dice.b === n ? ' now' : ''}" title="${n} rolled ${c} time${c === 1 ? '' : 's'}; expected ${(total * (6 - Math.abs(7 - n)) / 36).toFixed(1)}">` +
+          `<span class="hcount">${c || ''}</span><span class="hfill" style="height:${Math.round((c / max) * 34)}px"></span><span class="hnum">${n}</span></div>`;
+      }
+      hist = `<div class="hist" role="img" aria-label="How often each total has been rolled this game">${bars}</div><p class="tnote">Rolls so far: ${total}. Hover a bar to compare with the odds.</p>`;
+    }
     return (
       `<div class="panel-head"><h2>Raider fleet</h2><span class="muted">${left} step${left === 1 ? '' : 's'} out · about ${left * 2} rolls</span></div>` +
       `<div class="fleet" role="img" aria-label="Fleet is ${st.fleet} of ${BH.FLEET_STEPS} steps toward the island">${track}</div>` +
       `<div class="forecast"><span class="fc-num ${holds ? '' : 'bad'}"><b>${fc.strength}</b> raid</span><span class="fc-vs">vs</span><span class="fc-num"><b>${fc.defense}</b> on watch</span><span class="gchips">${chips}</span></div>` +
-      warn + dice
+      warn + dice + hist
     );
   }
 
