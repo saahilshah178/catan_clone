@@ -20,7 +20,7 @@
     overSeen: false, rolled: 0,
   });
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', levels: ['easy', 'medium', 'hard'],
+    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'],
     shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 13,
   };
   const SPEED = { relaxed: 1150, normal: 650, fast: 240, instant: 0 };
@@ -77,7 +77,11 @@
       U.render();
       schedule();
     } else {
+      // first visit: deal an island, then offer the options straight away
       U.newGame();
+      ui.modal = { type: 'new', seed: U.state.seed, first: true };
+      clearTimeout(ui.timer);
+      U.render();
     }
   };
 
@@ -100,6 +104,7 @@
       if (en.kind === 'roll') { ui.pulse = en.dice.a + en.dice.b; ui.rolled = en.n; }
       if (en.secret && en.secret[U.me] && en.p !== U.me && en.kind === 'steal') U.toast(en.secret[U.me], 'warn');
       if (en.kind === 'card' && en.p === U.me && en.secret) U.toast(en.secret[U.me], 'good');
+      if (en.kind === 'gain' && en.p === U.me && en.cards && st.cur !== U.me && st.phase !== 'setup') U.toast('You collect ' + E.listCards(en.cards) + '.', 'good');
     }
     if (st.log.length > 900) st.log.splice(0, st.log.length - 600);
     ui.logLen = st.log.length;
@@ -446,11 +451,25 @@
       `<div class="banner-actions">${btns}</div></div>${hint}`;
   }
 
+  // "You rolled 8 and collected 1 ore." for the banner, read back from the log
+  function rollSummary() {
+    const st = U.state, log = st.log;
+    let i = log.length - 1;
+    while (i >= 0 && log[i].kind !== 'roll') i--;
+    if (i < 0 || log[i].p !== U.me || log[i].turn !== st.turn) return '';
+    const sum = log[i].dice.a + log[i].dice.b;
+    if (sum === 7) return 'You rolled a 7: nothing is produced. ';
+    for (let j = i + 1; j < log.length; j++) {
+      if (log[j].kind === 'gain' && log[j].p === U.me && log[j].cards) return 'You rolled ' + sum + ' and collected ' + E.listCards(log[j].cards) + '. ';
+    }
+    return 'You rolled ' + sum + ': nothing for you this time. ';
+  }
+
   function mainBanner() {
     const st = U.state, me = U.me, m = ui.mode;
     const done = btn('Done', 'mode-off');
     if (!m) {
-      return ['Your move', 'Build, trade, play guild cards, or click one of your guards to give it orders.', btn('End turn', 'end', 'primary')];
+      return ['Your move', rollSummary() + 'Build, trade, play guild cards, or click one of your guards to give it orders.', btn('End turn', 'end', 'primary')];
     }
     switch (m.type) {
       case 'road': return ['Lay a road', 'Click a glowing lane. Roads must connect to your own network.', done];

@@ -34,11 +34,13 @@
     easy: { id: 'easy' },
     medium: {
       id: 'medium', noise: 0.22, maxBank: 2, offers: 0, deep: false, smartCards: false, handCare: false,
-      trackTrade: false, tradeMargin: 0.8, refuseVp: 11, guardW: 1, plan: 0.6, kitW: 2, firstGuard: 0, reserve: 0,
+      trackTrade: false, tradeMargin: 0.8, refuseVp: 11, guardW: 1, plan: 0.6, kitW: 2, firstGuard: 0, reserve: 0, wallW: 0.5, dump: 0, offer2: 0,
+      pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1,
     },
     hard: {
       id: 'hard', noise: 0, maxBank: 6, offers: 2, deep: true, smartCards: true, handCare: true,
-      trackTrade: true, tradeMargin: 1.2, refuseVp: 10, guardW: 0.8, plan: 1, kitW: 5, firstGuard: 1, reserve: 40,
+      trackTrade: true, tradeMargin: 1.2, refuseVp: 10, guardW: 0.8, plan: 1, kitW: 5, firstGuard: 1, reserve: 1, wallW: 1, dump: 1, offer2: 1,
+      pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1,
     },
   };
   Bot.PROFILE = PROFILE;
@@ -135,7 +137,7 @@
     c.maxVp = Math.max.apply(null, c.vp);
     c.avgVp = c.vp.reduce((a, b) => a + b, 0) / P;
     c.R = clamp((state.target - c.maxVp) * 10, 10, 100); // rolls the game probably still has in it
-    c.pipV = c.R * 0.061; // points for one pip (1/36 card per roll) of production
+    c.pipV = c.R * 0.061 * (L.pipW || 1); // points for one pip (1/36 card per roll) of production
     c.threat = c.vp.map((v, q) => (q === p ? 0 : 0.6 + 0.22 * Math.max(0, v - c.avgVp + 1) + (v >= state.target - 3 ? 1.2 : 0) + (v >= state.target - 1 ? 2 : 0)));
     c.prod = production(state, 0.5);
     c.totalOf = c.prod.rate.map((r) => { let n = 0; for (const k of ALL) n += r[k]; return n; });
@@ -399,9 +401,9 @@
   const CARD_PTS = { lore: 5.5, trade: 5.5, rule: 4 };
   function trackValue(c, t, next) {
     const st = c.state, p = c.p;
-    let v = c.R * (next === 1 ? 2 / 36 : 1 / 36) * CARD_PTS[t];
+    let v = c.R * (next === 1 ? 2 / 36 : 1 / 36) * CARD_PTS[t] * c.L.cardW;
     if (next === 3) {
-      if (t === 'lore') v += c.pNothing * c.R * 1.9;
+      if (t === 'lore') v += c.pNothing * c.R * 1.9 * c.L.perkW;
       else if (t === 'trade') v += 5 + (c.prod.rate[p].scrolls + c.prod.rate[p].textiles + c.prod.rate[p].silver) * c.R * 0.6;
       else v += 3 + (c.g[p].n >= 2 ? 4 : 0);
     }
@@ -431,7 +433,7 @@
       let bv = -1, bs = -1;
       for (const v of tSpots) { const s = spotPips(c, v, 'upgrade'); if (s > bs) { bs = s; bv = v; } }
       const ruin = st.buildings[bv].ruin;
-      const value = 10 + bs * c.pipV + (c.towns[p] === 0 ? 14 : 0) + winBonus(c, 1);
+      const value = (10 + bs * c.pipV) * c.L.townW + (c.towns[p] === 0 ? 14 : 0) + winBonus(c, 1);
       const why = ruin ? 'Rebuild your sacked town: it is a point back and restores its double production.'
         : 'Raise this village into a town: it is worth another point and doubles what the crossing produces' + (c.towns[p] === 0 ? ', and you need a town to improve your guilds.' : '.');
       goals.push({ kind: 'town', key: 'town', cost: COST.town, value, a: { t: 'build_town', v: bv }, why });
@@ -445,7 +447,7 @@
     if (vSpots.length) {
       let bv = -1, bs = -1;
       for (const v of vSpots) { const s = villageWorth(c, v); if (s > bs) { bs = s; bv = v; } }
-      goals.push({ kind: 'village', key: 'village', cost: COST.village, value: bs + winBonus(c, 1), a: { t: 'build_village', v: bv },
+      goals.push({ kind: 'village', key: 'village', cost: COST.village, value: bs * c.L.villageW + winBonus(c, 1), a: { t: 'build_village', v: bv },
         why: 'Found a village here: a point and more income' + (c.vport[bv] ? ', plus a harbour.' : '.') });
     }
 
@@ -457,7 +459,7 @@
         const per = {}, whyOf = {};
         const plan = roadPlan(c);
         if (plan) {
-          let v = (plan.val * 2) / (2 * plan.d + 4);
+          let v = (c.L.roadW * plan.val * 2) / (2 * plan.d + 4);
           if (vSpots.length) v *= 0.3;
           if (c.pieces.villages <= 0) v *= tSpots.length ? 0.4 : 0.05;
           per[plan.e] = v;
@@ -484,14 +486,21 @@
     const act = activationPlan(c, c.pEff);
     c.actPlan = act;
     // cards kept back for defence: a first Sentry and the grain to rouse guards before the raid
-    c.reserve = {};
+    c.reserve = {}; c.reserveW = {};
     if (c.L.reserve && c.sackable[p]) {
       if (me.n === 0) {
-        if (c.pieces.guards[1] > 0) c.reserve = { wool: 1, ore: 1, grain: 1 };
+        if (c.pieces.guards[1] > 0) {
+          const w = c.L.reserve * Math.min(40, 0.7 * c.townLoss);
+          c.reserve = { wool: 1, ore: 1, grain: 1 };
+          c.reserveW = { wool: w, ore: w, grain: w };
+        }
       } else if (me.inactive.length) {
         const full = activationPlan(c, 1);
-        const want = full ? full.n : 0;
-        if (want > 0) c.reserve.grain = c.fleetLeft <= 5 ? Math.min(2, want) : me.act === 0 ? 1 : 0;
+        const n = !full ? 0 : c.fleetLeft <= 5 ? Math.min(2, full.n) : me.act === 0 ? 1 : 0;
+        if (n > 0) {
+          c.reserve.grain = n;
+          c.reserveW.grain = c.L.reserve * Math.min(45, full.per * Math.max(PSOON[c.fleetLeft] || 0, 0.25));
+        }
       }
     }
     c.needGrain = Math.max(act ? Math.min(2, act.n) : 0, c.reserve.grain || 0);
@@ -536,7 +545,10 @@
     if (wSpots.length) {
       let bv = -1, bs = -Infinity;
       for (const v of wSpots) { const s = (st.buildings[v].hall ? 100 : 0) + spotPips(c, v, 'upgrade'); if (s > bs) { bs = s; bv = v; } }
-      const value = 1 + (c.totalRate > 4 ? 2.5 : 0) + (c.handSize > c.limit ? 4 : 0) + (st.buildings[bv].hall ? 1.5 : 0);
+      // a palisade saves the cards a 7 would otherwise take: more income and a longer game make it worth more
+      const nWalls = LIMITS.walls - c.pieces.walls;
+      const safe = st.buildings[bv].hall || me.act > 0 ? 1 : 0.6;
+      const value = c.L.wallW * ((c.R / 100) * 12 * Math.min(1.5, c.totalRate / 3.5) * [1, 0.45, 0.2][Math.min(2, nWalls)] * safe + (c.handSize > c.limit ? 4 : 0));
       const why = 'Put up a palisade: you may hold 2 more cards before a 7 makes you discard.';
       goals.push({ kind: 'wall', key: 'wall', cost: COST.wall, value, a: { t: 'build_wall', v: bv }, why });
       if (cards.includes('stonemasons')) goals.push({ kind: 'wall', key: 'wall', cost: {}, value: value + 1.5, a: { t: 'play', card: 'stonemasons', v: bv }, why: 'Play Stonemasons for a free palisade.' });
@@ -593,9 +605,16 @@
 
   /* Bank trades that would complete `cost` right now: { trades, waste } or null. */
   function reserveFor(c, g) {
-    const own = g.kind === 'recruit' || g.kind === 'activate';
+    const own = g && (g.kind === 'recruit' || g.kind === 'activate');
     const r = {};
     for (const k in c.reserve) { const n = c.reserve[k] - (own ? g.cost[k] || 0 : 0); if (n > 0) r[k] = n; }
+    return r;
+  }
+
+  /* Reserved cards that are important enough never to be traded away. */
+  function hardKeep(c, g) {
+    const r = reserveFor(c, g);
+    for (const k in r) if (!(c.reserveW[k] >= 8)) delete r[k];
     return r;
   }
 
@@ -637,7 +656,7 @@
       for (const k in g.cost) g.miss += Math.max(0, g.cost[k] - c.hand[k]);
       if (g.miss === 0) g.plan = { trades: [], waste: 0 };
       else if (!c.myTurn || (g.kind === 'improve' && !L.trackTrade)) g.plan = null;
-      else g.plan = bankPlan(c, g.cost, reserveFor(c, g));
+      else g.plan = bankPlan(c, g.cost, hardKeep(c, g));
       g.eta = g.plan ? 0 : etaRounds(c, g.cost);
       g.prio = g.value / (1 + 0.3 * g.eta);
     }
@@ -676,7 +695,7 @@
       const keep = reserveFor(c, g);
       for (const k in keep) {
         const dip = Math.max(0, keep[k] - after[k]) - Math.max(0, keep[k] - c.hand[k]);
-        if (dip > 0) s -= c.L.reserve * dip;
+        if (dip > 0) s -= c.reserveW[k] * dip;
       }
     }
     const w = c.L.plan;
@@ -698,7 +717,7 @@
         else if (i <= 2 * next + 1) base = Math.max(base, 2.6);
       }
     } else if (k === 'grain' && c.needGrain && i <= n1 + c.needGrain) base = Math.max(base, 4.5);
-    else if (c.reserve && c.reserve[k] && i <= n1 + c.reserve[k]) base = Math.max(base, 4.5);
+    else if (c.reserve && c.reserve[k] && c.reserveW[k] >= 8 && i <= n1 + c.reserve[k]) base = Math.max(base, 4.5);
     return base;
   }
 
@@ -1061,14 +1080,17 @@
       }
     }
     if (!best) return null;
-    return { a: { t: 'offer_trade', to: best.q, give: one(best.give), get: one(best.get) },
-      why: 'Offer ' + pname(st, best.q) + ' 1 ' + lc(best.give) + ' for 1 ' + lc(best.get) + ': a 1:1 swap is far cheaper than the bank and gets you closer to ' + forWhat + '.' };
+    // a second try for the same card sweetens the deal: still cheaper than the bank
+    const n = c.L.offer2 && mem.nOffers > 0 && c.ratio[best.give] >= 3 && c.hand[best.give] >= 3 && copyValue(c, best.give, c.hand[best.give] - 1) <= 2 ? 2 : 1;
+    return { a: { t: 'offer_trade', to: best.q, give: one(best.give, n), get: one(best.get) },
+      why: 'Offer ' + pname(st, best.q) + ' ' + n + ' ' + lc(best.give) + ' for 1 ' + lc(best.get) + ': far cheaper than the bank, and it gets you closer to ' + forWhat + '.' };
   }
 
   function spareKinds(c, G) {
     const out = [];
     for (const k of ALL) {
-      const spare = c.hand[k] - ((G && G.cost[k]) || 0) - ((c.F1 && c.F1 !== G && c.F1.cost[k]) || 0) - ((c.reserve && c.reserve[k]) || 0);
+      const kept = c.reserveW[k] >= 8 ? c.reserve[k] : 0;
+      const spare = c.hand[k] - ((G && G.cost[k]) || 0) - ((c.F1 && c.F1 !== G && c.F1.cost[k]) || 0) - kept;
       if (spare >= 1 && copyValue(c, k, c.hand[k]) <= 3) out.push(k);
     }
     out.sort((a, b) => copyValue(c, a, c.hand[a]) - copyValue(c, b, c.hand[b]));
@@ -1119,7 +1141,10 @@
     for (const k of ALL) {
       if (mem.got[k]) continue;
       const r = c.ratio[k];
-      const spare = c.hand[k] - ((f1 && f1.cost[k]) || 0) - ((f2 && f2.cost[k]) || 0) - ((c.reserve && c.reserve[k]) || 0);
+      const kept = c.reserveW[k] >= 8 ? c.reserve[k] : 0;
+      // over the limit, cards I make plenty of are fair game even if a plan wants one of them
+      const quick = c.L.dump && over && c.regain[k] <= 1.3;
+      const spare = c.hand[k] - kept - (quick ? 0 : ((f1 && f1.cost[k]) || 0) + ((f2 && f2.cost[k]) || 0));
       if (spare < r) continue;
       if (IS_GOOD[k] && goodsUseful(c, k) && !(over && spare >= r + 2)) continue;
       const ok = over || (r <= 2 && spare >= 2) || spare >= r + 2 || (r <= 3 && c.handSize >= c.limit - 1);
@@ -1598,6 +1623,20 @@
     }
     return { d, a: r.a, why: r.why || '' };
   }
+
+  /* For tests and tuning: the hard bot's shopping list for whoever is to act. */
+  Bot.explain = function (state, level) {
+    const d = E.decision(state);
+    if (!d || d.type === 'over') return null;
+    const c = makeCtx(state, d.player, PROFILE[levelFor(state, d.player, level)], getMem(state, d.player, false));
+    prepare(c);
+    return {
+      player: d.player, hand: Object.assign({}, c.hand), reserve: c.reserve, R: c.R,
+      goals: c.goals.map((g) => ({ key: g.key, a: g.a, cost: g.cost, value: +g.value.toFixed(1), eta: +g.eta.toFixed(1), prio: +g.prio.toFixed(1),
+        trades: g.plan ? g.plan.trades.length : -1, score: g.plan ? +scoreGoal(c, g).toFixed(1) : null })),
+      cards: cardCandidates(c).map((k) => ({ a: k.a, score: +k.score.toFixed(1) })),
+    };
+  };
 
   // ---------------------------------------------------------------- public API
   Bot.choose = function (state, level) {

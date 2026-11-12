@@ -196,6 +196,7 @@ select, input[type='text'] {
 
 .tgt { cursor: pointer; outline: none; }
 .tgt-hit { fill: transparent; stroke: transparent; }
+.tgt-dot { fill: transparent; }
 .tgt-v .tgt-ring { fill: rgba(255, 255, 255, 0.92); stroke: #0d2a30; stroke-width: 2; }
 .tgt-text { font: 800 10.5px var(--font-display); fill: #0d2a30; pointer-events: none; }
 .tgt-v.over .tgt-ring { fill: rgba(255, 255, 255, 0.14); stroke: #ffffff; stroke-width: 3; stroke-dasharray: 5 4; }
@@ -441,6 +442,7 @@ select, input[type='text'] {
 .score tr.win td { background: var(--gold-soft); }
 
 /* new game */
+.intro { font-size: 15px; max-width: 65ch; }
 .ng { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 @media (max-width: 680px) { .ng { grid-template-columns: minmax(0, 1fr); } }
 .ng-form { display: grid; gap: 12px; align-content: start; }
@@ -479,5 +481,6 @@ select, input[type='text'] {
   display: grid; gap: 6px; width: min(calc(100% - 32px), 420px); pointer-events: none;
 }
 .toast { background: var(--ink); color: var(--panel); padding: 9px 13px; border-radius: 10px; font-weight: 600; font-size: 13.5px; box-shadow: var(--shadow); transition: opacity 0.35s; }
-.toast.err { background: var(--warn); color: var(--panel); }
+.toast.err, .toast.warn { background: var(--warn); color: var(--panel); }
+.toast.good { background: var(--good); color: var(--panel); }
 .toast.out { opacity: 0; }

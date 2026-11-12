@@ -241,7 +241,8 @@
       [10, 13, 16].map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}${n === 13 ? ' (standard)' : n === 10 ? ' (shorter)' : ' (longer)'}</option>`).join('') + `</select></label>` +
       `</div><div class="ng-preview"><svg viewBox="${Board.VIEWBOX}" class="preview-board" role="img" aria-label="Preview of the island">${previewCache[key]}</svg>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
-    return { title: 'New game', body, actions: (U.state ? btn('Cancel', 'close-modal') : '') + btn('Start game', 'ng-start', 'primary'), cls: 'wide' };
+    const intro = m.first ? `<p class="intro">Settle the island, climb the guild tracks and keep guards on watch against the raider fleet. First to ${s.target} points wins. Pick how tough your three rivals are and deal the island you like.</p>` : '';
+    return { title: m.first ? 'Welcome to Brackenhold' : 'New game', body: intro + body, actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + btn('Start game', 'ng-start', 'primary'), cls: 'wide' };
   }
 
   function reportModal(r) {
@@ -323,7 +324,7 @@
   };
 
   // ------------------------------------------------------------ handlers
-  const closeModal = () => { ui.modal = null; U.render(); U.schedule(); };
+  const closeModal = () => { ui.modal = ui.modal && ui.modal.back ? ui.modal.back : null; U.render(); U.schedule(); };
   Object.assign(ACT, {
     'close-modal': closeModal,
     scrim(ds, el, ev) { if (ev.target === el && ds.locked !== '1') closeModal(); },
@@ -331,6 +332,7 @@
     unpeek() { ui.peek = false; U.render(); },
     'open-new'() { ui.modal = { type: 'new', seed: Math.floor(Math.random() * 4294967296) }; U.render(); },
     'open-rules'() { ui.modal = { type: 'rules', tab: 'basics' }; U.render(); },
+    'open-rules-first'() { readName(); ui.modal = { type: 'rules', tab: 'basics', back: ui.modal }; U.render(); },
     'rules-tab'(ds) { ui.modal.tab = ds.tab; U.render(); },
     'open-trade'() { ui.mode = null; ui.trade = { tab: 'bank', give: null, get: null, og: {}, ow: {}, msgs: [] }; ui.modal = { type: 'trade' }; U.render(); },
     'show-over'() { ui.overSeen = false; U.render(); },

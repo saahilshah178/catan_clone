@@ -118,6 +118,7 @@
       const ax = vx(ed.a), ay = vy(ed.a), bx = vx(ed.b), by = vy(ed.b);
       const x1 = f(ax + (bx - ax) * 0.22), y1 = f(ay + (by - ay) * 0.22), x2 = f(ax + (bx - ax) * 0.78), y2 = f(ay + (by - ay) * 0.78);
       s += `<g class="tgt tgt-e ${t.kind || ''}" data-e="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose road')}">` +
+        `<circle cx="${f((ax + bx) / 2)}" cy="${f((ay + by) / 2)}" r="13" class="tgt-dot"/>` +
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tgt-hit"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tgt-line"/></g>`;
     }
 
