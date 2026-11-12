@@ -174,9 +174,9 @@ select, input[type='text'] {
 .board-wrap { background: var(--sea); border-radius: 16px; overflow: hidden; display: grid; place-items: center; }
 #board {
   display: block;
-  width: min(100%, max(430px, calc((100vh - 190px) * 1.066)));
+  width: min(100%, max(430px, calc((100vh - 200px) * 0.958)));
   max-width: 100%;
-  aspect-ratio: 644 / 604;
+  aspect-ratio: 644 / 672;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -233,13 +233,7 @@ select, input[type='text'] {
   .pop, .plaque.pulse, .dice.rolled .die, .dice.rolled .die-ev { animation: none !important; }
 }
 
-/* ---------- fleet + dice ---------- */
-.fleet { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; margin-bottom: 8px; }
-.step { height: 26px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); display: grid; place-items: center; color: var(--ink-2); }
-.step.passed { background: var(--warn-soft); border-color: var(--warn); }
-.step.ship { background: var(--warn); border-color: var(--warn); color: var(--panel); }
-.step.shoreline { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.step .ic { width: 17px; height: 17px; }
+/* ---------- raid watch ---------- */
 .forecast { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; }
 .fc-num b { font-family: var(--font-display); font-size: 20px; font-weight: 800; margin-right: 3px; font-variant-numeric: tabular-nums; }
 .fc-num.bad b { color: var(--warn); }
@@ -254,25 +248,6 @@ select, input[type='text'] {
 .warnline { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
 .goodline { background: var(--good-soft); color: var(--good); font-weight: 600; }
 .noteline { background: var(--panel-2); color: var(--ink-2); }
-.dice { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 40px; }
-.dice-none { color: var(--ink-2); font-size: 13px; }
-.die { width: 38px; height: 38px; flex: none; }
-.die-bg { fill: #f6f1e4; stroke: #2b2a25; stroke-width: 1.6; }
-.die.amber .die-bg { fill: #f3a71a; }
-.die-pip { fill: #1b1b1b; }
-.die-ev { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; color: #fff; border: 1.6px solid #2b2a25; flex: none; }
-.die-ev .ic { width: 22px; height: 22px; }
-.ev-raid { background: #23262b; color: #ff7c8e; }
-.ev-lore { background: var(--lore-s); }
-.ev-trade { background: var(--trade-s); }
-.ev-rule { background: var(--rule-s); }
-.dice-sum { margin-left: auto; font-family: var(--font-display); font-weight: 800; font-size: 26px; font-variant-numeric: tabular-nums; }
-.dice-sum.seven { color: var(--warn); }
-.dice.rolled .die, .dice.rolled .die-ev { animation: bh-roll 0.5s ease-out 1; }
-.dice.rolled .die.bone { animation-delay: 0.05s; }
-.dice.rolled .die-ev { animation-delay: 0.1s; }
-@keyframes bh-roll { 0% { transform: rotate(-90deg) scale(0.6); opacity: 0.2; } 100% { transform: none; opacity: 1; } }
-
 .hist { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 3px; align-items: end; margin-top: 10px; }
 .hbar { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .hcount { min-height: 13px; }
@@ -375,18 +350,6 @@ select, input[type='text'] {
 .d-trade { --tc: var(--trade); }
 .d-rule { --tc: var(--rule); }
 
-.tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.track { border: 1px solid var(--line); border-top: 4px solid var(--tc); border-radius: 10px; padding: 8px 9px; display: grid; gap: 5px; align-content: start; background: var(--panel-2); }
-.track-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.track-head .ic { color: var(--tc); }
-.track-head .muted { font-size: 12px; margin-left: auto; }
-.tpips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
-.tpip { height: 22px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--ink-2); }
-.tpip.perk { border-style: dashed; border-color: var(--tc); }
-.tpip.hall { border-color: var(--gold); }
-.tpip.on { background: var(--tc); border-color: var(--tc); border-style: solid; color: var(--panel); }
-.track .btn { justify-self: start; white-space: normal; text-align: left; }
-
 @media (max-width: 640px) {
   /* phones: one tight row of eight so the build buttons stay on screen under the board */
   .hand-chips { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
@@ -453,7 +416,8 @@ select, input[type='text'] {
 .dice-row .dlg-label { min-width: 84px; }
 .dbtn { width: 40px; height: 40px; border-radius: 9px; border: 1.6px solid var(--line); background: var(--panel-2); font-family: var(--font-display); font-weight: 800; font-size: 17px; color: var(--ink); }
 .dbtn.on { border-color: var(--accent); background: var(--accent-soft); }
-.dbtn.amber.on { background: #f3a71a; border-color: #2b2a25; color: #1b1403; }
+.dbtn.red.on { background: #c8283c; border-color: #3a0a12; color: #fff1cf; }
+.dbtn.yellow.on { background: #f0bf3a; border-color: #5a3d00; color: #2a1c00; }
 .peek-pill {
   position: fixed; z-index: 50; left: 50%; transform: translateX(-50%);
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
@@ -496,7 +460,7 @@ select, input[type='text'] {
 .check span { display: grid; }
 .check small { color: var(--ink-2); font-size: 12px; }
 .ng-preview { display: grid; gap: 6px; align-content: start; }
-.preview-board { width: 100%; aspect-ratio: 644 / 604; border-radius: 12px; background: var(--sea); display: block; }
+.preview-board { width: 100%; aspect-ratio: 644 / 672; border-radius: 12px; background: var(--sea); display: block; }
 
 /* rulebook */
 .rules { display: grid; gap: 9px; font-size: 14.5px; max-width: 68ch; }
@@ -520,6 +484,235 @@ select, input[type='text'] {
 .toast.err, .toast.warn { background: var(--warn); color: var(--panel); }
 .toast.good { background: var(--good); color: var(--panel); }
 .toast.out { opacity: 0; }
+
+/* ================= the physical table =================
+   Pieces below are objects, not themed chrome: paper, wood, felt and painted dice keep
+   their own colours in both themes, with their own ink on top. */
+body {
+  background-image:
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.022) 0 2px, transparent 2px 11px),
+    repeating-linear-gradient(2deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 7px);
+}
+.panel { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 2px 0 var(--line), 0 8px 18px rgba(10, 25, 30, 0.1); }
+.board-wrap { border: 7px solid #6b4a2b; box-shadow: inset 0 0 0 2px #3c2814, inset 0 0 26px rgba(0, 0, 0, 0.28), 0 2px 0 #3c2814, 0 10px 22px rgba(10, 25, 30, 0.22); }
+
+/* number tokens: stamped coins */
+.plaque-edge { fill: #071216; }
+.plaque-bg { stroke: none; }
+.plaque-rim { fill: none; stroke: rgba(255, 255, 255, 0.4); stroke-width: 1; }
+.plaque.hot .plaque-edge { fill: #7a5200; }
+.plaque.hot .plaque-bg { stroke: none; }
+.plaque.hot .plaque-rim { stroke: rgba(90, 61, 0, 0.6); }
+.plaque-num { font-size: 16.5px; }
+
+/* raider lane on the sea */
+.ft-wake { fill: none; stroke: rgba(255, 255, 255, 0.7); stroke-width: 2.6; stroke-dasharray: 1 8; stroke-linecap: round; }
+.ft-step { fill: #f4efe2; stroke: #20313a; stroke-width: 1.6; }
+.ft-step.passed { fill: #eaa0ab; }
+.ft-step.land { fill: #c8283c; stroke: #3a0a12; stroke-width: 2; }
+.ft-num { font: 800 9.5px var(--font-display); fill: #20313a; }
+.ft-town { fill: #fff6e3; }
+.ft-label { font: 700 8.5px var(--font-body); fill: rgba(255, 255, 255, 0.92); letter-spacing: 0.14em; text-transform: uppercase; }
+
+/* ghost pieces: what you are about to place */
+.tgt .ghost { opacity: 0.74; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); }
+.tgt:hover .ghost, .tgt:focus-visible .ghost { opacity: 1; }
+.ghost-badge { fill: #fff; stroke: #0d2a30; stroke-width: 1.4; }
+.tgt-e.ghosted .tgt-line { stroke: var(--gc); stroke-width: 7.5; opacity: 0.8; filter: drop-shadow(0 0 1.6px #fff) drop-shadow(0 0 1.6px #fff); }
+.tgt-e.ghosted:hover .tgt-line, .tgt-e.ghosted:focus-visible .tgt-line { stroke: var(--gc); opacity: 1; stroke-width: 9; }
+@media (prefers-reduced-motion: no-preference) {
+  .tgt .ghost { animation: bh-breathe 1.4s ease-in-out infinite; }
+}
+
+/* dice tray */
+.felt {
+  position: relative; display: flex; align-items: center; gap: 18px; min-height: 92px; margin: 5px;
+  padding: 22px 16px 18px 20px; border-radius: 12px; perspective: 560px;
+  background: radial-gradient(130% 150% at 28% 15%, #2f7d60, #1c5c47 58%, #133f31);
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 0 0 2px rgba(0, 0, 0, 0.28), 0 0 0 5px #6b4a2b, 0 0 0 6px #3c2814;
+}
+.die-slot { position: relative; width: 46px; height: 46px; flex: none; }
+.die3d {
+  --h: 23px; position: absolute; inset: 0; transform-style: preserve-3d;
+  transform: translate3d(0, 0, 0) rotateX(-24deg) rotateY(-26deg) rotateX(var(--rx)) rotateY(var(--ry));
+}
+.die3d .face { position: absolute; inset: 0; border-radius: 8px; display: grid; place-items: center; backface-visibility: hidden; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.28), inset 0 0 9px rgba(0, 0, 0, 0.18); }
+.die3d .face svg { width: 100%; height: 100%; }
+.die3d .f1 { transform: translateZ(var(--h)); }
+.die3d .f6 { transform: rotateY(180deg) translateZ(var(--h)); }
+.die3d .f3 { transform: rotateY(90deg) translateZ(var(--h)); }
+.die3d .f4 { transform: rotateY(-90deg) translateZ(var(--h)); }
+.die3d .f2 { transform: rotateX(90deg) translateZ(var(--h)); }
+.die3d .f5 { transform: rotateX(-90deg) translateZ(var(--h)); }
+.die3d.red .face { background: linear-gradient(150deg, #e43d52, #b21a2e); }
+.die3d.red .pip3 { fill: #fff1cf; }
+.die3d.yellow .face { background: linear-gradient(150deg, #ffd94f, #e7ac12); }
+.die3d.yellow .pip3 { fill: #4a1410; }
+.die3d.event .face { background: linear-gradient(150deg, #fdf9ee, #ddd5c2); }
+.evface { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: #fff; }
+.evface .ic { width: 23px; height: 23px; }
+.ev-raid { background: #1d2329; color: #ff8a98; }
+.ev-lore { background: var(--lore-s); }
+.ev-trade { background: var(--trade-s); }
+.ev-rule { background: var(--rule-s); }
+.die-shadow { position: absolute; left: 2px; right: -8px; bottom: -13px; height: 13px; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); }
+.felt.idle .die3d { opacity: 0.6; }
+.tray-sum { margin-left: auto; font-family: var(--font-display); font-weight: 800; font-size: 34px; line-height: 1; color: #fdf7e6; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); font-variant-numeric: tabular-nums; }
+.tray-sum.seven { color: #ff9aa6; }
+.tray-cap { font-size: 12.5px; color: var(--ink-2); margin-top: 10px; }
+.tray-cap b { color: var(--ink); }
+.felt.rolling .die3d { animation: bh-die 0.95s cubic-bezier(0.2, 0.7, 0.3, 1) 1 both; }
+.felt.rolling .die-slot:nth-child(2) .die3d { animation-delay: 0.07s; }
+.felt.rolling .die-slot:nth-child(3) .die3d { animation-delay: 0.14s; }
+.felt.rolling .tray-sum { animation: bh-sum 1.15s ease-out 1 both; }
+@keyframes bh-die {
+  0% { transform: translate3d(-84px, -58px, 0) rotateX(-24deg) rotateY(-26deg) rotateX(calc(var(--rx) - 720deg)) rotateY(calc(var(--ry) - 540deg - var(--spin))); }
+  52% { transform: translate3d(7px, 0, 0) rotateX(-24deg) rotateY(-26deg) rotateX(calc(var(--rx) - 46deg)) rotateY(calc(var(--ry) + 34deg)); }
+  72% { transform: translate3d(0, -10px, 0) rotateX(-24deg) rotateY(-26deg) rotateX(calc(var(--rx) + 14deg)) rotateY(calc(var(--ry) - 12deg)); }
+  88% { transform: translate3d(0, 0, 0) rotateX(-24deg) rotateY(-26deg) rotateX(calc(var(--rx) - 4deg)) rotateY(calc(var(--ry) + 3deg)); }
+  100% { transform: translate3d(0, 0, 0) rotateX(-24deg) rotateY(-26deg) rotateX(var(--rx)) rotateY(var(--ry)); }
+}
+@keyframes bh-sum { 0%, 70% { opacity: 0; transform: scale(0.6); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .felt.rolling .die3d, .felt.rolling .tray-sum, .tgt .ghost { animation: none !important; }
+}
+
+/* card decks and the bank */
+.d-lore { --ts: var(--lore-s); }
+.d-trade { --ts: var(--trade-s); }
+.d-rule { --ts: var(--rule-s); }
+.decks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.deck { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'c n' 'c l'; align-items: center; column-gap: 12px; row-gap: 0; padding-bottom: 6px; }
+.deck-back {
+  grid-area: c; width: 32px; height: 44px; border-radius: 5px; background: var(--ts); color: #fff; display: grid; place-items: center;
+  border: 1.5px solid rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28), 1.5px 1.5px 0 #ece5d3, 3px 3px 0 #5b5444, 4.5px 4.5px 0 #ece5d3, 6px 6px 0 #5b5444;
+}
+.deck b { grid-area: n; font-family: var(--font-display); font-weight: 800; font-size: 18px; line-height: 1; align-self: end; font-variant-numeric: tabular-nums; }
+.deck small { grid-area: l; color: var(--ink-2); font-size: 11px; align-self: start; }
+.bank { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.bk { display: inline-flex; align-items: center; gap: 2px; }
+.bk.out { color: var(--warn); font-weight: 700; }
+
+/* raid watch tokens */
+.forecast { align-items: center; }
+.tok { display: inline-grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 4px; padding: 3px 9px 3px 7px; border-radius: 99px; border: 2px solid #3a0a12; background: #c8283c; color: #fff; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3); }
+.tok b { font-family: var(--font-display); font-weight: 800; font-size: 19px; font-variant-numeric: tabular-nums; }
+.tok small { font-size: 11px; font-weight: 600; }
+.tok.guard { background: #f0bf3a; border-color: #5a3d00; color: #2a1c00; }
+
+/* resource cards */
+.chip {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'ic' 'l'; justify-items: center; align-content: end; row-gap: 3px;
+  min-width: 56px; min-height: 70px; padding: 16px 4px 6px; border-radius: 7px;
+  background: linear-gradient(170deg, #fffaf0, #f1e9d6); color: #2a2418;
+  border: 1px solid #a99c7c; border-top: 1px solid #a99c7c;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
+}
+.chip::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 9px; border-radius: 6px 6px 0 0; background: var(--rc); }
+.chip .ic { grid-area: ic; width: 26px; height: 26px; }
+.chip b {
+  grid-area: auto; position: absolute; top: -7px; right: -6px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 99px;
+  display: grid; place-items: center; background: #1c2b31; color: #fff; border: 2px solid #fffaf0;
+  font-family: var(--font-display); font-size: 13.5px; font-weight: 800; line-height: 1;
+}
+.chip span { grid-area: l; font-size: 10.5px; color: #5d5441; letter-spacing: 0.02em; }
+.chip.s2 { box-shadow: 2px 2px 0 #f1e9d6, 3px 3px 0 #a99c7c, 0 4px 6px rgba(0, 0, 0, 0.25); }
+.chip.s3 { box-shadow: 2px 2px 0 #f1e9d6, 3px 3px 0 #a99c7c, 5px 5px 0 #f1e9d6, 6px 6px 0 #a99c7c, 0 6px 8px rgba(0, 0, 0, 0.25); }
+.chip.zero { opacity: 1; background: transparent; border: 1.5px dashed var(--line); box-shadow: none; color: var(--ink-2); }
+.chip.zero::before { opacity: 0.35; }
+.chip.zero .ic { opacity: 0.35; }
+.chip.zero span { color: var(--ink-2); }
+.chip.zero b { background: var(--panel-2); color: var(--ink-2); border-color: var(--line); }
+.chip.mini { min-width: 52px; }
+.chip.pickable:hover:not(:disabled) { border-color: #1c2b31; transform: translateY(-2px); }
+.chip.pickable.on { background: linear-gradient(170deg, #fff6c9, #f3dd8a); border-color: #1c2b31; box-shadow: 0 0 0 3px var(--accent); }
+.chip.pickable:disabled { opacity: 0.38; }
+.hand-chips { gap: 12px 10px; padding: 6px 6px 4px 2px; }
+.chips { gap: 12px 10px; padding-top: 6px; }
+.chosen { min-height: 88px; padding: 12px 10px 8px; }
+
+/* guild cards in hand */
+.gcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; }
+.gcard {
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr); align-content: start; gap: 3px; text-align: left; min-height: 112px; padding: 0 0 6px;
+  border-radius: 7px; overflow: hidden; background: linear-gradient(170deg, #fffaf0, #f1e9d6); color: #2a2418;
+  border: 1px solid #a99c7c; border-left: 1px solid #a99c7c; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22); font-weight: 400;
+}
+.gcard .gc-band { display: flex; align-items: center; gap: 4px; padding: 3px 6px; background: var(--ts); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.gcard .gc-band .ic { color: #fff; width: 13px; height: 13px; }
+.gcard strong { padding: 2px 6px 0; font-family: var(--font-display); font-size: 12.5px; line-height: 1.15; }
+.gcard small { padding: 0 6px; font-size: 9.5px; line-height: 1.25; color: #5d5441; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.gcard:hover { border-color: #1c2b31; border-left-color: #1c2b31; transform: translateY(-2px); }
+.gcard.playable { background: linear-gradient(170deg, #fffaf0, #f1e9d6); border-color: #1c2b31; box-shadow: 0 0 0 3px var(--accent), 0 3px 6px rgba(0, 0, 0, 0.25); }
+
+/* guild board: a wooden board, painted flaps, cube markers */
+.guildboard {
+  border-radius: 14px; padding: 10px 12px 12px; min-width: 0; color: #fdf3df;
+  background:
+    repeating-linear-gradient(91deg, rgba(0, 0, 0, 0.07) 0 3px, transparent 3px 17px),
+    linear-gradient(175deg, #8a6238, #6d4a28 60%, #5c3d20);
+  border: 2px solid #3c2814; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 0 #3c2814, 0 10px 20px rgba(10, 25, 30, 0.2);
+}
+.gb-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
+.gb-title h2 { font-size: 15px; font-weight: 700; color: #fff6e3; }
+.gb-title span { font-size: 12px; color: #ecd9b8; }
+.gb-scroll { overflow-x: auto; padding-bottom: 2px; }
+.gb { display: grid; gap: 6px; min-width: 590px; }
+.gb-row { display: grid; grid-template-columns: 132px repeat(5, minmax(0, 1fr)); gap: 5px; }
+.t-lore { --ts: var(--lore-s); }
+.t-trade { --ts: var(--trade-s); }
+.t-rule { --ts: var(--rule-s); }
+.gb-head, .gb-cell { position: relative; border-radius: 7px; min-height: 54px; }
+.gb-head { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'ic n' 'h h'; align-items: center; align-content: center; column-gap: 6px; padding: 5px 8px; background: var(--ts); color: #fff; border: 1.5px solid rgba(0, 0, 0, 0.4); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22); }
+.gb-head .ic { grid-area: ic; }
+.gb-head strong { grid-area: n; font-family: var(--font-display); font-size: 15px; }
+.gb-head small { grid-area: h; font-size: 10.5px; line-height: 1.2; opacity: 0.95; }
+.gb-cell {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'lv name' 'cost cost' 'draw tag'; align-items: center; gap: 2px 5px; padding: 4px 6px 5px;
+  background: linear-gradient(170deg, #fbf4e2, #e9dcc0); color: #2a2418; border: 1.5px solid #3c2814; text-align: left; font: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+.gb-cell.done { background: linear-gradient(170deg, color-mix(in srgb, var(--ts) 34%, #fbf4e2), color-mix(in srgb, var(--ts) 48%, #e9dcc0)); }
+.gb-lv { grid-area: lv; width: 17px; height: 17px; border-radius: 50%; background: var(--ts); color: #fff; display: grid; place-items: center; font-size: 10.5px; font-weight: 800; }
+.gb-name { grid-area: name; font-size: 10.5px; font-weight: 700; line-height: 1.1; min-height: 23px; display: flex; align-items: center; overflow-wrap: anywhere; }
+.names td { width: 50%; }
+.gb-cost { grid-area: cost; display: flex; min-height: 15px; }
+.gb-cost .ic.sm { width: 14px; height: 14px; }
+.gb-draw { grid-area: draw; display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 700; color: #5d1420; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mini-die { width: 11px; height: 11px; border-radius: 3px; background: #c8283c; border: 1px solid #5d1420; display: inline-block; }
+.gb-tag { grid-area: tag; justify-self: end; display: inline-flex; align-items: center; gap: 2px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #4a3a12; white-space: nowrap; }
+.gb-tag.hall { color: #8a5a00; }
+.gb-tag .ic.sm { width: 11px; height: 11px; }
+.gb-cell.next { cursor: pointer; border-style: dashed; }
+.gb-cell.next.can { border-style: solid; border-color: #fff6e3; box-shadow: 0 0 0 3px #ffd45a, inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+.gb-cell.next.can:hover { transform: translateY(-2px); }
+.gb-cell.next[aria-disabled='true'] { opacity: 0.86; }
+.gb-pegs { position: absolute; top: -5px; right: 4px; display: flex; gap: 2px; }
+.gb-peg { width: 10px; height: 10px; border-radius: 50%; background: var(--pc); border: 1.5px solid #1c1208; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.5); display: block; }
+.gb-cube {
+  position: absolute; right: 6px; bottom: 6px; width: 17px; height: 17px; border-radius: 3px;
+  background: linear-gradient(135deg, var(--pc) 0 58%, var(--pd) 58%); border: 1.5px solid #1c1208;
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+.gb-head .gb-cube { right: 7px; bottom: auto; top: 7px; }
+
+@media (max-width: 640px) {
+  .hand-chips { gap: 10px 5px; padding: 6px 4px 2px 0; }
+  .hand-chips .chip { min-height: 52px; padding: 13px 1px 4px; grid-template-areas: 'ic'; }
+  .hand-chips .chip .ic { width: 21px; height: 21px; }
+  .hand-chips .chip b { font-size: 12px; min-width: 19px; height: 19px; top: -7px; right: -4px; }
+  .felt { gap: 14px; padding-left: 16px; }
+}
+
+/* narrow screens: island first, then your own cards and builds, then the guild board */
+@media (max-width: 980px) {
+  .board-col { display: contents; }
+  .table { grid-template-areas: 'banner' 'board' 'mine' 'guild' 'side'; }
+  .banner { grid-area: banner; }
+  .board-wrap { grid-area: board; }
+  .guildboard { grid-area: guild; }
+}
 </style>
 </head>
 <body>
@@ -551,8 +744,10 @@ select, input[type='text'] {
     <section class="board-col" aria-label="Island">
       <div class="banner" id="banner" aria-live="polite"></div>
       <div class="board-wrap"><svg id="board" role="group" aria-label="The island of Brackenhold"></svg></div>
+      <section class="guildboard" id="guildboard" aria-label="Guild board"></section>
     </section>
     <aside class="side" aria-label="Table status">
+      <section class="panel tray" id="tray" aria-label="Dice tray and card decks"></section>
       <section class="panel" id="watch"></section>
       <section class="panel" id="standings"></section>
       <section class="panel logpanel"><div class="panel-head"><h2>Log</h2></div><ul id="log-list" class="log"></ul></section>
@@ -561,7 +756,6 @@ select, input[type='text'] {
       <div class="panel" id="hand"></div>
       <div class="panel" id="build"></div>
       <div class="panel" id="gcards"></div>
-      <div class="panel" id="tracks"></div>
     </section>
   </main>
 </div>
@@ -726,6 +920,7 @@ select, input[type='text'] {
   BH.LIMITS = { roads: 15, villages: 5, towns: 4, walls: 3, guardsPerRank: 2, cards: 4 };
   BH.RANK = ['', 'Sentry', 'Veteran', 'Champion'];
   BH.FLEET_STEPS = 7;
+  BH.DEFENDER_TOKENS = 6;
   BH.BANK_START = { timber: 19, clay: 19, wool: 19, grain: 19, ore: 19, scrolls: 12, textiles: 12, silver: 12 };
 
   // when: 'preroll' cards are played before the dice; 'main' during the action phase; 'vp' reveal at once.
@@ -754,7 +949,7 @@ select, input[type='text'] {
 
     // ---- Trade (textiles) ----
     caravan_master: { deck: 'trade', n: 6, name: 'Caravan Master', when: 'main',
-      text: 'Move the caravan to a tile beside one of your buildings. While it is yours it is worth 1 victory point and lets you trade that tile\'s resource 2:1.' },
+      text: 'Move the caravan to any tile beside one of your buildings. While it is yours it is worth 1 victory point and lets you trade that tile\'s resource 2:1.' },
     corner_market: { deck: 'trade', n: 4, name: 'Corner the Market', when: 'main',
       text: 'Name a resource. Every rival hands you 2 of it (or 1 if that is all they hold).' },
     guild_levy: { deck: 'trade', n: 2, name: 'Guild Levy', when: 'main',
@@ -1439,7 +1634,10 @@ select, input[type='text'] {
       const max = Math.max.apply(null, fc.contrib);
       if (max > 0) {
         const top = order.filter((p) => fc.contrib[p] === max);
-        if (top.length === 1) {
+        const given = state.players.reduce((n, q) => n + q.tokens, 0);
+        if (top.length === 1 && given >= BH.DEFENDER_TOKENS) {
+          log(state, 'The island holds. ' + name(state, top[0]) + ' led the defence, but every Defender token has already been handed out.', { kind: 'raid', p: top[0] });
+        } else if (top.length === 1) {
           res.hero = top[0];
           state.players[top[0]].tokens++;
           log(state, 'The island holds. ' + name(state, top[0]) + ' is named Defender of the Isle (1 point).', { kind: 'raid', p: top[0] });
@@ -1724,7 +1922,7 @@ select, input[type='text'] {
         const set = new Set();
         state.buildings.forEach((b, v) => {
           if (!b || b.p !== p) return;
-          for (const h of topo.verts[v].hexes) if (state.hexes[h].terrain !== 'barrens') set.add(h);
+          for (const h of topo.verts[v].hexes) set.add(h);
         });
         if (state.caravan && state.caravan.p === p) set.delete(state.caravan.hex);
         return Array.from(set).map((hex) => ({ hex }));
@@ -1812,7 +2010,10 @@ select, input[type='text'] {
         break;
       case 'caravan_master':
         state.caravan = { hex: a.hex, p };
-        log(state, name(state, p) + ' now runs the caravan (1 point, 2:1 ' + LABEL[TERRAIN[state.hexes[a.hex].terrain].res].toLowerCase() + ').', { kind: 'award', p, hex: a.hex });
+        {
+          const res = TERRAIN[state.hexes[a.hex].terrain].res;
+          log(state, name(state, p) + ' now runs the caravan (1 point' + (res ? ', 2:1 ' + LABEL[res].toLowerCase() : '') + ').', { kind: 'award', p, hex: a.hex });
+        }
         break;
       case 'corner_market': {
         let n = 0;
@@ -1917,7 +2118,7 @@ select, input[type='text'] {
     if (state.rolls) state.rolls[a + b]++;
     state.phase = 'rolling';
     const evText = ev === 'raid' ? 'the raider sail' : 'the ' + TRACKS[ev].name + ' crest';
-    log(state, name(state, state.cur) + ' rolls ' + (a + b) + ' (' + a + ' + ' + b + ') and ' + evText + '.', { kind: 'roll', p: state.cur, dice: { a, b, ev } });
+    log(state, name(state, state.cur) + ' rolls ' + (a + b) + ' (red ' + a + ', yellow ' + b + ') and ' + evText + '.', { kind: 'roll', p: state.cur, dice: { a, b, ev } });
     state.steps.push({ t: 'event' }, { t: 'produce' }, { t: 'tomain' });
   }
 
@@ -2432,17 +2633,34 @@ select, input[type='text'] {
   const IS_GOOD = { scrolls: true, textiles: true, silver: true };
   const MB_COST = { ore: 2, grain: 1 };
 
+  /* What separates the levels. `easy` has its own simple code further down; `medium` and `hard` share
+   * the planner and differ in the switches and weights below (the weights were settled by self-play
+   * with test/sim.js; most of them matter little, the switches matter a lot). */
   const PROFILE = {
     easy: { id: 'easy' },
     medium: {
-      id: 'medium', noise: 0.22, maxBank: 2, offers: 0, deep: false, smartCards: false, handCare: false,
-      trackTrade: false, tradeMargin: 0.8, refuseVp: 11, guardW: 1, plan: 0.6, kitW: 2, firstGuard: 0, reserve: 0, wallW: 0.5, dump: 0, offer2: 0,
-      pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1, accept2: 0, wasteW: 0,
+      id: 'medium',
+      noise: 0.22, // how much its valuations wobble from turn to turn
+      plan: 0.6, // how heavily a purchase is charged for delaying what it is saving for
+      maxBank: 2, trackTrade: false, // bank trades per turn; never buys refined goods from the bank
+      offers: 0, offer2: 0, // never proposes a trade
+      tradeMargin: 0.8, accept2: 0, refuseVp: 11, // how good an incoming offer must be; who is too close to winning
+      deep: false, firstGuard: 0, reserve: 0, guardW: 1, // raids: one guard, roused when the fleet is 3 steps out
+      smartCards: false, // plays the obvious guild cards only
+      handCare: false, dump: 0, // ignores the discard limit
+      kitW: 2, wallW: 0.5, pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1, wasteW: 0,
     },
     hard: {
-      id: 'hard', noise: 0, maxBank: 6, offers: 4, deep: true, smartCards: true, handCare: true,
-      trackTrade: true, tradeMargin: 1.2, refuseVp: 10, guardW: 0.8, plan: 1, kitW: 5, firstGuard: 1, reserve: 1, wallW: 1, dump: 1, offer2: 1,
-      pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1, accept2: 1, wasteW: 0,
+      id: 'hard',
+      noise: 0,
+      plan: 1,
+      maxBank: 6, trackTrade: true,
+      offers: 2, offer2: 1, // up to two offers a turn, 2-for-1 when it has cards to burn
+      tradeMargin: 1.2, accept2: 1, refuseVp: 10,
+      deep: true, firstGuard: 1, reserve: 1, guardW: 0.8, // raids: models who gets sacked and who wins the token
+      smartCards: true,
+      handCare: true, dump: 1,
+      kitW: 5, wallW: 1.3, pipW: 1, cardW: 1.4, perkW: 1, roadW: 1, townW: 1, villageW: 1, wasteW: 0,
     },
   };
   Bot.PROFILE = PROFILE;
@@ -2481,8 +2699,9 @@ select, input[type='text'] {
   function getMem(state, p, create) {
     const k = state.seed + ':' + state.turn + ':' + p;
     let m = MEM.get(k);
+    if (m && state.seq < m.seq) { MEM.delete(k); m = null; } // the game went back in time: a restart or an undo
     if (!m) {
-      m = { bank: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0 };
+      m = { bank: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0, seq: state.seq };
       if (create) {
         MEM.set(k, m);
         if (MEM.size > 40) MEM.delete(MEM.keys().next().value);
@@ -2490,7 +2709,8 @@ select, input[type='text'] {
     }
     return m;
   }
-  function note(mem, d, a) {
+  function note(mem, d, a, state) {
+    mem.seq = state.seq;
     if (!a || d.type !== 'main') return;
     mem.acts++;
     if (a.t === 'bank_trade') { mem.bank++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
@@ -2597,7 +2817,11 @@ select, input[type='text'] {
       const lvl = c.pl.tracks[GOOD_TRACK[k]];
       c.w[k] = lvl >= 5 ? 0.45 : GOODS_W[k] * (1 + 0.5 * Math.max(0, 1 - (c.prod.rate[p][k] * 36) / 4));
     }
-    c.tokenV = c.myVp + 1 >= state.target ? 40 : 10;
+    // Defender tokens are a limited supply: once they are gone an outright defence earns nothing
+    let tokensOut = 0;
+    for (const q of state.players) tokensOut += q.tokens || 0;
+    c.tokensLeft = (BH.DEFENDER_TOKENS || 6) - tokensOut;
+    c.tokenV = c.tokensLeft <= 0 ? 0 : c.myVp + 1 >= state.target ? 40 : 10;
     // what losing my cheapest sackable town would cost
     let loss = 0;
     if (c.sackable[p]) {
@@ -2923,7 +3147,7 @@ select, input[type='text'] {
         if (value > 0) {
           goals.push({ kind: 'recruit', key: 'recruit', cost: COST.recruit, value, a: { t: 'recruit', v: bestGuardSpot(c, spots) },
             why: me.n === 0 ? 'Recruit a Sentry: with no guards your town is first in line when the raiders land.'
-              : 'Recruit another guard: more strength keeps your towns safe and can win you the Defender token.' });
+              : 'Recruit another guard: more strength keeps your towns safe' + (c.tokenV > 0 ? ' and can win you the Defender token.' : '.') });
         }
       }
     }
@@ -2937,7 +3161,6 @@ select, input[type='text'] {
         const ev = (x) => 0.5 * raidOutcome(c, x, c.actArr, S) + 0.5 * raidOutcome(c, x, c.totArr, S);
         value += Math.max(0, c.pEff * (ev(me.act + 1) - ev(me.act)) * 0.5);
       }
-      c.promoteValue = value;
       if (value > 0) {
         goals.push({ kind: 'promote', key: 'promote', cost: COST.promote, value, a: { t: 'promote', v: bv },
           why: 'Promote your ' + BH.RANK[st.guards[bv].rank] + ': one more point of strength without another guard to feed.' });
@@ -2973,7 +3196,7 @@ select, input[type='text'] {
         else if (info.next === 3) why += ': ' + TRACKS[t].perk;
         else why += ': better odds of drawing ' + TRACKS[t].name + ' cards.';
         goals.push({ kind: 'improve', key: 'improve:' + t, track: t, cost: one(good, info.cost), value, a: { t: 'improve', track: t }, why });
-        if (cards.includes('scaffold') && E.improveInfo(st, p, t, 1).cost >= 0) {
+        if (cards.includes('scaffold')) {
           goals.push({ kind: 'improve', key: 'improve:' + t, track: t, cost: info.cost > 1 ? one(good, info.cost - 1) : {}, value: value + 0.5,
             a: { t: 'play', card: 'scaffold', track: t }, why: 'Play Scaffold to ' + why.charAt(0).toLowerCase() + why.slice(1) });
         }
@@ -2987,7 +3210,7 @@ select, input[type='text'] {
     const left = c.fleetLeft;
     let s = 'Rouse your ' + rank + ': the fleet is ' + left + ' step' + (left === 1 ? '' : 's') + ' away';
     if (me.act === 0 && c.sackable[c.p]) s += ' and with no guard on duty your town would be among the first sacked.';
-    else s += ' and more active strength keeps your towns safe and can win the Defender token.';
+    else s += ' and more active strength keeps your towns safe' + (c.tokenV > 0 ? ' and can win the Defender token.' : '.');
     return s;
   }
 
@@ -3007,7 +3230,7 @@ select, input[type='text'] {
     return c.pl.tracks[GOOD_TRACK[k]] < 5 && c.towns[c.p] > 0;
   }
 
-  /* Bank trades that would complete `cost` right now: { trades, waste } or null. */
+  /* The cards held back for defence, as far as goal g is concerned (a guard goal may use its own share). */
   function reserveFor(c, g) {
     const own = g && (g.kind === 'recruit' || g.kind === 'activate');
     const r = {};
@@ -3022,6 +3245,7 @@ select, input[type='text'] {
     return r;
   }
 
+  /* Bank trades that would complete `cost` right now without touching `keep`: { trades, waste } or null. */
   function bankPlan(c, cost, keep) {
     const st = c.state, hand = c.hand, mem = c.mem;
     const missing = [];
@@ -3107,6 +3331,9 @@ select, input[type='text'] {
     if (c.F2 && c.F2.key !== g.key) s -= w * 0.45 * delayPenalty(c, c.F2, after);
     return s;
   }
+
+  /* A hair of seeded noise, so that ties between rivals are never settled by who sits in the lower seat. */
+  const jitter = (c) => 0.01 * BH.rand(c.box);
 
   /* Worth of holding the i-th copy of card k, given what I am saving for. */
   function copyValue(c, k, i) {
@@ -3200,12 +3427,15 @@ select, input[type='text'] {
         if (st.caravan && st.caravan.p === p) return null;
         let bh = -1, bs = -Infinity;
         for (const o of opts) {
+          // a tile with no resource (the barrens) still earns the point but no 2:1 trade: last choice only
           const r = TERRAIN[st.hexes[o.hex].terrain].res;
-          const s = c.hand[r] + c.rate[r] * 2 + (c.ratio[r] > 2 ? 1 : 0);
+          const s = r ? c.hand[r] + c.rate[r] * 2 + (c.ratio[r] > 2 ? 1 : 0) : -1;
           if (s > bs) { bs = s; bh = o.hex; }
         }
+        if (bh < 0) return null;
+        const cres = TERRAIN[st.hexes[bh].terrain].res;
         return { a: play({ hex: bh }), score: 11 + winBonus(c, 1) + (st.caravan ? 3 : 0),
-          why: 'Play Caravan Master: the caravan is worth a point and lets you trade ' + lc(TERRAIN[st.hexes[bh].terrain].res) + ' 2:1.' };
+          why: 'Play Caravan Master: the caravan is worth a point' + (cres ? ' and lets you trade ' + lc(cres) + ' 2:1.' : '.') };
       }
       case 'corner_market': case 'guild_levy': {
         const cap = card === 'corner_market' ? 2 : 1;
@@ -3235,7 +3465,7 @@ select, input[type='text'] {
       }
       case 'audit': {
         let best = null;
-        for (const o of opts) { const s = (c.sizes[o.target] >= 2 ? 6 : 3) + c.threat[o.target]; if (!best || s > best.s) best = { s, q: o.target }; }
+        for (const o of opts) { const s = (c.sizes[o.target] >= 2 ? 6 : 3) + c.threat[o.target] + jitter(c); if (!best || s > best.s) best = { s, q: o.target }; }
         return { a: play({ target: best.q }), score: best.s, why: 'Play The Audit on ' + pname(st, best.q) + ': take the 2 cards you need most from a leader.' };
       }
       case 'trade_winds': {
@@ -3278,7 +3508,7 @@ select, input[type='text'] {
       }
       case 'spy': {
         let best = null;
-        for (const o of opts) { const s = st.players[o.target].cards.length + c.threat[o.target]; if (!best || s > best.s) best = { s, q: o.target }; }
+        for (const o of opts) { const s = st.players[o.target].cards.length + c.threat[o.target] + jitter(c); if (!best || s > best.s) best = { s, q: o.target }; }
         return { a: play({ target: best.q }), score: 4.5, why: 'Play Informant on ' + pname(st, best.q) + ': look at their guild cards and take the best.' };
       }
       case 'ambush': {
@@ -3325,7 +3555,7 @@ select, input[type='text'] {
           for (const v of gs.all) minRank = Math.min(minRank, st.guards[v].rank);
           let mine = false;
           for (let r = 1; r <= minRank; r++) if (c.pieces.guards[r] > 0) mine = true;
-          const s = 2 + 2 * minRank * c.threat[q] + (mine && canPost ? 6 : 0) + (gs.n === 1 ? 3 : 0) + (gs.tot >= c.g[p].tot ? 2 : 0);
+          const s = 2 + 2 * minRank * c.threat[q] + (mine && canPost ? 6 : 0) + (gs.n === 1 ? 3 : 0) + (gs.tot >= c.g[p].tot ? 2 : 0) + jitter(c);
           if (!best || s > best.s) best = { s, q };
         }
         return { a: play({ target: best.q }), score: best.s, why: 'Play Turncoat on ' + pname(st, best.q) + ': they lose a guard and you may post one of your own.' };
@@ -3343,6 +3573,7 @@ select, input[type='text'] {
           const pa = PIPS[st.hexes[o.a].num], pb = PIPS[st.hexes[o.b].num];
           if (pa === pb) continue;
           const wa = c.w[TERRAIN[st.hexes[o.a].terrain].res], wb = c.w[TERRAIN[st.hexes[o.b].terrain].res];
+          if (!wa || !wb) continue;
           const dMe = (stakes[o.a][p] * wa - stakes[o.b][p] * wb) * (pb - pa);
           let dR = 0;
           for (const q of c.rivals) dR += c.threat[q] * (stakes[o.a][q] - stakes[o.b][q]) * (pb - pa);
@@ -3428,8 +3659,8 @@ select, input[type='text'] {
       }
     } else {
       // the leader's best tile that I am not on
-      let leader = c.rivals[0];
-      for (const q of c.rivals) if (c.vp[q] > c.vp[leader]) leader = q;
+      let leader = -1, top = -Infinity;
+      for (const q of c.rivals) { const s = c.vp[q] + 0.5 * BH.rand(c.box); if (s > top) { top = s; leader = q; } }
       const stakes = hexStakes(c);
       for (let h = 0; h < NH; h++) {
         if (h === st.bandit) continue;
@@ -3464,26 +3695,27 @@ select, input[type='text'] {
   }
 
   // ---------------------------------------------------------------- trading with players
-  /* One offer to one rival: 1 of `give` for 1 of `get` first; a second try at the same rival offers 2 for 1.
-   * Never more than two offers to the same player in a turn, and never the same offer twice. */
+  /* One offer to one rival for a card a plan is short of. With cards to burn it offers 2 for 1 straight
+   * away (still twice as good as the bank and far likelier to be taken), otherwise 1 for 1. At most one
+   * offer per rival per turn, and only to someone who probably holds the card. */
   function tryOffer(c, gets, gives, forWhat) {
     const mem = c.mem, st = c.state;
-    if (!c.L.offers || mem.nOffers >= c.L.offers || st.flags.offers >= 20) return null;
+    // the engine's own count of this turn's offers also covers a human following hints, who has no memory here
+    if (!c.L.offers || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers) return null;
+    const lt = st.lastTrade;
+    const justDeclined = st.flags.offers > 0 && lt && lt.from === c.p && !lt.accepted ? lt.to : -1;
     let best = null;
     for (const get of gets) {
       if (IS_GOOD[get]) continue; // nobody parts with refined goods
       for (const give of gives) {
         if (give === get || c.hand[give] < 1) continue;
-        const can2 = c.L.offer2 && c.ratio[give] >= 3 && c.hand[give] >= 2 && copyValue(c, give, c.hand[give] - 1) <= 2;
+        const two = c.L.offer2 && c.ratio[give] >= 3 && c.hand[give] >= 2 && copyValue(c, give, c.hand[give] - 1) <= 2;
         for (const q of c.rivals) {
-          if (c.vp[q] >= c.L.refuseVp || c.sizes[q] < 1 || (mem.asked[q] || 0) >= 2) continue;
-          const tries = mem.tries[q + ':' + get] || 0;
-          if (tries >= 2 || (tries === 1 && !can2)) continue;
-          // only ask someone who probably holds it, and prefer one who is short of what I offer
+          if (c.vp[q] >= c.L.refuseVp || q === justDeclined || mem.asked[q] || mem.tries[q + ':' + get]) continue;
           const has = c.prod.rate[q][get] * 36, makes = c.prod.rate[q][give] * 36;
-          if (has < 2 && c.sizes[q] < 5) continue;
-          const like = has + 0.25 * c.sizes[q] - 0.8 * makes - 0.3 * c.threat[q] + (tries ? 1 : 0);
-          if (!best || like > best.like) best = { like, q, give, get, n: tries ? 2 : 1 };
+          if (c.sizes[q] < 3 || has < 3) continue;
+          const like = has + 0.3 * c.sizes[q] - 0.5 * makes - 0.3 * c.threat[q] + (two ? 2 : 0) + jitter(c);
+          if (!best || like > best.like) best = { like, q, give, get, n: two ? 2 : 1 };
         }
       }
     }
@@ -3771,7 +4003,7 @@ select, input[type='text'] {
         return moveBandit(c);
       case 'steal': {
         let bq = d.options[0], bs = -Infinity;
-        for (const q of d.options) { const s = c.threat[q] + 0.05 * c.sizes[q]; if (s > bs) { bs = s; bq = q; } }
+        for (const q of d.options) { const s = c.threat[q] + 0.05 * c.sizes[q] + jitter(c); if (s > bs) { bs = s; bq = q; } }
         return { a: { t: 'steal', target: bq }, why: 'Rob ' + pname(st, bq) + ': they are the bigger threat.' };
       }
       case 'pick_resource': {
@@ -3782,7 +4014,7 @@ select, input[type='text'] {
           const v = copyValue(c, k, c.hand[k] + 1) + 0.1 * c.regain[k];
           if (v > bv) { bv = v; bk = k; }
         }
-        return { a: { t: 'pick', res: bk }, why: 'Take ' + lc(bk) + ': it is what your next build is short of.' };
+        return { a: { t: 'pick', res: bk }, why: 'Take ' + lc(bk) + ': it is the resource your plans need most.' };
       }
       case 'raze_choice': {
         let bv = d.options[0], bs = Infinity;
@@ -3857,7 +4089,7 @@ select, input[type='text'] {
         let target = -1, ts = -Infinity;
         for (const q of d.remaining) {
           if (c.sizes[q] < 1 || c.vp[q] >= st.target - 1) continue;
-          const s = c.prod.rate[q].scrolls + c.prod.rate[q].textiles + c.prod.rate[q].silver + 0.01 * c.sizes[q];
+          const s = c.prod.rate[q].scrolls + c.prod.rate[q].textiles + c.prod.rate[q].silver + 0.01 * c.sizes[q] + 0.001 * BH.rand(c.box);
           if (s > ts) { ts = s; target = q; }
         }
         if (!give || target < 0) return { a: { t: 'fair_done' }, why: 'Finish the fair: no further swap is worth it.' };
@@ -3893,13 +4125,22 @@ select, input[type='text'] {
     const st = c.state, p = c.p, box = c.box;
     switch (d.type) {
       case 'setup_building': {
+        // counts the dots and likes a bit of variety; no thought for harbours, refined goods or what it will need
+        const have = {};
+        for (const k of RES) if (c.prod.rate[p][k] > 0) have[k] = 1;
         const spots = E.setupSpots(st).map((v) => {
           let s = 0;
-          for (const h of topo.verts[v].hexes) s += PIPS[st.hexes[h].num] || 0;
+          const seen = {};
+          for (const h of topo.verts[v].hexes) {
+            const hx = st.hexes[h];
+            if (!hx.num) continue;
+            s += PIPS[hx.num];
+            const r = TERRAIN[hx.terrain].res;
+            if (!seen[r] && !have[r]) { seen[r] = 1; s += 3; }
+          }
           return { v, s };
         }).sort((a, b) => b.s - a.s);
-        // any of the half-dozen busiest crossings will do: no thought for which resources, harbours or goods
-        const top = spots.slice(0, Math.min(6, spots.length));
+        const top = spots.slice(0, Math.min(5, spots.length));
         return { a: { t: 'place_building', v: top[BH.randInt(box, top.length)].v } };
       }
       case 'preroll': {
@@ -3911,8 +4152,11 @@ select, input[type='text'] {
       }
       case 'trade_response': {
         for (const k in d.get) if (c.hand[k] < d.get[k]) return { a: { t: 'respond', accept: false } };
+        // roughly even swaps are fine by it, about half the time, as long as it is not asked for its last card of a kind
         const ng = count(d.give), nt = count(d.get);
-        const ok = ng >= nt && BH.rand(box) < (ng > nt ? 0.8 : 0.5);
+        let last = false;
+        for (const k in d.get) if (c.hand[k] - d.get[k] < 1) last = true;
+        const ok = ng >= nt && !last && BH.rand(box) < (ng > nt ? 0.8 : 0.55);
         return { a: { t: 'respond', accept: ok } };
       }
       case 'main':
@@ -3955,11 +4199,14 @@ select, input[type='text'] {
     }
   }
 
-  /* The beginner's action phase. It builds what it happens to be able to afford, in no particular
-   * order, flipping one coin per kind of action per turn: it usually raises a town or founds a village
-   * when the cards are there, often (not always) remembers the raiders, and when it is a card short of
-   * something it wants it swaps a pile at the bank. It never saves, never weighs one build against
-   * another, never offers a trade, and puts things wherever. */
+  /* The beginner's action phase. It knows the basics — towns and villages are good, and a guard should
+   * be on watch when the raiders are close — and each turn it has a short wish list, with one coin
+   * flipped per wish per turn so it does not always think of everything. It buys the first wish it can
+   * afford, makes impulse buys with what is left, and when it is a card or two short (or its hand has
+   * grown fat) it swaps its biggest pile at the bank, or asks one rival at random for a straight swap.
+   * It never weighs one build against another, counts dots but never looks at which resources, harbours
+   * or refined goods a crossing brings, never chases a Grand Hall, plays guild cards at random and sends
+   * the bandit anywhere that is not its own tile. */
   function easyMain(c) {
     const st = c.state, p = c.p, box = c.box, mem = c.mem;
     const end = { a: { t: 'end_turn' }, why: 'End your turn.' };
@@ -3970,47 +4217,94 @@ select, input[type='text'] {
     const coin = (kind) => hash01(st.seed, st.turn * 8 + p, strHash(kind)); // the same answer all turn
     const me = c.g[p];
     const left = c.fleetLeft;
+    const guarded = c.sackable[p]; // it thinks of the raiders only while it has a town to lose
     let roads = 0;
     for (const r of st.roads) if (r === p) roads++;
     const vSpots = c.pieces.villages > 0 ? E.villageSpots(st, p) : [];
-    const keen = {
-      build_town: 0.9,
-      build_village: 0.85,
-      activate: left <= 2 ? 0.7 : left <= 4 ? 0.4 : left === 5 ? 0.15 : 0,
-      recruit: me.n === 0 ? 0.6 : me.n === 1 ? 0.2 : 0.05,
-      build_road: roads > 3 + 2 * c.mine.length ? 0 : vSpots.length ? 0.2 : 0.7,
-      improve: 0.5,
-      promote: 0.2,
-      build_wall: 0.12,
+    // roads that reach a crossing where a village could go, or at least get a step nearer to one
+    const usefulRoads = (list) => {
+      const far = (a) => { const e = topo.edges[a.e]; return touchesRoadOf(st, e.a, p) || (st.buildings[e.a] && st.buildings[e.a].p === p) ? e.b : e.a; };
+      let out = list.filter((a) => { const w = far(a); return !st.guards[w] && !touchesRoadOf(st, w, p) && distanceOk(st, w); });
+      if (!out.length) {
+        out = list.filter((a) => {
+          const w = far(a);
+          if (st.buildings[w] || st.guards[w] || touchesRoadOf(st, w, p)) return false;
+          return topo.verts[w].adj.some((u) => !st.guards[u] && !touchesRoadOf(st, u, p) && distanceOk(st, u));
+        });
+      }
+      return out;
     };
-    const yes = (t) => coin(t) < keen[t];
-    const want = [];
-    for (const t in keen) if (groups[t] && yes(t)) want.push(t);
-    if (want.length) {
-      // a town or a village comes first when it can have one; otherwise whatever comes to mind
-      const t = want[0] === 'build_town' || want[0] === 'build_village' ? want[0] : want[BH.randInt(box, want.length)];
+    const dots = (v) => { let n = 0; for (const h of topo.verts[v].hexes) n += PIPS[st.hexes[h].num] || 0; return n; };
+    const pick = (t) => {
       let list = groups[t];
-      if (t === 'build_road') {
-        // it does at least head for somewhere a village could go
-        const out = list.filter((a) => { const e = topo.edges[a.e]; return (!touchesRoadOf(st, e.a, p) && distanceOk(st, e.a)) || (!touchesRoadOf(st, e.b, p) && distanceOk(st, e.b)); });
-        if (out.length) list = out;
+      if (t === 'build_road') { const out = usefulRoads(list); if (out.length) list = out; }
+      if (t === 'build_village' || t === 'build_town') {
+        // it counts the dots, as it did when it first settled, and nothing else
+        let top = -1;
+        for (const a of list) top = Math.max(top, dots(a.v));
+        list = list.filter((a) => dots(a.v) >= top - 1);
       }
       const a = list[BH.randInt(box, list.length)];
       return { a, why: Bot.describe(st, a) + '.' };
+    };
+
+    // this turn's wishes, most pressing first
+    const wishes = [];
+    if (guarded && me.inactive.length && coin('activate') < (left <= 2 ? 0.7 : left <= 4 ? 0.65 : 0.5)) wishes.push({ t: 'activate', cost: COST.activate });
+    if (guarded && me.n === 0 && c.pieces.guards[1] > 0 && coin('recruit') < 0.8 && E.recruitSpots(st, p).length) wishes.push({ t: 'recruit', cost: COST.recruit });
+    if (coin('build_town') < 0.95 && E.townSpots(st, p).length) wishes.push({ t: 'build_town', cost: COST.town });
+    if (coin('build_village') < 0.95 && vSpots.length) wishes.push({ t: 'build_village', cost: COST.village });
+    if (roads <= 3 + 2 * c.mine.length && coin('build_road') < (vSpots.length ? 0.08 : 0.85)) {
+      const rs = E.roadSpots(st, p).map((e) => ({ e }));
+      // with nowhere left to head for it mostly stops laying roads
+      if (rs.length && (usefulRoads(rs).length || coin('wander') < 0.15)) wishes.push({ t: 'build_road', cost: COST.road });
     }
-    // short of something it fancies this turn: swap a pile at the bank for a missing card. It only bothers
-    // when that finishes the job, or when its hand has grown so big that a 7 would hurt.
+    if (wishes.length > 1 && coin('muddle') < 0.25) wishes.push(wishes.shift()); // sometimes it gets its priorities wrong
+    // more often than not it keeps a grain back to rouse a resting guard
+    const keepGrain = guarded && me.inactive.length && coin('keepgrain') < 0.8 ? 1 : 0;
+    // When it is being careful (most turns) it will not raid the cards it has put by for a more pressing
+    // wish that is only a card or two from done.
+    const careful = coin('careful') < 0.8;
+    const missingOf = (cost) => { let m = 0; for (const k in cost) m += Math.max(0, cost[k] - c.hand[k]); return m; };
+    const robs = (cost, upTo) => {
+      if (!careful) return false;
+      for (let i = 0; i < upTo; i++) {
+        const w = wishes[i];
+        const m = missingOf(w.cost);
+        if (m < 1 || m > 2) continue;
+        for (const k in cost) if (w.cost[k] && c.hand[k] - cost[k] < Math.min(c.hand[k], w.cost[k])) return true;
+      }
+      return false;
+    };
+    for (let i = 0; i < wishes.length; i++) {
+      const w = wishes[i];
+      if (!groups[w.t]) continue;
+      if (keepGrain && w.t !== 'activate' && w.cost.grain && c.hand.grain - w.cost.grain < keepGrain) continue;
+      if (robs(w.cost, i)) continue;
+      return pick(w.t);
+    }
+
+    // impulse buys with whatever is not spoken for; keener when a 7 would halve its hand
+    const bulging = c.handSize >= c.limit;
+    const impulse = bulging
+      ? { improve: 1, promote: 0.5, build_wall: 0.5, recruit: 0.5 }
+      : { improve: 0.9, promote: 0.15, build_wall: 0.1, recruit: me.n === 1 ? 0.2 : me.n === 0 ? 0.25 : 0.05 };
+    const extras = [];
+    for (const t in impulse) {
+      if (!groups[t] || coin('x' + t) >= impulse[t]) continue;
+      const cost = t === 'improve' ? {} : t === 'build_wall' ? COST.wall : COST.recruit;
+      if (robs(cost, wishes.length)) continue;
+      extras.push(t);
+    }
+    if (extras.length) return pick(extras[BH.randInt(box, extras.length)]);
+
+    // short of a wish: swap its biggest spare pile at the bank for a missing card, nearest wish first. It
+    // only bothers when that finishes the job, or when its hand has grown so big that a 7 would hurt.
     const fat = c.handSize >= 7;
-    if (mem.bank < 2 && coin('bank') < 0.75) {
-      const wishes = [];
-      if (yes('build_town') && E.townSpots(st, p).length) wishes.push(COST.town);
-      if (yes('build_village') && vSpots.length) wishes.push(COST.village);
-      if (yes('recruit') && c.pieces.guards[1] > 0 && E.recruitSpots(st, p).length) wishes.push(COST.recruit);
-      if (yes('activate') && me.inactive.length) wishes.push(COST.activate);
-      if (yes('build_road') && !vSpots.length && E.roadSpots(st, p).length) wishes.push(COST.road);
-      const from = Math.floor(coin('wish') * 5);
-      for (let i = 0; i < wishes.length; i++) {
-        const cost = wishes[(i + from) % wishes.length];
+    if (mem.bank < (fat ? 3 : 2) && coin('bank') < 0.9) {
+      const order = wishes.slice().sort((a, b) => missingOf(a.cost) - missingOf(b.cost));
+      for (const w of order) {
+        const cost = w.cost;
         const missing = [];
         for (const k in cost) for (let j = c.hand[k]; j < cost[k]; j++) missing.push(k);
         if (missing.length < 1 || st.bank[missing[0]] <= 0) continue;
@@ -4019,7 +4313,8 @@ select, input[type='text'] {
         for (const k of ALL) {
           const spare = c.hand[k] - (cost[k] || 0);
           sets += Math.floor(spare / c.ratio[k]);
-          if (spare >= c.ratio[k] && spare > pile) { pile = spare; give = k; }
+          const size = spare - (IS_GOOD[k] ? 2.5 : 0); // it parts with refined goods last
+          if (spare >= c.ratio[k] && size > pile) { pile = size; give = k; }
         }
         if (give && (fat || sets >= missing.length)) {
           const a = { t: 'bank_trade', give, get: missing[0] };
@@ -4027,10 +4322,21 @@ select, input[type='text'] {
         }
       }
     }
-    if (groups.play && !mem.plays && coin('play') < 0.35) {
-      const a = groups.play[BH.randInt(box, groups.play.length)];
-      return { a, why: Bot.describe(st, a) + '.' };
+    // one card short of something: ask a rival, any rival, for a straight swap (once a turn at most)
+    if (!mem.nOffers && st.flags.offers < 20 && coin('offer') < 0.75) {
+      for (const w of wishes) {
+        if (missingOf(w.cost) !== 1) continue;
+        let get = null;
+        for (const k in w.cost) if (c.hand[k] < w.cost[k]) get = k;
+        let give = null, pile = 0;
+        for (const k of RES) { const spare = c.hand[k] - (w.cost[k] || 0); if (spare > pile) { pile = spare; give = k; } }
+        const who = c.rivals.filter((q) => c.sizes[q] > 0);
+        if (!get || !give || !who.length) continue;
+        const a = { t: 'offer_trade', to: who[BH.randInt(box, who.length)], give: one(give), get: one(get) };
+        return { a, why: Bot.describe(st, a) + '.' };
+      }
     }
+    if (groups.play && !mem.plays && coin('play') < 0.65) return pick('play');
     return end;
   }
 
@@ -4116,7 +4422,7 @@ select, input[type='text'] {
     const mem = getMem(state, d.player, true);
     const r = think(state, level, mem);
     if (!r) return null;
-    note(mem, d, r.a);
+    note(mem, d, r.a, state);
     return r.a;
   };
 
@@ -4151,7 +4457,7 @@ select, input[type='text'] {
       case 'play': {
         const nm = CARDS[a.card] ? CARDS[a.card].name : a.card;
         let s = 'Play ' + nm;
-        if (a.card === 'stargazer' && a.dice) s += ' (set the dice to ' + a.dice[0] + ' + ' + a.dice[1] + ')';
+        if (a.card === 'stargazer' && a.dice) s += ' (red die ' + a.dice[0] + ', yellow die ' + a.dice[1] + ')';
         else if (a.res) s += ' on ' + lc(a.res);
         else if (a.track) s += ' on the ' + TRACKS[a.track].name + ' track';
         else if (a.target != null) s += ' on ' + pname(st, a.target);
@@ -4531,6 +4837,16 @@ select, input[type='text'] {
     );
   };
 
+  Art.ship = function () {
+    return (
+      `<g filter="url(#bh-shadow)"><path d="M-21 6C-22 -1 -25 -3 -27 -6C-21 -5 -17 -1 -15 4H15C17 -1 21 -5 27 -6C25 -3 22 -1 21 6C17 13 -17 13 -21 6Z" fill="#6b4324" stroke="#24150a" stroke-width="1.5" stroke-linejoin="round"/>` +
+      `<path d="M0 5V-26" stroke="#24150a" stroke-width="2" stroke-linecap="round"/>` +
+      `<path d="M-13 -23H13C15 -15 15 -8 13 -1H-13C-15 -8 -15 -15 -13 -23Z" fill="#f1e7cf" stroke="#24150a" stroke-width="1.4"/>` +
+      `<path d="M-8.5 -23C-10 -15 -10 -8 -8.5 -1H-4C-5 -8 -5 -15 -4 -23ZM4 -23C5 -15 5 -8 4 -1H8.5C10 -8 10 -15 8.5 -23Z" fill="#c8283c"/>` +
+      `<circle cx="-10" cy="6" r="3" fill="#d9a441" stroke="#24150a" stroke-width="1"/><circle cx="0" cy="7" r="3" fill="#c8283c" stroke="#24150a" stroke-width="1"/><circle cx="10" cy="6" r="3" fill="#d9a441" stroke="#24150a" stroke-width="1"/></g>`
+    );
+  };
+
   // ------------------------------------------------------------ icon sprite
   const ICONS = {
     timber:
@@ -4604,7 +4920,7 @@ select, input[type='text'] {
   const f = (n) => Math.round(n * 10) / 10;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  Board.VIEWBOX = '-322 -302 644 604';
+  Board.VIEWBOX = '-322 -302 644 672';
   const vx = (v) => f(topo.verts[v].x * S);
   const vy = (v) => f(topo.verts[v].y * S);
   const hx = (h) => f(topo.hexes[h].x * S);
@@ -4618,13 +4934,30 @@ select, input[type='text'] {
     const hot = num === 6 || num === 8;
     let bars = '';
     for (let i = 0; i < 5; i++) {
-      bars += `<rect x="${f(-12.5 + i * 5.2)}" y="9" width="4" height="3" rx="1" class="${i < pips ? 'pip on' : 'pip'}"/>`;
+      bars += `<rect x="${f(-10.9 + i * 4.6)}" y="8" width="3.4" height="3" rx="1" class="${i < pips ? 'pip on' : 'pip'}"/>`;
     }
     return (
       `<g class="plaque${hot ? ' hot' : ''}${blocked ? ' blocked' : ''}${pulse ? ' pulse' : ''}">` +
-      `<rect x="-17" y="-17" width="34" height="33" rx="9" class="plaque-bg"/>` +
-      `<text y="4.5" text-anchor="middle" class="plaque-num">${num}</text>${bars}</g>`
+      `<ellipse cx="0" cy="2.4" rx="18" ry="17.4" class="plaque-edge"/><circle r="17.4" class="plaque-bg"/><circle r="14.6" class="plaque-rim"/>` +
+      `<text y="3.6" text-anchor="middle" class="plaque-num">${num}</text>${bars}</g>`
     );
+  }
+
+  // the sea lane the raiders sail down: seven steps from the horizon to landfall
+  function fleetTrack(state) {
+    const y = 338, n = BH.FLEET_STEPS;
+    const x = (i) => f(-231 + i * (462 / n));
+    const left = n - state.fleet;
+    let s = `<g class="fleet-lane"><title>Raider fleet: ${left} step${left === 1 ? '' : 's'} from landfall. It moves one step whenever the event die shows a sail.</title>`;
+    s += `<path d="M${x(0)} ${y}H${x(n)}" class="ft-wake"/>`;
+    for (let i = 0; i <= n; i++) {
+      s += `<circle cx="${x(i)}" cy="${y}" r="${i === n ? 13 : 9}" class="ft-step${i < state.fleet ? ' passed' : ''}${i === n ? ' land' : ''}"/>`;
+      if (i > 0 && i < n) s += `<text x="${x(i)}" y="${y + 3.4}" text-anchor="middle" class="ft-num">${n - i}</text>`;
+    }
+    s += `<path d="M${f(+x(n) - 6)} ${y + 5}v-7l3 -3l3 3v-5l3.5 -3.5l3.5 3.5v12z" class="ft-town"/>`;
+    s += `<text x="${x(0)}" y="${y + 24}" text-anchor="middle" class="ft-label">horizon</text><text x="${x(n)}" y="${y + 28}" text-anchor="middle" class="ft-label">landfall</text>`;
+    s += `<g transform="translate(${x(state.fleet)},${y - 17})" class="ft-ship">${Art.ship()}</g></g>`;
+    return s;
   }
 
   function port(state, p) {
@@ -4664,10 +4997,12 @@ select, input[type='text'] {
     const tg = view.targets || { verts: {}, edges: {}, hexes: {} };
     const fresh = view.fresh || { verts: {}, edges: {} };
     const colors = state.players.map((p) => Art.COLORS[p.color]);
+    const mine = colors[view.me || 0];
     let s = Art.defs();
 
     // sea and shore
-    s += `<rect x="-322" y="-302" width="644" height="604" class="sea"/><rect x="-322" y="-302" width="644" height="604" fill="url(#bh-waves)"/>`;
+    s += `<rect x="-322" y="-302" width="644" height="672" class="sea"/><rect x="-322" y="-302" width="644" height="672" fill="url(#bh-waves)"/>`;
+    s += fleetTrack(state);
     for (const h of topo.hexes) s += `<polygon points="${Art.hexPoints(S + 9)}" transform="translate(${hx(h.id)},${hy(h.id)})" class="foam"/>`;
     for (const h of topo.hexes) s += `<polygon points="${Art.hexPoints(S + 3.5)}" transform="translate(${hx(h.id)},${hy(h.id)})" class="shore"/>`;
     for (const p of state.ports) s += port(state, p);
@@ -4701,8 +5036,11 @@ select, input[type='text'] {
       const ax = vx(ed.a), ay = vy(ed.a), bx = vx(ed.b), by = vy(ed.b);
       const x1 = f(ax + (bx - ax) * 0.2), y1 = f(ay + (by - ay) * 0.2), x2 = f(ax + (bx - ax) * 0.8), y2 = f(ay + (by - ay) * 0.8);
       const c = colors[p];
-      s += `<g class="road${fresh.edges[e] ? ' pop' : ''}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.line}" stroke-width="10.5" stroke-linecap="round"/>` +
-        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.fill}" stroke-width="7" stroke-linecap="round"/></g>`;
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      const ox = f((-(by - ay) / len) * 1.7), oy = f(((bx - ax) / len) * 1.7 - 0.6);
+      s += `<g class="road${fresh.edges[e] ? ' pop' : ''}" filter="url(#bh-shadow)"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.line}" stroke-width="10.5" stroke-linecap="round"/>` +
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.fill}" stroke-width="7" stroke-linecap="round"/>` +
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.38)" stroke-width="1.6" stroke-linecap="round" transform="translate(${ox},${oy})"/></g>`;
     });
 
     // edge targets
@@ -4711,7 +5049,7 @@ select, input[type='text'] {
       const t = tg.edges[id];
       const ax = vx(ed.a), ay = vy(ed.a), bx = vx(ed.b), by = vy(ed.b);
       const x1 = f(ax + (bx - ax) * 0.22), y1 = f(ay + (by - ay) * 0.22), x2 = f(ax + (bx - ax) * 0.78), y2 = f(ay + (by - ay) * 0.78);
-      s += `<g class="tgt tgt-e ${t.kind || ''}" data-e="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose road')}">` +
+      s += `<g class="tgt tgt-e ${t.kind || ''}${t.ghost ? ' ghosted' : ''}" data-e="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose road')}"${t.ghost ? ` style="--gc:${mine.fill};--gl:${mine.line}"` : ''}>` +
         `<circle cx="${f((ax + bx) / 2)}" cy="${f((ay + by) / 2)}" r="13" class="tgt-dot"/>` +
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tgt-hit"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tgt-line"/></g>`;
     }
@@ -4739,9 +5077,16 @@ select, input[type='text'] {
     // vertex targets
     for (const id in tg.verts) {
       const t = tg.verts[id];
-      s += `<g class="tgt tgt-v ${t.kind || ''}${t.over ? ' over' : ''}" data-v="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose crossing')}" transform="translate(${vx(id)},${vy(id)})">` +
-        `<circle r="24" class="tgt-hit"/><circle r="${t.over ? 19 : 10.5}" class="tgt-ring"/>` +
-        (t.text != null ? `<text y="3.6" text-anchor="middle" class="tgt-text">${esc(t.text)}</text>` : '') + `</g>`;
+      let body;
+      if (t.ghost) {
+        const art = t.ghost === 'town' ? Art.town(mine) : t.ghost === 'guard' ? Art.guard(mine, 1, true) : Art.village(mine);
+        body = `<circle r="24" class="tgt-hit"/><g class="ghost">${art}</g>` +
+          (t.text != null ? `<g transform="translate(13,-14)"><circle r="8.5" class="ghost-badge"/><text y="3.4" text-anchor="middle" class="tgt-text">${esc(t.text)}</text></g>` : '');
+      } else {
+        body = `<circle r="24" class="tgt-hit"/><circle r="${t.over ? 19 : 10.5}" class="tgt-ring"/>` +
+          (t.text != null ? `<text y="3.6" text-anchor="middle" class="tgt-text">${esc(t.text)}</text>` : '');
+      }
+      s += `<g class="tgt tgt-v ${t.kind || ''}${t.over ? ' over' : ''}${t.ghost ? ' ghosted' : ''}" data-v="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose crossing')}" transform="translate(${vx(id)},${vy(id)})">${body}</g>`;
     }
 
     // hint marker
@@ -4782,6 +5127,56 @@ select, input[type='text'] {
     { id: 'guilds', name: 'Guild tracks' },
     { id: 'cards', name: 'Guild cards' },
     { id: 'strategy', name: 'Strategy' },
+    { id: 'names', name: 'Name guide' },
+  ];
+
+  /* How Brackenhold's names line up with the tabletop game its rules are modelled on. */
+  R.REF_CARDS = {
+    stargazer: 'Alchemy', scaffold: 'Crane', stonemasons: 'Engineering', surveyor: 'Invention', bumper_harvest: 'Irrigation',
+    rich_vein: 'Mining', master_builder: 'Medicine', pathfinders: 'Road Building', drillmaster: 'Smithing', observatory: 'Printing (victory point)',
+    caravan_master: 'Merchant', corner_market: 'Resource Monopoly', guild_levy: 'Trade Monopoly', harbor_fair: 'Commercial Harbor',
+    audit: 'Guild Dues', trade_winds: 'Merchant Fleet',
+    land_reform: 'Diplomacy', rally: 'Encouragement', spy: 'Espionage', ambush: 'Intrigue', arson: 'Sabotage', toll: 'Taxation',
+    turncoat: 'Treason', wedding: 'Wedding', great_seal: 'Constitution (victory point)',
+  };
+  const REF_LEVELS = {
+    lore: ['School', 'Library', 'Aqueduct', 'Theater', 'University'],
+    trade: ['Market', 'Trading House', 'Merchant Guild', 'Bank', 'Great Exchange'],
+    rule: ['Town Hall', 'Embassy', 'Fortress', 'Courthouse', 'High Assembly'],
+  };
+  const REF_TRACK = { lore: 'Science', trade: 'Trade', rule: 'Politics' };
+  const NAME_GROUPS = [
+    ['The table', [
+      ['Brackenhold (the island)', 'Catan'],
+      ['Village', 'Settlement'], ['Town', 'City'], ['Palisade', 'City wall'], ['Grand Hall', 'Metropolis'],
+      ['Great Road', 'Longest Route'], ['Harbour', 'Harbor'], ['Number plaque', 'Number disc'],
+      ['Bandit', 'Robber'], ['Caravan', 'Merchant'], ['Victory point card', 'Victory Point progress card'],
+    ]],
+    ['Tiles and cards', [
+      ['Woodland → timber', 'Forest → wood (lumber)'], ['Clay pits → clay', 'Hills → brick'], ['Meadow → wool', 'Pasture → wool'],
+      ['Farmland → grain', 'Fields → wheat (grain)'], ['Crags → ore', 'Mountains → ore'], ['Barrens', 'Desert'],
+      ['Refined goods', 'Commodities'], ['Scrolls', 'Paper'], ['Textiles', 'Cloth'], ['Silver', 'Coin'], ['The bank', 'The supply'],
+    ]],
+    ['Raids', [
+      ['Raider fleet', 'Barbarian ship'], ['Raider lane (horizon to landfall)', 'Barbarian track'], ['Raid', 'Barbarian attack'],
+      ['Raid strength', 'Barbarians\' strength'], ['Guard strength on watch', 'Defenders\' strength'],
+      ['The island holds / is overrun', 'The defenders / the barbarians are victorious'],
+      ['Sacked town', 'Pillaged city'], ['Defender of the Isle token', 'Victory point token'],
+    ]],
+    ['Guards', [
+      ['Guard', 'Knight'], ['Sentry (strength 1)', 'Basic knight'], ['Veteran (strength 2)', 'Strong knight'], ['Champion (strength 3)', 'Mighty knight'],
+      ['Rouse', 'Activate'], ['On watch / resting', 'Active / inactive'], ['March', 'Move a knight'], ['Drive off', 'Displace a knight'],
+      ['Chase the bandit', 'Chase away the robber'],
+    ]],
+    ['Dice', [
+      ['Red die and yellow die', 'Red die and yellow die (the production dice)'], ['Event die', 'Event die'],
+      ['Raider sail (3 faces)', 'Ship icon'], ['Guild crest (3 faces)', 'City improvement icon'],
+    ]],
+    ['Guilds', [
+      ['Guild board', 'City improvement board'], ['Guild track', 'City improvement track'], ['Guild level', 'City improvement'],
+      ['Guild cards', 'Progress cards'], ['Lore, paid in scrolls', 'Science, paid in paper'], ['Trade, paid in textiles', 'Trade, paid in cloth'],
+      ['Rule, paid in silver', 'Politics, paid in coin'],
+    ]],
   ];
 
   const PAGES = {
@@ -4792,7 +5187,7 @@ select, input[type='text'] {
         <tr><td>Village</td><td>1 point each (5 pieces)</td></tr>
         <tr><td>Town</td><td>2 points each (4 pieces)</td></tr>
         <tr><td>Grand Hall</td><td>+2 points on one of your towns (3 exist, one per guild)</td></tr>
-        <tr><td>Defender of the Isle</td><td>1 point per token, won by out-guarding everyone in a raid</td></tr>
+        <tr><td>Defender of the Isle</td><td>1 point per token, won by out-guarding everyone in a raid (6 tokens exist)</td></tr>
         <tr><td>Great Road</td><td>2 points for the longest unbroken route of 5 or more roads</td></tr>
         <tr><td>Caravan</td><td>1 point while it is yours</td></tr>
         <tr><td>Point cards</td><td>The Orrery and The Great Seal, 1 point each</td></tr>
@@ -4824,10 +5219,10 @@ select, input[type='text'] {
 
     turn: () => `
       <h3>1. Roll</h3>
-      <p>You roll three dice: an <b>amber</b> die and a <b>bone</b> die for production, and the <b>event die</b>. The event die is settled first.</p>
+      <p>You roll three dice: a <b>red</b> die and a <b>yellow</b> die for production, and the <b>event die</b>. The event die is settled first.</p>
       <ul>
         <li><b>Raider sail</b> (3 faces): the fleet moves one step closer. On its seventh step the raid lands.</li>
-        <li><b>Guild crest</b> (Lore, Trade or Rule, 1 face each): every player with at least level 1 on that track draws a card from that deck if the amber die is no higher than their level + 1. Level 1 draws on 1–2, level 5 on anything.</li>
+        <li><b>Guild crest</b> (Lore, Trade or Rule, 1 face each): every player with at least level 1 on that track draws a card from that deck if the red die is no higher than their level + 1. Level 1 draws on 1–2, level 5 on anything.</li>
       </ul>
       <h3>2. Production</h3>
       <p>The two production dice are added. Every tile with that number pays the buildings on its corners, unless the bandit is standing on it.</p>
@@ -4842,7 +5237,7 @@ select, input[type='text'] {
         <li><b>Play guild cards</b>, as many as you like.</li>
       </ul>
       <h3>Trading</h3>
-      <p>The bank swaps 4 matching cards for any 1. An open harbour (3:1) improves every trade; a named harbour gives 2:1 on its resource. The caravan gives 2:1 on its tile's resource, the Exchange (Trade level 3) gives 2:1 on refined goods, and Trade Winds gives 2:1 on one type for a turn. Resources and refined goods can be traded for each other freely.</p>
+      <p>The bank swaps 4 matching cards for any 1. An open harbour (3:1) improves every trade; a named harbour gives 2:1 on its resource. The caravan gives its holder 2:1 on its tile's resource, the Exchange (Trade level 3) gives 2:1 on refined goods, and Trade Winds gives 2:1 on one type for a turn. Resources and refined goods can be traded for each other freely.</p>
       <p>On your turn you may also offer any swap to a rival. Guild cards cannot be traded.</p>
       <h3>The Great Road</h3>
       <p>The longest unbroken route of at least 5 roads is worth 2 points. A rival's building or guard on a crossing cuts a route in two there. If the holder is tied, they keep it; if their route is cut and others tie for longest, nobody holds it.</p>
@@ -4882,7 +5277,7 @@ select, input[type='text'] {
       }
       s += `<h3>What levels do</h3>
         <ul>
-          <li><b>Cards.</b> Each level widens the range of amber-die values that draw you a card when that guild's crest is rolled.</li>
+          <li><b>Cards.</b> Each level widens the range of red-die values that draw you a card when that guild's crest is rolled. The guild board prints the range on every space.</li>
           <li><b>Level 3</b> unlocks the guild's permanent perk.</li>
           <li><b>Level 4</b>: the first player to get there raises that guild's <b>Grand Hall</b> on one of their towns: +2 points, and that town can never be sacked.</li>
           <li><b>Level 5</b>: a rival who reaches level 5 before the current holder seizes the Grand Hall. Once its holder is at level 5 it is theirs for good.</li>
@@ -4938,6 +5333,21 @@ select, input[type='text'] {
         <li>Point the bandit, Granary Fire and Corner the Market at whoever is closest to 13, and stop trading with them.</li>
       </ul>
       <p class="muted">Stuck? The Hint button shows what the strongest bot would do in your position and why.</p>`,
+  };
+
+  PAGES.names = () => {
+    const table = (rows) => `<table class="rt names"><thead><tr><th>In Brackenhold</th><th>In the tabletop game</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('') + `</tbody></table>`;
+    let s = `<p>Brackenhold has its own names and artwork, but its rules follow CATAN: Cities &amp; Knights closely enough that what you learn here carries over. If you are studying that game, this is how the terms line up. Brackenhold is not affiliated with or endorsed by its publisher.</p>`;
+    for (const g of NAME_GROUPS) s += `<h3>${g[0]}</h3>` + table(g[1]);
+    for (const t of TRACK_IDS) {
+      s += `<h3 class="t-${t} deckhead">${icon(t)} ${TRACKS[t].name} track and deck (${REF_TRACK[t]})</h3>`;
+      s += table(TRACKS[t].levels.map((l, i) => ['Level ' + (i + 1) + ': ' + l, REF_LEVELS[t][i]]));
+      const rows = [];
+      for (const id in CARDS) if (CARDS[id].deck === t) rows.push([CARDS[id].name + ' <span class="muted">×' + CARDS[id].n + '</span>', R.REF_CARDS[id]]);
+      s += table(rows);
+    }
+    return s;
   };
 
   R.html = (tab) => (PAGES[tab] || PAGES.basics)();
@@ -5047,7 +5457,7 @@ select, input[type='text'] {
     for (const en of news) {
       if (en.v != null && (en.kind === 'build' || en.kind === 'guard' || en.kind === 'award')) ui.fresh.verts[en.v] = 1;
       if (en.e != null && st.roads[en.e] != null) ui.fresh.edges[en.e] = 1;
-      if (en.kind === 'roll') { ui.pulse = en.dice.a + en.dice.b; ui.rolled = en.n; }
+      if (en.kind === 'roll') { ui.pulse = en.dice.a + en.dice.b; ui.rolled = en.n; ui.rollAnim = true; }
       if (en.secret && en.secret[U.me] && en.p !== U.me && en.kind === 'steal') U.toast(en.secret[U.me], 'warn');
       if (en.kind === 'card' && en.p === U.me && en.secret) U.toast(en.secret[U.me], 'good');
       if (en.kind === 'gain' && en.p === U.me && en.cards && st.cur !== U.me && st.phase !== 'setup') U.toast('You collect ' + E.listCards(en.cards) + '.', 'good');
@@ -5093,7 +5503,8 @@ select, input[type='text'] {
     if (d.player === U.me) return;
     const base = SPEED[U.settings.speed] == null ? 650 : SPEED[U.settings.speed];
     const k = d.type === 'main' ? 1 : d.type === 'preroll' ? 0.8 : 0.6;
-    ui.timer = setTimeout(botStep, Math.round(base * k));
+    const settle = ui.pulse && base ? Math.max(0, 1100 - base) : 0;
+    ui.timer = setTimeout(botStep, Math.round(base * k + settle));
   }
   U.schedule = schedule;
 
@@ -5171,11 +5582,11 @@ select, input[type='text'] {
     const setV = (list, extra) => { for (const v of list) t.verts[v] = Object.assign({}, extra, t.verts[v] && extra && extra.keep ? t.verts[v] : null); };
     switch (d.type) {
       case 'setup_building':
-        for (const v of E.setupSpots(st)) t.verts[v] = { text: pipsAt(v), label: 'Crossing worth ' + pipsAt(v) + ' pips' };
+        for (const v of E.setupSpots(st)) t.verts[v] = { text: pipsAt(v), ghost: d.kind, label: 'Crossing worth ' + pipsAt(v) + ' pips' };
         onV = (v) => U.act({ t: 'place_building', v });
         break;
       case 'setup_road':
-        for (const e of topo.verts[d.v].edges) if (st.roads[e] == null) t.edges[e] = {};
+        for (const e of topo.verts[d.v].edges) if (st.roads[e] == null) t.edges[e] = { ghost: true };
         onE = (e) => U.act({ t: 'place_road', e });
         break;
       case 'move_bandit':
@@ -5195,7 +5606,7 @@ select, input[type='text'] {
         onV = (v) => U.act({ t: 'place_hall', v });
         break;
       case 'free_road':
-        for (const e of E.roadSpots(st, me)) t.edges[e] = {};
+        for (const e of E.roadSpots(st, me)) t.edges[e] = { ghost: true };
         onE = (e) => U.act({ t: 'place_road', e });
         break;
       case 'turncoat_remove':
@@ -5204,7 +5615,7 @@ select, input[type='text'] {
         break;
       case 'turncoat_place': {
         const spots = new Set(E.actions(st).filter((a) => a.t === 'post_guard').map((a) => a.v));
-        setV(spots, { label: 'Post a guard here' });
+        setV(spots, { label: 'Post a guard here', ghost: 'guard' });
         const rank = d.ranks.includes(ui.rank) ? ui.rank : Math.max.apply(null, d.ranks);
         onV = (v) => U.act({ t: 'post_guard', v, rank });
         break;
@@ -5226,11 +5637,11 @@ select, input[type='text'] {
     }
     switch (m.type) {
       case 'road':
-        for (const e of E.roadSpots(st, me)) t.edges[e] = {};
+        for (const e of E.roadSpots(st, me)) t.edges[e] = { ghost: true };
         onE = (e) => U.act({ t: 'build_road', e });
         break;
       case 'village':
-        for (const v of E.villageSpots(st, me)) t.verts[v] = { text: pipsAt(v) };
+        for (const v of E.villageSpots(st, me)) t.verts[v] = { text: pipsAt(v), ghost: 'village' };
         onV = (v) => U.act({ t: 'build_village', v });
         break;
       case 'town':
@@ -5242,12 +5653,12 @@ select, input[type='text'] {
         onV = (v) => U.act({ t: 'build_wall', v });
         break;
       case 'recruit':
-        for (const v of E.recruitSpots(st, me)) t.verts[v] = {};
+        for (const v of E.recruitSpots(st, me)) t.verts[v] = { ghost: 'guard' };
         onV = (v) => U.act({ t: 'recruit', v });
         break;
       case 'guard': {
         const moves = E.guardMoves(st, me, m.v), disp = E.guardDisplacements(st, me, m.v);
-        for (const v of moves) t.verts[v] = { label: 'March here' };
+        for (const v of moves) t.verts[v] = { label: 'March here', ghost: 'guard' };
         for (const v of disp) t.verts[v] = { kind: 'danger', over: true, label: 'Drive off this guard' };
         for (const v of E.myGuards(st, me)) if (v !== m.v) t.verts[v] = { kind: 'select', over: true, label: 'Select this guard' };
         onV = (v) => {
@@ -5455,69 +5866,6 @@ select, input[type='text'] {
   }
 
   // ------------------------------------------------------------ side panels
-  function die(n, cls) {
-    const P = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n] || [];
-    let s = `<svg class="die ${cls}" viewBox="0 0 36 36" aria-label="${n}"><rect x="1.5" y="1.5" width="33" height="33" rx="8" class="die-bg"/>`;
-    for (const i of P) s += `<circle cx="${9 + (i % 3) * 9}" cy="${9 + Math.floor(i / 3) * 9}" r="3" class="die-pip"/>`;
-    return s + `</svg>`;
-  }
-  function eventDie(ev) {
-    const id = ev === 'raid' ? 'sail' : ev;
-    return `<span class="die-ev ev-${ev}" title="${ev === 'raid' ? 'Raider sail: the fleet advances' : TRACKS[ev].name + ' crest: guild cards may be drawn'}">${icon(id)}</span>`;
-  }
-
-  function watchHTML() {
-    const st = U.state, me = U.me;
-    const fc = E.raidForecast(st);
-    let track = '';
-    for (let i = 0; i < BH.FLEET_STEPS; i++) {
-      track += `<span class="step${i < st.fleet ? ' passed' : ''}${i === st.fleet ? ' ship' : ''}">${i === st.fleet ? icon('sail') : ''}</span>`;
-    }
-    track += `<span class="step shoreline" title="When the fleet reaches the shore, the raid resolves">${icon('town')}</span>`;
-    const left = BH.FLEET_STEPS - st.fleet;
-    const holds = fc.defense >= fc.strength;
-    let warn = '';
-    if (st.phase !== 'setup') {
-      const mineTowns = st.buildings.some((b) => b && b.p === me && b.type === 'town' && !b.hall);
-      const sackable = st.players.filter((p) => st.buildings.some((b) => b && b.p === p.id && b.type === 'town' && !b.hall));
-      const min = sackable.length ? Math.min.apply(null, sackable.map((p) => fc.contrib[p.id])) : 0;
-      if (!holds && mineTowns && fc.contrib[me] === min) warn = `<p class="warnline">If the raid landed now you would lose a town: you are the weakest defender.</p>`;
-      else if (!holds) warn = `<p class="noteline">The island would fall, but a weaker defender than you would pay for it.</p>`;
-      else {
-        const max = Math.max.apply(null, fc.contrib);
-        const top = fc.contrib.filter((c) => c === max).length;
-        if (max > 0 && fc.contrib[me] === max) warn = `<p class="goodline">${top === 1 ? 'You would be named Defender of the Isle (1 point).' : 'You would share the honours and draw a guild card.'}</p>`;
-        else warn = `<p class="noteline">The island would hold.</p>`;
-      }
-    }
-    const chips = st.players.map((p) => `<span class="gchip" style="--pc:${Art.COLORS[p.color].fill}" title="${esc(p.name)}: ${fc.contrib[p.id]} strength on watch">${fc.contrib[p.id]}</span>`).join('');
-    let dice = `<div class="dice idle"><span class="dice-none">No roll yet</span></div>`;
-    if (st.dice) {
-      const sum = st.dice.a + st.dice.b;
-      dice = `<div class="dice${ui.rolled && ui.pulse ? ' rolled' : ''}">${die(st.dice.a, 'amber')}${die(st.dice.b, 'bone')}${eventDie(st.dice.ev)}` +
-        `<span class="dice-sum${sum === 7 ? ' seven' : ''}">${sum}</span></div>`;
-    }
-    let hist = '';
-    const rolls = st.rolls || [];
-    const total = rolls.reduce((a, b) => a + (b || 0), 0);
-    if (total > 0) {
-      const max = Math.max.apply(null, rolls.slice(2));
-      let bars = '';
-      for (let n = 2; n <= 12; n++) {
-        const c = rolls[n] || 0;
-        bars += `<div class="hbar${st.dice && st.dice.a + st.dice.b === n ? ' now' : ''}" title="${n} rolled ${c} time${c === 1 ? '' : 's'}; expected ${(total * (6 - Math.abs(7 - n)) / 36).toFixed(1)}">` +
-          `<span class="hcount">${c || ''}</span><span class="hfill" style="height:${Math.round((c / max) * 34)}px"></span><span class="hnum">${n}</span></div>`;
-      }
-      hist = `<div class="hist" role="img" aria-label="How often each total has been rolled this game">${bars}</div><p class="tnote">Rolls so far: ${total}. Hover a bar to compare with the odds.</p>`;
-    }
-    return (
-      `<div class="panel-head"><h2>Raider fleet</h2><span class="muted">${left} step${left === 1 ? '' : 's'} out · about ${left * 2} rolls</span></div>` +
-      `<div class="fleet" role="img" aria-label="Fleet is ${st.fleet} of ${BH.FLEET_STEPS} steps toward the island">${track}</div>` +
-      `<div class="forecast"><span class="fc-num ${holds ? '' : 'bad'}"><b>${fc.strength}</b> raid</span><span class="fc-vs">vs</span><span class="fc-num"><b>${fc.defense}</b> on watch</span><span class="gchips">${chips}</span></div>` +
-      warn + dice + hist
-    );
-  }
-
   function standingsHTML(d) {
     const st = U.state;
     let rows = '';
@@ -5566,63 +5914,6 @@ select, input[type='text'] {
   }
 
   // ------------------------------------------------------------ your own panel
-  function handHTML() {
-    const st = U.state, me = U.me;
-    const h = st.players[me].hand;
-    const chip = (k) => `<div class="chip r-${k}${h[k] ? '' : ' zero'}" title="${LABEL[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></div>`;
-    const n = E.handSize(st, me), lim = E.discardLimit(st, me);
-    return (
-      `<div class="panel-head"><h2>Your hand</h2><span class="muted${n > lim ? ' over' : ''}" title="On a roll of 7, anyone holding more than their limit discards half">${n} card${n === 1 ? '' : 's'} · safe up to ${lim}</span></div>` +
-      `<div class="hand-chips">${ALL.map(chip).join('')}</div>`
-    );
-  }
-
-  function cardsHTML(d) {
-    const st = U.state, me = U.me;
-    const pl = st.players[me];
-    let s = `<div class="panel-head"><h2>Guild cards</h2><span class="muted">${pl.cards.length} of ${BH.LIMITS.cards}</span></div>`;
-    if (!pl.cards.length) return s + `<p class="empty">None yet. Raise a guild track, then hope its crest comes up on the event die.</p>`;
-    s += `<div class="gcards">`;
-    pl.cards.forEach((c) => {
-      const playable = d.player === me && E.playOptions(st, me, c).length > 0;
-      s += `<button class="gcard d-${CARDS[c].deck}${playable ? ' playable' : ''}" data-act="card" data-card="${c}">${icon(CARDS[c].deck, 'sm')}<span>${esc(CARDS[c].name)}</span></button>`;
-    });
-    return s + `</div>`;
-  }
-
-  function tracksHTML(d) {
-    const st = U.state, me = U.me;
-    const pl = st.players[me];
-    const myMain = d.type === 'main' && d.player === me;
-    let s = `<div class="panel-head"><h2>Guild tracks</h2><span class="muted">pay refined goods to climb</span></div><div class="tracks">`;
-    for (const t of TRACK_IDS) {
-      const T = TRACKS[t];
-      const lvl = pl.tracks[t];
-      const info = E.improveInfo(st, me, t, 0);
-      let pips = '';
-      for (let i = 1; i <= 5; i++) pips += `<span class="tpip${i <= lvl ? ' on' : ''}${i === 3 ? ' perk' : ''}${i >= 4 ? ' hall' : ''}" title="${esc(T.levels[i - 1])}${i === 3 ? ': ' + esc(T.perk) : ''}${i >= 4 ? ' (Grand Hall)' : ''}">${i}</span>`;
-      const hall = st.halls[t];
-      let hallTxt;
-      if (!hall) hallTxt = 'Grand Hall unclaimed: first to level 4.';
-      else if (hall.p === me) hallTxt = pl.tracks[t] >= 5 ? 'The Grand Hall is yours for good.' : 'You hold the Grand Hall until a rival beats you to level 5.';
-      else hallTxt = esc(st.players[hall.p].name) + ' holds the Grand Hall' + (st.players[hall.p].tracks[t] >= 5 ? ' for good.' : ': reach level 5 first to seize it.');
-      const draw = lvl ? 'Draws on amber ' + (lvl >= 5 ? '1–6' : '1–' + (lvl + 1)) + '.' : 'No card draws yet.';
-      const cost = {};
-      cost[T.goods] = info.cost;
-      const can = myMain && info.ok;
-      const why = !myMain ? 'Only during your own turn, after rolling' : info.reason;
-      s +=
-        `<div class="track t-${t}"><div class="track-head">${icon(t)}<strong>${T.name}</strong><span class="muted">${lvl ? esc(T.levels[lvl - 1]) : 'not started'}</span></div>` +
-        `<div class="tpips">${pips}</div>` +
-        `<p class="tnote">${draw} ${hallTxt}</p>` +
-        (lvl < 5
-          ? `<button class="btn small" data-act="improve" data-track="${t}" ${can ? '' : `aria-disabled="true" data-why="${esc(why)}" title="${esc(why)}"`}>Build ${esc(T.levels[lvl])} ${U.costHTML(cost)}</button>`
-          : `<span class="muted">Complete</span>`) +
-        `</div>`;
-    }
-    return s + `</div>`;
-  }
-
   function buildHTML(d) {
     const st = U.state, me = U.me;
     const myMain = d.type === 'main' && d.player === me;
@@ -5661,18 +5952,19 @@ select, input[type='text'] {
     const boardEl = $('#board');
     boardEl.innerHTML = Board.render(st, {
       targets, fresh: ui.fresh, selected: ui.mode && ui.mode.type === 'guard' ? ui.mode.v : null,
-      hint: ui.hint && ui.hint.action, pulseNum: ui.pulse,
+      hint: ui.hint && ui.hint.action, pulseNum: ui.pulse, me: U.me,
     });
     boardEl.classList.toggle('targeting', !!(onV || onE || onH));
     $('#banner').innerHTML = bannerHTML(d);
-    $('#watch').innerHTML = watchHTML();
+    $('#tray').innerHTML = U.trayHTML();
+    $('#watch').innerHTML = U.watchHTML();
     $('#standings').innerHTML = standingsHTML(d);
     const logEl = $('#log-list');
     logEl.innerHTML = logHTML();
     logEl.scrollTop = logEl.scrollHeight;
-    $('#hand').innerHTML = handHTML();
-    $('#gcards').innerHTML = cardsHTML(d);
-    $('#tracks').innerHTML = tracksHTML(d);
+    $('#hand').innerHTML = U.handHTML();
+    $('#gcards').innerHTML = U.cardsHTML(d);
+    $('#guildboard').innerHTML = U.guildBoardHTML(d);
     $('#build').innerHTML = buildHTML(d);
     const sp = $('#sel-speed');
     if (sp && sp.value !== U.settings.speed) sp.value = U.settings.speed;
@@ -5766,6 +6058,193 @@ select, input[type='text'] {
     const hot = root.claude && root.claude.hot;
     if (hot && hot.snapshot) hot.snapshot(() => ({ state: U.state }));
     if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+// ---- src/ui/table.js
+/* Brackenhold — the physical bits of the table: dice tray, card decks, raid watch,
+ * your hand of cards and the guild board with its cube markers. */
+(function (root) {
+  'use strict';
+  const BH = root.BH;
+  const E = BH.E, Art = BH.Art, U = BH.UI;
+  const { ALL, LABEL, TRACKS, TRACK_IDS, CARDS } = BH;
+  const ui = U.ui, esc = U.esc, icon = Art.icon;
+
+  // ------------------------------------------------------------ dice
+  const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  const pipFace = (n) => {
+    let s = '<svg viewBox="0 0 36 36" aria-hidden="true">';
+    for (const i of PIPS[n]) s += `<circle cx="${9 + (i % 3) * 9}" cy="${9 + Math.floor(i / 3) * 9}" r="3.4" class="pip3"/>`;
+    return s + '</svg>';
+  };
+  // cube rotation that brings face n to the front (faces: 1 front, 6 back, 2 top, 5 bottom, 3 right, 4 left)
+  const TURN = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
+  // the event die: three raider sails and one crest for each guild
+  const EVENT_FACES = { 1: 'raid', 2: 'lore', 3: 'raid', 4: 'trade', 5: 'rule', 6: 'raid' };
+  const EVENT_SHOW = { raid: 1, lore: 2, trade: 4, rule: 5 };
+
+  function cube(cls, faces, show, label, spin) {
+    const t = TURN[show];
+    let s = `<div class="die-slot"><div class="die3d ${cls}" style="--rx:${t[0]}deg;--ry:${t[1]}deg;--spin:${spin}deg" role="img" aria-label="${esc(label)}">`;
+    for (let f = 1; f <= 6; f++) s += `<div class="face f${f}">${faces[f]}</div>`;
+    return s + `</div><span class="die-shadow"></span></div>`;
+  }
+
+  U.trayHTML = function () {
+    const st = U.state;
+    const d = st.dice;
+    const rolling = !!(ui.rollAnim && d);
+    ui.rollAnim = false;
+    const a = d ? d.a : 6, b = d ? d.b : 6, ev = d ? d.ev : 'raid';
+    const numFaces = {};
+    for (let f = 1; f <= 6; f++) numFaces[f] = pipFace(f);
+    const evFaces = {};
+    for (let f = 1; f <= 6; f++) {
+      const e = EVENT_FACES[f];
+      evFaces[f] = `<span class="evface ev-${e}">${icon(e === 'raid' ? 'sail' : e)}</span>`;
+    }
+    const evName = ev === 'raid' ? 'raider sail' : TRACKS[ev].name + ' crest';
+    let cap;
+    if (!d) cap = 'The dice are waiting for the first roll. Red and yellow add up for production; the red die also decides who draws guild cards.';
+    else {
+      const sum = a + b;
+      cap = `<b>Red ${a} + yellow ${b} = ${sum}.</b> `;
+      if (sum === 7) cap += 'A seven: nothing is produced and big hands are halved. ';
+      if (ev === 'raid') cap += 'Raider sail: the fleet sails one step closer.';
+      else cap += `${TRACKS[ev].name} crest with red ${a}: anyone at ${TRACKS[ev].name} level ${Math.max(1, a - 1)} or higher draws a card.`;
+    }
+    const decks = TRACK_IDS.map((t) =>
+      `<div class="deck d-${t}" title="${TRACKS[t].name} deck: ${st.decks[t].length} cards left"><span class="deck-back">${icon(t)}</span><b>${st.decks[t].length}</b><small>${TRACKS[t].name}</small></div>`).join('');
+    const bank = ALL.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the bank: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('');
+    return (
+      `<div class="panel-head"><h2>Dice tray</h2><span class="muted">${d ? esc(st.players[st.cur].name) + ' rolled' : 'no roll yet'}</span></div>` +
+      `<div class="felt${rolling ? ' rolling' : ''}${d ? '' : ' idle'}">` +
+      cube('red', numFaces, a, 'Red die: ' + a, 0) + cube('yellow', numFaces, b, 'Yellow die: ' + b, 40) + cube('event', evFaces, EVENT_SHOW[ev], 'Event die: ' + evName, 80) +
+      `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Red plus yellow">${d ? a + b : ''}</span></div>` +
+      `<p class="tray-cap">${cap}</p>` +
+      `<div class="decks" aria-label="Guild card decks">${decks}</div>` +
+      `<div class="bank" aria-label="Cards left in the bank">${bank}</div>`
+    );
+  };
+
+  // ------------------------------------------------------------ raid watch
+  U.watchHTML = function () {
+    const st = U.state, me = U.me;
+    const fc = E.raidForecast(st);
+    const left = BH.FLEET_STEPS - st.fleet;
+    const holds = fc.defense >= fc.strength;
+    let warn = '';
+    if (st.phase !== 'setup') {
+      const mineTowns = st.buildings.some((b) => b && b.p === me && b.type === 'town' && !b.hall);
+      const sackable = st.players.filter((p) => st.buildings.some((b) => b && b.p === p.id && b.type === 'town' && !b.hall));
+      const min = sackable.length ? Math.min.apply(null, sackable.map((p) => fc.contrib[p.id])) : 0;
+      if (!holds && mineTowns && fc.contrib[me] === min) warn = `<p class="warnline">If the raid landed now you would lose a town: you are the weakest defender.</p>`;
+      else if (!holds) warn = `<p class="noteline">The island would fall, but a weaker defender than you would pay for it.</p>`;
+      else {
+        const max = Math.max.apply(null, fc.contrib);
+        const top = fc.contrib.filter((c) => c === max).length;
+        if (max > 0 && fc.contrib[me] === max) warn = `<p class="goodline">${top === 1 ? 'You would be named Defender of the Isle (1 point).' : 'You would share the honours and draw a guild card.'}</p>`;
+        else warn = `<p class="noteline">The island would hold.</p>`;
+      }
+    }
+    const chips = st.players.map((p) => `<span class="gchip" style="--pc:${Art.COLORS[p.color].fill}" title="${esc(p.name)}: ${fc.contrib[p.id]} strength on watch">${fc.contrib[p.id]}</span>`).join('');
+    let hist = '';
+    const rolls = st.rolls || [];
+    const total = rolls.reduce((a, b) => a + (b || 0), 0);
+    if (total > 0) {
+      const max = Math.max.apply(null, rolls.slice(2));
+      let bars = '';
+      for (let n = 2; n <= 12; n++) {
+        const c = rolls[n] || 0;
+        bars += `<div class="hbar${st.dice && st.dice.a + st.dice.b === n ? ' now' : ''}" title="${n} rolled ${c} time${c === 1 ? '' : 's'}; expected ${(total * (6 - Math.abs(7 - n)) / 36).toFixed(1)}">` +
+          `<span class="hcount">${c || ''}</span><span class="hfill" style="height:${Math.round((c / max) * 30)}px"></span><span class="hnum">${n}</span></div>`;
+      }
+      hist = `<div class="hist" role="img" aria-label="How often each total has been rolled this game">${bars}</div><p class="tnote">${total} rolls so far. Hover a bar to compare with the odds.</p>`;
+    }
+    return (
+      `<div class="panel-head"><h2>Raid watch</h2><span class="muted">fleet ${left} step${left === 1 ? '' : 's'} out · about ${left * 2} rolls</span></div>` +
+      `<div class="forecast"><span class="tok raid${holds ? '' : ' bad'}" title="Raid strength: one per town on the island"><b>${fc.strength}</b><small>raid</small></span>` +
+      `<span class="fc-vs">against</span><span class="tok guard" title="Total strength of every guard on watch"><b>${fc.defense}</b><small>on watch</small></span><span class="gchips">${chips}</span></div>` +
+      warn + hist
+    );
+  };
+
+  // ------------------------------------------------------------ your hand
+  U.handHTML = function () {
+    const st = U.state, me = U.me;
+    const h = st.players[me].hand;
+    const card = (k) => `<div class="chip r-${k}${h[k] ? '' : ' zero'}${h[k] > 1 ? ' s2' : ''}${h[k] > 3 ? ' s3' : ''}" title="${LABEL[k]}: ${h[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></div>`;
+    const n = E.handSize(st, me), lim = E.discardLimit(st, me);
+    return (
+      `<div class="panel-head"><h2>Your hand</h2><span class="muted${n > lim ? ' over' : ''}" title="On a roll of 7, anyone holding more than their limit discards half">${n} card${n === 1 ? '' : 's'} · safe up to ${lim}</span></div>` +
+      `<div class="hand-chips">${ALL.map(card).join('')}</div>`
+    );
+  };
+
+  U.cardsHTML = function (d) {
+    const st = U.state, me = U.me;
+    const pl = st.players[me];
+    let s = `<div class="panel-head"><h2>Guild cards</h2><span class="muted">${pl.cards.length} of ${BH.LIMITS.cards}</span></div>`;
+    if (!pl.cards.length) return s + `<p class="empty">None yet. Move up a guild track, then hope its crest comes up on the event die.</p>`;
+    s += `<div class="gcards">`;
+    pl.cards.forEach((c) => {
+      const C = CARDS[c];
+      const playable = d.player === me && E.playOptions(st, me, c).length > 0;
+      s += `<button class="gcard d-${C.deck}${playable ? ' playable' : ''}" data-act="card" data-card="${c}" title="${esc(C.text)}">` +
+        `<span class="gc-band">${icon(C.deck, 'sm')}${TRACKS[C.deck].name}</span><strong>${esc(C.name)}</strong><small>${esc(C.text)}</small></button>`;
+    });
+    return s + `</div>`;
+  };
+
+  // ------------------------------------------------------------ guild board
+  const PERK = { lore: 'Almanac', trade: 'Exchange', rule: 'Citadel' };
+  U.guildBoardHTML = function (d) {
+    const st = U.state, me = U.me;
+    const pl = st.players[me];
+    const myMain = d.type === 'main' && d.player === me;
+    const myCol = Art.COLORS[pl.color];
+    const cubeEl = `<span class="gb-cube" style="--pc:${myCol.fill};--pd:${myCol.dark}" title="Your marker"></span>`;
+    const pegs = (t, n) => st.players.filter((q) => q.id !== me && q.tracks[t] === n)
+      .map((q) => `<i class="gb-peg" style="--pc:${Art.COLORS[q.color].fill}" title="${esc(q.name)} is at ${TRACKS[t].name} level ${n}"></i>`).join('');
+    let rows = '';
+    for (const t of TRACK_IDS) {
+      const T = TRACKS[t];
+      const lvl = pl.tracks[t];
+      const info = E.improveInfo(st, me, t, 0);
+      const hall = st.halls[t];
+      let hallTxt;
+      if (!hall) hallTxt = 'Grand Hall unclaimed';
+      else if (hall.p === me) hallTxt = pl.tracks[t] >= 5 ? 'Grand Hall: yours for good' : 'Grand Hall: yours for now';
+      else hallTxt = 'Grand Hall: ' + esc(st.players[hall.p].name) + (st.players[hall.p].tracks[t] >= 5 ? ' for good' : '');
+      let cells = '';
+      for (let n = 1; n <= 5; n++) {
+        const cost = {};
+        cost[T.goods] = n;
+        const range = n >= 5 ? '1–6' : '1–' + (n + 1);
+        const extra = n === 3
+          ? `<span class="gb-tag" title="${esc(T.perk)}">${PERK[t]}</span>`
+          : n >= 4 ? `<span class="gb-tag hall" title="${n === 4 ? 'First to reach level 4 raises the Grand Hall: 2 points and a town that cannot be sacked' : 'Reaching level 5 first seizes the Grand Hall and keeps it for good'}">${icon('star', 'sm')}Hall</span>` : '';
+        const inner =
+          `<span class="gb-lv">${n}</span><span class="gb-name">${esc(T.levels[n - 1])}</span>` +
+          `<span class="gb-cost">${U.costHTML(cost)}</span>` +
+          `<span class="gb-draw" title="When the ${T.name} crest is rolled, this level draws a card if the red die shows ${range}"><i class="mini-die"></i>${range}</span>${extra}` +
+          `<span class="gb-pegs">${pegs(t, n)}</span>${n === lvl ? cubeEl : ''}`;
+        if (n === lvl + 1) {
+          const can = myMain && info.ok;
+          const why = !myMain ? 'You can build guild levels during your own turn, after rolling.' : info.reason;
+          cells += `<button class="gb-cell next${can ? ' can' : ''}" data-act="improve" data-track="${t}" aria-label="Build ${esc(T.levels[n - 1])}, ${T.name} level ${n}" ${can ? '' : `aria-disabled="true" data-why="${esc(T.levels[n - 1]) + ': ' + esc(why.charAt(0).toLowerCase() + why.slice(1))}"`}>${inner}</button>`;
+        } else {
+          cells += `<div class="gb-cell${n <= lvl ? ' done' : ''}">${inner}</div>`;
+        }
+      }
+      rows += `<div class="gb-row t-${t}"><div class="gb-head">${icon(t)}<strong>${T.name}</strong><small>${hallTxt}</small>` +
+        `<span class="gb-pegs">${pegs(t, 0)}</span>${lvl === 0 ? cubeEl : ''}</div>${cells}</div>`;
+    }
+    return (
+      `<div class="gb-title"><h2>Guild board</h2><span>Pay the refined goods shown to move your cube one space along a track. Small pegs mark your rivals.</span></div>` +
+      `<div class="gb-scroll"><div class="gb">${rows}</div></div>`
+    );
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -5913,7 +6392,8 @@ select, input[type='text'] {
     }
     return {
       title: esc(C.name),
-      body: `<p><span class="tag t-${C.deck}">${TRACKS[C.deck].name} deck</span> <span class="muted">${C.n} in the deck of 18</span></p><p class="cardtext">${esc(C.text)}</p>` + (why ? `<p class="noteline">${why}</p>` : ''),
+      body: `<p><span class="tag t-${C.deck}">${TRACKS[C.deck].name} deck</span> <span class="muted">${C.n} in the deck of 18</span></p><p class="cardtext">${esc(C.text)}</p>` +
+        `<p class="muted">In the tabletop game this card is called ${esc(BH.Rules.REF_CARDS[m.card])}.</p>` + (why ? `<p class="noteline">${why}</p>` : ''),
       actions: btn('Close', 'close-modal') + btn('Play', 'card-play', 'primary', `data-card="${m.card}"` + (opts.length ? '' : ' disabled')),
     };
   }
@@ -5934,12 +6414,12 @@ select, input[type='text'] {
         return `<button class="choice d-${t}" data-act="choose-track" data-track="${t}">${icon(t)}<strong>${TRACKS[t].name} ${info.next}: ${esc(TRACKS[t].levels[info.next - 1])}</strong><span class="muted">costs ${info.cost} ${low(TRACKS[t].goods)} instead of ${info.next}</span></button>`;
       }).join('') + `</div>`;
     } else if (m.key === 'dice') {
-      const row = (which, val) => `<div class="dice-row"><span class="dlg-label">${which === 'a' ? 'Amber die' : 'Bone die'}</span>` +
-        [1, 2, 3, 4, 5, 6].map((n) => `<button class="dbtn${val === n ? ' on' : ''} ${which === 'a' ? 'amber' : ''}" data-act="choose-die" data-which="${which}" data-n="${n}">${n}</button>`).join('') + `</div>`;
+      const row = (which, val) => `<div class="dice-row"><span class="dlg-label">${which === 'a' ? 'Red die' : 'Yellow die'}</span>` +
+        [1, 2, 3, 4, 5, 6].map((n) => `<button class="dbtn${val === n ? ' on' : ''} ${which === 'a' ? 'red' : 'yellow'}" data-act="choose-die" data-which="${which}" data-n="${n}">${n}</button>`).join('') + `</div>`;
       const total = m.a + m.b;
       const hits = st.hexes.map((h, i) => ({ h, i })).filter((x) => x.h.num === total);
       body += row('a', m.a) + row('b', m.b) +
-        `<p class="noteline">Total <b>${total}</b>${total === 7 ? ': a seven. Nothing is produced and big hands are halved.' : hits.length ? ': pays ' + hits.map((x) => BH.TERRAIN[x.h.terrain].name.toLowerCase()).join(' and ') + '.' : ': no tile carries that number.'} The amber die also decides who draws guild cards.</p>`;
+        `<p class="noteline">Total <b>${total}</b>${total === 7 ? ': a seven. Nothing is produced and big hands are halved.' : hits.length ? ': pays ' + hits.map((x) => BH.TERRAIN[x.h.terrain].name.toLowerCase()).join(' and ') + '.' : ': no tile carries that number.'} The red die also decides who draws guild cards.</p>`;
       actions += btn('Set the dice', 'choose-dice', 'primary');
     }
     return { title: 'Play ' + esc(C.name), body, actions };

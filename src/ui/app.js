@@ -101,7 +101,7 @@
     for (const en of news) {
       if (en.v != null && (en.kind === 'build' || en.kind === 'guard' || en.kind === 'award')) ui.fresh.verts[en.v] = 1;
       if (en.e != null && st.roads[en.e] != null) ui.fresh.edges[en.e] = 1;
-      if (en.kind === 'roll') { ui.pulse = en.dice.a + en.dice.b; ui.rolled = en.n; }
+      if (en.kind === 'roll') { ui.pulse = en.dice.a + en.dice.b; ui.rolled = en.n; ui.rollAnim = true; }
       if (en.secret && en.secret[U.me] && en.p !== U.me && en.kind === 'steal') U.toast(en.secret[U.me], 'warn');
       if (en.kind === 'card' && en.p === U.me && en.secret) U.toast(en.secret[U.me], 'good');
       if (en.kind === 'gain' && en.p === U.me && en.cards && st.cur !== U.me && st.phase !== 'setup') U.toast('You collect ' + E.listCards(en.cards) + '.', 'good');
@@ -147,7 +147,8 @@
     if (d.player === U.me) return;
     const base = SPEED[U.settings.speed] == null ? 650 : SPEED[U.settings.speed];
     const k = d.type === 'main' ? 1 : d.type === 'preroll' ? 0.8 : 0.6;
-    ui.timer = setTimeout(botStep, Math.round(base * k));
+    const settle = ui.pulse && base ? Math.max(0, 1100 - base) : 0;
+    ui.timer = setTimeout(botStep, Math.round(base * k + settle));
   }
   U.schedule = schedule;
 
@@ -225,11 +226,11 @@
     const setV = (list, extra) => { for (const v of list) t.verts[v] = Object.assign({}, extra, t.verts[v] && extra && extra.keep ? t.verts[v] : null); };
     switch (d.type) {
       case 'setup_building':
-        for (const v of E.setupSpots(st)) t.verts[v] = { text: pipsAt(v), label: 'Crossing worth ' + pipsAt(v) + ' pips' };
+        for (const v of E.setupSpots(st)) t.verts[v] = { text: pipsAt(v), ghost: d.kind, label: 'Crossing worth ' + pipsAt(v) + ' pips' };
         onV = (v) => U.act({ t: 'place_building', v });
         break;
       case 'setup_road':
-        for (const e of topo.verts[d.v].edges) if (st.roads[e] == null) t.edges[e] = {};
+        for (const e of topo.verts[d.v].edges) if (st.roads[e] == null) t.edges[e] = { ghost: true };
         onE = (e) => U.act({ t: 'place_road', e });
         break;
       case 'move_bandit':
@@ -249,7 +250,7 @@
         onV = (v) => U.act({ t: 'place_hall', v });
         break;
       case 'free_road':
-        for (const e of E.roadSpots(st, me)) t.edges[e] = {};
+        for (const e of E.roadSpots(st, me)) t.edges[e] = { ghost: true };
         onE = (e) => U.act({ t: 'place_road', e });
         break;
       case 'turncoat_remove':
@@ -258,7 +259,7 @@
         break;
       case 'turncoat_place': {
         const spots = new Set(E.actions(st).filter((a) => a.t === 'post_guard').map((a) => a.v));
-        setV(spots, { label: 'Post a guard here' });
+        setV(spots, { label: 'Post a guard here', ghost: 'guard' });
         const rank = d.ranks.includes(ui.rank) ? ui.rank : Math.max.apply(null, d.ranks);
         onV = (v) => U.act({ t: 'post_guard', v, rank });
         break;
@@ -280,11 +281,11 @@
     }
     switch (m.type) {
       case 'road':
-        for (const e of E.roadSpots(st, me)) t.edges[e] = {};
+        for (const e of E.roadSpots(st, me)) t.edges[e] = { ghost: true };
         onE = (e) => U.act({ t: 'build_road', e });
         break;
       case 'village':
-        for (const v of E.villageSpots(st, me)) t.verts[v] = { text: pipsAt(v) };
+        for (const v of E.villageSpots(st, me)) t.verts[v] = { text: pipsAt(v), ghost: 'village' };
         onV = (v) => U.act({ t: 'build_village', v });
         break;
       case 'town':
@@ -296,12 +297,12 @@
         onV = (v) => U.act({ t: 'build_wall', v });
         break;
       case 'recruit':
-        for (const v of E.recruitSpots(st, me)) t.verts[v] = {};
+        for (const v of E.recruitSpots(st, me)) t.verts[v] = { ghost: 'guard' };
         onV = (v) => U.act({ t: 'recruit', v });
         break;
       case 'guard': {
         const moves = E.guardMoves(st, me, m.v), disp = E.guardDisplacements(st, me, m.v);
-        for (const v of moves) t.verts[v] = { label: 'March here' };
+        for (const v of moves) t.verts[v] = { label: 'March here', ghost: 'guard' };
         for (const v of disp) t.verts[v] = { kind: 'danger', over: true, label: 'Drive off this guard' };
         for (const v of E.myGuards(st, me)) if (v !== m.v) t.verts[v] = { kind: 'select', over: true, label: 'Select this guard' };
         onV = (v) => {
@@ -509,69 +510,6 @@
   }
 
   // ------------------------------------------------------------ side panels
-  function die(n, cls) {
-    const P = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n] || [];
-    let s = `<svg class="die ${cls}" viewBox="0 0 36 36" aria-label="${n}"><rect x="1.5" y="1.5" width="33" height="33" rx="8" class="die-bg"/>`;
-    for (const i of P) s += `<circle cx="${9 + (i % 3) * 9}" cy="${9 + Math.floor(i / 3) * 9}" r="3" class="die-pip"/>`;
-    return s + `</svg>`;
-  }
-  function eventDie(ev) {
-    const id = ev === 'raid' ? 'sail' : ev;
-    return `<span class="die-ev ev-${ev}" title="${ev === 'raid' ? 'Raider sail: the fleet advances' : TRACKS[ev].name + ' crest: guild cards may be drawn'}">${icon(id)}</span>`;
-  }
-
-  function watchHTML() {
-    const st = U.state, me = U.me;
-    const fc = E.raidForecast(st);
-    let track = '';
-    for (let i = 0; i < BH.FLEET_STEPS; i++) {
-      track += `<span class="step${i < st.fleet ? ' passed' : ''}${i === st.fleet ? ' ship' : ''}">${i === st.fleet ? icon('sail') : ''}</span>`;
-    }
-    track += `<span class="step shoreline" title="When the fleet reaches the shore, the raid resolves">${icon('town')}</span>`;
-    const left = BH.FLEET_STEPS - st.fleet;
-    const holds = fc.defense >= fc.strength;
-    let warn = '';
-    if (st.phase !== 'setup') {
-      const mineTowns = st.buildings.some((b) => b && b.p === me && b.type === 'town' && !b.hall);
-      const sackable = st.players.filter((p) => st.buildings.some((b) => b && b.p === p.id && b.type === 'town' && !b.hall));
-      const min = sackable.length ? Math.min.apply(null, sackable.map((p) => fc.contrib[p.id])) : 0;
-      if (!holds && mineTowns && fc.contrib[me] === min) warn = `<p class="warnline">If the raid landed now you would lose a town: you are the weakest defender.</p>`;
-      else if (!holds) warn = `<p class="noteline">The island would fall, but a weaker defender than you would pay for it.</p>`;
-      else {
-        const max = Math.max.apply(null, fc.contrib);
-        const top = fc.contrib.filter((c) => c === max).length;
-        if (max > 0 && fc.contrib[me] === max) warn = `<p class="goodline">${top === 1 ? 'You would be named Defender of the Isle (1 point).' : 'You would share the honours and draw a guild card.'}</p>`;
-        else warn = `<p class="noteline">The island would hold.</p>`;
-      }
-    }
-    const chips = st.players.map((p) => `<span class="gchip" style="--pc:${Art.COLORS[p.color].fill}" title="${esc(p.name)}: ${fc.contrib[p.id]} strength on watch">${fc.contrib[p.id]}</span>`).join('');
-    let dice = `<div class="dice idle"><span class="dice-none">No roll yet</span></div>`;
-    if (st.dice) {
-      const sum = st.dice.a + st.dice.b;
-      dice = `<div class="dice${ui.rolled && ui.pulse ? ' rolled' : ''}">${die(st.dice.a, 'amber')}${die(st.dice.b, 'bone')}${eventDie(st.dice.ev)}` +
-        `<span class="dice-sum${sum === 7 ? ' seven' : ''}">${sum}</span></div>`;
-    }
-    let hist = '';
-    const rolls = st.rolls || [];
-    const total = rolls.reduce((a, b) => a + (b || 0), 0);
-    if (total > 0) {
-      const max = Math.max.apply(null, rolls.slice(2));
-      let bars = '';
-      for (let n = 2; n <= 12; n++) {
-        const c = rolls[n] || 0;
-        bars += `<div class="hbar${st.dice && st.dice.a + st.dice.b === n ? ' now' : ''}" title="${n} rolled ${c} time${c === 1 ? '' : 's'}; expected ${(total * (6 - Math.abs(7 - n)) / 36).toFixed(1)}">` +
-          `<span class="hcount">${c || ''}</span><span class="hfill" style="height:${Math.round((c / max) * 34)}px"></span><span class="hnum">${n}</span></div>`;
-      }
-      hist = `<div class="hist" role="img" aria-label="How often each total has been rolled this game">${bars}</div><p class="tnote">Rolls so far: ${total}. Hover a bar to compare with the odds.</p>`;
-    }
-    return (
-      `<div class="panel-head"><h2>Raider fleet</h2><span class="muted">${left} step${left === 1 ? '' : 's'} out · about ${left * 2} rolls</span></div>` +
-      `<div class="fleet" role="img" aria-label="Fleet is ${st.fleet} of ${BH.FLEET_STEPS} steps toward the island">${track}</div>` +
-      `<div class="forecast"><span class="fc-num ${holds ? '' : 'bad'}"><b>${fc.strength}</b> raid</span><span class="fc-vs">vs</span><span class="fc-num"><b>${fc.defense}</b> on watch</span><span class="gchips">${chips}</span></div>` +
-      warn + dice + hist
-    );
-  }
-
   function standingsHTML(d) {
     const st = U.state;
     let rows = '';
@@ -620,63 +558,6 @@
   }
 
   // ------------------------------------------------------------ your own panel
-  function handHTML() {
-    const st = U.state, me = U.me;
-    const h = st.players[me].hand;
-    const chip = (k) => `<div class="chip r-${k}${h[k] ? '' : ' zero'}" title="${LABEL[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></div>`;
-    const n = E.handSize(st, me), lim = E.discardLimit(st, me);
-    return (
-      `<div class="panel-head"><h2>Your hand</h2><span class="muted${n > lim ? ' over' : ''}" title="On a roll of 7, anyone holding more than their limit discards half">${n} card${n === 1 ? '' : 's'} · safe up to ${lim}</span></div>` +
-      `<div class="hand-chips">${ALL.map(chip).join('')}</div>`
-    );
-  }
-
-  function cardsHTML(d) {
-    const st = U.state, me = U.me;
-    const pl = st.players[me];
-    let s = `<div class="panel-head"><h2>Guild cards</h2><span class="muted">${pl.cards.length} of ${BH.LIMITS.cards}</span></div>`;
-    if (!pl.cards.length) return s + `<p class="empty">None yet. Raise a guild track, then hope its crest comes up on the event die.</p>`;
-    s += `<div class="gcards">`;
-    pl.cards.forEach((c) => {
-      const playable = d.player === me && E.playOptions(st, me, c).length > 0;
-      s += `<button class="gcard d-${CARDS[c].deck}${playable ? ' playable' : ''}" data-act="card" data-card="${c}">${icon(CARDS[c].deck, 'sm')}<span>${esc(CARDS[c].name)}</span></button>`;
-    });
-    return s + `</div>`;
-  }
-
-  function tracksHTML(d) {
-    const st = U.state, me = U.me;
-    const pl = st.players[me];
-    const myMain = d.type === 'main' && d.player === me;
-    let s = `<div class="panel-head"><h2>Guild tracks</h2><span class="muted">pay refined goods to climb</span></div><div class="tracks">`;
-    for (const t of TRACK_IDS) {
-      const T = TRACKS[t];
-      const lvl = pl.tracks[t];
-      const info = E.improveInfo(st, me, t, 0);
-      let pips = '';
-      for (let i = 1; i <= 5; i++) pips += `<span class="tpip${i <= lvl ? ' on' : ''}${i === 3 ? ' perk' : ''}${i >= 4 ? ' hall' : ''}" title="${esc(T.levels[i - 1])}${i === 3 ? ': ' + esc(T.perk) : ''}${i >= 4 ? ' (Grand Hall)' : ''}">${i}</span>`;
-      const hall = st.halls[t];
-      let hallTxt;
-      if (!hall) hallTxt = 'Grand Hall unclaimed: first to level 4.';
-      else if (hall.p === me) hallTxt = pl.tracks[t] >= 5 ? 'The Grand Hall is yours for good.' : 'You hold the Grand Hall until a rival beats you to level 5.';
-      else hallTxt = esc(st.players[hall.p].name) + ' holds the Grand Hall' + (st.players[hall.p].tracks[t] >= 5 ? ' for good.' : ': reach level 5 first to seize it.');
-      const draw = lvl ? 'Draws on amber ' + (lvl >= 5 ? '1–6' : '1–' + (lvl + 1)) + '.' : 'No card draws yet.';
-      const cost = {};
-      cost[T.goods] = info.cost;
-      const can = myMain && info.ok;
-      const why = !myMain ? 'Only during your own turn, after rolling' : info.reason;
-      s +=
-        `<div class="track t-${t}"><div class="track-head">${icon(t)}<strong>${T.name}</strong><span class="muted">${lvl ? esc(T.levels[lvl - 1]) : 'not started'}</span></div>` +
-        `<div class="tpips">${pips}</div>` +
-        `<p class="tnote">${draw} ${hallTxt}</p>` +
-        (lvl < 5
-          ? `<button class="btn small" data-act="improve" data-track="${t}" ${can ? '' : `aria-disabled="true" data-why="${esc(why)}" title="${esc(why)}"`}>Build ${esc(T.levels[lvl])} ${U.costHTML(cost)}</button>`
-          : `<span class="muted">Complete</span>`) +
-        `</div>`;
-    }
-    return s + `</div>`;
-  }
-
   function buildHTML(d) {
     const st = U.state, me = U.me;
     const myMain = d.type === 'main' && d.player === me;
@@ -715,18 +596,19 @@
     const boardEl = $('#board');
     boardEl.innerHTML = Board.render(st, {
       targets, fresh: ui.fresh, selected: ui.mode && ui.mode.type === 'guard' ? ui.mode.v : null,
-      hint: ui.hint && ui.hint.action, pulseNum: ui.pulse,
+      hint: ui.hint && ui.hint.action, pulseNum: ui.pulse, me: U.me,
     });
     boardEl.classList.toggle('targeting', !!(onV || onE || onH));
     $('#banner').innerHTML = bannerHTML(d);
-    $('#watch').innerHTML = watchHTML();
+    $('#tray').innerHTML = U.trayHTML();
+    $('#watch').innerHTML = U.watchHTML();
     $('#standings').innerHTML = standingsHTML(d);
     const logEl = $('#log-list');
     logEl.innerHTML = logHTML();
     logEl.scrollTop = logEl.scrollHeight;
-    $('#hand').innerHTML = handHTML();
-    $('#gcards').innerHTML = cardsHTML(d);
-    $('#tracks').innerHTML = tracksHTML(d);
+    $('#hand').innerHTML = U.handHTML();
+    $('#gcards').innerHTML = U.cardsHTML(d);
+    $('#guildboard').innerHTML = U.guildBoardHTML(d);
     $('#build').innerHTML = buildHTML(d);
     const sp = $('#sel-speed');
     if (sp && sp.value !== U.settings.speed) sp.value = U.settings.speed;

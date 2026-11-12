@@ -141,7 +141,8 @@
     }
     return {
       title: esc(C.name),
-      body: `<p><span class="tag t-${C.deck}">${TRACKS[C.deck].name} deck</span> <span class="muted">${C.n} in the deck of 18</span></p><p class="cardtext">${esc(C.text)}</p>` + (why ? `<p class="noteline">${why}</p>` : ''),
+      body: `<p><span class="tag t-${C.deck}">${TRACKS[C.deck].name} deck</span> <span class="muted">${C.n} in the deck of 18</span></p><p class="cardtext">${esc(C.text)}</p>` +
+        `<p class="muted">In the tabletop game this card is called ${esc(BH.Rules.REF_CARDS[m.card])}.</p>` + (why ? `<p class="noteline">${why}</p>` : ''),
       actions: btn('Close', 'close-modal') + btn('Play', 'card-play', 'primary', `data-card="${m.card}"` + (opts.length ? '' : ' disabled')),
     };
   }
@@ -162,12 +163,12 @@
         return `<button class="choice d-${t}" data-act="choose-track" data-track="${t}">${icon(t)}<strong>${TRACKS[t].name} ${info.next}: ${esc(TRACKS[t].levels[info.next - 1])}</strong><span class="muted">costs ${info.cost} ${low(TRACKS[t].goods)} instead of ${info.next}</span></button>`;
       }).join('') + `</div>`;
     } else if (m.key === 'dice') {
-      const row = (which, val) => `<div class="dice-row"><span class="dlg-label">${which === 'a' ? 'Amber die' : 'Bone die'}</span>` +
-        [1, 2, 3, 4, 5, 6].map((n) => `<button class="dbtn${val === n ? ' on' : ''} ${which === 'a' ? 'amber' : ''}" data-act="choose-die" data-which="${which}" data-n="${n}">${n}</button>`).join('') + `</div>`;
+      const row = (which, val) => `<div class="dice-row"><span class="dlg-label">${which === 'a' ? 'Red die' : 'Yellow die'}</span>` +
+        [1, 2, 3, 4, 5, 6].map((n) => `<button class="dbtn${val === n ? ' on' : ''} ${which === 'a' ? 'red' : 'yellow'}" data-act="choose-die" data-which="${which}" data-n="${n}">${n}</button>`).join('') + `</div>`;
       const total = m.a + m.b;
       const hits = st.hexes.map((h, i) => ({ h, i })).filter((x) => x.h.num === total);
       body += row('a', m.a) + row('b', m.b) +
-        `<p class="noteline">Total <b>${total}</b>${total === 7 ? ': a seven. Nothing is produced and big hands are halved.' : hits.length ? ': pays ' + hits.map((x) => BH.TERRAIN[x.h.terrain].name.toLowerCase()).join(' and ') + '.' : ': no tile carries that number.'} The amber die also decides who draws guild cards.</p>`;
+        `<p class="noteline">Total <b>${total}</b>${total === 7 ? ': a seven. Nothing is produced and big hands are halved.' : hits.length ? ': pays ' + hits.map((x) => BH.TERRAIN[x.h.terrain].name.toLowerCase()).join(' and ') + '.' : ': no tile carries that number.'} The red die also decides who draws guild cards.</p>`;
       actions += btn('Set the dice', 'choose-dice', 'primary');
     }
     return { title: 'Play ' + esc(C.name), body, actions };

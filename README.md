@@ -18,6 +18,11 @@ Open `index.html` in a browser. Everything is in that one file; there is nothing
   and harbours (with an optional fairness check), and preview the island before you start.
 - **How to play** is the full rulebook plus a strategy primer and the list of all 54 guild cards.
 - **Hint** shows what the strongest bot would do in your position and why.
+- The **dice tray** rolls a red die, a yellow die and the event die; the red die also decides
+  who draws guild cards. The **guild board** under the island shows every level's cost and
+  draw range, with a cube for you and pegs for your rivals.
+- **How to play → Name guide** lists every Brackenhold term next to the name the tabletop
+  game uses for the same thing.
 - The game saves itself in the browser after every move.
 
 ## What is in the box
@@ -65,7 +70,7 @@ node test/monkey.js 2000
 | `src/core/boardgen.js` | Seeded RNG and fair island generation |
 | `src/core/engine.js` | The rules: one JSON state, `E.decision(state)` and `E.apply(state, action)` |
 | `src/ai/bots.js` | Easy, medium and hard bots, and the hint advisor |
-| `src/ui/` | Artwork (procedural SVG), board renderer, panels, dialogs, rulebook, styles |
+| `src/ui/` | Artwork (procedural SVG), board renderer, dice tray and guild board (`table.js`), panels, dialogs, rulebook, styles |
 | `test/rules.js` | Scenario tests for individual rules |
 | `test/fuzz.js` | Random-play fuzzing with invariant checks after every action |
 | `test/sim.js` | Bot-versus-bot tournaments |

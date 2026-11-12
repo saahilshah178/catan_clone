@@ -53,6 +53,7 @@
   BH.LIMITS = { roads: 15, villages: 5, towns: 4, walls: 3, guardsPerRank: 2, cards: 4 };
   BH.RANK = ['', 'Sentry', 'Veteran', 'Champion'];
   BH.FLEET_STEPS = 7;
+  BH.DEFENDER_TOKENS = 6;
   BH.BANK_START = { timber: 19, clay: 19, wool: 19, grain: 19, ore: 19, scrolls: 12, textiles: 12, silver: 12 };
 
   // when: 'preroll' cards are played before the dice; 'main' during the action phase; 'vp' reveal at once.
@@ -81,7 +82,7 @@
 
     // ---- Trade (textiles) ----
     caravan_master: { deck: 'trade', n: 6, name: 'Caravan Master', when: 'main',
-      text: 'Move the caravan to a tile beside one of your buildings. While it is yours it is worth 1 victory point and lets you trade that tile\'s resource 2:1.' },
+      text: 'Move the caravan to any tile beside one of your buildings. While it is yours it is worth 1 victory point and lets you trade that tile\'s resource 2:1.' },
     corner_market: { deck: 'trade', n: 4, name: 'Corner the Market', when: 'main',
       text: 'Name a resource. Every rival hands you 2 of it (or 1 if that is all they hold).' },
     guild_levy: { deck: 'trade', n: 2, name: 'Guild Levy', when: 'main',

@@ -19,6 +19,56 @@
     { id: 'guilds', name: 'Guild tracks' },
     { id: 'cards', name: 'Guild cards' },
     { id: 'strategy', name: 'Strategy' },
+    { id: 'names', name: 'Name guide' },
+  ];
+
+  /* How Brackenhold's names line up with the tabletop game its rules are modelled on. */
+  R.REF_CARDS = {
+    stargazer: 'Alchemy', scaffold: 'Crane', stonemasons: 'Engineering', surveyor: 'Invention', bumper_harvest: 'Irrigation',
+    rich_vein: 'Mining', master_builder: 'Medicine', pathfinders: 'Road Building', drillmaster: 'Smithing', observatory: 'Printing (victory point)',
+    caravan_master: 'Merchant', corner_market: 'Resource Monopoly', guild_levy: 'Trade Monopoly', harbor_fair: 'Commercial Harbor',
+    audit: 'Guild Dues', trade_winds: 'Merchant Fleet',
+    land_reform: 'Diplomacy', rally: 'Encouragement', spy: 'Espionage', ambush: 'Intrigue', arson: 'Sabotage', toll: 'Taxation',
+    turncoat: 'Treason', wedding: 'Wedding', great_seal: 'Constitution (victory point)',
+  };
+  const REF_LEVELS = {
+    lore: ['School', 'Library', 'Aqueduct', 'Theater', 'University'],
+    trade: ['Market', 'Trading House', 'Merchant Guild', 'Bank', 'Great Exchange'],
+    rule: ['Town Hall', 'Embassy', 'Fortress', 'Courthouse', 'High Assembly'],
+  };
+  const REF_TRACK = { lore: 'Science', trade: 'Trade', rule: 'Politics' };
+  const NAME_GROUPS = [
+    ['The table', [
+      ['Brackenhold (the island)', 'Catan'],
+      ['Village', 'Settlement'], ['Town', 'City'], ['Palisade', 'City wall'], ['Grand Hall', 'Metropolis'],
+      ['Great Road', 'Longest Route'], ['Harbour', 'Harbor'], ['Number plaque', 'Number disc'],
+      ['Bandit', 'Robber'], ['Caravan', 'Merchant'], ['Victory point card', 'Victory Point progress card'],
+    ]],
+    ['Tiles and cards', [
+      ['Woodland → timber', 'Forest → wood (lumber)'], ['Clay pits → clay', 'Hills → brick'], ['Meadow → wool', 'Pasture → wool'],
+      ['Farmland → grain', 'Fields → wheat (grain)'], ['Crags → ore', 'Mountains → ore'], ['Barrens', 'Desert'],
+      ['Refined goods', 'Commodities'], ['Scrolls', 'Paper'], ['Textiles', 'Cloth'], ['Silver', 'Coin'], ['The bank', 'The supply'],
+    ]],
+    ['Raids', [
+      ['Raider fleet', 'Barbarian ship'], ['Raider lane (horizon to landfall)', 'Barbarian track'], ['Raid', 'Barbarian attack'],
+      ['Raid strength', 'Barbarians\' strength'], ['Guard strength on watch', 'Defenders\' strength'],
+      ['The island holds / is overrun', 'The defenders / the barbarians are victorious'],
+      ['Sacked town', 'Pillaged city'], ['Defender of the Isle token', 'Victory point token'],
+    ]],
+    ['Guards', [
+      ['Guard', 'Knight'], ['Sentry (strength 1)', 'Basic knight'], ['Veteran (strength 2)', 'Strong knight'], ['Champion (strength 3)', 'Mighty knight'],
+      ['Rouse', 'Activate'], ['On watch / resting', 'Active / inactive'], ['March', 'Move a knight'], ['Drive off', 'Displace a knight'],
+      ['Chase the bandit', 'Chase away the robber'],
+    ]],
+    ['Dice', [
+      ['Red die and yellow die', 'Red die and yellow die (the production dice)'], ['Event die', 'Event die'],
+      ['Raider sail (3 faces)', 'Ship icon'], ['Guild crest (3 faces)', 'City improvement icon'],
+    ]],
+    ['Guilds', [
+      ['Guild board', 'City improvement board'], ['Guild track', 'City improvement track'], ['Guild level', 'City improvement'],
+      ['Guild cards', 'Progress cards'], ['Lore, paid in scrolls', 'Science, paid in paper'], ['Trade, paid in textiles', 'Trade, paid in cloth'],
+      ['Rule, paid in silver', 'Politics, paid in coin'],
+    ]],
   ];
 
   const PAGES = {
@@ -29,7 +79,7 @@
         <tr><td>Village</td><td>1 point each (5 pieces)</td></tr>
         <tr><td>Town</td><td>2 points each (4 pieces)</td></tr>
         <tr><td>Grand Hall</td><td>+2 points on one of your towns (3 exist, one per guild)</td></tr>
-        <tr><td>Defender of the Isle</td><td>1 point per token, won by out-guarding everyone in a raid</td></tr>
+        <tr><td>Defender of the Isle</td><td>1 point per token, won by out-guarding everyone in a raid (6 tokens exist)</td></tr>
         <tr><td>Great Road</td><td>2 points for the longest unbroken route of 5 or more roads</td></tr>
         <tr><td>Caravan</td><td>1 point while it is yours</td></tr>
         <tr><td>Point cards</td><td>The Orrery and The Great Seal, 1 point each</td></tr>
@@ -61,10 +111,10 @@
 
     turn: () => `
       <h3>1. Roll</h3>
-      <p>You roll three dice: an <b>amber</b> die and a <b>bone</b> die for production, and the <b>event die</b>. The event die is settled first.</p>
+      <p>You roll three dice: a <b>red</b> die and a <b>yellow</b> die for production, and the <b>event die</b>. The event die is settled first.</p>
       <ul>
         <li><b>Raider sail</b> (3 faces): the fleet moves one step closer. On its seventh step the raid lands.</li>
-        <li><b>Guild crest</b> (Lore, Trade or Rule, 1 face each): every player with at least level 1 on that track draws a card from that deck if the amber die is no higher than their level + 1. Level 1 draws on 1–2, level 5 on anything.</li>
+        <li><b>Guild crest</b> (Lore, Trade or Rule, 1 face each): every player with at least level 1 on that track draws a card from that deck if the red die is no higher than their level + 1. Level 1 draws on 1–2, level 5 on anything.</li>
       </ul>
       <h3>2. Production</h3>
       <p>The two production dice are added. Every tile with that number pays the buildings on its corners, unless the bandit is standing on it.</p>
@@ -79,7 +129,7 @@
         <li><b>Play guild cards</b>, as many as you like.</li>
       </ul>
       <h3>Trading</h3>
-      <p>The bank swaps 4 matching cards for any 1. An open harbour (3:1) improves every trade; a named harbour gives 2:1 on its resource. The caravan gives 2:1 on its tile's resource, the Exchange (Trade level 3) gives 2:1 on refined goods, and Trade Winds gives 2:1 on one type for a turn. Resources and refined goods can be traded for each other freely.</p>
+      <p>The bank swaps 4 matching cards for any 1. An open harbour (3:1) improves every trade; a named harbour gives 2:1 on its resource. The caravan gives its holder 2:1 on its tile's resource, the Exchange (Trade level 3) gives 2:1 on refined goods, and Trade Winds gives 2:1 on one type for a turn. Resources and refined goods can be traded for each other freely.</p>
       <p>On your turn you may also offer any swap to a rival. Guild cards cannot be traded.</p>
       <h3>The Great Road</h3>
       <p>The longest unbroken route of at least 5 roads is worth 2 points. A rival's building or guard on a crossing cuts a route in two there. If the holder is tied, they keep it; if their route is cut and others tie for longest, nobody holds it.</p>
@@ -119,7 +169,7 @@
       }
       s += `<h3>What levels do</h3>
         <ul>
-          <li><b>Cards.</b> Each level widens the range of amber-die values that draw you a card when that guild's crest is rolled.</li>
+          <li><b>Cards.</b> Each level widens the range of red-die values that draw you a card when that guild's crest is rolled. The guild board prints the range on every space.</li>
           <li><b>Level 3</b> unlocks the guild's permanent perk.</li>
           <li><b>Level 4</b>: the first player to get there raises that guild's <b>Grand Hall</b> on one of their towns: +2 points, and that town can never be sacked.</li>
           <li><b>Level 5</b>: a rival who reaches level 5 before the current holder seizes the Grand Hall. Once its holder is at level 5 it is theirs for good.</li>
@@ -175,6 +225,21 @@
         <li>Point the bandit, Granary Fire and Corner the Market at whoever is closest to 13, and stop trading with them.</li>
       </ul>
       <p class="muted">Stuck? The Hint button shows what the strongest bot would do in your position and why.</p>`,
+  };
+
+  PAGES.names = () => {
+    const table = (rows) => `<table class="rt names"><thead><tr><th>In Brackenhold</th><th>In the tabletop game</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('') + `</tbody></table>`;
+    let s = `<p>Brackenhold has its own names and artwork, but its rules follow CATAN: Cities &amp; Knights closely enough that what you learn here carries over. If you are studying that game, this is how the terms line up. Brackenhold is not affiliated with or endorsed by its publisher.</p>`;
+    for (const g of NAME_GROUPS) s += `<h3>${g[0]}</h3>` + table(g[1]);
+    for (const t of TRACK_IDS) {
+      s += `<h3 class="t-${t} deckhead">${icon(t)} ${TRACKS[t].name} track and deck (${REF_TRACK[t]})</h3>`;
+      s += table(TRACKS[t].levels.map((l, i) => ['Level ' + (i + 1) + ': ' + l, REF_LEVELS[t][i]]));
+      const rows = [];
+      for (const id in CARDS) if (CARDS[id].deck === t) rows.push([CARDS[id].name + ' <span class="muted">×' + CARDS[id].n + '</span>', R.REF_CARDS[id]]);
+      s += table(rows);
+    }
+    return s;
   };
 
   R.html = (tab) => (PAGES[tab] || PAGES.basics)();

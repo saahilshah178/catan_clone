@@ -511,7 +511,10 @@
       const max = Math.max.apply(null, fc.contrib);
       if (max > 0) {
         const top = order.filter((p) => fc.contrib[p] === max);
-        if (top.length === 1) {
+        const given = state.players.reduce((n, q) => n + q.tokens, 0);
+        if (top.length === 1 && given >= BH.DEFENDER_TOKENS) {
+          log(state, 'The island holds. ' + name(state, top[0]) + ' led the defence, but every Defender token has already been handed out.', { kind: 'raid', p: top[0] });
+        } else if (top.length === 1) {
           res.hero = top[0];
           state.players[top[0]].tokens++;
           log(state, 'The island holds. ' + name(state, top[0]) + ' is named Defender of the Isle (1 point).', { kind: 'raid', p: top[0] });
@@ -796,7 +799,7 @@
         const set = new Set();
         state.buildings.forEach((b, v) => {
           if (!b || b.p !== p) return;
-          for (const h of topo.verts[v].hexes) if (state.hexes[h].terrain !== 'barrens') set.add(h);
+          for (const h of topo.verts[v].hexes) set.add(h);
         });
         if (state.caravan && state.caravan.p === p) set.delete(state.caravan.hex);
         return Array.from(set).map((hex) => ({ hex }));
@@ -884,7 +887,10 @@
         break;
       case 'caravan_master':
         state.caravan = { hex: a.hex, p };
-        log(state, name(state, p) + ' now runs the caravan (1 point, 2:1 ' + LABEL[TERRAIN[state.hexes[a.hex].terrain].res].toLowerCase() + ').', { kind: 'award', p, hex: a.hex });
+        {
+          const res = TERRAIN[state.hexes[a.hex].terrain].res;
+          log(state, name(state, p) + ' now runs the caravan (1 point' + (res ? ', 2:1 ' + LABEL[res].toLowerCase() : '') + ').', { kind: 'award', p, hex: a.hex });
+        }
         break;
       case 'corner_market': {
         let n = 0;
@@ -989,7 +995,7 @@
     if (state.rolls) state.rolls[a + b]++;
     state.phase = 'rolling';
     const evText = ev === 'raid' ? 'the raider sail' : 'the ' + TRACKS[ev].name + ' crest';
-    log(state, name(state, state.cur) + ' rolls ' + (a + b) + ' (' + a + ' + ' + b + ') and ' + evText + '.', { kind: 'roll', p: state.cur, dice: { a, b, ev } });
+    log(state, name(state, state.cur) + ' rolls ' + (a + b) + ' (red ' + a + ', yellow ' + b + ') and ' + evText + '.', { kind: 'roll', p: state.cur, dice: { a, b, ev } });
     state.steps.push({ t: 'event' }, { t: 'produce' }, { t: 'tomain' });
   }
 

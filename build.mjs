@@ -19,6 +19,7 @@ const scripts = [
   'src/ui/board.js',
   'src/ui/rules.js',
   'src/ui/app.js',
+  'src/ui/table.js',
   'src/ui/dialogs.js',
 ];
 

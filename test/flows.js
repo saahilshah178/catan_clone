@@ -18,7 +18,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   const note = (name, ok, extra) => { results.push({ name, ok }); console.log((ok ? '  ok  ' : 'FAIL  ') + name + (extra ? '  (' + extra + ')' : '')); };
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const click = async (sel) => { try { await page.click(sel, { timeout: 1200 }); return true; } catch (e) { return false; } };
-  const has = (sel) => ev((s) => { const el = document.querySelector(s); return !!el && !el.disabled && !el.dataset.why; }, sel);
+  const has = (sel) => ev((s) => Array.from(document.querySelectorAll(s)).some((el) => !el.disabled && !el.dataset.why), sel);
 
   // bots play every seat (including ours) until it is our main phase on or after `turn`
   const toMyMain = (turn) => ev((turn) => {
@@ -118,6 +118,29 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   await click('[data-act="improve"][data-track="lore"]');
   c1 = await count();
   note('build a guild level', c1.lore === c0.lore + 1);
+  s = await ev(() => ({ cube: !!document.querySelector('.gb-row.t-lore .gb-cell.done .gb-cube'), cells: document.querySelectorAll('.gb-cell').length }));
+  note('guild board shows 15 spaces and my cube on the level just built', s.cube && s.cells === 15, JSON.stringify(s));
+
+  // ---- dice tray
+  s = await ev(() => ({ lab: Array.from(document.querySelectorAll('.die3d')).map((el) => el.getAttribute('aria-label')), dice: BH.UI.state.dice, sum: document.querySelector('.tray-sum').textContent }));
+  note('dice tray shows the red, yellow and event dice as rolled',
+    s.lab.length === 3 && s.lab[0] === 'Red die: ' + s.dice.a && s.lab[1] === 'Yellow die: ' + s.dice.b && s.lab[2].indexOf('Event die') === 0 && +s.sum === s.dice.a + s.dice.b, JSON.stringify(s));
+
+  // ---- Grand Hall: reach level 4 with two free towns, then choose the town on the board
+  await ev(() => {
+    const st = BH.UI.state, me = st.players[0];
+    st.buildings.forEach((b) => { if (b && b.p === 0 && b.type === 'village' && !b.ruin) b.type = 'town'; });
+    me.tracks.trade = 3;
+    const n = Math.min(4, st.bank.textiles); st.bank.textiles -= n; me.hand.textiles += n;
+    BH.UI.render();
+  });
+  const vp0 = await ev(() => BH.E.vp(BH.UI.state, 0));
+  await click('[data-act="improve"][data-track="trade"]');
+  s = await ev(() => ({ type: BH.E.decision(BH.UI.state).type, targets: document.querySelectorAll('#board .tgt-v').length }));
+  const choose = s.type === 'place_hall' && s.targets >= 2;
+  await click('#board .tgt-v');
+  s = await ev(() => { const st = BH.UI.state; const h = st.halls.trade; return { hall: h, onTown: !!(h && st.buildings[h.v].hall === 'trade'), vp: BH.E.vp(st, 0), type: BH.E.decision(st).type, cube: !!document.querySelector('.gb-row.t-trade .gb-cell:nth-of-type(5) .gb-cube') }; });
+  note('Grand Hall: level 4 asks which town, places the hall there and scores 2', choose && s.hall && s.hall.p === 0 && s.onTown && s.vp === vp0 + 2 && s.type === 'main' && s.cube, JSON.stringify(s));
 
   // ---- village needs a legal crossing: extend roads until one exists
   for (let i = 0; i < 6; i++) {
@@ -155,6 +178,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   // ---- every guild card
   await ev(() => { const st = BH.UI.state, me = st.players[0]; for (const k of BH.ALL) { st.bank[k] += me.hand[k]; me.hand[k] = 0; } BH.UI.act({ t: 'end_turn' }); });
   await toMyMain(30);
+  await ev(() => { BH.UI.state.target = 99; }); // the card tour hands out points; do not let it end the game
   const cards = await ev(() => Object.keys(BH.CARDS).filter((c) => BH.CARDS[c].when === 'main'));
   for (const card of cards) {
     if ((await snap()).over) { note('card ' + card, false, 'game ended early'); continue; }
@@ -182,6 +206,16 @@ const seed = parseInt(process.argv[2] || '4242', 10);
     const ok = await settle();
     const after = await snap();
     note('card ' + card, ok && !after.cards.includes(card));
+    if (card === 'caravan_master') {
+      const cv = await ev(() => { const st = BH.UI.state; const c = st.caravan; const res = c && BH.TERRAIN[st.hexes[c.hex].terrain].res; return { p: c && c.p, res, ratio: res ? BH.E.tradeRatio(st, 0, res) : null, vp: BH.E.vpBreakdown(st, 0).caravan, beside: c && BH.topo().hexes[c.hex].v.some((v) => st.buildings[v] && st.buildings[v].p === 0) }; });
+      let shown = true;
+      if (cv.res) {
+        await click('[data-act="open-trade"]');
+        shown = (await ev((k) => { const el = document.querySelector('[data-act="bank-give"][data-k="' + k + '"] span'); return el && el.textContent; }, cv.res)) === '2:1';
+        await click('.dlg-actions [data-act="close-modal"]');
+      }
+      note('caravan: placed beside my building, 1 point, 2:1 shown in the trade dialog', cv.p === 0 && cv.vp === 1 && cv.beside && (cv.ratio === 2 || !cv.res) && shown, JSON.stringify(cv));
+    }
     await ev((card) => { if (card === 'audit' || card === 'wedding') BH.UI.state.players[1].tokens -= 6; }, card);
   }
 

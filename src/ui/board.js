@@ -10,7 +10,7 @@
   const f = (n) => Math.round(n * 10) / 10;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  Board.VIEWBOX = '-322 -302 644 604';
+  Board.VIEWBOX = '-322 -302 644 672';
   const vx = (v) => f(topo.verts[v].x * S);
   const vy = (v) => f(topo.verts[v].y * S);
   const hx = (h) => f(topo.hexes[h].x * S);
@@ -24,13 +24,30 @@
     const hot = num === 6 || num === 8;
     let bars = '';
     for (let i = 0; i < 5; i++) {
-      bars += `<rect x="${f(-12.5 + i * 5.2)}" y="9" width="4" height="3" rx="1" class="${i < pips ? 'pip on' : 'pip'}"/>`;
+      bars += `<rect x="${f(-10.9 + i * 4.6)}" y="8" width="3.4" height="3" rx="1" class="${i < pips ? 'pip on' : 'pip'}"/>`;
     }
     return (
       `<g class="plaque${hot ? ' hot' : ''}${blocked ? ' blocked' : ''}${pulse ? ' pulse' : ''}">` +
-      `<rect x="-17" y="-17" width="34" height="33" rx="9" class="plaque-bg"/>` +
-      `<text y="4.5" text-anchor="middle" class="plaque-num">${num}</text>${bars}</g>`
+      `<ellipse cx="0" cy="2.4" rx="18" ry="17.4" class="plaque-edge"/><circle r="17.4" class="plaque-bg"/><circle r="14.6" class="plaque-rim"/>` +
+      `<text y="3.6" text-anchor="middle" class="plaque-num">${num}</text>${bars}</g>`
     );
+  }
+
+  // the sea lane the raiders sail down: seven steps from the horizon to landfall
+  function fleetTrack(state) {
+    const y = 338, n = BH.FLEET_STEPS;
+    const x = (i) => f(-231 + i * (462 / n));
+    const left = n - state.fleet;
+    let s = `<g class="fleet-lane"><title>Raider fleet: ${left} step${left === 1 ? '' : 's'} from landfall. It moves one step whenever the event die shows a sail.</title>`;
+    s += `<path d="M${x(0)} ${y}H${x(n)}" class="ft-wake"/>`;
+    for (let i = 0; i <= n; i++) {
+      s += `<circle cx="${x(i)}" cy="${y}" r="${i === n ? 13 : 9}" class="ft-step${i < state.fleet ? ' passed' : ''}${i === n ? ' land' : ''}"/>`;
+      if (i > 0 && i < n) s += `<text x="${x(i)}" y="${y + 3.4}" text-anchor="middle" class="ft-num">${n - i}</text>`;
+    }
+    s += `<path d="M${f(+x(n) - 6)} ${y + 5}v-7l3 -3l3 3v-5l3.5 -3.5l3.5 3.5v12z" class="ft-town"/>`;
+    s += `<text x="${x(0)}" y="${y + 24}" text-anchor="middle" class="ft-label">horizon</text><text x="${x(n)}" y="${y + 28}" text-anchor="middle" class="ft-label">landfall</text>`;
+    s += `<g transform="translate(${x(state.fleet)},${y - 17})" class="ft-ship">${Art.ship()}</g></g>`;
+    return s;
   }
 
   function port(state, p) {
@@ -70,10 +87,12 @@
     const tg = view.targets || { verts: {}, edges: {}, hexes: {} };
     const fresh = view.fresh || { verts: {}, edges: {} };
     const colors = state.players.map((p) => Art.COLORS[p.color]);
+    const mine = colors[view.me || 0];
     let s = Art.defs();
 
     // sea and shore
-    s += `<rect x="-322" y="-302" width="644" height="604" class="sea"/><rect x="-322" y="-302" width="644" height="604" fill="url(#bh-waves)"/>`;
+    s += `<rect x="-322" y="-302" width="644" height="672" class="sea"/><rect x="-322" y="-302" width="644" height="672" fill="url(#bh-waves)"/>`;
+    s += fleetTrack(state);
     for (const h of topo.hexes) s += `<polygon points="${Art.hexPoints(S + 9)}" transform="translate(${hx(h.id)},${hy(h.id)})" class="foam"/>`;
     for (const h of topo.hexes) s += `<polygon points="${Art.hexPoints(S + 3.5)}" transform="translate(${hx(h.id)},${hy(h.id)})" class="shore"/>`;
     for (const p of state.ports) s += port(state, p);
@@ -107,8 +126,11 @@
       const ax = vx(ed.a), ay = vy(ed.a), bx = vx(ed.b), by = vy(ed.b);
       const x1 = f(ax + (bx - ax) * 0.2), y1 = f(ay + (by - ay) * 0.2), x2 = f(ax + (bx - ax) * 0.8), y2 = f(ay + (by - ay) * 0.8);
       const c = colors[p];
-      s += `<g class="road${fresh.edges[e] ? ' pop' : ''}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.line}" stroke-width="10.5" stroke-linecap="round"/>` +
-        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.fill}" stroke-width="7" stroke-linecap="round"/></g>`;
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      const ox = f((-(by - ay) / len) * 1.7), oy = f(((bx - ax) / len) * 1.7 - 0.6);
+      s += `<g class="road${fresh.edges[e] ? ' pop' : ''}" filter="url(#bh-shadow)"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.line}" stroke-width="10.5" stroke-linecap="round"/>` +
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.fill}" stroke-width="7" stroke-linecap="round"/>` +
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.38)" stroke-width="1.6" stroke-linecap="round" transform="translate(${ox},${oy})"/></g>`;
     });
 
     // edge targets
@@ -117,7 +139,7 @@
       const t = tg.edges[id];
       const ax = vx(ed.a), ay = vy(ed.a), bx = vx(ed.b), by = vy(ed.b);
       const x1 = f(ax + (bx - ax) * 0.22), y1 = f(ay + (by - ay) * 0.22), x2 = f(ax + (bx - ax) * 0.78), y2 = f(ay + (by - ay) * 0.78);
-      s += `<g class="tgt tgt-e ${t.kind || ''}" data-e="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose road')}">` +
+      s += `<g class="tgt tgt-e ${t.kind || ''}${t.ghost ? ' ghosted' : ''}" data-e="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose road')}"${t.ghost ? ` style="--gc:${mine.fill};--gl:${mine.line}"` : ''}>` +
         `<circle cx="${f((ax + bx) / 2)}" cy="${f((ay + by) / 2)}" r="13" class="tgt-dot"/>` +
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tgt-hit"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tgt-line"/></g>`;
     }
@@ -145,9 +167,16 @@
     // vertex targets
     for (const id in tg.verts) {
       const t = tg.verts[id];
-      s += `<g class="tgt tgt-v ${t.kind || ''}${t.over ? ' over' : ''}" data-v="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose crossing')}" transform="translate(${vx(id)},${vy(id)})">` +
-        `<circle r="24" class="tgt-hit"/><circle r="${t.over ? 19 : 10.5}" class="tgt-ring"/>` +
-        (t.text != null ? `<text y="3.6" text-anchor="middle" class="tgt-text">${esc(t.text)}</text>` : '') + `</g>`;
+      let body;
+      if (t.ghost) {
+        const art = t.ghost === 'town' ? Art.town(mine) : t.ghost === 'guard' ? Art.guard(mine, 1, true) : Art.village(mine);
+        body = `<circle r="24" class="tgt-hit"/><g class="ghost">${art}</g>` +
+          (t.text != null ? `<g transform="translate(13,-14)"><circle r="8.5" class="ghost-badge"/><text y="3.4" text-anchor="middle" class="tgt-text">${esc(t.text)}</text></g>` : '');
+      } else {
+        body = `<circle r="24" class="tgt-hit"/><circle r="${t.over ? 19 : 10.5}" class="tgt-ring"/>` +
+          (t.text != null ? `<text y="3.6" text-anchor="middle" class="tgt-text">${esc(t.text)}</text>` : '');
+      }
+      s += `<g class="tgt tgt-v ${t.kind || ''}${t.over ? ' over' : ''}${t.ghost ? ' ghosted' : ''}" data-v="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose crossing')}" transform="translate(${vx(id)},${vy(id)})">${body}</g>`;
     }
 
     // hint marker

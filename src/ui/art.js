@@ -322,6 +322,16 @@
     );
   };
 
+  Art.ship = function () {
+    return (
+      `<g filter="url(#bh-shadow)"><path d="M-21 6C-22 -1 -25 -3 -27 -6C-21 -5 -17 -1 -15 4H15C17 -1 21 -5 27 -6C25 -3 22 -1 21 6C17 13 -17 13 -21 6Z" fill="#6b4324" stroke="#24150a" stroke-width="1.5" stroke-linejoin="round"/>` +
+      `<path d="M0 5V-26" stroke="#24150a" stroke-width="2" stroke-linecap="round"/>` +
+      `<path d="M-13 -23H13C15 -15 15 -8 13 -1H-13C-15 -8 -15 -15 -13 -23Z" fill="#f1e7cf" stroke="#24150a" stroke-width="1.4"/>` +
+      `<path d="M-8.5 -23C-10 -15 -10 -8 -8.5 -1H-4C-5 -8 -5 -15 -4 -23ZM4 -23C5 -15 5 -8 4 -1H8.5C10 -8 10 -15 8.5 -23Z" fill="#c8283c"/>` +
+      `<circle cx="-10" cy="6" r="3" fill="#d9a441" stroke="#24150a" stroke-width="1"/><circle cx="0" cy="7" r="3" fill="#c8283c" stroke="#24150a" stroke-width="1"/><circle cx="10" cy="6" r="3" fill="#d9a441" stroke="#24150a" stroke-width="1"/></g>`
+    );
+  };
+
   // ------------------------------------------------------------ icon sprite
   const ICONS = {
     timber:

@@ -30,17 +30,34 @@
   const IS_GOOD = { scrolls: true, textiles: true, silver: true };
   const MB_COST = { ore: 2, grain: 1 };
 
+  /* What separates the levels. `easy` has its own simple code further down; `medium` and `hard` share
+   * the planner and differ in the switches and weights below (the weights were settled by self-play
+   * with test/sim.js; most of them matter little, the switches matter a lot). */
   const PROFILE = {
     easy: { id: 'easy' },
     medium: {
-      id: 'medium', noise: 0.22, maxBank: 2, offers: 0, deep: false, smartCards: false, handCare: false,
-      trackTrade: false, tradeMargin: 0.8, refuseVp: 11, guardW: 1, plan: 0.6, kitW: 2, firstGuard: 0, reserve: 0, wallW: 0.5, dump: 0, offer2: 0,
-      pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1, accept2: 0, wasteW: 0,
+      id: 'medium',
+      noise: 0.22, // how much its valuations wobble from turn to turn
+      plan: 0.6, // how heavily a purchase is charged for delaying what it is saving for
+      maxBank: 2, trackTrade: false, // bank trades per turn; never buys refined goods from the bank
+      offers: 0, offer2: 0, // never proposes a trade
+      tradeMargin: 0.8, accept2: 0, refuseVp: 11, // how good an incoming offer must be; who is too close to winning
+      deep: false, firstGuard: 0, reserve: 0, guardW: 1, // raids: one guard, roused when the fleet is 3 steps out
+      smartCards: false, // plays the obvious guild cards only
+      handCare: false, dump: 0, // ignores the discard limit
+      kitW: 2, wallW: 0.5, pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1, wasteW: 0,
     },
     hard: {
-      id: 'hard', noise: 0, maxBank: 6, offers: 4, deep: true, smartCards: true, handCare: true,
-      trackTrade: true, tradeMargin: 1.2, refuseVp: 10, guardW: 0.8, plan: 1, kitW: 5, firstGuard: 1, reserve: 1, wallW: 1, dump: 1, offer2: 1,
-      pipW: 1, cardW: 1, perkW: 1, roadW: 1, townW: 1, villageW: 1, accept2: 1, wasteW: 0,
+      id: 'hard',
+      noise: 0,
+      plan: 1,
+      maxBank: 6, trackTrade: true,
+      offers: 2, offer2: 1, // up to two offers a turn, 2-for-1 when it has cards to burn
+      tradeMargin: 1.2, accept2: 1, refuseVp: 10,
+      deep: true, firstGuard: 1, reserve: 1, guardW: 0.8, // raids: models who gets sacked and who wins the token
+      smartCards: true,
+      handCare: true, dump: 1,
+      kitW: 5, wallW: 1.3, pipW: 1, cardW: 1.4, perkW: 1, roadW: 1, townW: 1, villageW: 1, wasteW: 0,
     },
   };
   Bot.PROFILE = PROFILE;
@@ -79,8 +96,9 @@
   function getMem(state, p, create) {
     const k = state.seed + ':' + state.turn + ':' + p;
     let m = MEM.get(k);
+    if (m && state.seq < m.seq) { MEM.delete(k); m = null; } // the game went back in time: a restart or an undo
     if (!m) {
-      m = { bank: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0 };
+      m = { bank: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0, seq: state.seq };
       if (create) {
         MEM.set(k, m);
         if (MEM.size > 40) MEM.delete(MEM.keys().next().value);
@@ -88,7 +106,8 @@
     }
     return m;
   }
-  function note(mem, d, a) {
+  function note(mem, d, a, state) {
+    mem.seq = state.seq;
     if (!a || d.type !== 'main') return;
     mem.acts++;
     if (a.t === 'bank_trade') { mem.bank++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
@@ -195,7 +214,11 @@
       const lvl = c.pl.tracks[GOOD_TRACK[k]];
       c.w[k] = lvl >= 5 ? 0.45 : GOODS_W[k] * (1 + 0.5 * Math.max(0, 1 - (c.prod.rate[p][k] * 36) / 4));
     }
-    c.tokenV = c.myVp + 1 >= state.target ? 40 : 10;
+    // Defender tokens are a limited supply: once they are gone an outright defence earns nothing
+    let tokensOut = 0;
+    for (const q of state.players) tokensOut += q.tokens || 0;
+    c.tokensLeft = (BH.DEFENDER_TOKENS || 6) - tokensOut;
+    c.tokenV = c.tokensLeft <= 0 ? 0 : c.myVp + 1 >= state.target ? 40 : 10;
     // what losing my cheapest sackable town would cost
     let loss = 0;
     if (c.sackable[p]) {
@@ -521,7 +544,7 @@
         if (value > 0) {
           goals.push({ kind: 'recruit', key: 'recruit', cost: COST.recruit, value, a: { t: 'recruit', v: bestGuardSpot(c, spots) },
             why: me.n === 0 ? 'Recruit a Sentry: with no guards your town is first in line when the raiders land.'
-              : 'Recruit another guard: more strength keeps your towns safe and can win you the Defender token.' });
+              : 'Recruit another guard: more strength keeps your towns safe' + (c.tokenV > 0 ? ' and can win you the Defender token.' : '.') });
         }
       }
     }
@@ -535,7 +558,6 @@
         const ev = (x) => 0.5 * raidOutcome(c, x, c.actArr, S) + 0.5 * raidOutcome(c, x, c.totArr, S);
         value += Math.max(0, c.pEff * (ev(me.act + 1) - ev(me.act)) * 0.5);
       }
-      c.promoteValue = value;
       if (value > 0) {
         goals.push({ kind: 'promote', key: 'promote', cost: COST.promote, value, a: { t: 'promote', v: bv },
           why: 'Promote your ' + BH.RANK[st.guards[bv].rank] + ': one more point of strength without another guard to feed.' });
@@ -571,7 +593,7 @@
         else if (info.next === 3) why += ': ' + TRACKS[t].perk;
         else why += ': better odds of drawing ' + TRACKS[t].name + ' cards.';
         goals.push({ kind: 'improve', key: 'improve:' + t, track: t, cost: one(good, info.cost), value, a: { t: 'improve', track: t }, why });
-        if (cards.includes('scaffold') && E.improveInfo(st, p, t, 1).cost >= 0) {
+        if (cards.includes('scaffold')) {
           goals.push({ kind: 'improve', key: 'improve:' + t, track: t, cost: info.cost > 1 ? one(good, info.cost - 1) : {}, value: value + 0.5,
             a: { t: 'play', card: 'scaffold', track: t }, why: 'Play Scaffold to ' + why.charAt(0).toLowerCase() + why.slice(1) });
         }
@@ -585,7 +607,7 @@
     const left = c.fleetLeft;
     let s = 'Rouse your ' + rank + ': the fleet is ' + left + ' step' + (left === 1 ? '' : 's') + ' away';
     if (me.act === 0 && c.sackable[c.p]) s += ' and with no guard on duty your town would be among the first sacked.';
-    else s += ' and more active strength keeps your towns safe and can win the Defender token.';
+    else s += ' and more active strength keeps your towns safe' + (c.tokenV > 0 ? ' and can win the Defender token.' : '.');
     return s;
   }
 
@@ -605,7 +627,7 @@
     return c.pl.tracks[GOOD_TRACK[k]] < 5 && c.towns[c.p] > 0;
   }
 
-  /* Bank trades that would complete `cost` right now: { trades, waste } or null. */
+  /* The cards held back for defence, as far as goal g is concerned (a guard goal may use its own share). */
   function reserveFor(c, g) {
     const own = g && (g.kind === 'recruit' || g.kind === 'activate');
     const r = {};
@@ -620,6 +642,7 @@
     return r;
   }
 
+  /* Bank trades that would complete `cost` right now without touching `keep`: { trades, waste } or null. */
   function bankPlan(c, cost, keep) {
     const st = c.state, hand = c.hand, mem = c.mem;
     const missing = [];
@@ -705,6 +728,9 @@
     if (c.F2 && c.F2.key !== g.key) s -= w * 0.45 * delayPenalty(c, c.F2, after);
     return s;
   }
+
+  /* A hair of seeded noise, so that ties between rivals are never settled by who sits in the lower seat. */
+  const jitter = (c) => 0.01 * BH.rand(c.box);
 
   /* Worth of holding the i-th copy of card k, given what I am saving for. */
   function copyValue(c, k, i) {
@@ -798,12 +824,15 @@
         if (st.caravan && st.caravan.p === p) return null;
         let bh = -1, bs = -Infinity;
         for (const o of opts) {
+          // a tile with no resource (the barrens) still earns the point but no 2:1 trade: last choice only
           const r = TERRAIN[st.hexes[o.hex].terrain].res;
-          const s = c.hand[r] + c.rate[r] * 2 + (c.ratio[r] > 2 ? 1 : 0);
+          const s = r ? c.hand[r] + c.rate[r] * 2 + (c.ratio[r] > 2 ? 1 : 0) : -1;
           if (s > bs) { bs = s; bh = o.hex; }
         }
+        if (bh < 0) return null;
+        const cres = TERRAIN[st.hexes[bh].terrain].res;
         return { a: play({ hex: bh }), score: 11 + winBonus(c, 1) + (st.caravan ? 3 : 0),
-          why: 'Play Caravan Master: the caravan is worth a point and lets you trade ' + lc(TERRAIN[st.hexes[bh].terrain].res) + ' 2:1.' };
+          why: 'Play Caravan Master: the caravan is worth a point' + (cres ? ' and lets you trade ' + lc(cres) + ' 2:1.' : '.') };
       }
       case 'corner_market': case 'guild_levy': {
         const cap = card === 'corner_market' ? 2 : 1;
@@ -833,7 +862,7 @@
       }
       case 'audit': {
         let best = null;
-        for (const o of opts) { const s = (c.sizes[o.target] >= 2 ? 6 : 3) + c.threat[o.target]; if (!best || s > best.s) best = { s, q: o.target }; }
+        for (const o of opts) { const s = (c.sizes[o.target] >= 2 ? 6 : 3) + c.threat[o.target] + jitter(c); if (!best || s > best.s) best = { s, q: o.target }; }
         return { a: play({ target: best.q }), score: best.s, why: 'Play The Audit on ' + pname(st, best.q) + ': take the 2 cards you need most from a leader.' };
       }
       case 'trade_winds': {
@@ -876,7 +905,7 @@
       }
       case 'spy': {
         let best = null;
-        for (const o of opts) { const s = st.players[o.target].cards.length + c.threat[o.target]; if (!best || s > best.s) best = { s, q: o.target }; }
+        for (const o of opts) { const s = st.players[o.target].cards.length + c.threat[o.target] + jitter(c); if (!best || s > best.s) best = { s, q: o.target }; }
         return { a: play({ target: best.q }), score: 4.5, why: 'Play Informant on ' + pname(st, best.q) + ': look at their guild cards and take the best.' };
       }
       case 'ambush': {
@@ -923,7 +952,7 @@
           for (const v of gs.all) minRank = Math.min(minRank, st.guards[v].rank);
           let mine = false;
           for (let r = 1; r <= minRank; r++) if (c.pieces.guards[r] > 0) mine = true;
-          const s = 2 + 2 * minRank * c.threat[q] + (mine && canPost ? 6 : 0) + (gs.n === 1 ? 3 : 0) + (gs.tot >= c.g[p].tot ? 2 : 0);
+          const s = 2 + 2 * minRank * c.threat[q] + (mine && canPost ? 6 : 0) + (gs.n === 1 ? 3 : 0) + (gs.tot >= c.g[p].tot ? 2 : 0) + jitter(c);
           if (!best || s > best.s) best = { s, q };
         }
         return { a: play({ target: best.q }), score: best.s, why: 'Play Turncoat on ' + pname(st, best.q) + ': they lose a guard and you may post one of your own.' };
@@ -941,6 +970,7 @@
           const pa = PIPS[st.hexes[o.a].num], pb = PIPS[st.hexes[o.b].num];
           if (pa === pb) continue;
           const wa = c.w[TERRAIN[st.hexes[o.a].terrain].res], wb = c.w[TERRAIN[st.hexes[o.b].terrain].res];
+          if (!wa || !wb) continue;
           const dMe = (stakes[o.a][p] * wa - stakes[o.b][p] * wb) * (pb - pa);
           let dR = 0;
           for (const q of c.rivals) dR += c.threat[q] * (stakes[o.a][q] - stakes[o.b][q]) * (pb - pa);
@@ -1026,8 +1056,8 @@
       }
     } else {
       // the leader's best tile that I am not on
-      let leader = c.rivals[0];
-      for (const q of c.rivals) if (c.vp[q] > c.vp[leader]) leader = q;
+      let leader = -1, top = -Infinity;
+      for (const q of c.rivals) { const s = c.vp[q] + 0.5 * BH.rand(c.box); if (s > top) { top = s; leader = q; } }
       const stakes = hexStakes(c);
       for (let h = 0; h < NH; h++) {
         if (h === st.bandit) continue;
@@ -1062,26 +1092,27 @@
   }
 
   // ---------------------------------------------------------------- trading with players
-  /* One offer to one rival: 1 of `give` for 1 of `get` first; a second try at the same rival offers 2 for 1.
-   * Never more than two offers to the same player in a turn, and never the same offer twice. */
+  /* One offer to one rival for a card a plan is short of. With cards to burn it offers 2 for 1 straight
+   * away (still twice as good as the bank and far likelier to be taken), otherwise 1 for 1. At most one
+   * offer per rival per turn, and only to someone who probably holds the card. */
   function tryOffer(c, gets, gives, forWhat) {
     const mem = c.mem, st = c.state;
-    if (!c.L.offers || mem.nOffers >= c.L.offers || st.flags.offers >= 20) return null;
+    // the engine's own count of this turn's offers also covers a human following hints, who has no memory here
+    if (!c.L.offers || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers) return null;
+    const lt = st.lastTrade;
+    const justDeclined = st.flags.offers > 0 && lt && lt.from === c.p && !lt.accepted ? lt.to : -1;
     let best = null;
     for (const get of gets) {
       if (IS_GOOD[get]) continue; // nobody parts with refined goods
       for (const give of gives) {
         if (give === get || c.hand[give] < 1) continue;
-        const can2 = c.L.offer2 && c.ratio[give] >= 3 && c.hand[give] >= 2 && copyValue(c, give, c.hand[give] - 1) <= 2;
+        const two = c.L.offer2 && c.ratio[give] >= 3 && c.hand[give] >= 2 && copyValue(c, give, c.hand[give] - 1) <= 2;
         for (const q of c.rivals) {
-          if (c.vp[q] >= c.L.refuseVp || c.sizes[q] < 1 || (mem.asked[q] || 0) >= 2) continue;
-          const tries = mem.tries[q + ':' + get] || 0;
-          if (tries >= 2 || (tries === 1 && !can2)) continue;
-          // only ask someone who probably holds it, and prefer one who is short of what I offer
+          if (c.vp[q] >= c.L.refuseVp || q === justDeclined || mem.asked[q] || mem.tries[q + ':' + get]) continue;
           const has = c.prod.rate[q][get] * 36, makes = c.prod.rate[q][give] * 36;
-          if (has < 2 && c.sizes[q] < 5) continue;
-          const like = has + 0.25 * c.sizes[q] - 0.8 * makes - 0.3 * c.threat[q] + (tries ? 1 : 0);
-          if (!best || like > best.like) best = { like, q, give, get, n: tries ? 2 : 1 };
+          if (c.sizes[q] < 3 || has < 3) continue;
+          const like = has + 0.3 * c.sizes[q] - 0.5 * makes - 0.3 * c.threat[q] + (two ? 2 : 0) + jitter(c);
+          if (!best || like > best.like) best = { like, q, give, get, n: two ? 2 : 1 };
         }
       }
     }
@@ -1369,7 +1400,7 @@
         return moveBandit(c);
       case 'steal': {
         let bq = d.options[0], bs = -Infinity;
-        for (const q of d.options) { const s = c.threat[q] + 0.05 * c.sizes[q]; if (s > bs) { bs = s; bq = q; } }
+        for (const q of d.options) { const s = c.threat[q] + 0.05 * c.sizes[q] + jitter(c); if (s > bs) { bs = s; bq = q; } }
         return { a: { t: 'steal', target: bq }, why: 'Rob ' + pname(st, bq) + ': they are the bigger threat.' };
       }
       case 'pick_resource': {
@@ -1380,7 +1411,7 @@
           const v = copyValue(c, k, c.hand[k] + 1) + 0.1 * c.regain[k];
           if (v > bv) { bv = v; bk = k; }
         }
-        return { a: { t: 'pick', res: bk }, why: 'Take ' + lc(bk) + ': it is what your next build is short of.' };
+        return { a: { t: 'pick', res: bk }, why: 'Take ' + lc(bk) + ': it is the resource your plans need most.' };
       }
       case 'raze_choice': {
         let bv = d.options[0], bs = Infinity;
@@ -1455,7 +1486,7 @@
         let target = -1, ts = -Infinity;
         for (const q of d.remaining) {
           if (c.sizes[q] < 1 || c.vp[q] >= st.target - 1) continue;
-          const s = c.prod.rate[q].scrolls + c.prod.rate[q].textiles + c.prod.rate[q].silver + 0.01 * c.sizes[q];
+          const s = c.prod.rate[q].scrolls + c.prod.rate[q].textiles + c.prod.rate[q].silver + 0.01 * c.sizes[q] + 0.001 * BH.rand(c.box);
           if (s > ts) { ts = s; target = q; }
         }
         if (!give || target < 0) return { a: { t: 'fair_done' }, why: 'Finish the fair: no further swap is worth it.' };
@@ -1491,13 +1522,22 @@
     const st = c.state, p = c.p, box = c.box;
     switch (d.type) {
       case 'setup_building': {
+        // counts the dots and likes a bit of variety; no thought for harbours, refined goods or what it will need
+        const have = {};
+        for (const k of RES) if (c.prod.rate[p][k] > 0) have[k] = 1;
         const spots = E.setupSpots(st).map((v) => {
           let s = 0;
-          for (const h of topo.verts[v].hexes) s += PIPS[st.hexes[h].num] || 0;
+          const seen = {};
+          for (const h of topo.verts[v].hexes) {
+            const hx = st.hexes[h];
+            if (!hx.num) continue;
+            s += PIPS[hx.num];
+            const r = TERRAIN[hx.terrain].res;
+            if (!seen[r] && !have[r]) { seen[r] = 1; s += 3; }
+          }
           return { v, s };
         }).sort((a, b) => b.s - a.s);
-        // any of the half-dozen busiest crossings will do: no thought for which resources, harbours or goods
-        const top = spots.slice(0, Math.min(6, spots.length));
+        const top = spots.slice(0, Math.min(5, spots.length));
         return { a: { t: 'place_building', v: top[BH.randInt(box, top.length)].v } };
       }
       case 'preroll': {
@@ -1509,8 +1549,11 @@
       }
       case 'trade_response': {
         for (const k in d.get) if (c.hand[k] < d.get[k]) return { a: { t: 'respond', accept: false } };
+        // roughly even swaps are fine by it, about half the time, as long as it is not asked for its last card of a kind
         const ng = count(d.give), nt = count(d.get);
-        const ok = ng >= nt && BH.rand(box) < (ng > nt ? 0.8 : 0.5);
+        let last = false;
+        for (const k in d.get) if (c.hand[k] - d.get[k] < 1) last = true;
+        const ok = ng >= nt && !last && BH.rand(box) < (ng > nt ? 0.8 : 0.55);
         return { a: { t: 'respond', accept: ok } };
       }
       case 'main':
@@ -1553,11 +1596,14 @@
     }
   }
 
-  /* The beginner's action phase. It builds what it happens to be able to afford, in no particular
-   * order, flipping one coin per kind of action per turn: it usually raises a town or founds a village
-   * when the cards are there, often (not always) remembers the raiders, and when it is a card short of
-   * something it wants it swaps a pile at the bank. It never saves, never weighs one build against
-   * another, never offers a trade, and puts things wherever. */
+  /* The beginner's action phase. It knows the basics — towns and villages are good, and a guard should
+   * be on watch when the raiders are close — and each turn it has a short wish list, with one coin
+   * flipped per wish per turn so it does not always think of everything. It buys the first wish it can
+   * afford, makes impulse buys with what is left, and when it is a card or two short (or its hand has
+   * grown fat) it swaps its biggest pile at the bank, or asks one rival at random for a straight swap.
+   * It never weighs one build against another, counts dots but never looks at which resources, harbours
+   * or refined goods a crossing brings, never chases a Grand Hall, plays guild cards at random and sends
+   * the bandit anywhere that is not its own tile. */
   function easyMain(c) {
     const st = c.state, p = c.p, box = c.box, mem = c.mem;
     const end = { a: { t: 'end_turn' }, why: 'End your turn.' };
@@ -1568,47 +1614,94 @@
     const coin = (kind) => hash01(st.seed, st.turn * 8 + p, strHash(kind)); // the same answer all turn
     const me = c.g[p];
     const left = c.fleetLeft;
+    const guarded = c.sackable[p]; // it thinks of the raiders only while it has a town to lose
     let roads = 0;
     for (const r of st.roads) if (r === p) roads++;
     const vSpots = c.pieces.villages > 0 ? E.villageSpots(st, p) : [];
-    const keen = {
-      build_town: 0.9,
-      build_village: 0.85,
-      activate: left <= 2 ? 0.7 : left <= 4 ? 0.4 : left === 5 ? 0.15 : 0,
-      recruit: me.n === 0 ? 0.6 : me.n === 1 ? 0.2 : 0.05,
-      build_road: roads > 3 + 2 * c.mine.length ? 0 : vSpots.length ? 0.2 : 0.7,
-      improve: 0.5,
-      promote: 0.2,
-      build_wall: 0.12,
+    // roads that reach a crossing where a village could go, or at least get a step nearer to one
+    const usefulRoads = (list) => {
+      const far = (a) => { const e = topo.edges[a.e]; return touchesRoadOf(st, e.a, p) || (st.buildings[e.a] && st.buildings[e.a].p === p) ? e.b : e.a; };
+      let out = list.filter((a) => { const w = far(a); return !st.guards[w] && !touchesRoadOf(st, w, p) && distanceOk(st, w); });
+      if (!out.length) {
+        out = list.filter((a) => {
+          const w = far(a);
+          if (st.buildings[w] || st.guards[w] || touchesRoadOf(st, w, p)) return false;
+          return topo.verts[w].adj.some((u) => !st.guards[u] && !touchesRoadOf(st, u, p) && distanceOk(st, u));
+        });
+      }
+      return out;
     };
-    const yes = (t) => coin(t) < keen[t];
-    const want = [];
-    for (const t in keen) if (groups[t] && yes(t)) want.push(t);
-    if (want.length) {
-      // a town or a village comes first when it can have one; otherwise whatever comes to mind
-      const t = want[0] === 'build_town' || want[0] === 'build_village' ? want[0] : want[BH.randInt(box, want.length)];
+    const dots = (v) => { let n = 0; for (const h of topo.verts[v].hexes) n += PIPS[st.hexes[h].num] || 0; return n; };
+    const pick = (t) => {
       let list = groups[t];
-      if (t === 'build_road') {
-        // it does at least head for somewhere a village could go
-        const out = list.filter((a) => { const e = topo.edges[a.e]; return (!touchesRoadOf(st, e.a, p) && distanceOk(st, e.a)) || (!touchesRoadOf(st, e.b, p) && distanceOk(st, e.b)); });
-        if (out.length) list = out;
+      if (t === 'build_road') { const out = usefulRoads(list); if (out.length) list = out; }
+      if (t === 'build_village' || t === 'build_town') {
+        // it counts the dots, as it did when it first settled, and nothing else
+        let top = -1;
+        for (const a of list) top = Math.max(top, dots(a.v));
+        list = list.filter((a) => dots(a.v) >= top - 1);
       }
       const a = list[BH.randInt(box, list.length)];
       return { a, why: Bot.describe(st, a) + '.' };
+    };
+
+    // this turn's wishes, most pressing first
+    const wishes = [];
+    if (guarded && me.inactive.length && coin('activate') < (left <= 2 ? 0.7 : left <= 4 ? 0.65 : 0.5)) wishes.push({ t: 'activate', cost: COST.activate });
+    if (guarded && me.n === 0 && c.pieces.guards[1] > 0 && coin('recruit') < 0.8 && E.recruitSpots(st, p).length) wishes.push({ t: 'recruit', cost: COST.recruit });
+    if (coin('build_town') < 0.95 && E.townSpots(st, p).length) wishes.push({ t: 'build_town', cost: COST.town });
+    if (coin('build_village') < 0.95 && vSpots.length) wishes.push({ t: 'build_village', cost: COST.village });
+    if (roads <= 3 + 2 * c.mine.length && coin('build_road') < (vSpots.length ? 0.08 : 0.85)) {
+      const rs = E.roadSpots(st, p).map((e) => ({ e }));
+      // with nowhere left to head for it mostly stops laying roads
+      if (rs.length && (usefulRoads(rs).length || coin('wander') < 0.15)) wishes.push({ t: 'build_road', cost: COST.road });
     }
-    // short of something it fancies this turn: swap a pile at the bank for a missing card. It only bothers
-    // when that finishes the job, or when its hand has grown so big that a 7 would hurt.
+    if (wishes.length > 1 && coin('muddle') < 0.25) wishes.push(wishes.shift()); // sometimes it gets its priorities wrong
+    // more often than not it keeps a grain back to rouse a resting guard
+    const keepGrain = guarded && me.inactive.length && coin('keepgrain') < 0.8 ? 1 : 0;
+    // When it is being careful (most turns) it will not raid the cards it has put by for a more pressing
+    // wish that is only a card or two from done.
+    const careful = coin('careful') < 0.8;
+    const missingOf = (cost) => { let m = 0; for (const k in cost) m += Math.max(0, cost[k] - c.hand[k]); return m; };
+    const robs = (cost, upTo) => {
+      if (!careful) return false;
+      for (let i = 0; i < upTo; i++) {
+        const w = wishes[i];
+        const m = missingOf(w.cost);
+        if (m < 1 || m > 2) continue;
+        for (const k in cost) if (w.cost[k] && c.hand[k] - cost[k] < Math.min(c.hand[k], w.cost[k])) return true;
+      }
+      return false;
+    };
+    for (let i = 0; i < wishes.length; i++) {
+      const w = wishes[i];
+      if (!groups[w.t]) continue;
+      if (keepGrain && w.t !== 'activate' && w.cost.grain && c.hand.grain - w.cost.grain < keepGrain) continue;
+      if (robs(w.cost, i)) continue;
+      return pick(w.t);
+    }
+
+    // impulse buys with whatever is not spoken for; keener when a 7 would halve its hand
+    const bulging = c.handSize >= c.limit;
+    const impulse = bulging
+      ? { improve: 1, promote: 0.5, build_wall: 0.5, recruit: 0.5 }
+      : { improve: 0.9, promote: 0.15, build_wall: 0.1, recruit: me.n === 1 ? 0.2 : me.n === 0 ? 0.25 : 0.05 };
+    const extras = [];
+    for (const t in impulse) {
+      if (!groups[t] || coin('x' + t) >= impulse[t]) continue;
+      const cost = t === 'improve' ? {} : t === 'build_wall' ? COST.wall : COST.recruit;
+      if (robs(cost, wishes.length)) continue;
+      extras.push(t);
+    }
+    if (extras.length) return pick(extras[BH.randInt(box, extras.length)]);
+
+    // short of a wish: swap its biggest spare pile at the bank for a missing card, nearest wish first. It
+    // only bothers when that finishes the job, or when its hand has grown so big that a 7 would hurt.
     const fat = c.handSize >= 7;
-    if (mem.bank < 2 && coin('bank') < 0.75) {
-      const wishes = [];
-      if (yes('build_town') && E.townSpots(st, p).length) wishes.push(COST.town);
-      if (yes('build_village') && vSpots.length) wishes.push(COST.village);
-      if (yes('recruit') && c.pieces.guards[1] > 0 && E.recruitSpots(st, p).length) wishes.push(COST.recruit);
-      if (yes('activate') && me.inactive.length) wishes.push(COST.activate);
-      if (yes('build_road') && !vSpots.length && E.roadSpots(st, p).length) wishes.push(COST.road);
-      const from = Math.floor(coin('wish') * 5);
-      for (let i = 0; i < wishes.length; i++) {
-        const cost = wishes[(i + from) % wishes.length];
+    if (mem.bank < (fat ? 3 : 2) && coin('bank') < 0.9) {
+      const order = wishes.slice().sort((a, b) => missingOf(a.cost) - missingOf(b.cost));
+      for (const w of order) {
+        const cost = w.cost;
         const missing = [];
         for (const k in cost) for (let j = c.hand[k]; j < cost[k]; j++) missing.push(k);
         if (missing.length < 1 || st.bank[missing[0]] <= 0) continue;
@@ -1617,7 +1710,8 @@
         for (const k of ALL) {
           const spare = c.hand[k] - (cost[k] || 0);
           sets += Math.floor(spare / c.ratio[k]);
-          if (spare >= c.ratio[k] && spare > pile) { pile = spare; give = k; }
+          const size = spare - (IS_GOOD[k] ? 2.5 : 0); // it parts with refined goods last
+          if (spare >= c.ratio[k] && size > pile) { pile = size; give = k; }
         }
         if (give && (fat || sets >= missing.length)) {
           const a = { t: 'bank_trade', give, get: missing[0] };
@@ -1625,10 +1719,21 @@
         }
       }
     }
-    if (groups.play && !mem.plays && coin('play') < 0.35) {
-      const a = groups.play[BH.randInt(box, groups.play.length)];
-      return { a, why: Bot.describe(st, a) + '.' };
+    // one card short of something: ask a rival, any rival, for a straight swap (once a turn at most)
+    if (!mem.nOffers && st.flags.offers < 20 && coin('offer') < 0.75) {
+      for (const w of wishes) {
+        if (missingOf(w.cost) !== 1) continue;
+        let get = null;
+        for (const k in w.cost) if (c.hand[k] < w.cost[k]) get = k;
+        let give = null, pile = 0;
+        for (const k of RES) { const spare = c.hand[k] - (w.cost[k] || 0); if (spare > pile) { pile = spare; give = k; } }
+        const who = c.rivals.filter((q) => c.sizes[q] > 0);
+        if (!get || !give || !who.length) continue;
+        const a = { t: 'offer_trade', to: who[BH.randInt(box, who.length)], give: one(give), get: one(get) };
+        return { a, why: Bot.describe(st, a) + '.' };
+      }
     }
+    if (groups.play && !mem.plays && coin('play') < 0.65) return pick('play');
     return end;
   }
 
@@ -1714,7 +1819,7 @@
     const mem = getMem(state, d.player, true);
     const r = think(state, level, mem);
     if (!r) return null;
-    note(mem, d, r.a);
+    note(mem, d, r.a, state);
     return r.a;
   };
 
@@ -1749,7 +1854,7 @@
       case 'play': {
         const nm = CARDS[a.card] ? CARDS[a.card].name : a.card;
         let s = 'Play ' + nm;
-        if (a.card === 'stargazer' && a.dice) s += ' (set the dice to ' + a.dice[0] + ' + ' + a.dice[1] + ')';
+        if (a.card === 'stargazer' && a.dice) s += ' (red die ' + a.dice[0] + ', yellow die ' + a.dice[1] + ')';
         else if (a.res) s += ' on ' + lc(a.res);
         else if (a.track) s += ' on the ' + TRACKS[a.track].name + ' track';
         else if (a.target != null) s += ' on ' + pname(st, a.target);

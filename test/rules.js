@@ -467,6 +467,110 @@ test('point cards are revealed on the draw and score at once', () => {
   eq(st.players[who].vpCards, ['observatory']);
 });
 
+console.log('caravan (merchant) and Grand Halls (metropolises)');
+test('the caravan: only beside your own building, 1 point and 2:1 for its holder alone, and it changes hands', () => {
+  const st = blank();
+  hold(st, 0, 'caravan_master'); hold(st, 1, 'caravan_master');
+  const vs = spreadVerts(6);
+  B(st, vs[0], 0, 'village'); B(st, vs[5], 1, 'village');
+  const mine = new Set(topo.verts[vs[0]].hexes);
+  const opts = E.playOptions(st, 0, 'caravan_master').map((o) => o.hex);
+  ok(opts.length > 0 && opts.every((h) => mine.has(h)), 'only tiles touching my building');
+  const far = topo.hexes.find((h) => !mine.has(h.id)).id;
+  throws(() => E.apply(st, { t: 'play', card: 'caravan_master', hex: far }), 'tile not beside my building');
+  const hex = opts.find((h) => st.hexes[h].terrain !== 'barrens');
+  const res = BH.TERRAIN[st.hexes[hex].terrain].res;
+  E.apply(st, { t: 'play', card: 'caravan_master', hex });
+  eq([st.caravan.p, E.vp(st, 0), E.tradeRatio(st, 0, res), E.tradeRatio(st, 1, res)], [0, 2, 2, 4]);
+  const otherRes = BH.RES.find((r) => r !== res);
+  eq(E.tradeRatio(st, 0, otherRes), 4, 'only the tile\'s own resource is 2:1');
+  eq(E.tradeRatio(st, 0, 'scrolls'), 4, 'never refined goods');
+  // a rival plays their own Caravan Master: the piece, the point and the rate all move
+  E.apply(st, { t: 'end_turn' }); st.phase = 'main';
+  const hex1 = E.playOptions(st, 1, 'caravan_master')[0].hex;
+  E.apply(st, { t: 'play', card: 'caravan_master', hex: hex1 });
+  eq([st.caravan.p, E.vp(st, 0), E.vp(st, 1), E.tradeRatio(st, 0, res)], [1, 1, 2, 4]);
+});
+test('the caravan may sit on the barrens: the point counts, no trade bonus', () => {
+  const st = blank();
+  hold(st, 0, 'caravan_master');
+  const b = st.hexes.findIndex((h) => h.terrain === 'barrens');
+  B(st, topo.hexes[b].v[0], 0, 'village');
+  ok(E.playOptions(st, 0, 'caravan_master').some((o) => o.hex === b));
+  E.apply(st, { t: 'play', card: 'caravan_master', hex: b });
+  eq([E.vp(st, 0), BH.RES.map((r) => E.tradeRatio(st, 0, r))], [2, [4, 4, 4, 4, 4]]);
+});
+test('a Grand Hall needs a town without one: two halls need two towns', () => {
+  const st = blank();
+  const vs = spreadVerts(3);
+  B(st, vs[0], 0, 'town');
+  st.players[0].tracks.lore = 3; st.players[0].tracks.rule = 3;
+  give(st, 0, { scrolls: 4, silver: 4 });
+  E.apply(st, { t: 'improve', track: 'lore' });
+  eq(st.buildings[vs[0]].hall, 'lore');
+  eq(E.improveInfo(st, 0, 'rule', 0).ok, false, 'no free town for a second hall');
+  throws(() => E.apply(st, { t: 'improve', track: 'rule' }));
+  B(st, vs[1], 0, 'town');
+  E.apply(st, { t: 'improve', track: 'rule' });
+  eq([st.buildings[vs[1]].hall, E.vp(st, 0)], ['rule', 8], 'two towns (4) + two halls (4)');
+});
+test('with several free towns the owner chooses where the hall goes', () => {
+  const st = blank();
+  const vs = spreadVerts(3);
+  B(st, vs[0], 0, 'town'); B(st, vs[1], 0, 'town');
+  st.players[0].tracks.trade = 3;
+  give(st, 0, { textiles: 4 });
+  E.apply(st, { t: 'improve', track: 'trade' });
+  const d = E.decision(st);
+  eq([d.type, d.player, d.options.slice().sort((a, b) => a - b)], ['place_hall', 0, [vs[0], vs[1]].sort((a, b) => a - b)]);
+  eq(st.halls.trade, null, 'not placed until chosen');
+  E.apply(st, { t: 'place_hall', v: vs[1] });
+  eq([st.halls.trade, st.buildings[vs[1]].hall, st.buildings[vs[0]].hall], [{ p: 0, v: vs[1] }, 'trade', null]);
+});
+test('a hall held at level 5 is permanent; a seized hall leaves its old town sackable', () => {
+  const st = blank();
+  const vs = spreadVerts(6);
+  B(st, vs[0], 0, 'town'); B(st, vs[1], 1, 'town');
+  st.players[0].tracks.rule = 4; st.players[1].tracks.rule = 4;
+  st.buildings[vs[0]].hall = 'rule'; st.halls.rule = { p: 0, v: vs[0] };
+  give(st, 0, { silver: 5 }); give(st, 1, { silver: 5 });
+  eq(E.improveInfo(st, 1, 'rule', 0).hall, 'seize');
+  E.apply(st, { t: 'improve', track: 'rule' });           // holder reaches 5 first
+  eq(st.halls.rule.p, 0);
+  eq(E.improveInfo(st, 1, 'rule', 0).hall, null, 'nothing left to seize');
+  E.apply(st, { t: 'end_turn' }); st.phase = 'main';
+  E.apply(st, { t: 'improve', track: 'rule' });           // rival reaches 5 too late
+  eq([st.halls.rule.p, st.players[1].tracks.rule, E.vp(st, 1)], [0, 5, 2]);
+  // the other way round: the rival gets to 5 first
+  const s2 = blank();
+  B(s2, vs[0], 0, 'town'); B(s2, vs[1], 1, 'town');
+  s2.players[0].tracks.rule = 4; s2.players[1].tracks.rule = 4;
+  s2.buildings[vs[0]].hall = 'rule'; s2.halls.rule = { p: 0, v: vs[0] };
+  give(s2, 1, { silver: 5 });
+  s2.cur = 1;
+  E.apply(s2, { t: 'improve', track: 'rule' });
+  eq([s2.halls.rule, s2.buildings[vs[0]].hall, E.vp(s2, 0), E.vp(s2, 1)], [{ p: 1, v: vs[1] }, null, 2, 4]);
+  G(s2, vs[4], 1, 1, true);                               // 1 on watch against 2 towns: overrun
+  forceRaid(s2);
+  eq(s2.lastRaid.razed, [0], 'the old holder is sackable again, the new hall town is safe');
+});
+test('hall towns still count towards raid strength', () => {
+  const st = blank();
+  const vs = spreadVerts(4);
+  B(st, vs[0], 0, 'town', { hall: 'lore' }); st.halls.lore = { p: 0, v: vs[0] }; st.players[0].tracks.lore = 4;
+  B(st, vs[1], 1, 'town');
+  eq(E.raidForecast(st).strength, 2);
+});
+test('only six Defender tokens exist', () => {
+  const st = blank();
+  const vs = spreadVerts(6);
+  B(st, vs[0], 0, 'town');
+  st.players[2].tokens = 6;
+  G(st, vs[4], 1, 2, true);
+  forceRaid(st);
+  eq([st.lastRaid.held, st.lastRaid.hero, st.players[1].tokens], [true, null, 0]);
+});
+
 console.log('winning');
 test('you only win on your own turn', () => {
   const st = blank();
