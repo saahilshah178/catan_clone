@@ -407,7 +407,7 @@
         case 'preroll':
           title = 'Your turn';
           detail = 'Roll to see what the island produces.';
-          btns = btn('Roll the dice', 'roll', 'primary');
+          btns = btn('Roll the dice', 'roll', 'primary', 'title="Shortcut: R"');
           if (st.players[me].cards.includes('stargazer')) btns = btn('Play Stargazer', 'card', '', 'data-card="stargazer"') + btns;
           break;
         case 'main':
@@ -470,7 +470,7 @@
     const st = U.state, me = U.me, m = ui.mode;
     const done = btn('Done', 'mode-off');
     if (!m) {
-      return ['Your move', rollSummary() + 'Build, trade, play guild cards, or click one of your guards to give it orders.', btn('End turn', 'end', 'primary')];
+      return ['Your move', rollSummary() + 'Build, trade, play guild cards, or click one of your guards to give it orders.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
     }
     switch (m.type) {
       case 'road': return ['Lay a road', 'Click a glowing lane. Roads must connect to your own network.', done];
@@ -794,7 +794,20 @@
       if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('tgt')) {
         ev.preventDefault();
         boardClick(ev.target);
+        return;
       }
+      // single-key shortcuts, only when no dialog is open and nothing is being typed
+      const tag = ev.target.tagName;
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || document.querySelector('.dialog')) return;
+      const st = U.state;
+      if (!st || st.phase === 'over') return;
+      const d = E.decision(st);
+      if (d.player !== U.me) return;
+      const k = ev.key.toLowerCase();
+      if (k === 'r' && d.type === 'preroll') ACT.roll();
+      else if (k === 'e' && d.type === 'main') ACT.end();
+      else if (k === 't' && d.type === 'main') ACT['open-trade']();
+      else if (k === 'h') ACT.hint();
     });
     document.addEventListener('change', (ev) => {
       const el = ev.target;

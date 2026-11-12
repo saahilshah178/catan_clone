@@ -3898,8 +3898,9 @@ select, input[type='text'] {
           for (const h of topo.verts[v].hexes) s += PIPS[st.hexes[h].num] || 0;
           return { v, s };
         }).sort((a, b) => b.s - a.s);
-        const half = spots.slice(0, Math.max(1, Math.ceil(spots.length / 2)));
-        return { a: { t: 'place_building', v: half[BH.randInt(box, half.length)].v } };
+        // any of the half-dozen busiest crossings will do: no thought for which resources, harbours or goods
+        const top = spots.slice(0, Math.min(6, spots.length));
+        return { a: { t: 'place_building', v: top[BH.randInt(box, top.length)].v } };
       }
       case 'preroll': {
         if (c.pl.cards.indexOf('stargazer') >= 0 && BH.rand(box) < 0.3) {
@@ -3945,8 +3946,9 @@ select, input[type='text'] {
 
   /* The beginner's action phase. It builds what it happens to be able to afford, in no particular
    * order, flipping one coin per kind of action per turn: it usually raises a town or founds a village
-   * when the cards are there, often (not always) remembers the raiders, and never plans, saves or
-   * trades with any purpose. */
+   * when the cards are there, often (not always) remembers the raiders, and when it is a card short of
+   * something it wants it swaps a pile at the bank. It never saves, never weighs one build against
+   * another, never offers a trade, and puts things wherever. */
   function easyMain(c) {
     const st = c.state, p = c.p, box = c.box, mem = c.mem;
     const end = { a: { t: 'end_turn' }, why: 'End your turn.' };
@@ -3959,34 +3961,63 @@ select, input[type='text'] {
     const left = c.fleetLeft;
     let roads = 0;
     for (const r of st.roads) if (r === p) roads++;
+    const vSpots = c.pieces.villages > 0 ? E.villageSpots(st, p) : [];
     const keen = {
       build_town: 0.9,
       build_village: 0.85,
-      activate: left <= 2 ? 0.66 : left <= 4 ? 0.22 : 0,
-      recruit: me.n === 0 ? 0.55 : me.n === 1 ? 0.2 : 0.05,
-      build_road: roads > 3 + 2 * c.mine.length ? 0 : groups.build_village ? 0.25 : 0.7,
+      activate: left <= 2 ? 0.66 : left <= 4 ? 0.25 : 0,
+      recruit: me.n === 0 ? 0.6 : me.n === 1 ? 0.2 : 0.05,
+      build_road: roads > 3 + 2 * c.mine.length ? 0 : vSpots.length ? 0.2 : 0.7,
       improve: 0.5,
       promote: 0.2,
-      build_wall: 0.15,
+      build_wall: 0.12,
     };
+    const yes = (t) => coin(t) < keen[t];
     const want = [];
-    for (const t in keen) if (groups[t] && coin(t) < keen[t]) want.push(t);
+    for (const t in keen) if (groups[t] && yes(t)) want.push(t);
     if (want.length) {
-      const list = groups[want[BH.randInt(box, want.length)]];
+      const t = want[BH.randInt(box, want.length)];
+      let list = groups[t];
+      if (t === 'build_road') {
+        // it does at least head for somewhere a village could go
+        const out = list.filter((a) => { const e = topo.edges[a.e]; return (!touchesRoadOf(st, e.a, p) && distanceOk(st, e.a)) || (!touchesRoadOf(st, e.b, p) && distanceOk(st, e.b)); });
+        if (out.length) list = out;
+      }
       const a = list[BH.randInt(box, list.length)];
       return { a, why: Bot.describe(st, a) + '.' };
+    }
+    // short of something it fancies this turn: swap a pile at the bank for a missing card. It only bothers
+    // when that finishes the job, or when its hand has grown so big that a 7 would hurt.
+    const fat = c.handSize >= 7;
+    if (mem.bank < 2 && coin('bank') < 0.75) {
+      const wishes = [];
+      if (yes('build_town') && E.townSpots(st, p).length) wishes.push(COST.town);
+      if (yes('build_village') && vSpots.length) wishes.push(COST.village);
+      if (yes('recruit') && c.pieces.guards[1] > 0 && E.recruitSpots(st, p).length) wishes.push(COST.recruit);
+      if (yes('activate') && me.inactive.length) wishes.push(COST.activate);
+      if (yes('build_road') && !vSpots.length && E.roadSpots(st, p).length) wishes.push(COST.road);
+      const from = Math.floor(coin('wish') * 5);
+      for (let i = 0; i < wishes.length; i++) {
+        const cost = wishes[(i + from) % wishes.length];
+        const missing = [];
+        for (const k in cost) for (let j = c.hand[k]; j < cost[k]; j++) missing.push(k);
+        if (missing.length < 1 || st.bank[missing[0]] <= 0) continue;
+        if (!fat && missing.length > 2 - mem.bank) continue;
+        let give = null, sets = 0, pile = 0;
+        for (const k of ALL) {
+          const spare = c.hand[k] - (cost[k] || 0);
+          sets += Math.floor(spare / c.ratio[k]);
+          if (spare >= c.ratio[k] && spare > pile) { pile = spare; give = k; }
+        }
+        if (give && (fat || sets >= missing.length)) {
+          const a = { t: 'bank_trade', give, get: missing[0] };
+          return { a, why: Bot.describe(st, a) + '.' };
+        }
+      }
     }
     if (groups.play && !mem.plays && coin('play') < 0.35) {
       const a = groups.play[BH.randInt(box, groups.play.length)];
       return { a, why: Bot.describe(st, a) + '.' };
-    }
-    if (groups.bank_trade && mem.bank < 1 && coin('bank') < 0.3) {
-      // swaps a pile of something for a resource it has none of, whatever that happens to be
-      const trades = groups.bank_trade.filter((a) => !IS_GOOD[a.get] && c.hand[a.get] === 0);
-      if (trades.length) {
-        const a = trades[BH.randInt(box, trades.length)];
-        return { a, why: Bot.describe(st, a) + '.' };
-      }
     }
     return end;
   }
@@ -5310,7 +5341,7 @@ select, input[type='text'] {
         case 'preroll':
           title = 'Your turn';
           detail = 'Roll to see what the island produces.';
-          btns = btn('Roll the dice', 'roll', 'primary');
+          btns = btn('Roll the dice', 'roll', 'primary', 'title="Shortcut: R"');
           if (st.players[me].cards.includes('stargazer')) btns = btn('Play Stargazer', 'card', '', 'data-card="stargazer"') + btns;
           break;
         case 'main':
@@ -5373,7 +5404,7 @@ select, input[type='text'] {
     const st = U.state, me = U.me, m = ui.mode;
     const done = btn('Done', 'mode-off');
     if (!m) {
-      return ['Your move', rollSummary() + 'Build, trade, play guild cards, or click one of your guards to give it orders.', btn('End turn', 'end', 'primary')];
+      return ['Your move', rollSummary() + 'Build, trade, play guild cards, or click one of your guards to give it orders.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
     }
     switch (m.type) {
       case 'road': return ['Lay a road', 'Click a glowing lane. Roads must connect to your own network.', done];
@@ -5697,7 +5728,20 @@ select, input[type='text'] {
       if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('tgt')) {
         ev.preventDefault();
         boardClick(ev.target);
+        return;
       }
+      // single-key shortcuts, only when no dialog is open and nothing is being typed
+      const tag = ev.target.tagName;
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || document.querySelector('.dialog')) return;
+      const st = U.state;
+      if (!st || st.phase === 'over') return;
+      const d = E.decision(st);
+      if (d.player !== U.me) return;
+      const k = ev.key.toLowerCase();
+      if (k === 'r' && d.type === 'preroll') ACT.roll();
+      else if (k === 'e' && d.type === 'main') ACT.end();
+      else if (k === 't' && d.type === 'main') ACT['open-trade']();
+      else if (k === 'h') ACT.hint();
     });
     document.addEventListener('change', (ev) => {
       const el = ev.target;
@@ -6010,8 +6054,7 @@ select, input[type='text'] {
     else if (ui.report) m = reportModal(ui.report);
     else if (st.phase === 'over' && !ui.overSeen) m = overModal();
     else if (ui.modal && ui.modal.type === 'rules') m = rulesModal(ui.modal);
-    else if (d.player === U.me && st.phase !== 'over') { m = decisionModal(d); if (m) m.decision = true; }
-    if (m) m.locked = m.locked !== false && !(ui.modal && (ui.modal.type === 'new' || ui.modal.type === 'rules'));
+    else if (d.player === U.me && st.phase !== 'over') { m = decisionModal(d); if (m) { m.decision = true; m.locked = true; } }
     if (!m && ui.modal) {
       if (ui.modal.type === 'trade') m = tradeModal();
       else if (ui.modal.type === 'card') m = cardModal(ui.modal);

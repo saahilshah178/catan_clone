@@ -1496,8 +1496,9 @@
           for (const h of topo.verts[v].hexes) s += PIPS[st.hexes[h].num] || 0;
           return { v, s };
         }).sort((a, b) => b.s - a.s);
-        const half = spots.slice(0, Math.max(1, Math.ceil(spots.length / 2)));
-        return { a: { t: 'place_building', v: half[BH.randInt(box, half.length)].v } };
+        // any of the half-dozen busiest crossings will do: no thought for which resources, harbours or goods
+        const top = spots.slice(0, Math.min(6, spots.length));
+        return { a: { t: 'place_building', v: top[BH.randInt(box, top.length)].v } };
       }
       case 'preroll': {
         if (c.pl.cards.indexOf('stargazer') >= 0 && BH.rand(box) < 0.3) {
@@ -1573,29 +1574,40 @@
     const want = [];
     for (const t in keen) if (groups[t] && yes(t)) want.push(t);
     if (want.length) {
-      const list = groups[want[BH.randInt(box, want.length)]];
+      const t = want[BH.randInt(box, want.length)];
+      let list = groups[t];
+      if (t === 'build_road') {
+        // it does at least head for somewhere a village could go
+        const out = list.filter((a) => { const e = topo.edges[a.e]; return (!touchesRoadOf(st, e.a, p) && distanceOk(st, e.a)) || (!touchesRoadOf(st, e.b, p) && distanceOk(st, e.b)); });
+        if (out.length) list = out;
+      }
       const a = list[BH.randInt(box, list.length)];
       return { a, why: Bot.describe(st, a) + '.' };
     }
-    // a card or two short of something it fancies this turn: swap a pile at the bank for the missing card
-    if (mem.bank < 2 && coin('bank') < 0.7) {
+    // short of something it fancies this turn: swap a pile at the bank for a missing card. It only bothers
+    // when that finishes the job, or when its hand has grown so big that a 7 would hurt.
+    const fat = c.handSize >= 7;
+    if (mem.bank < 2 && coin('bank') < 0.75) {
       const wishes = [];
       if (yes('build_town') && E.townSpots(st, p).length) wishes.push(COST.town);
       if (yes('build_village') && vSpots.length) wishes.push(COST.village);
       if (yes('recruit') && c.pieces.guards[1] > 0 && E.recruitSpots(st, p).length) wishes.push(COST.recruit);
       if (yes('activate') && me.inactive.length) wishes.push(COST.activate);
       if (yes('build_road') && !vSpots.length && E.roadSpots(st, p).length) wishes.push(COST.road);
-      if (wishes.length) {
-        const cost = wishes[Math.floor(coin('wish') * wishes.length)];
+      const from = Math.floor(coin('wish') * 5);
+      for (let i = 0; i < wishes.length; i++) {
+        const cost = wishes[(i + from) % wishes.length];
         const missing = [];
-        for (const k in cost) for (let i = c.hand[k]; i < cost[k]; i++) missing.push(k);
+        for (const k in cost) for (let j = c.hand[k]; j < cost[k]; j++) missing.push(k);
+        if (missing.length < 1 || st.bank[missing[0]] <= 0) continue;
+        if (!fat && missing.length > 2 - mem.bank) continue;
         let give = null, sets = 0, pile = 0;
         for (const k of ALL) {
           const spare = c.hand[k] - (cost[k] || 0);
           sets += Math.floor(spare / c.ratio[k]);
           if (spare >= c.ratio[k] && spare > pile) { pile = spare; give = k; }
         }
-        if (missing.length >= 1 && missing.length <= 2 - mem.bank && sets >= missing.length && give && st.bank[missing[0]] > 0) {
+        if (give && (fat || sets >= missing.length)) {
           const a = { t: 'bank_trade', give, get: missing[0] };
           return { a, why: Bot.describe(st, a) + '.' };
         }

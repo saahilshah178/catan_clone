@@ -294,8 +294,7 @@
     else if (ui.report) m = reportModal(ui.report);
     else if (st.phase === 'over' && !ui.overSeen) m = overModal();
     else if (ui.modal && ui.modal.type === 'rules') m = rulesModal(ui.modal);
-    else if (d.player === U.me && st.phase !== 'over') { m = decisionModal(d); if (m) m.decision = true; }
-    if (m) m.locked = m.locked !== false && !(ui.modal && (ui.modal.type === 'new' || ui.modal.type === 'rules'));
+    else if (d.player === U.me && st.phase !== 'over') { m = decisionModal(d); if (m) { m.decision = true; m.locked = true; } }
     if (!m && ui.modal) {
       if (ui.modal.type === 'trade') m = tradeModal();
       else if (ui.modal.type === 'card') m = cardModal(ui.modal);
