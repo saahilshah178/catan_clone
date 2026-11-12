@@ -1,0 +1,44 @@
+<div id="sprite"></div>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg class="crest" viewBox="0 0 40 44" aria-hidden="true">
+        <path d="M20 2L37 11.5V32.5L20 42L3 32.5V11.5Z" fill="var(--accent)"/>
+        <path d="M11 30V19l4.5-4l4.5 4v-7l4.5-4.5L29 12v18z" fill="var(--accent-ink)"/>
+        <path d="M8 33q4-3 8 0t8 0t8 0" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <div class="brand-text"><h1>Brackenhold</h1><p>Guilds &amp; Guardians</p></div>
+    </div>
+    <nav class="top-actions" aria-label="Game">
+      <button class="btn" data-act="open-rules">How to play</button>
+      <label class="speed"><span>Rival pace</span>
+        <select id="sel-speed">
+          <option value="relaxed">Relaxed</option>
+          <option value="normal" selected>Normal</option>
+          <option value="fast">Fast</option>
+          <option value="instant">Instant</option>
+        </select>
+      </label>
+      <button class="btn" data-act="open-new">New game</button>
+    </nav>
+  </header>
+  <main class="table">
+    <section class="board-col" aria-label="Island">
+      <div class="banner" id="banner" aria-live="polite"></div>
+      <div class="board-wrap"><svg id="board" role="group" aria-label="The island of Brackenhold"></svg></div>
+    </section>
+    <aside class="side" aria-label="Table status">
+      <section class="panel" id="watch"></section>
+      <section class="panel" id="standings"></section>
+      <section class="panel logpanel"><div class="panel-head"><h2>Log</h2></div><ul id="log-list" class="log"></ul></section>
+    </aside>
+    <section class="mine" aria-label="Your holdings">
+      <div class="panel" id="hand"></div>
+      <div class="panel" id="build"></div>
+      <div class="panel" id="gcards"></div>
+      <div class="panel" id="tracks"></div>
+    </section>
+  </main>
+</div>
+<div id="modal-root"></div>
+<div id="toast" aria-live="polite"></div>
