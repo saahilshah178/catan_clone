@@ -704,3 +704,14 @@ body {
   .board-wrap { grid-area: board; }
   .guildboard { grid-area: guild; }
 }
+
+/* the build panel is a printed cost card */
+#build { background: linear-gradient(172deg, #fbf4e2, #eadfc4); color: #2a2418; border: 1.5px solid #3c2814; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.45), 0 2px 0 #3c2814, 0 8px 18px rgba(10, 25, 30, 0.14); }
+#build .panel-head h2 { color: #2a2418; }
+#build .muted, #build .tnote { color: #5d5441; }
+#build .build { background: rgba(255, 255, 255, 0.6); border-color: #b9a77f; color: #2a2418; }
+#build .build .ic, #build .build-top em { color: #5d5441; }
+#build .build:hover:not([aria-disabled='true']) { border-color: #1c2b31; }
+#build .build.on { background: #fff3b8; border-color: #1c2b31; box-shadow: 0 0 0 2px #1c2b31; }
+#build .btn:not(.primary) { background: #fffdf6; color: #1c2b31; border-color: #b9a77f; }
+#build .btn.primary { background: #0d7a80; border-color: #0a5d62; color: #fff; }

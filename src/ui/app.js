@@ -573,7 +573,7 @@
         `<span class="build-top">${icon(ic)}<strong>${label}</strong><em>${left}</em></span>${U.costHTML(cost)}</button>`;
     };
     const guardsLeft = pc.guards[1];
-    let s = `<div class="panel-head"><h2>Build</h2><span class="muted">pieces left shown on each</span></div><div class="builds">`;
+    let s = `<div class="panel-head"><h2>Building costs</h2><span class="muted">pieces left shown on each</span></div><div class="builds">`;
     s += item('road', 'Road', 'road', COST.road, E.roadSpots(st, me).length, pc.roads, 'No open lane touches your network');
     s += item('village', 'Village', 'village', COST.village, E.villageSpots(st, me).length, pc.villages, 'No legal crossing: build roads to reach one');
     s += item('town', 'Town', 'town', COST.town, E.townSpots(st, me).length, pc.towns + (st.buildings.some((b) => b && b.p === me && b.ruin) ? 1 : 0), 'You have no village to raise');
