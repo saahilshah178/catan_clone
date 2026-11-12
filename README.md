@@ -35,6 +35,12 @@ Open `index.html` in a browser. Everything is in that one file; there is nothing
 | Guild cards | 54: Lore, Trade and Rule decks of 18 |
 | Dice | two production dice (one amber) and an event die (3 raider sails, 3 guild crests) |
 
+## Deploy
+
+The game is one static file, so any static host works. The repository is set up for Vercel:
+`vercel.json` runs `node build.mjs` and serves the `public/` folder it produces. Import the
+repository at vercel.com/new and every push to `main` redeploys.
+
 ## Develop
 
 Plain JavaScript, no dependencies, no bundler. Sources live in `src/`; `index.html` is generated.

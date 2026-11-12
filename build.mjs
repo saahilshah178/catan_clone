@@ -1,6 +1,7 @@
 // Bundles the sources into two single-file pages:
 //   index.html         — a complete standalone page (open it straight from disk)
 //   dist/artifact.html — the same page without the document shell, for hosts that add their own
+//   public/index.html  — a copy of index.html, the only thing a static host (Vercel) serves
 // Usage: node build.mjs
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -57,4 +58,7 @@ ${body}
 </html>
 `
 );
-console.log('built index.html and dist/artifact.html (' + Math.round(js.length / 1024) + ' KB of script)');
+// public/ holds only what a static host should serve
+mkdirSync(join(root, 'public'), { recursive: true });
+writeFileSync(join(root, 'public/index.html'), readFileSync(join(root, 'index.html'), 'utf8'));
+console.log('built index.html, public/index.html and dist/artifact.html (' + Math.round(js.length / 1024) + ' KB of script)');
