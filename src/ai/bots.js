@@ -1515,6 +1515,17 @@
       }
       case 'main':
         return easyMain(c);
+      case 'discard': case 'give_cards': {
+        // thins out whatever it holds most of
+        const h = Object.assign({}, c.hand), out = {};
+        for (let i = 0; i < d.count; i++) {
+          let bk = null;
+          for (const k of ALL) if (h[k] > 0 && (bk == null || h[k] > h[bk] || (h[k] === h[bk] && BH.rand(box) < 0.5))) bk = k;
+          if (!bk) break;
+          out[bk] = (out[bk] || 0) + 1; h[bk]--;
+        }
+        return { a: { t: d.type === 'discard' ? 'discard' : 'give', cards: out } };
+      }
       case 'move_bandit': {
         const stakes = hexStakes(c);
         let opts = [];
@@ -1563,7 +1574,7 @@
     const keen = {
       build_town: 0.9,
       build_village: 0.85,
-      activate: left <= 2 ? 0.66 : left <= 4 ? 0.25 : 0,
+      activate: left <= 2 ? 0.7 : left <= 4 ? 0.4 : left === 5 ? 0.15 : 0,
       recruit: me.n === 0 ? 0.6 : me.n === 1 ? 0.2 : 0.05,
       build_road: roads > 3 + 2 * c.mine.length ? 0 : vSpots.length ? 0.2 : 0.7,
       improve: 0.5,
@@ -1574,7 +1585,8 @@
     const want = [];
     for (const t in keen) if (groups[t] && yes(t)) want.push(t);
     if (want.length) {
-      const t = want[BH.randInt(box, want.length)];
+      // a town or a village comes first when it can have one; otherwise whatever comes to mind
+      const t = want[0] === 'build_town' || want[0] === 'build_village' ? want[0] : want[BH.randInt(box, want.length)];
       let list = groups[t];
       if (t === 'build_road') {
         // it does at least head for somewhere a village could go
