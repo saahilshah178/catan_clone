@@ -175,6 +175,31 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   note('march a guard along the road', marched && !(await ev(() => BH.UI.state.guards.some((g) => g && g.p === 0 && g.active))));
   await ev(() => { BH.UI.ui.mode = null; BH.UI.render(); });
 
+  // ---- Drillmaster: two guards, clicked in the order that used to be rejected
+  await stock('drillmaster');
+  const two = await ev(() => {
+    const st = BH.UI.state, topo = BH.topo();
+    for (let v = 0; v < st.guards.length; v++) if (st.guards[v] && st.guards[v].p === 0) st.guards[v] = null;
+    const spots = [];
+    for (const v of topo.verts) {
+      if (st.buildings[v.id] || st.guards[v.id]) continue;
+      if (v.edges.some((e) => st.roads[e] === 0)) spots.push(v.id);
+      if (spots.length === 2) break;
+    }
+    for (const v of spots) st.guards[v] = { p: 0, rank: 1, active: false, fresh: false, promoted: false };
+    BH.UI.ui.mode = null; BH.UI.ui.modal = null; BH.UI.render();
+    return spots;
+  });
+  await click('[data-act="card"][data-card="drillmaster"]');
+  await click('[data-act="card-play"]');
+  const hiV = Math.max(two[0], two[1]), loV = Math.min(two[0], two[1]);
+  await click(`#board .tgt-v[data-v="${hiV}"]`);
+  await click(`#board .tgt-v[data-v="${loV}"]`);
+  const dmLabel = await ev(() => { const b = document.querySelector('[data-act="card-confirm"]'); return b && b.textContent; });
+  await click('[data-act="card-confirm"]');
+  s = await ev((two) => { const st = BH.UI.state; return { ranks: two.map((v) => st.guards[v] && st.guards[v].rank), held: st.players[0].cards.includes('drillmaster') }; }, two);
+  note('Drillmaster promotes two guards clicked in either order', two.length === 2 && s.ranks.join() === '2,2' && !s.held && /2 guards/.test(dmLabel || ''), JSON.stringify({ s, dmLabel }));
+
   // ---- every guild card
   await ev(() => { const st = BH.UI.state, me = st.players[0]; for (const k of BH.ALL) { st.bank[k] += me.hand[k]; me.hand[k] = 0; } BH.UI.act({ t: 'end_turn' }); });
   await toMyMain(30);

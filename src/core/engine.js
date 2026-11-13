@@ -784,14 +784,11 @@
       case 'pathfinders':
         return E.roadSpots(state, p).length ? [{}] : [];
       case 'drillmaster': {
-        const one = E.promotable(state, p);
-        const out = one.map((v) => ({ guards: [v] }));
-        const pc = E.pieces(state, p).guards;
-        for (let i = 0; i < one.length; i++) for (let j = i + 1; j < one.length; j++) {
-          const ra = state.guards[one[i]].rank, rb = state.guards[one[j]].rank;
-          // both promotions must find a spare piece of the higher rank (the first frees one of its old rank)
-          const ok = ra === rb ? pc[ra + 1] >= 2 : true;
-          if (ok) out.push({ guards: [one[i], one[j]] });
+        const mine = E.myGuards(state, p);
+        const out = [];
+        for (const v of mine) if (promoteOrder(state, p, [v])) out.push({ guards: [v] });
+        for (let i = 0; i < mine.length; i++) for (let j = i + 1; j < mine.length; j++) {
+          if (promoteOrder(state, p, [mine[i], mine[j]])) out.push({ guards: [mine[i], mine[j]] });
         }
         return out;
       }
@@ -828,6 +825,26 @@
     }
   };
 
+  /* An order in which every listed guard can be promoted once, or null. Promoting a guard hands
+   * back its old piece, so a Veteran going up to Champion makes room for a Sentry to follow. */
+  function promoteOrder(state, p, list) {
+    if (!Array.isArray(list) || !list.length || list.length > 2 || new Set(list).size !== list.length) return null;
+    const orders = list.length === 1 ? [list] : [list, [list[1], list[0]]];
+    for (const order of orders) {
+      const spare = E.pieces(state, p).guards.slice();
+      let ok = true;
+      for (const v of order) {
+        const g = state.guards[v];
+        if (!g || g.p !== p || g.rank >= 3 || g.promoted || (g.rank === 2 && state.players[p].tracks.rule < 3) || spare[g.rank + 1] <= 0) { ok = false; break; }
+        spare[g.rank + 1]--;
+        spare[g.rank]++;
+      }
+      if (ok) return order;
+    }
+    return null;
+  }
+  E.promoteOrder = promoteOrder;
+
   const pkey = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
 
   function playCard(state, p, a) {
@@ -837,6 +854,7 @@
     need(idx >= 0, 'You do not hold that card.');
     const params = Object.assign({}, a);
     delete params.t; delete params.card;
+    if (Array.isArray(params.guards)) params.guards = params.guards.slice().sort((x, y) => x - y);
     const opts = E.playOptions(state, p, card);
     need(opts.length > 0, cardName(card) + ' cannot be played right now.');
     const k = pkey(params);
@@ -883,7 +901,7 @@
         state.pending.unshift({ type: 'free_road', player: p, count: 2 });
         break;
       case 'drillmaster':
-        for (const v of a.guards) doPromote(state, p, v, true);
+        for (const v of promoteOrder(state, p, params.guards)) doPromote(state, p, v, true);
         break;
       case 'caravan_master':
         state.caravan = { hex: a.hex, p };

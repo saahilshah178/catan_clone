@@ -338,9 +338,9 @@
           }
         } else if (m.key === 'guards') {
           const can = (list) => opts.some((o) => o.guards.length === list.length && list.every((v) => o.guards.includes(v)));
-          for (const v of E.promotable(st, me)) {
-            if (m.picked.includes(v)) t.verts[v] = { kind: 'gold', over: true };
-            else if (can(m.picked.concat([v]))) t.verts[v] = { over: true };
+          for (const v of E.myGuards(st, me)) {
+            if (m.picked.includes(v)) t.verts[v] = { kind: 'gold', over: true, label: 'Chosen for promotion: click to undo' };
+            else if (can(m.picked.concat([v]))) t.verts[v] = { over: true, label: 'Promote this guard' };
           }
           onV = (v) => {
             const i = m.picked.indexOf(v);
@@ -500,8 +500,17 @@
         let detail = c.text, b = btn('Cancel', 'mode-off');
         if (m.key === 'pair') detail = m.first == null ? 'Click the first number plaque to swap.' : 'Now click the plaque to swap it with.';
         if (m.key === 'guards') {
-          detail = 'Click one or two of your guards to promote, then confirm.';
-          b = btn('Promote ' + m.picked.length, 'card-confirm', 'primary', m.picked.length ? '' : 'disabled') + b;
+          const pairs = E.playOptions(st, me, m.card).filter((o) => o.guards.length === 2);
+          if (!m.picked.length) {
+            detail = pairs.length ? 'Click one or two of your guards, then confirm. Both promotions are free.'
+              : 'Only one promotion is possible right now. Click the guard, then confirm.';
+          } else if (m.picked.length === 1) {
+            detail = pairs.some((o) => o.guards.includes(m.picked[0])) ? 'One chosen. Click a second guard to promote both, or confirm now.'
+              : 'One chosen. No second guard can go up with it: you have no spare piece of the next rank (two per rank), or it needs the Citadel.';
+          } else {
+            detail = 'Two chosen. Confirm to promote both for free.';
+          }
+          b = btn(m.picked.length === 2 ? 'Promote 2 guards' : m.picked.length === 1 ? 'Promote 1 guard' : 'Promote', 'card-confirm', 'primary', m.picked.length ? '' : 'disabled') + b;
         }
         return ['Playing ' + c.name, detail, b];
       }
@@ -633,7 +642,7 @@
     'card-confirm'() {
       const m = ui.mode;
       ui.mode = null;
-      U.act({ t: 'play', card: m.card, guards: m.picked.slice() });
+      U.act({ t: 'play', card: m.card, guards: m.picked.slice().sort((x, y) => x - y) });
     },
     hint() {
       const st = U.state;

@@ -76,7 +76,7 @@
     pathfinders: { deck: 'lore', n: 2, name: 'Pathfinders', when: 'main',
       text: 'Lay 2 roads for free.' },
     drillmaster: { deck: 'lore', n: 2, name: 'Drillmaster', when: 'main',
-      text: 'Promote up to 2 of your guards for free. The usual promotion limits still apply.' },
+      text: 'Promote up to 2 of your guards for free, one rank each. You still need a spare piece of the higher rank, and the Citadel for a Champion.' },
     observatory: { deck: 'lore', n: 1, name: 'The Orrery', when: 'vp',
       text: 'Worth 1 victory point. Revealed the moment it is drawn.' },
 

@@ -418,6 +418,49 @@ test('Surveyor swaps plaques but never a 2, 6, 8 or 12', () => {
   E.apply(st, Object.assign({ t: 'play', card: 'surveyor' }, o));
   eq([st.hexes[o.a].num, st.hexes[o.b].num], [nb, na]);
 });
+test('Drillmaster promotes two guards for free, whichever is named first', () => {
+  for (const flip of [false, true]) {
+    const st = blank();
+    hold(st, 0, 'drillmaster');
+    const c = chain(3);
+    c.edges.forEach((e) => { st.roads[e] = 0; });
+    G(st, c.verts[1], 0, 1, false); G(st, c.verts[2], 0, 1, true);
+    const pair = flip ? [c.verts[2], c.verts[1]] : [c.verts[1], c.verts[2]];
+    const before = E.handSize(st, 0);
+    E.apply(st, { t: 'play', card: 'drillmaster', guards: pair });
+    eq([st.guards[c.verts[1]].rank, st.guards[c.verts[2]].rank, E.handSize(st, 0)], [2, 2, before], 'order ' + JSON.stringify(pair));
+    eq([st.guards[c.verts[1]].active, st.guards[c.verts[2]].active], [false, true], 'promotion keeps each guard\'s state');
+    ok(!st.players[0].cards.includes('drillmaster'));
+  }
+});
+test('Drillmaster: a Veteran going up frees the piece a Sentry needs', () => {
+  const st = blank();
+  hold(st, 0, 'drillmaster');
+  st.players[0].tracks.rule = 3;
+  const c = chain(4);
+  c.edges.forEach((e) => { st.roads[e] = 0; });
+  G(st, c.verts[1], 0, 1, false); G(st, c.verts[2], 0, 2, false); G(st, c.verts[3], 0, 2, false);
+  eq(E.canPromote(st, 0, c.verts[1]), false, 'both Veteran pieces are in play, so the Sentry cannot go up alone');
+  const opts = E.playOptions(st, 0, 'drillmaster').map((o) => o.guards.join('+'));
+  const key = (a, b) => [a, b].sort((x, y) => x - y).join('+');
+  ok(opts.includes(key(c.verts[1], c.verts[2])), 'Sentry with a Veteran is offered: ' + opts.join(' '));
+  ok(!opts.includes(String(c.verts[1])), 'the Sentry alone is not');
+  E.apply(st, { t: 'play', card: 'drillmaster', guards: [c.verts[1], c.verts[2]] });
+  eq([st.guards[c.verts[1]].rank, st.guards[c.verts[2]].rank], [2, 3]);
+});
+test('Drillmaster respects the two-pieces-per-rank limit, the Citadel and once per turn', () => {
+  const st = blank();
+  hold(st, 0, 'drillmaster');
+  const c = chain(4);
+  c.edges.forEach((e) => { st.roads[e] = 0; });
+  G(st, c.verts[1], 0, 1, false); G(st, c.verts[2], 0, 1, false); G(st, c.verts[3], 0, 2, false);
+  let opts = E.playOptions(st, 0, 'drillmaster').map((o) => o.guards.join('+'));
+  eq(opts.slice().sort(), [String(c.verts[1]), String(c.verts[2])].sort(), 'one spare Veteran piece and no Citadel: one Sentry only');
+  throws(() => E.apply(st, { t: 'play', card: 'drillmaster', guards: [c.verts[1], c.verts[2]] }), 'two Sentries need two spare Veteran pieces');
+  st.guards[c.verts[1]].promoted = true;
+  opts = E.playOptions(st, 0, 'drillmaster').map((o) => o.guards.join('+'));
+  eq(opts, [String(c.verts[2])], 'a guard already promoted this turn is out');
+});
 test('Granary Fire hits only rivals at or above your score', () => {
   const st = blank();
   hold(st, 0, 'arson');

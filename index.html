@@ -954,7 +954,7 @@ body {
     pathfinders: { deck: 'lore', n: 2, name: 'Pathfinders', when: 'main',
       text: 'Lay 2 roads for free.' },
     drillmaster: { deck: 'lore', n: 2, name: 'Drillmaster', when: 'main',
-      text: 'Promote up to 2 of your guards for free. The usual promotion limits still apply.' },
+      text: 'Promote up to 2 of your guards for free, one rank each. You still need a spare piece of the higher rank, and the Citadel for a Champion.' },
     observatory: { deck: 'lore', n: 1, name: 'The Orrery', when: 'vp',
       text: 'Worth 1 victory point. Revealed the moment it is drawn.' },
 
@@ -1918,14 +1918,11 @@ body {
       case 'pathfinders':
         return E.roadSpots(state, p).length ? [{}] : [];
       case 'drillmaster': {
-        const one = E.promotable(state, p);
-        const out = one.map((v) => ({ guards: [v] }));
-        const pc = E.pieces(state, p).guards;
-        for (let i = 0; i < one.length; i++) for (let j = i + 1; j < one.length; j++) {
-          const ra = state.guards[one[i]].rank, rb = state.guards[one[j]].rank;
-          // both promotions must find a spare piece of the higher rank (the first frees one of its old rank)
-          const ok = ra === rb ? pc[ra + 1] >= 2 : true;
-          if (ok) out.push({ guards: [one[i], one[j]] });
+        const mine = E.myGuards(state, p);
+        const out = [];
+        for (const v of mine) if (promoteOrder(state, p, [v])) out.push({ guards: [v] });
+        for (let i = 0; i < mine.length; i++) for (let j = i + 1; j < mine.length; j++) {
+          if (promoteOrder(state, p, [mine[i], mine[j]])) out.push({ guards: [mine[i], mine[j]] });
         }
         return out;
       }
@@ -1962,6 +1959,26 @@ body {
     }
   };
 
+  /* An order in which every listed guard can be promoted once, or null. Promoting a guard hands
+   * back its old piece, so a Veteran going up to Champion makes room for a Sentry to follow. */
+  function promoteOrder(state, p, list) {
+    if (!Array.isArray(list) || !list.length || list.length > 2 || new Set(list).size !== list.length) return null;
+    const orders = list.length === 1 ? [list] : [list, [list[1], list[0]]];
+    for (const order of orders) {
+      const spare = E.pieces(state, p).guards.slice();
+      let ok = true;
+      for (const v of order) {
+        const g = state.guards[v];
+        if (!g || g.p !== p || g.rank >= 3 || g.promoted || (g.rank === 2 && state.players[p].tracks.rule < 3) || spare[g.rank + 1] <= 0) { ok = false; break; }
+        spare[g.rank + 1]--;
+        spare[g.rank]++;
+      }
+      if (ok) return order;
+    }
+    return null;
+  }
+  E.promoteOrder = promoteOrder;
+
   const pkey = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
 
   function playCard(state, p, a) {
@@ -1971,6 +1988,7 @@ body {
     need(idx >= 0, 'You do not hold that card.');
     const params = Object.assign({}, a);
     delete params.t; delete params.card;
+    if (Array.isArray(params.guards)) params.guards = params.guards.slice().sort((x, y) => x - y);
     const opts = E.playOptions(state, p, card);
     need(opts.length > 0, cardName(card) + ' cannot be played right now.');
     const k = pkey(params);
@@ -2017,7 +2035,7 @@ body {
         state.pending.unshift({ type: 'free_road', player: p, count: 2 });
         break;
       case 'drillmaster':
-        for (const v of a.guards) doPromote(state, p, v, true);
+        for (const v of promoteOrder(state, p, params.guards)) doPromote(state, p, v, true);
         break;
       case 'caravan_master':
         state.caravan = { hex: a.hex, p };
@@ -5705,9 +5723,9 @@ body {
           }
         } else if (m.key === 'guards') {
           const can = (list) => opts.some((o) => o.guards.length === list.length && list.every((v) => o.guards.includes(v)));
-          for (const v of E.promotable(st, me)) {
-            if (m.picked.includes(v)) t.verts[v] = { kind: 'gold', over: true };
-            else if (can(m.picked.concat([v]))) t.verts[v] = { over: true };
+          for (const v of E.myGuards(st, me)) {
+            if (m.picked.includes(v)) t.verts[v] = { kind: 'gold', over: true, label: 'Chosen for promotion: click to undo' };
+            else if (can(m.picked.concat([v]))) t.verts[v] = { over: true, label: 'Promote this guard' };
           }
           onV = (v) => {
             const i = m.picked.indexOf(v);
@@ -5867,8 +5885,17 @@ body {
         let detail = c.text, b = btn('Cancel', 'mode-off');
         if (m.key === 'pair') detail = m.first == null ? 'Click the first number plaque to swap.' : 'Now click the plaque to swap it with.';
         if (m.key === 'guards') {
-          detail = 'Click one or two of your guards to promote, then confirm.';
-          b = btn('Promote ' + m.picked.length, 'card-confirm', 'primary', m.picked.length ? '' : 'disabled') + b;
+          const pairs = E.playOptions(st, me, m.card).filter((o) => o.guards.length === 2);
+          if (!m.picked.length) {
+            detail = pairs.length ? 'Click one or two of your guards, then confirm. Both promotions are free.'
+              : 'Only one promotion is possible right now. Click the guard, then confirm.';
+          } else if (m.picked.length === 1) {
+            detail = pairs.some((o) => o.guards.includes(m.picked[0])) ? 'One chosen. Click a second guard to promote both, or confirm now.'
+              : 'One chosen. No second guard can go up with it: you have no spare piece of the next rank (two per rank), or it needs the Citadel.';
+          } else {
+            detail = 'Two chosen. Confirm to promote both for free.';
+          }
+          b = btn(m.picked.length === 2 ? 'Promote 2 guards' : m.picked.length === 1 ? 'Promote 1 guard' : 'Promote', 'card-confirm', 'primary', m.picked.length ? '' : 'disabled') + b;
         }
         return ['Playing ' + c.name, detail, b];
       }
@@ -6000,7 +6027,7 @@ body {
     'card-confirm'() {
       const m = ui.mode;
       ui.mode = null;
-      U.act({ t: 'play', card: m.card, guards: m.picked.slice() });
+      U.act({ t: 'play', card: m.card, guards: m.picked.slice().sort((x, y) => x - y) });
     },
     hint() {
       const st = U.state;
