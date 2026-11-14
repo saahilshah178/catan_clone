@@ -15,10 +15,18 @@
   U.state = null;
   U.me = 0;
   const ui = (U.ui = {
-    mode: null, modal: null, hint: null, logLen: 0, fresh: { verts: {}, edges: {} }, pulse: null,
+    mode: null, modal: null, hint: null, logN: -1, fresh: { verts: {}, edges: {} }, pulse: null,
     raidSeen: 0, report: null, timer: null, pick: {}, pickKey: '', trade: null, rank: null, peek: false,
-    overSeen: false, rolled: 0,
+    overSeen: false, rolled: 0, busy: false,
   });
+  // Online play (see net.js). While `on` is true this browser sits in a room: the server owns the
+  // game, U.state is the view it sent and U.me is our seat. `solo` keeps the local game we left.
+  const net = (U.net = { on: false, solo: null, view: null, v: -1, code: null });
+  U.canOnline = () => !root.BH_NO_ONLINE && !!root.location && root.location.protocol !== 'file:' && !!BH.Net;
+  // in a room but not at a live table (rejoining, or in the lobby): what is drawn is only a backdrop
+  const backdrop = () => net.on && !(net.view && net.view.state);
+  const decision = () => (backdrop() ? { type: 'wait', player: -1 } : E.decision(U.state));
+  U.decision = decision;
   U.settings = {
     speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'],
     shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 13,
@@ -35,8 +43,12 @@
   };
   function save() {
     store.set('brackenhold.settings', U.settings);
-    if (U.state) store.set('brackenhold.save', U.state);
+    if (U.state && !net.on) store.set('brackenhold.save', U.state); // an online game lives on the server
   }
+  U.store = store;
+  U.save = save;
+  const playable = (st) => !!(st && st.version === 1 && st.players && st.hexes);
+  U.playable = playable;
 
   // ------------------------------------------------------------ game lifecycle
   U.newGame = function (seed) {
@@ -55,21 +67,24 @@
     schedule();
   };
 
+  // log entries are told apart by their sequence number: an online log arrives trimmed
+  const lastN = (st) => (st && st.log && st.log.length ? st.log[st.log.length - 1].n : st ? (st.seq || 0) - 1 : -1);
   function resetUi() {
     clearTimeout(ui.timer);
     const st = U.state;
     Object.assign(ui, {
-      mode: null, modal: null, hint: null, logLen: st ? st.log.length : 0, fresh: { verts: {}, edges: {} }, pulse: null,
+      mode: null, modal: null, hint: null, logN: lastN(st), fresh: { verts: {}, edges: {} }, pulse: null,
       raidSeen: st && st.lastRaid ? st.lastRaid.n : 0, report: null, pick: {}, pickKey: '', trade: null, rank: null, peek: false,
       overSeen: false, rolled: 0,
     });
   }
+  U.resetUi = resetUi;
 
   U.boot = function (data) {
     const saved = store.get('brackenhold.settings');
     if (saved) Object.assign(U.settings, saved);
     const st = (data && data.state) || store.get('brackenhold.save');
-    if (st && st.version === 1 && st.players && st.hexes) {
+    if (playable(st)) {
       U.state = st;
       if (!st.log) st.log = [];
       U.me = 0;
@@ -83,36 +98,62 @@
       clearTimeout(ui.timer);
       U.render();
     }
+    if (U.canOnline()) BH.Net.boot(); // a stored room or an invite link takes over from here
   };
 
+  // The one way a move is made. Locally the engine applies it at once; online it goes to the
+  // server and the answer is the new view. Either way the promise settles after the table has
+  // been redrawn, with true if the move went through.
   U.act = function (a) {
+    if (ui.busy) return Promise.resolve(false);
+    if (net.on) return BH.Net.act(a);
     const r = E.tryApply(U.state, a);
-    if (!r.ok) { U.toast(r.error, 'err'); return false; }
+    if (!r.ok) { U.toast(r.error, 'err'); U.render(); return Promise.resolve(false); }
+    U.settleBots(); // a bot answers a trade offer at once, as the server does online
     U.changed();
-    return true;
+    return Promise.resolve(true);
   };
+
+  // while a request is on its way nothing else may be sent
+  U.setBusy = function (on) {
+    ui.busy = !!on;
+    document.body.classList.toggle('busy', ui.busy);
+  };
+
+  // The line of a log entry written for this player alone. A local entry carries it in `secret`;
+  // online the server has already swapped it in, so it is told apart from the public wording.
+  const PUBLIC_LINE = / takes a (guild )?card from | and takes \d+ cards\.$| gives \d+ cards? to | draws a \w+ card\.$|worth 1 victory point| corners the | levies /;
+  function personal(en) {
+    if (en.secret) return en.secret[U.me] || null;
+    if (!net.on || (en.kind !== 'steal' && en.kind !== 'card')) return null;
+    return PUBLIC_LINE.test(en.text) ? null : en.text;
+  }
 
   U.changed = function () {
     const st = U.state;
     ui.hint = null;
     ui.fresh = { verts: {}, edges: {} };
     ui.pulse = null;
-    const news = st.log.slice(ui.logLen);
+    let from = st.log.length;
+    while (from > 0 && st.log[from - 1].n > ui.logN) from--;
+    const news = st.log.slice(from);
     for (const en of news) {
       if (en.v != null && (en.kind === 'build' || en.kind === 'guard' || en.kind === 'award')) ui.fresh.verts[en.v] = 1;
       if (en.e != null && st.roads[en.e] != null) ui.fresh.edges[en.e] = 1;
       if (en.kind === 'roll') { ui.pulse = en.dice.a + en.dice.b; ui.rolled = en.n; ui.rollAnim = true; }
-      if (en.secret && en.secret[U.me] && en.p !== U.me && en.kind === 'steal') U.toast(en.secret[U.me], 'warn');
-      if (en.kind === 'card' && en.p === U.me && en.secret) U.toast(en.secret[U.me], 'good');
+      const own = personal(en);
+      if (own && en.kind === 'steal' && en.p !== U.me) U.toast(own, 'warn');
+      if (own && en.kind === 'card' && en.p === U.me) U.toast(own, 'good');
       if (en.kind === 'gain' && en.p === U.me && en.cards && st.cur !== U.me && st.phase !== 'setup') U.toast('You collect ' + E.listCards(en.cards) + '.', 'good');
     }
-    if (st.log.length > 900) st.log.splice(0, st.log.length - 600);
-    ui.logLen = st.log.length;
+    if (!net.on && st.log.length > 900) st.log.splice(0, st.log.length - 600);
+    ui.logN = Math.max(ui.logN, lastN(st));
     if (st.lastRaid && st.lastRaid.n > ui.raidSeen) {
       ui.raidSeen = st.lastRaid.n;
       ui.report = st.lastRaid;
     }
     validateMode();
+    if (U.afterChange) U.afterChange(); // the trade dialog looks for the answer to an offer
     save();
     U.render();
     schedule();
@@ -139,16 +180,22 @@
 
   // ------------------------------------------------------------ bots
   const blocked = () => !!(ui.report || ui.modal);
+  // how long a bot takes over one move, from the Rival pace setting; a fresh roll gets time to land
+  function pace(d) {
+    const base = SPEED[U.settings.speed] == null ? 650 : SPEED[U.settings.speed];
+    const k = d.type === 'main' ? 1 : d.type === 'preroll' ? 0.8 : 0.6;
+    const settle = ui.pulse && base ? Math.max(0, 1100 - base) : 0;
+    return Math.round(base * k + settle);
+  }
+  U.pace = pace;
   function schedule() {
     clearTimeout(ui.timer);
+    if (net.on) { BH.Net.plan(); return; } // online the bots are moved by the server, on our tick
     const st = U.state;
     if (!st || st.phase === 'over' || blocked()) return;
     const d = E.decision(st);
     if (d.player === U.me) return;
-    const base = SPEED[U.settings.speed] == null ? 650 : SPEED[U.settings.speed];
-    const k = d.type === 'main' ? 1 : d.type === 'preroll' ? 0.8 : 0.6;
-    const settle = ui.pulse && base ? Math.max(0, 1100 - base) : 0;
-    ui.timer = setTimeout(botStep, Math.round(base * k + settle));
+    ui.timer = setTimeout(botStep, pace(d));
   }
   U.schedule = schedule;
 
@@ -170,6 +217,7 @@
     }
   }
   function botStep() {
+    if (net.on) return;
     const st = U.state;
     let n = U.settings.speed === 'instant' ? 60 : 1;
     let did = 0;
@@ -183,6 +231,7 @@
   }
   // settle instant replies (trade answers) from bots without waiting for the paced loop
   U.settleBots = function () {
+    if (net.on) return;
     const st = U.state;
     let n = 0;
     while (st.phase !== 'over' && n++ < 20) {
@@ -306,7 +355,13 @@
         for (const v of disp) t.verts[v] = { kind: 'danger', over: true, label: 'Drive off this guard' };
         for (const v of E.myGuards(st, me)) if (v !== m.v) t.verts[v] = { kind: 'select', over: true, label: 'Select this guard' };
         onV = (v) => {
-          if (moves.includes(v)) { if (U.act({ t: 'guard_move', from: m.v, to: v })) { ui.mode = { type: 'guard', v }; U.render(); } }
+          if (moves.includes(v)) {
+            // keep the guard selected where it now stands
+            U.act({ t: 'guard_move', from: m.v, to: v }).then((ok) => {
+              const g = U.state.guards[v], d = decision();
+              if (ok && g && g.p === U.me && d.type === 'main' && d.player === U.me) { ui.mode = { type: 'guard', v }; U.render(); }
+            });
+          }
           else if (disp.includes(v)) { U.act({ t: 'guard_displace', from: m.v, to: v }); }
           else { ui.mode = { type: 'guard', v }; U.render(); }
         };
@@ -383,16 +438,32 @@
 
   function bannerHTML(d) {
     const st = U.state, me = U.me;
+    if (backdrop()) {
+      // rejoining, or in the lobby: the dialog on top does the talking
+      return `<div class="banner-row"><div class="banner-text"><strong>Room ${esc(net.code)}</strong>` +
+        `<span>${net.view ? 'In the lobby. The game has not started yet.' : 'Rejoining the room.'}</span></div></div>`;
+    }
     const who = st.players[d.player];
     const mine = d.player === me;
+    const view = net.on ? net.view : null;
     let title = '', detail = '', btns = '';
     if (st.phase === 'over') {
       title = esc(who.name) + ' wins the island';
       detail = 'Final score ' + E.vp(st, d.player) + ' points.';
       btns = btn('Final scores', 'show-over') + btn('New game', 'open-new', 'primary');
     } else if (!mine) {
+      const seat = view && view.seats[d.player];
       title = esc(who.name) + ' ' + (BOT_VERB[d.type] || 'is deciding');
       detail = st.cur === me ? 'Waiting on them before your turn continues.' : 'Turn ' + st.turn + '. The log on the right shows every move.';
+      if (seat && seat.kind === 'human' && seat.online) {
+        if (st.cur !== me) detail = 'Turn ' + st.turn + '. Waiting for ' + esc(who.name) + ' to move.';
+      } else if (seat && seat.kind === 'human') {
+        // a person who has stopped answering holds up the table: the host can seat a bot
+        const host = view.host === view.you;
+        title = esc(who.name) + ' is away';
+        detail = 'It is their move and they are not connected. ' + (host ? 'You can let a bot play their seat.' : 'The host can let a bot play their seat.');
+        if (host) btns = btn('Let a bot take over', 'room-botify', '', `data-seat="${d.player}"`);
+      }
     } else {
       switch (d.type) {
         case 'setup_building':
@@ -519,6 +590,20 @@
   }
 
   // ------------------------------------------------------------ side panels
+  // who sits where: you, the host, a bot and its level, or another person and whether they are there
+  function seatLabel(p) {
+    const view = net.on && !backdrop() ? net.view : null;
+    if (!view) return `<span class="plevel">${p.bot ? LEVEL_LABEL[p.bot] : 'you'}</span>`;
+    const seat = view.seats[p.id];
+    let s = '';
+    if (p.id === view.you) s = '<span class="plevel">you</span>';
+    else if (seat.kind !== 'human') s = `<span class="plevel">${LEVEL_LABEL[seat.level || p.bot || 'medium']} bot${seat.kind === 'open' ? ', open seat' : ''}</span>`;
+    else if (seat.online) s = '<span class="pres on" title="Connected"></span>';
+    else s = '<span class="pres" title="Not connected"></span><span class="plevel away">away</span>';
+    if (p.id === view.host) s += '<span class="plevel host">host</span>';
+    return s;
+  }
+
   function standingsHTML(d) {
     const st = U.state;
     let rows = '';
@@ -537,7 +622,7 @@
       rows +=
         `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}">` +
         `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
-        `<span class="plevel">${p.bot ? LEVEL_LABEL[p.bot] : 'you'}</span><span class="pvp" title="Victory points">${vp}<small>/${st.target}</small></span></div>` +
+        `${seatLabel(p)}<span class="pvp" title="Victory points">${vp}<small>/${st.target}</small></span></div>` +
         `<div class="prow-stats">` +
         `<span title="Resource and goods cards in hand">${icon('cards', 'sm')}${E.handSize(st, p.id)}</span>` +
         `<span title="Guild cards in hand">${icon('scroll', 'sm')}${p.cards.length}</span>` +
@@ -600,7 +685,7 @@
   U.render = function () {
     const st = U.state;
     if (!st) return;
-    const d = E.decision(st);
+    const d = decision();
     const targets = computeTargets(d);
     const boardEl = $('#board');
     boardEl.innerHTML = Board.render(st, {
@@ -621,6 +706,13 @@
     $('#build').innerHTML = buildHTML(d);
     const sp = $('#sel-speed');
     if (sp && sp.value !== U.settings.speed) sp.value = U.settings.speed;
+    const ob = $('#btn-online');
+    if (ob) {
+      const label = net.on ? 'Room ' + net.code : 'Play online';
+      ob.hidden = !U.canOnline();
+      if (ob.textContent !== label) ob.textContent = label;
+      ob.classList.toggle('on', net.on);
+    }
     U.renderModal(d);
   };
 
@@ -646,18 +738,19 @@
     },
     hint() {
       const st = U.state;
-      if (E.decision(st).player !== U.me) return;
+      if (st.phase === 'over' || decision().player !== U.me) return;
+      const show = (h) => { ui.hint = h || { text: 'No advice available for this decision.', action: null }; U.render(); };
+      if (net.on) { BH.Net.hint().then((r) => { if (r) show(r.hint); }); return; } // the server advises on its own copy
       let h = null;
       try { h = BH.Bot && BH.Bot.advise ? BH.Bot.advise(st) : null; } catch (err) { console.error(err); }
-      ui.hint = h || { text: 'No advice available for this decision.', action: null };
-      U.render();
+      show(h);
     },
     'hint-x': () => { ui.hint = null; U.render(); },
     'hint-do'() {
       const a = ui.hint && ui.hint.action;
       ui.hint = null;
       ui.mode = null;
-      if (a) { U.act(a); U.settleBots(); U.changed(); }
+      if (a) U.act(a); else U.render();
     },
   });
 
@@ -670,9 +763,9 @@
   U.init = function () {
     document.addEventListener('click', (ev) => {
       const tg = ev.target.closest('.tgt');
-      if (tg) { boardClick(tg); return; }
+      if (tg) { if (!ui.busy) boardClick(tg); return; }
       const el = ev.target.closest('[data-act]');
-      if (!el || el.disabled) return;
+      if (!el || el.disabled || ui.busy) return; // nothing is sent twice while a request is out
       if (el.dataset.why) { U.toast(el.dataset.why, ''); return; } // greyed-out controls explain themselves
       const fn = ACT[el.dataset.act];
       if (fn) fn(el.dataset, el, ev);
@@ -684,15 +777,15 @@
       }
       if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('tgt')) {
         ev.preventDefault();
-        boardClick(ev.target);
+        if (!ui.busy) boardClick(ev.target);
         return;
       }
       // single-key shortcuts, only when no dialog is open and nothing is being typed
       const tag = ev.target.tagName;
       if (ev.ctrlKey || ev.metaKey || ev.altKey || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || document.querySelector('.dialog')) return;
       const st = U.state;
-      if (!st || st.phase === 'over') return;
-      const d = E.decision(st);
+      if (!st || st.phase === 'over' || ui.busy) return;
+      const d = decision();
       if (d.player !== U.me) return;
       const k = ev.key.toLowerCase();
       if (k === 'r' && d.type === 'preroll') ACT.roll();
@@ -709,7 +802,7 @@
     document.getElementById('board').setAttribute('viewBox', Board.VIEWBOX);
     const start = (data) => U.boot(data);
     const hot = root.claude && root.claude.hot;
-    if (hot && hot.snapshot) hot.snapshot(() => ({ state: U.state }));
+    if (hot && hot.snapshot) hot.snapshot(() => ({ state: net.on ? net.solo : U.state }));
     if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

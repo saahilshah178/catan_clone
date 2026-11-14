@@ -4,7 +4,7 @@
   const BH = root.BH;
   const E = BH.E, Art = BH.Art, Board = BH.Board, U = BH.UI;
   const { RES, GOODS, ALL, LABEL, TRACKS, TRACK_IDS, CARDS } = BH;
-  const ui = U.ui, esc = U.esc, icon = Art.icon, btn = U.btn, ACT = U.ACT;
+  const ui = U.ui, net = U.net, esc = U.esc, icon = Art.icon, btn = U.btn, ACT = U.ACT;
   const $ = (s) => document.querySelector(s);
   const low = (k) => LABEL[k].toLowerCase();
   const sum = (o) => ALL.reduce((n, k) => n + (o[k] || 0), 0);
@@ -190,25 +190,27 @@
       }).join('') + `</div><p class="dlg-label">You take</p><div class="chips">` + ALL.map((k) =>
         `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>` +
         `<p class="muted">Standard rate is 4:1. An open harbour makes everything 3:1; a matching harbour, the caravan, the Exchange (Trade 3, refined goods only) or Trade Winds make it 2:1.</p>`;
-      const ready = t.give && t.get && h[t.give] >= ratio;
+      const ready = t.give && t.get && h[t.give] >= ratio && !t.waiting;
       actions = btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
     } else {
       const g = sum(t.og), w = sum(t.ow);
+      const out = t.waiting; // an offer is with a rival: nothing changes until they answer
       let give = '', give2 = '', want = '', want2 = '';
       for (const k of ALL) {
-        if (h[k] > 0) give += chipBtn(k, h[k] - (t.og[k] || 0), 'tr-give-add', h[k] - (t.og[k] || 0) > 0 && !t.ow[k] ? '' : 'disabled');
-        if (t.og[k]) give2 += chipBtn(k, t.og[k], 'tr-give-del');
-        want += chipBtn(k, t.ow[k] || 0, 'tr-want-add', t.og[k] ? 'disabled' : '');
-        if (t.ow[k]) want2 += chipBtn(k, t.ow[k], 'tr-want-del');
+        if (h[k] > 0) give += chipBtn(k, h[k] - (t.og[k] || 0), 'tr-give-add', !out && h[k] - (t.og[k] || 0) > 0 && !t.ow[k] ? '' : 'disabled');
+        if (t.og[k]) give2 += chipBtn(k, t.og[k], 'tr-give-del', out ? 'disabled' : '');
+        want += chipBtn(k, t.ow[k] || 0, 'tr-want-add', out || t.og[k] ? 'disabled' : '');
+        if (t.ow[k]) want2 += chipBtn(k, t.ow[k], 'tr-want-del', out ? 'disabled' : '');
       }
       body += `<p class="dlg-label">Your hand: click to offer</p><div class="chips">${give || '<span class="muted">You hold no cards.</span>'}</div>` +
         `<p class="dlg-label">You offer <b>${g}</b></p><div class="chips chosen">${give2 || '<span class="muted">nothing yet</span>'}</div>` +
         `<p class="dlg-label">Click what you want in return</p><div class="chips">${want}</div>` +
         `<p class="dlg-label">You ask for <b>${w}</b></p><div class="chips chosen">${want2 || '<span class="muted">nothing yet</span>'}</div>`;
-      const ok = g > 0 && w > 0;
+      const ok = g > 0 && w > 0 && !out;
       body += `<div class="askrow">` + st.players.filter((p) => p.id !== me).map((p) =>
         btn('Ask ' + esc(p.name), 'tr-ask', 'small', `data-p="${p.id}"` + (ok ? '' : ' disabled'))).join('') +
         btn('Ask everyone', 'tr-ask', 'small primary', 'data-p="all"' + (ok ? '' : ' disabled')) + `</div>`;
+      if (out) body += `<p class="noteline waitline" role="status">Waiting for ${esc(st.players[out.to].name)} to answer...</p>`;
       if (t.msgs.length) body += `<ul class="trade-msgs">` + t.msgs.slice(-4).map((m) => `<li class="${m.ok ? 'yes' : 'no'}">${m.text}</li>`).join('') + `</ul>`;
       body += `<p class="muted">Rivals judge an offer by what they need and by how close you are to winning. Nobody has to say yes.</p>`;
       actions = btn('Done', 'close-modal');
@@ -243,7 +245,8 @@
       `</div><div class="ng-preview"><svg viewBox="${Board.VIEWBOX}" class="preview-board" role="img" aria-label="Preview of the island">${previewCache[key]}</svg>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Settle the island, climb the guild tracks and keep guards on watch against the raider fleet. First to ${s.target} points wins. Pick how tough your three rivals are and deal the island you like.</p>` : '';
-    return { title: m.first ? 'Welcome to Brackenhold' : 'New game', body: intro + body, actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + btn('Start game', 'ng-start', 'primary'), cls: 'wide' };
+    const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
+    return { title: m.first ? 'Welcome to Brackenhold' : 'New game', body: intro + body, actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + online + btn('Start game', 'ng-start', 'primary'), cls: 'wide' };
   }
 
   function reportModal(r) {
@@ -276,8 +279,26 @@
     const body =
       `<p>${st.winner === U.me ? 'The island is yours.' : esc(st.players[st.winner].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns and ${st.raids} raid${st.raids === 1 ? '' : 's'}.</p>` +
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Villages</th><th class="num">Towns</th><th class="num">Halls</th><th class="num">Defender</th><th class="num">Road</th><th class="num">Caravan</th><th class="num">Cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-    return { title: st.winner === U.me ? 'You win' : esc(st.players[st.winner].name) + ' wins', body, actions: btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary'), locked: true, cls: 'wide' };
+    let actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary');
+    let more = '';
+    if (net.on && net.view) {
+      // in a room the table belongs to everyone: the host deals again, anyone may leave
+      const v = net.view, host = v.host === v.you;
+      actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new') + btn('Leave room', 'room-leave', host ? '' : 'primary') + (host ? btn('Back to lobby', 'room-rematch', 'primary') : '');
+      more = `<p class="noteline">${host ? 'Back to lobby keeps everyone in the room for another game.' : esc(v.seats[v.host].name) + ' can take everyone back to the lobby for another game.'} New game leaves the room and starts a solo game.</p>`;
+    }
+    return { title: st.winner === U.me ? 'You win' : esc(st.players[st.winner].name) + ' wins', body: body + more, actions, locked: true, cls: 'wide' };
   }
+
+  // a yes/no question asked in the page
+  function confirmModal(m) {
+    return { title: esc(m.title), body: `<p>${esc(m.text)}</p>`, actions: btn(esc(m.no || 'Cancel'), 'close-modal') + btn(esc(m.yes || 'OK'), 'confirm-yes', 'primary') };
+  }
+  U.confirm = function (o) {
+    const under = ui.modal && ui.modal.type !== 'confirm' ? ui.modal : null;
+    ui.modal = Object.assign({ type: 'confirm', back: under }, o);
+    U.render();
+  };
 
   function rulesModal(m) {
     const tabs = BH.Rules.TABS;
@@ -290,20 +311,46 @@
   U.renderModal = function (d) {
     const st = U.state;
     const rootEl = $('#modal-root');
+    const M = ui.modal;
+    const Net = BH.Net;
     let m = null;
-    if (ui.modal && ui.modal.type === 'new') m = newModal(ui.modal);
+    if (M && M.type === 'confirm') m = confirmModal(M);
+    else if (net.on && Net && (m = Net.gateModal())) { /* rejoining, or in the lobby */ }
+    else if (M && M.type === 'new') m = newModal(M);
+    else if (M && M.type === 'online' && Net) m = Net.onlineModal(M);
     else if (ui.report) m = reportModal(ui.report);
     else if (st.phase === 'over' && !ui.overSeen) m = overModal();
-    else if (ui.modal && ui.modal.type === 'rules') m = rulesModal(ui.modal);
+    else if (M && M.type === 'rules') m = rulesModal(M);
+    else if (M && M.type === 'room' && net.on && Net) m = Net.roomModal(M);
     else if (d.player === U.me && st.phase !== 'over') { m = decisionModal(d); if (m) { m.decision = true; m.locked = true; } }
-    if (!m && ui.modal) {
-      if (ui.modal.type === 'trade') m = tradeModal();
-      else if (ui.modal.type === 'card') m = cardModal(ui.modal);
-      else if (ui.modal.type === 'choose') m = chooseModal(ui.modal);
+    if (!m && M) {
+      if (M.type === 'trade') m = tradeModal();
+      else if (M.type === 'card') m = cardModal(M);
+      else if (M.type === 'choose') m = chooseModal(M);
     }
-    if (!m) { rootEl.innerHTML = ''; return; }
+    const put = (html) => {
+      // polled views redraw the table often: an unchanged dialog is left alone, so an open
+      // select or a half-typed name is not thrown away
+      if (html === ui.modalHTML && !ui.modalFresh) return false;
+      const at = document.activeElement;
+      const keep = at && at.id && at.tagName === 'INPUT' && at.type === 'text' && rootEl.contains(at)
+        ? { id: at.id, value: at.value, a: at.selectionStart, b: at.selectionEnd } : null;
+      rootEl.innerHTML = html;
+      if (keep) {
+        const el = document.getElementById(keep.id);
+        if (el) {
+          if (!ui.modalFresh && !el.readOnly) el.value = keep.value;
+          el.focus();
+          try { el.setSelectionRange(Math.min(keep.a, el.value.length), Math.min(keep.b, el.value.length)); } catch (err) { /* not a text field after all */ }
+        }
+      }
+      ui.modalHTML = html;
+      ui.modalFresh = false;
+      return true;
+    };
+    if (!m) { put(''); return; }
     if (m.peekable && ui.peek) {
-      rootEl.innerHTML = `<button class="peek-pill" data-act="unpeek">Back to: ${m.title}</button>`;
+      put(`<button class="peek-pill" data-act="unpeek">Back to: ${m.title}</button>`);
       return;
     }
     const prev = rootEl.querySelector('.dlg-body');
@@ -314,23 +361,38 @@
     if (m.decision && ui.hint) {
       m.body = `<div class="hintbox">${icon('bulb')}<p>${esc(ui.hint.text)}</p>` + (ui.hint.action ? btn('Do it', 'hint-do', 'small primary') : '') + `</div>` + m.body;
     }
-    rootEl.innerHTML =
+    const fresh = put(
       `<div class="scrim" data-act="scrim" data-locked="${m.locked ? 1 : 0}"><div class="dialog ${m.cls || ''}" role="dialog" aria-modal="true" aria-labelledby="dlg-title">` +
       `<div class="dlg-head"><h2 id="dlg-title">${m.title}</h2>${head}</div><div class="dlg-body">${m.body}</div>` +
-      (m.actions ? `<div class="dlg-actions">${m.actions}</div>` : '') + `</div></div>`;
+      (m.actions ? `<div class="dlg-actions">${m.actions}</div>` : '') + `</div></div>`);
     const now = rootEl.querySelector('.dlg-body');
-    if (now && scroll && ui.keepScroll) now.scrollTop = scroll;
+    if (fresh && now && scroll && (ui.keepScroll || m.keepScroll)) now.scrollTop = scroll;
     ui.keepScroll = false;
   };
+  // the next render rebuilds the dialog from the model even if it reads the same (a refused change)
+  U.freshModal = function () { ui.modalFresh = true; };
 
   // ------------------------------------------------------------ handlers
   const closeModal = () => { ui.modal = ui.modal && ui.modal.back ? ui.modal.back : null; U.render(); U.schedule(); };
   Object.assign(ACT, {
     'close-modal': closeModal,
     scrim(ds, el, ev) { if (ev.target === el && ds.locked !== '1') closeModal(); },
+    'confirm-yes'() { const m = ui.modal; ui.modal = null; if (m && m.run) m.run(); else U.render(); },
     peek() { ui.peek = true; U.render(); },
     unpeek() { ui.peek = false; U.render(); },
-    'open-new'() { ui.modal = { type: 'new', seed: Math.floor(Math.random() * 4294967296) }; U.render(); },
+    'open-new'() {
+      if (net.on) {
+        // a solo game starts only once the room is left
+        U.confirm({
+          title: 'Leave the room first?', yes: 'Leave room', no: 'Stay',
+          text: 'You are in room ' + net.code + '. To start a solo game you leave the room' + (net.view && net.view.state && net.view.state.phase !== 'over' ? ', and a bot takes over your seat.' : '.'),
+          run: () => BH.Net.leave(() => ACT['open-new']()),
+        });
+        return;
+      }
+      ui.modal = { type: 'new', seed: Math.floor(Math.random() * 4294967296) };
+      U.render();
+    },
     'open-rules'() { ui.modal = { type: 'rules', tab: 'basics' }; U.render(); },
     'open-rules-first'() { readName(); ui.modal = { type: 'rules', tab: 'basics', back: ui.modal }; U.render(); },
     'rules-tab'(ds) { ui.modal.tab = ds.tab; U.render(); },
@@ -358,11 +420,12 @@
     // guild cards
     card(ds) { ui.modal = { type: 'card', card: ds.card }; U.render(); },
     'card-play': (ds) => U.startCard(ds.card),
-    'choose-res'(ds) { const c = ui.modal.card; ui.modal = null; U.act({ t: 'play', card: c, res: ds.k }) || U.render(); },
-    'choose-target'(ds) { const c = ui.modal.card; ui.modal = null; U.act({ t: 'play', card: c, target: parseInt(ds.p, 10) }) || U.render(); },
-    'choose-track'(ds) { const c = ui.modal.card; ui.modal = null; U.act({ t: 'play', card: c, track: ds.track }) || U.render(); },
+    // (U.act redraws the table whether or not the move goes through)
+    'choose-res'(ds) { const c = ui.modal.card; ui.modal = null; U.act({ t: 'play', card: c, res: ds.k }); },
+    'choose-target'(ds) { const c = ui.modal.card; ui.modal = null; U.act({ t: 'play', card: c, target: parseInt(ds.p, 10) }); },
+    'choose-track'(ds) { const c = ui.modal.card; ui.modal = null; U.act({ t: 'play', card: c, track: ds.track }); },
     'choose-die'(ds) { ui.modal[ds.which] = parseInt(ds.n, 10); U.render(); },
-    'choose-dice'() { const m = ui.modal; ui.modal = null; U.act({ t: 'play', card: m.card, dice: [m.a, m.b] }) || U.render(); },
+    'choose-dice'() { const m = ui.modal; ui.modal = null; U.act({ t: 'play', card: m.card, dice: [m.a, m.b] }); },
 
     // trading
     'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
@@ -370,10 +433,10 @@
     'bank-get'(ds) { ui.trade.get = ds.k; U.render(); },
     'bank-trade'() {
       const t = ui.trade;
-      if (U.act({ t: 'bank_trade', give: t.give, get: t.get })) {
+      U.act({ t: 'bank_trade', give: t.give, get: t.get }).then((ok) => {
         const st = U.state;
-        if (st.players[U.me].hand[t.give] < E.tradeRatio(st, U.me, t.give)) { t.give = null; U.render(); }
-      }
+        if (ok && t.give && st.players[U.me].hand[t.give] < E.tradeRatio(st, U.me, t.give)) { t.give = null; U.render(); }
+      });
     },
     'tr-give-add'(ds) { ui.trade.og[ds.k] = (ui.trade.og[ds.k] || 0) + 1; ui.keepScroll = true; U.render(); },
     'tr-give-del'(ds) { ui.trade.og[ds.k]--; if (ui.trade.og[ds.k] <= 0) delete ui.trade.og[ds.k]; ui.keepScroll = true; U.render(); },
@@ -381,19 +444,11 @@
     'tr-want-del'(ds) { ui.trade.ow[ds.k]--; if (ui.trade.ow[ds.k] <= 0) delete ui.trade.ow[ds.k]; ui.keepScroll = true; U.render(); },
     'tr-ask'(ds) {
       const st = U.state, me = U.me, t = ui.trade;
-      const who = ds.p === 'all' ? st.players.filter((p) => p.id !== me).map((p) => p.id) : [parseInt(ds.p, 10)];
-      const give = clean(t.og), get = clean(t.ow);
-      for (const q of who) {
-        const r = E.tryApply(st, { t: 'offer_trade', to: q, give, get });
-        if (!r.ok) { U.toast(r.error, 'err'); break; }
-        U.settleBots();
-        const lt = st.lastTrade;
-        const ok = !!(lt && lt.from === me && lt.to === q && lt.accepted);
-        t.msgs.push({ ok, text: U.pname(q) + (ok ? ' accepts.' : ' declines.') });
-        if (ok) { t.og = {}; t.ow = {}; break; }
-      }
-      ui.keepScroll = true;
-      U.changed();
+      if (t.waiting) return;
+      // "everyone" is a queue: the next rival is asked only after the one before has answered
+      t.queue = ds.p === 'all' ? st.players.filter((p) => p.id !== me).map((p) => p.id) : [parseInt(ds.p, 10)];
+      t.offer = { give: clean(t.og), get: clean(t.ow) };
+      askNext();
     },
 
     // new game
@@ -402,6 +457,46 @@
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); U.render(); },
     'ng-start'() { readName(); const seed = ui.modal.seed; ui.modal = null; U.newGame(seed); },
   });
+
+  // Offers are answered in their own time: a bot at once, a person when they get to it. The
+  // offer stays out until state.lastTrade moves on, then the answer is shown and the queue goes on.
+  function askNext() {
+    const t = ui.trade, st = U.state;
+    if (!t || t.waiting || !t.queue || !t.queue.length) { if (t) t.queue = null; return; }
+    const to = t.queue.shift();
+    t.waiting = { to, n: st.lastTrade ? st.lastTrade.n : -1 };
+    ui.keepScroll = true;
+    U.act({ t: 'offer_trade', to, give: t.offer.give, get: t.offer.get }).then((ok) => {
+      if (ok || ui.trade !== t) return;
+      // the offer never went out
+      if (t.waiting && t.waiting.to === to) t.waiting = null;
+      t.queue = null;
+      U.render();
+    });
+  }
+  U.afterChange = function () {
+    const t = ui.trade, st = U.state;
+    if (!t || !t.waiting) return;
+    const w = t.waiting, lt = st.lastTrade;
+    const answered = lt && lt.n > w.n && lt.from === U.me;
+    if (!answered) {
+      const d = E.decision(st);
+      if (d.type === 'trade_response' && d.from === U.me) return; // still with them
+      if (d.type === 'main' && d.player === U.me && st.flags && st.flags.offers === 0) return; // not sent yet
+      t.waiting = null; // the table moved on without an answer
+      t.queue = null;
+      return;
+    }
+    const ok = !!(lt.to === w.to && lt.accepted);
+    const open = !!(ui.modal && ui.modal.type === 'trade');
+    t.waiting = null;
+    t.msgs.push({ ok, text: U.pname(w.to) + (ok ? ' accepts.' : ' declines.') });
+    if (!open) U.toast(st.players[w.to].name + (ok ? ' accepts your offer.' : ' declines your offer.'), ok ? 'good' : '');
+    ui.keepScroll = true;
+    if (ok) { t.og = {}; t.ow = {}; t.queue = null; }
+    else if (open && t.queue && t.queue.length) Promise.resolve().then(() => { if (ui.trade === t) askNext(); });
+    else t.queue = null;
+  };
 
   function readName() {
     const el = $('#ng-name');
