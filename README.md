@@ -35,11 +35,39 @@ Open `index.html` in a browser. Everything is in that one file; there is nothing
 | Guild cards | 54: Lore, Trade and Rule decks of 18 |
 | Dice | two production dice (one amber) and an event die (3 raider sails, 3 guild crests) |
 
+## Play online
+
+On the hosted site, **Play online** creates a room with a five-character code. Friends open the
+site on their own devices, enter the code and take a seat. The host fills the remaining seats
+with bots (easy, medium or hard) or leaves them open, so any mix of people and bots up to four
+works. If someone drops out the host can hand their seat to a bot, or reopen it for a friend.
+
+How it works:
+
+- The server owns the game. Browsers send one request per move to `POST /api/room` and poll
+  for changes. Each browser receives only what its player may see: rival hands and guild cards
+  arrive as counts, and the dice generator never leaves the server.
+- Rooms live in a small Redis database (Upstash, reached over HTTPS). Every write is
+  compare-and-set on the room's version, so two moves arriving together cannot overwrite each
+  other. A room is deleted when the last person leaves, or a day after its last move.
+- Bots run on the server. Whoever is connected nudges them along one move at a time, so
+  everyone watches the same paced turn.
+
+Run it locally with rooms kept in memory:
+
+```bash
+npm run serve
+```
+
 ## Deploy
 
-The game is one static file, so any static host works. The repository is set up for Vercel:
-`vercel.json` runs `node build.mjs` and serves the `public/` folder it produces. Import the
-repository at vercel.com/new and every push to `main` redeploys.
+Solo play is one static file, so any static host serves it. The repository is set up for
+Vercel: `vercel.json` runs `node build.mjs`, serves the `public/` folder it produces, and
+deploys `api/room.js` as the online endpoint. Every push to `main` redeploys.
+
+Online play needs a Redis database attached to the Vercel project (Storage, Upstash for
+Redis, free plan). The server reads `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which the
+integration sets. Without them the site still works and Play online says it is not set up.
 
 ## Develop
 
@@ -76,9 +104,15 @@ node test/monkey.js 2000
 | `src/core/boardgen.js` | Seeded RNG and fair island generation |
 | `src/core/engine.js` | The rules: one JSON state, `E.decision(state)` and `E.apply(state, action)` |
 | `src/ai/bots.js` | Easy, medium and hard bots, and the hint advisor |
+| `server/rooms.js` | Online rooms: create, join, seats, moves, bot turns, per-player views |
+| `server/store.js` | Room storage: memory for local play, Upstash Redis when deployed |
+| `api/room.js` | The Vercel function that exposes the room server |
+| `server/dev.js` | Local server: the page plus the room endpoint in one process |
 | `src/ui/` | Artwork (procedural SVG), board renderer, dice tray and guild board (`table.js`), panels, dialogs, rulebook, styles |
 | `test/rules.js` | Scenario tests for individual rules |
 | `test/fuzz.js` | Random-play fuzzing with invariant checks after every action |
+| `test/rooms.js` | Room server tests: permissions, contention, whole online games with privacy checks |
+| `test/online.js` | Several browsers in one room, played through the real page (needs Playwright) |
 | `test/sim.js` | Bot-versus-bot tournaments |
 | `test/flows.js` | Scripted click-through of every build, guard order, trade and guild card in headless Chromium (needs Playwright) |
 | `test/monkey.js` | Random clicking on the real page; `--advisor` plays the human seat from the Hint button |
