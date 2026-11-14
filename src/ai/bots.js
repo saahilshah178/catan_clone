@@ -106,6 +106,16 @@
     }
     return m;
   }
+  /* A server that handles each move in a fresh process has no MEM between moves: it carries the
+   * current turn's notes itself with these two. */
+  Bot.saveMem = function (state, p) {
+    const m = MEM.get(state.seed + ':' + state.turn + ':' + p);
+    return m ? JSON.parse(JSON.stringify(m)) : null;
+  };
+  Bot.loadMem = function (state, p, m) {
+    if (m && typeof m === 'object') MEM.set(state.seed + ':' + state.turn + ':' + p, JSON.parse(JSON.stringify(m)));
+  };
+
   function note(mem, d, a, state) {
     mem.seq = state.seq;
     if (!a || d.type !== 'main') return;

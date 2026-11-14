@@ -16,7 +16,8 @@
 
   // ---------------------------------------------------------------- helpers
   const emptyHand = () => ({ timber: 0, clay: 0, wool: 0, grain: 0, ore: 0, scrolls: 0, textiles: 0, silver: 0 });
-  const sumHand = (h) => { let n = 0; for (const k of ALL) n += h[k] || 0; return n; };
+  // `hidden` is how a player's view counts cards it is not allowed to see (see E.viewFor)
+  const sumHand = (h) => { let n = h.hidden || 0; for (const k of ALL) n += h[k] || 0; return n; };
   const fail = (msg) => { const e = new Error(msg); e.rule = true; throw e; };
   const need = (cond, msg) => { if (!cond) fail(msg); };
   const other = (e, v) => (topo.edges[e].a === v ? topo.edges[e].b : topo.edges[e].a);
@@ -47,7 +48,7 @@
     opts = opts || {};
     const seed = (opts.seed == null ? Math.floor(Math.random() * 4294967296) : opts.seed) >>> 0;
     const state = {
-      version: 1, seed, rng: seed, target: opts.target || 13,
+      version: 1, seed, rng: seed, artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973, target: opts.target || 13,
       hexes: null, ports: null, players: [],
       buildings: new Array(topo.verts.length).fill(null),
       roads: new Array(topo.edges.length).fill(null),
@@ -93,6 +94,33 @@
     state.log = l;
     c.log = keepLog ? l.slice() : null;
     return c;
+  };
+
+  /* What player p is allowed to know: a copy of the state with the dice generator, rival hands,
+   * rival guild cards and deck order removed. Pass -1 for an onlooker. Every query the table
+   * needs (hand sizes, card counts, points, legal spots, the waiting decision) still works on it. */
+  E.viewFor = function (state, p) {
+    const l = state.log;
+    state.log = null;
+    const v = JSON.parse(JSON.stringify(state));
+    state.log = l;
+    delete v.rng;
+    delete v.seed;
+    const d = state.pending.length ? state.pending[0] : null;
+    const openHand = d && d.type === 'audit_pick' && d.player === p ? d.target : -1;   // an audit shows the target's hand
+    const openCards = d && d.type === 'spy_pick' && d.player === p ? d.target : -1;    // an informant shows their guild cards
+    v.players.forEach((pl, q) => {
+      if (q === p) return;
+      if (q !== openHand) { const n = sumHand(pl.hand); pl.hand = emptyHand(); pl.hand.hidden = n; }
+      if (q !== openCards) pl.cards = pl.cards.map(() => '?');
+    });
+    for (const t of TRACK_IDS) v.decks[t] = v.decks[t].map(() => '?');
+    v.log = (l || []).slice(-160).map((en) => {
+      const o = Object.assign({}, en);
+      if (o.secret) { if (o.secret[p]) o.text = o.secret[p]; delete o.secret; }
+      return o;
+    });
+    return v;
   };
 
   // ---------------------------------------------------------------- queries

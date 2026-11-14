@@ -101,7 +101,7 @@
     for (const h of topo.hexes) {
       const t = state.hexes[h.id];
       s += `<g transform="translate(${hx(h.id)},${hy(h.id)})"><title>${esc(hexTitle(state, h.id))}</title>` +
-        Art.tile(t.terrain, (state.seed % 9973) + h.id * 7) +
+        Art.tile(t.terrain, (state.artSeed != null ? state.artSeed : state.seed % 9973) + h.id * 7) +
         plaque(t.num, state.bandit === h.id, view.pulseNum && view.pulseNum === t.num && state.bandit !== h.id) + `</g>`;
     }
 

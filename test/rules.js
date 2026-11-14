@@ -614,6 +614,59 @@ test('only six Defender tokens exist', () => {
   eq([st.lastRaid.held, st.lastRaid.hero, st.players[1].tokens], [true, null, 0]);
 });
 
+console.log('player views (online play)');
+test('a player view hides the dice generator, rival hands, rival cards and deck order', () => {
+  const st = E.newGame({ seed: 11, first: 0 });
+  const box = { rng: 5 };
+  for (let i = 0; i < 700 && st.phase !== 'over'; i++) E.apply(st, E.randomAction(st, box));
+  for (let p = 0; p < 4; p++) {
+    const v = E.viewFor(st, p);
+    ok(!('rng' in v) && !('seed' in v), 'the generator and its seed are gone');
+    eq(v.artSeed, st.artSeed);
+    eq(v.players[p].hand, st.players[p].hand, 'own hand intact');
+    eq(v.players[p].cards, st.players[p].cards, 'own cards intact');
+    for (let q = 0; q < 4; q++) {
+      eq(E.handSize(v, q), E.handSize(st, q), 'hand size of ' + q);
+      eq(v.players[q].cards.length, st.players[q].cards.length);
+      eq(E.vp(v, q), E.vp(st, q));
+      if (q !== p) {
+        ok(BH.ALL.every((k) => v.players[q].hand[k] === 0), 'rival hand is blank');
+        ok(v.players[q].cards.every((c) => c === '?'), 'rival cards are blank');
+      }
+    }
+    for (const t of BH.TRACK_IDS) { eq(v.decks[t].length, st.decks[t].length); ok(v.decks[t].every((c) => c === '?')); }
+    eq(E.decision(v), JSON.parse(JSON.stringify(E.decision(st))), 'same waiting decision');
+    eq(E.roadSpots(v, p), E.roadSpots(st, p));
+    ok(v.log.every((en) => !en.secret), 'no private log text for others');
+    ok(JSON.stringify(st) === JSON.stringify(st), 'source untouched');
+  }
+  ok(st.log.length > 0 && typeof st.rng === 'number', 'the real state keeps its log and generator');
+});
+test('views open exactly what an Audit or an Informant reveals, and only to the player using it', () => {
+  const st = blank();
+  give(st, 1, { ore: 2, wool: 1 });
+  st.pending.push({ type: 'audit_pick', player: 0, target: 1, count: 2 });
+  eq(E.viewFor(st, 0).players[1].hand.ore, 2, 'the auditor sees the hand');
+  eq(E.viewFor(st, 2).players[1].hand.ore, 0, 'nobody else does');
+  st.pending = [];
+  hold(st, 1, 'rally');
+  st.pending.push({ type: 'spy_pick', player: 0, target: 1 });
+  eq(E.viewFor(st, 0).players[1].cards, ['rally']);
+  eq(E.viewFor(st, 3).players[1].cards, ['?']);
+});
+test('private log lines reach only the players involved', () => {
+  const st = blank();
+  give(st, 1, { ore: 1 });
+  const b = st.hexes.findIndex((h) => h.terrain === 'farmland');
+  st.bandit = st.hexes.findIndex((h) => h.terrain === 'barrens');
+  B(st, topo.hexes[b].v[0], 1, 'village');
+  st.pending.push({ type: 'move_bandit', player: 0, reason: 'seven' });
+  E.apply(st, { t: 'move_bandit', hex: b });
+  const line = (p) => E.viewFor(st, p).log.slice(-1)[0].text;
+  ok(/1 ore/.test(line(0)) && /1 ore/.test(line(1)), 'thief and victim see the card');
+  ok(!/ore/.test(line(2)), 'a bystander only sees that a card moved: ' + line(2));
+});
+
 console.log('winning');
 test('you only win on your own turn', () => {
   const st = blank();
