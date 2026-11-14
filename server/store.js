@@ -16,15 +16,22 @@ function memoryStore() {
   const wake = (code) => { const set = waiters.get(code); if (set) { waiters.delete(code); for (const fn of set) fn(); } };
   return {
     kind: 'memory',
-    // resolves when the room next changes, or after `ms`
-    wait(code, ms) {
-      return new Promise((resolve) => {
-        let set = waiters.get(code);
-        if (!set) waiters.set(code, (set = new Set()));
-        const done = () => { clearTimeout(timer); set.delete(done); resolve(); };
-        const timer = setTimeout(done, ms);
-        set.add(done);
-      });
+    // Waits for the room's next change. `ready` runs once listening has begun; if it returns true
+    // the wait ends at once. Resolves 'ready', 'message' or 'timeout'.
+    async wait(code, ms, ready) {
+      let set = waiters.get(code);
+      if (!set) waiters.set(code, (set = new Set()));
+      let wake;
+      const changed = new Promise((resolve) => { wake = () => resolve('message'); });
+      set.add(wake);
+      let timer;
+      try {
+        if (ready && (await ready())) return 'ready';
+        return await Promise.race([changed, new Promise((resolve) => { timer = setTimeout(() => resolve('timeout'), ms); })]);
+      } finally {
+        clearTimeout(timer);
+        set.delete(wake);
+      }
     },
     async get(code) { const r = rooms.get(code); return r ? JSON.parse(r.json) : null; },
     async ver(code) { const r = rooms.get(code); return r ? r.v : null; },
@@ -72,23 +79,24 @@ function upstashStore(url, token) {
   const ck = (code) => 'bh:ch:' + code;
   return {
     kind: 'upstash',
-    // Holds one streaming subscription to the room's channel and resolves on the first message,
-    // or after `ms`. `ready` (optional) runs once the subscription is live, to close the gap
-    // between "nothing new" and "now listening"; if it returns true the wait ends at once.
+    // Holds one streaming subscription to the room's channel until the first message or `ms`.
+    // `ready` runs once the subscription is live, closing the gap between looking and listening;
+    // if it returns true the wait ends at once. Resolves 'ready', 'message', 'timeout' or 'failed'.
     async wait(code, ms, ready) {
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), ms);
+      let timedOut = false;
+      const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, ms);
       try {
         const res = await fetch(base + '/subscribe/' + encodeURIComponent(ck(code)), {
           headers: { Authorization: 'Bearer ' + token, Accept: 'text/event-stream' }, signal: ctl.signal,
         });
-        if (!res.ok || !res.body) return;
+        if (!res.ok || !res.body) return 'failed';
         const reader = res.body.getReader();
         const dec = new TextDecoder();
         let buf = '', live = false;
         for (;;) {
           const { value, done } = await reader.read();
-          if (done) return;
+          if (done) return 'failed';
           buf += dec.decode(value, { stream: true });
           let nl;
           while ((nl = buf.indexOf('\n')) >= 0) {
@@ -96,15 +104,15 @@ function upstashStore(url, token) {
             buf = buf.slice(nl + 1);
             if (line.indexOf('data:') !== 0) continue;
             const data = line.slice(5).trim();
-            if (data.indexOf('message') === 0) return;
+            if (data.indexOf('message') === 0) return 'message';
             if (!live && data.indexOf('subscribe') === 0) {
               live = true;
-              if (ready && (await ready())) return;
+              if (ready && (await ready())) return 'ready';
             }
           }
         }
       } catch (err) {
-        // timed out or the stream dropped: either way the caller re-reads the version
+        return timedOut ? 'timeout' : 'failed';
       } finally {
         clearTimeout(timer);
         ctl.abort();

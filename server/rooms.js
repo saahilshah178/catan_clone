@@ -150,9 +150,9 @@ const OPS = {
         const t0 = Date.now();
         const held = store.wait(code, 6000, null);
         setTimeout(() => { store.put({ code, v: 0, probe: 4 }, 2).catch(() => {}); }, 400);
-        await held;
+        const how = await held;
         out.pushMs = Date.now() - t0;
-        out.push = out.pushMs < 4000 ? 'pass' : 'timeout';
+        out.push = how === 'message' && out.pushMs < 4000 ? 'pass' : how;
       }
       await store.del(code);
       const gone = await store.get(code);
@@ -197,16 +197,20 @@ const OPS = {
     const code = cleanCode(b.code);
     const beat = b.beat && Number.isInteger(b.seat) && b.seat >= 0 && b.seat < 4;
     if (beat) await store.beat(code, b.seat);
-    let ver = await store.ver(code);
-    need(ver != null, 'not_found', 'That room does not exist any more.', 404);
-    // `wait` (seconds) holds the request open until the room changes, so news arrives at once
+    // `wait` (seconds) holds the request open until the room changes, so news arrives at once.
+    // Listen first, then look: nothing can slip between the two.
     const wait = Math.max(0, Math.min(MAX_WAIT, Number(b.wait) || 0));
-    if (ver === b.since && wait > 0 && store.wait) {
-      await store.wait(code, wait * 1000, async () => (await store.ver(code)) !== b.since);
-      ver = await store.ver(code);
-      need(ver != null, 'not_found', 'That room does not exist any more.', 404);
+    let ver, looked = false, changed = false;
+    if (wait > 0 && store.wait) {
+      const how = await store.wait(code, wait * 1000, async () => { ver = await store.ver(code); looked = true; return ver !== b.since; });
+      changed = how === 'message';
+      if (how === 'failed') looked = false; // could not listen: fall back to one plain look
     }
-    if (ver === b.since) return beat ? { ok: true, same: true, online: await store.online(code) } : { ok: true, same: true };
+    if (!changed) {
+      if (!looked) ver = await store.ver(code);
+      need(ver != null, 'not_found', 'That room does not exist any more.', 404);
+      if (ver === b.since) return beat ? { ok: true, same: true, online: await store.online(code) } : { ok: true, same: true };
+    }
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
     const seat = seatOf(room, b.token);
