@@ -81,15 +81,15 @@ async function playOut(humans, maxSteps) {
     eq(a.view.seats[0].name, 'Ann b', 'names are cleaned');
     ok((await b.join(cr.code.toLowerCase(), 'Bo')).ok);
     eq(b.seat, 1);
-    eq((await b.call('seat', { seat: 2, kind: 'bot' })).reason, 'forbidden', 'only the host seats people');
-    eq((await b.call('start')).reason, 'forbidden');
+    eq((await b.call('seat', { seat: 2, kind: 'bot' })).reason, 'host_only', 'only the host seats people');
+    eq((await b.call('start')).reason, 'host_only');
     eq((await a.call('seat', { seat: 0, kind: 'bot' })).reason, 'bad_request', 'the host cannot unseat themselves');
     ok((await a.call('seat', { seat: 2, kind: 'bot', level: 'hard' })).ok);
     eq(a.view.seats[2], { kind: 'bot', name: 'Osric', color: 'ivory', level: 'hard', online: true });
     ok((await b.call('me', { name: 'Bobby', color: 'ivory' })).ok, 'a player may take a bot\'s colour');
     eq([b.view.seats[1].color, b.view.seats[2].color], ['ivory', 'azure']);
     eq((await b.call('me', { color: 'crimson' })).reason, 'bad_request', 'not a colour another player holds');
-    eq((await b.call('opts', { opts: { target: 10 } })).reason, 'forbidden');
+    eq((await b.call('opts', { opts: { target: 10 } })).reason, 'host_only');
     ok((await a.call('opts', { opts: { target: 10, fair: false, junk: 1 } })).ok);
     eq(a.view.opts, { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: false, target: 10 });
     eq((await c.join('ZZZZZ', 'Cy')).reason, 'not_found');
@@ -111,6 +111,13 @@ async function playOut(humans, maxSteps) {
     const fresh = await a.call('poll', { since: -1, seat: 0 });
     ok(fresh.view && fresh.view.seats[1].online === true && fresh.view.seats[2].online === true, 'empty seats never show as away');
     eq((await handle({ op: 'poll', code: a.code, token: 'nope', since: -1 }, store)).json.reason, 'forbidden');
+    // presence costs a read, so only a first look or a heartbeat carries it
+    await b.call('me', { name: 'Bo2' });
+    const plain = await a.call('poll', { since: a.view.v, seat: 0 });
+    ok(plain.view && !('online' in plain.view.seats[1]) && plain.view.seats[2].online === true, 'a plain changed poll leaves human presence out');
+    await b.call('me', { name: 'Bo3' });
+    const withBeat = await a.call('poll', { since: a.view.v, seat: 0, beat: true });
+    ok(withBeat.view && withBeat.view.seats[1].online === true, 'a heartbeat poll carries it');
     eq((await handle({ op: 'nonsense' }, store)).json.reason, 'bad_request');
   });
   await test('a held poll wakes the moment the room changes, and gives up quietly otherwise', async () => {

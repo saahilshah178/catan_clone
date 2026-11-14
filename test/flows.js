@@ -30,7 +30,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
       if (d.player === 0 && d.type === 'main' && st.turn >= turn) break;
       E.apply(st, BH.Bot.choose(st, 'medium'));
     }
-    U.ui.report = null; U.ui.raidSeen = st.raids; U.ui.logLen = st.log.length; U.ui.modal = null; U.ui.mode = null;
+    U.ui.report = null; U.ui.raidSeen = st.raids; U.ui.logN = st.seq - 1; U.ui.modal = null; U.ui.mode = null;
     U.render();
     return { turn: st.turn, phase: st.phase };
   }, turn);
@@ -85,7 +85,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   note('setup: one village, one town, two roads placed by clicking', s.mine.join() === 'town,village' && s.roads === 2, JSON.stringify(s));
 
   // ---- roll
-  await ev(() => { const U = BH.UI, E = BH.E, st = U.state; let n = 0; while (!(E.decision(st).player === 0 && E.decision(st).type === 'preroll') && n++ < 500) E.apply(st, BH.Bot.choose(st)); U.ui.report = null; U.ui.raidSeen = st.raids; U.ui.logLen = st.log.length; U.render(); });
+  await ev(() => { const U = BH.UI, E = BH.E, st = U.state; let n = 0; while (!(E.decision(st).player === 0 && E.decision(st).type === 'preroll') && n++ < 500) E.apply(st, BH.Bot.choose(st)); U.ui.report = null; U.ui.raidSeen = st.raids; U.ui.logN = st.seq - 1; U.render(); });
   await click('[data-act="roll"]');
   await settle();
   note('roll the dice', (await snap()).type === 'main');
@@ -246,7 +246,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
 
   // ---- stargazer before the roll
   await ev(() => { BH.UI.act({ t: 'end_turn' }); });
-  await ev(() => { const U = BH.UI, E = BH.E, st = U.state; clearTimeout(U.ui.timer); let n = 0; while (st.phase !== 'over' && !(E.decision(st).player === 0 && E.decision(st).type === 'preroll') && n++ < 3000) { const d = E.decision(st); if (d.player === 0 && d.type === 'discard_progress') E.apply(st, { t: 'discard_card', card: st.players[0].cards[0] }); else E.apply(st, BH.Bot.choose(st, 'medium')); } U.ui.report = null; U.ui.raidSeen = st.raids; U.ui.logLen = st.log.length; U.render(); });
+  await ev(() => { const U = BH.UI, E = BH.E, st = U.state; clearTimeout(U.ui.timer); let n = 0; while (st.phase !== 'over' && !(E.decision(st).player === 0 && E.decision(st).type === 'preroll') && n++ < 3000) { const d = E.decision(st); if (d.player === 0 && d.type === 'discard_progress') E.apply(st, { t: 'discard_card', card: st.players[0].cards[0] }); else E.apply(st, BH.Bot.choose(st, 'medium')); } U.ui.report = null; U.ui.raidSeen = st.raids; U.ui.logN = st.seq - 1; U.render(); });
   if (!(await snap()).over) {
     await stock('stargazer');
     await click('.banner [data-act="card"][data-card="stargazer"]');

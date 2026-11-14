@@ -174,6 +174,8 @@
     return { title: 'Play ' + esc(C.name), body, actions };
   }
 
+  // while an offer is with a rival nothing else can be traded; the line sits beside the buttons, always in view
+  const waitLine = (t) => (t.waiting ? `<span class="dlg-note waitline" role="status">Waiting for ${esc(U.state.players[t.waiting.to].name)} to answer...</span>` : '');
   function tradeModal() {
     const st = U.state, me = U.me;
     const t = ui.trade;
@@ -191,7 +193,7 @@
         `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>` +
         `<p class="muted">Standard rate is 4:1. An open harbour makes everything 3:1; a matching harbour, the caravan, the Exchange (Trade 3, refined goods only) or Trade Winds make it 2:1.</p>`;
       const ready = t.give && t.get && h[t.give] >= ratio && !t.waiting;
-      actions = btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
+      actions = waitLine(t) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : t.waiting ? 'An offer is out' : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
     } else {
       const g = sum(t.og), w = sum(t.ow);
       const out = t.waiting; // an offer is with a rival: nothing changes until they answer
@@ -210,10 +212,9 @@
       body += `<div class="askrow">` + st.players.filter((p) => p.id !== me).map((p) =>
         btn('Ask ' + esc(p.name), 'tr-ask', 'small', `data-p="${p.id}"` + (ok ? '' : ' disabled'))).join('') +
         btn('Ask everyone', 'tr-ask', 'small primary', 'data-p="all"' + (ok ? '' : ' disabled')) + `</div>`;
-      if (out) body += `<p class="noteline waitline" role="status">Waiting for ${esc(st.players[out.to].name)} to answer...</p>`;
       if (t.msgs.length) body += `<ul class="trade-msgs">` + t.msgs.slice(-4).map((m) => `<li class="${m.ok ? 'yes' : 'no'}">${m.text}</li>`).join('') + `</ul>`;
       body += `<p class="muted">Rivals judge an offer by what they need and by how close you are to winning. Nobody has to say yes.</p>`;
-      actions = btn('Done', 'close-modal');
+      actions = waitLine(t) + btn('Done', 'close-modal');
     }
     return { title: 'Trade', body, actions, cls: 'wide' };
   }
@@ -313,9 +314,11 @@
     const rootEl = $('#modal-root');
     const M = ui.modal;
     const Net = BH.Net;
+    const gate = net.on && Net ? Net.gateModal() : null; // rejoining, or in the lobby: nothing else may show
     let m = null;
     if (M && M.type === 'confirm') m = confirmModal(M);
-    else if (net.on && Net && (m = Net.gateModal())) { /* rejoining, or in the lobby */ }
+    else if (M && M.type === 'rules' && gate) m = rulesModal(M); // the rulebook may be read from the lobby
+    else if (gate !== null) m = gate || null;
     else if (M && M.type === 'new') m = newModal(M);
     else if (M && M.type === 'online' && Net) m = Net.onlineModal(M);
     else if (ui.report) m = reportModal(ui.report);
@@ -323,7 +326,7 @@
     else if (M && M.type === 'rules') m = rulesModal(M);
     else if (M && M.type === 'room' && net.on && Net) m = Net.roomModal(M);
     else if (d.player === U.me && st.phase !== 'over') { m = decisionModal(d); if (m) { m.decision = true; m.locked = true; } }
-    if (!m && M) {
+    if (!m && M && gate === null) {
       if (M.type === 'trade') m = tradeModal();
       else if (M.type === 'card') m = cardModal(M);
       else if (M.type === 'choose') m = chooseModal(M);
@@ -367,7 +370,9 @@
       (m.actions ? `<div class="dlg-actions">${m.actions}</div>` : '') + `</div></div>`);
     const now = rootEl.querySelector('.dlg-body');
     if (fresh && now && scroll && (ui.keepScroll || m.keepScroll)) now.scrollTop = scroll;
+    if (now && ui.scrollEnd) now.scrollTop = now.scrollHeight; // a rival's answer has just been added at the foot
     ui.keepScroll = false;
+    ui.scrollEnd = false;
   };
   // the next render rebuilds the dialog from the model even if it reads the same (a refused change)
   U.freshModal = function () { ui.modalFresh = true; };
@@ -396,7 +401,7 @@
     'open-rules'() { ui.modal = { type: 'rules', tab: 'basics' }; U.render(); },
     'open-rules-first'() { readName(); ui.modal = { type: 'rules', tab: 'basics', back: ui.modal }; U.render(); },
     'rules-tab'(ds) { ui.modal.tab = ds.tab; U.render(); },
-    'open-trade'() { ui.mode = null; ui.trade = { tab: 'bank', give: null, get: null, og: {}, ow: {}, msgs: [] }; ui.modal = { type: 'trade' }; U.render(); },
+    'open-trade'() { ui.mode = null; ui.trade = newTrade(); ui.modal = { type: 'trade' }; U.render(); },
     'show-over'() { ui.overSeen = false; U.render(); },
     'close-over'() { ui.overSeen = true; U.render(); },
     'report-ok'() { ui.report = null; U.render(); U.schedule(); },
@@ -459,30 +464,40 @@
   });
 
   // Offers are answered in their own time: a bot at once, a person when they get to it. The
-  // offer stays out until state.lastTrade moves on, then the answer is shown and the queue goes on.
+  // offer stays out until state.lastTrade moves on; then the answer is shown and the queue goes on.
+  const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, msgs: [], queue: null, offer: null, waiting: null, sending: null });
   function askNext() {
     const t = ui.trade, st = U.state;
     if (!t || t.waiting || !t.queue || !t.queue.length) { if (t) t.queue = null; return; }
+    if (ui.busy) { setTimeout(() => { if (ui.trade === t) askNext(); }, 120); return; } // another request is still out
     const to = t.queue.shift();
+    const mark = (t.sending = {});
     t.waiting = { to, n: st.lastTrade ? st.lastTrade.n : -1 };
     ui.keepScroll = true;
     U.act({ t: 'offer_trade', to, give: t.offer.give, get: t.offer.get }).then((ok) => {
-      if (ok || ui.trade !== t) return;
-      // the offer never went out
-      if (t.waiting && t.waiting.to === to) t.waiting = null;
-      t.queue = null;
-      U.render();
+      if (t.sending === mark) t.sending = null;
+      if (ui.trade !== t || !t.waiting || t.waiting.to !== to) return;
+      if (!ok) { t.waiting = null; t.queue = null; U.render(); return; } // the offer never went out
+      U.afterChange();
+      if (!t.waiting) U.render();
     });
   }
+  // an offer made outside the trade dialog (the hint's "Do it") goes the same way
+  U.offerTrade = function (a) {
+    const t = ui.trade || (ui.trade = newTrade());
+    if (t.waiting) return;
+    t.queue = [a.to];
+    t.offer = { give: clean(a.give || {}), get: clean(a.get || {}) };
+    askNext();
+  };
+  // runs on every change of the table: has the rival we asked answered?
   U.afterChange = function () {
     const t = ui.trade, st = U.state;
     if (!t || !t.waiting) return;
     const w = t.waiting, lt = st.lastTrade;
-    const answered = lt && lt.n > w.n && lt.from === U.me;
-    if (!answered) {
+    if (!(lt && lt.n > w.n && lt.from === U.me)) {
       const d = E.decision(st);
-      if (d.type === 'trade_response' && d.from === U.me) return; // still with them
-      if (d.type === 'main' && d.player === U.me && st.flags && st.flags.offers === 0) return; // not sent yet
+      if (t.sending || (d.type === 'trade_response' && d.from === U.me)) return; // on its way, or still with them
       t.waiting = null; // the table moved on without an answer
       t.queue = null;
       return;
@@ -491,7 +506,9 @@
     const open = !!(ui.modal && ui.modal.type === 'trade');
     t.waiting = null;
     t.msgs.push({ ok, text: U.pname(w.to) + (ok ? ' accepts.' : ' declines.') });
-    if (!open) U.toast(st.players[w.to].name + (ok ? ' accepts your offer.' : ' declines your offer.'), ok ? 'good' : '');
+    if (open && t.tab === 'rivals') ui.scrollEnd = true;
+    // an answer that took its time, with the dialog closed, would otherwise go unnoticed
+    if (!open && !t.sending) U.toast(st.players[w.to].name + (ok ? ' accepts your offer.' : ' declines your offer.'), ok ? 'good' : '');
     ui.keepScroll = true;
     if (ok) { t.og = {}; t.ow = {}; t.queue = null; }
     else if (open && t.queue && t.queue.length) Promise.resolve().then(() => { if (ui.trade === t) askNext(); });

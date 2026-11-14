@@ -121,12 +121,10 @@
   };
 
   // The line of a log entry written for this player alone. A local entry carries it in `secret`;
-  // online the server has already swapped it in, so it is told apart from the public wording.
-  const PUBLIC_LINE = / takes a (guild )?card from | and takes \d+ cards\.$| gives \d+ cards? to | draws a \w+ card\.$|worth 1 victory point| corners the | levies /;
+  // online the server has already swapped it in and marked the entry `priv`.
   function personal(en) {
     if (en.secret) return en.secret[U.me] || null;
-    if (!net.on || (en.kind !== 'steal' && en.kind !== 'card')) return null;
-    return PUBLIC_LINE.test(en.text) ? null : en.text;
+    return en.priv ? en.text : null;
   }
 
   U.changed = function () {
@@ -456,7 +454,7 @@
       title = esc(who.name) + ' ' + (BOT_VERB[d.type] || 'is deciding');
       detail = st.cur === me ? 'Waiting on them before your turn continues.' : 'Turn ' + st.turn + '. The log on the right shows every move.';
       if (seat && seat.kind === 'human' && seat.online) {
-        if (st.cur !== me) detail = 'Turn ' + st.turn + '. Waiting for ' + esc(who.name) + ' to move.';
+        if (st.cur !== me) detail = (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'Waiting for ' + esc(who.name) + ' to move.';
       } else if (seat && seat.kind === 'human') {
         // a person who has stopped answering holds up the table: the host can seat a bot
         const host = view.host === view.you;
@@ -750,7 +748,9 @@
       const a = ui.hint && ui.hint.action;
       ui.hint = null;
       ui.mode = null;
-      if (a) U.act(a); else U.render();
+      if (a && a.t === 'offer_trade') U.offerTrade(a); // the answer may take a while when a person is asked
+      else if (a) U.act(a);
+      else U.render();
     },
   });
 

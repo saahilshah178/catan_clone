@@ -1,6 +1,7 @@
 // Bundles the sources into two single-file pages:
 //   index.html         — a complete standalone page (open it straight from disk)
 //   dist/artifact.html — the same page without the document shell, for hosts that add their own
+//                        (no server there, so it alone switches online play off)
 //   public/index.html  — a copy of index.html, the only thing a static host (Vercel) serves
 // Usage: node build.mjs
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -21,6 +22,7 @@ const scripts = [
   'src/ui/rules.js',
   'src/ui/app.js',
   'src/ui/table.js',
+  'src/ui/net.js',
   'src/ui/dialogs.js',
 ];
 
@@ -35,14 +37,15 @@ const head = `<title>Brackenhold</title>
 ${fonts}
 <style>
 ${css}</style>`;
-const body = `${page}
+// `flags` is script run before the game: the artifact has no server behind it, so it hides online play
+const body = (flags) => `${page}
 <script>
-${js}
+${flags}${js}
 BH.UI.init();
 </script>`;
 
 mkdirSync(join(root, 'dist'), { recursive: true });
-writeFileSync(join(root, 'dist/artifact.html'), `${head}\n${body}\n`);
+writeFileSync(join(root, 'dist/artifact.html'), `${head}\n${body('window.BH_NO_ONLINE = true;\n')}\n`);
 writeFileSync(
   join(root, 'index.html'),
   `<!doctype html>
@@ -53,7 +56,7 @@ writeFileSync(
 ${head}
 </head>
 <body>
-${body}
+${body('')}
 </body>
 </html>
 `

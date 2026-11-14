@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node test/rules.js && node test/rooms.js 4 && node test/fuzz.js 60 && node test/sim.js 20 hard,medium,medium,easy",
-    "test:ui": "node test/flows.js && node test/monkey.js 600 3 1360 900 --advisor",
+    "test:ui": "node test/flows.js && node test/online.js && node test/monkey.js 600 3 1360 900 --advisor",
     "serve": "node build.mjs && node server/dev.js 5173"
   }
 }

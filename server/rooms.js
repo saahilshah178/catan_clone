@@ -71,7 +71,13 @@ function syncPlayers(room) {
 function viewOf(room, seat, online) {
   return {
     code: room.code, v: room.v, phase: room.phase, host: room.host, you: seat,
-    seats: room.seats.map((s, i) => ({ kind: s.kind, name: s.name, color: s.color, level: s.level || null, online: s.kind === 'human' ? !!(online && online[i]) : true })),
+    // presence is only looked up when asked for (it costs a read); without it a human seat carries
+    // no `online` field and the client keeps what it last knew
+    seats: room.seats.map((s, i) => {
+      const o = { kind: s.kind, name: s.name, color: s.color, level: s.level || null };
+      if (s.kind !== 'human') o.online = true; else if (online) o.online = !!online[i];
+      return o;
+    }),
     opts: room.opts,
     state: room.state ? E.viewFor(room.state, seat) : null,
   };
@@ -215,7 +221,8 @@ const OPS = {
     need(room, 'not_found', 'That room does not exist any more.', 404);
     const seat = seatOf(room, b.token);
     need(seat >= 0, 'forbidden', 'You are no longer seated in this room.', 403);
-    return { ok: true, view: viewOf(room, seat, await store.online(code)) };
+    const first = !(Number.isInteger(b.since) && b.since >= 0);
+    return { ok: true, view: viewOf(room, seat, beat || first ? await store.online(code) : null) };
   },
 
   // the host turns another seat into an open seat or a bot (which also removes a player)
@@ -224,7 +231,7 @@ const OPS = {
     let me = -1;
     const { room } = await mutate(store, code, (room) => {
       me = mustSit(room, b.token);
-      need(me === room.host, 'forbidden', 'Only the host can change seats.', 403);
+      need(me === room.host, 'host_only', 'Only the host can change seats.', 403);
       const i = b.seat;
       need(Number.isInteger(i) && i >= 0 && i < 4 && i !== me, 'bad_request', 'Pick another seat.');
       need(b.kind === 'open' || b.kind === 'bot', 'bad_request', 'A seat can be opened or given to a bot.');
@@ -263,7 +270,7 @@ const OPS = {
     let me = -1;
     const { room } = await mutate(store, code, (room) => {
       me = mustSit(room, b.token);
-      need(me === room.host, 'forbidden', 'Only the host can change the game options.', 403);
+      need(me === room.host, 'host_only', 'Only the host can change the game options.', 403);
       need(room.phase === 'lobby', 'bad_request', 'Options are fixed once the game starts.');
       room.opts = cleanOpts(b.opts, room.opts);
     });
@@ -275,7 +282,7 @@ const OPS = {
     let me = -1;
     const { room } = await mutate(store, code, (room) => {
       me = mustSit(room, b.token);
-      need(me === room.host, 'forbidden', 'Only the host can start the game.', 403);
+      need(me === room.host, 'host_only', 'Only the host can start the game.', 403);
       need(room.phase === 'lobby', 'bad_request', 'The game has already started.');
       room.seats.forEach((s, i) => { if (s.kind === 'open') room.seats[i] = botSeat(i, 'medium', s.color); });
       const o = room.opts;
@@ -301,7 +308,7 @@ const OPS = {
       applyChecked(room.state, b.action);
       settle(room);
     });
-    return { ok: true, view: viewOf(room, me, await store.online(code)) };
+    return { ok: true, view: viewOf(room, me, null) };
   },
 
   // any seated player may nudge the bots along: one bot move per call (up to `n`), and only
@@ -317,7 +324,7 @@ const OPS = {
       if (room.state.phase === 'over') room.phase = 'over';
     });
     if (out.unchanged && room.v === b.since) return { ok: true, same: true };
-    return { ok: true, view: viewOf(room, me, await store.online(code)) };
+    return { ok: true, view: viewOf(room, me, null) };
   },
 
   async hint(b, store) {
@@ -349,7 +356,7 @@ const OPS = {
     let me = -1;
     const { room } = await mutate(store, code, (room) => {
       me = mustSit(room, b.token);
-      need(me === room.host, 'forbidden', 'Only the host can restart.', 403);
+      need(me === room.host, 'host_only', 'Only the host can restart.', 403);
       need(room.phase !== 'lobby', 'bad_request', 'You are already in the lobby.');
       room.phase = 'lobby';
       room.state = null;

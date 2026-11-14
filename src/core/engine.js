@@ -117,7 +117,7 @@
     for (const t of TRACK_IDS) v.decks[t] = v.decks[t].map(() => '?');
     v.log = (l || []).slice(-160).map((en) => {
       const o = Object.assign({}, en);
-      if (o.secret) { if (o.secret[p]) o.text = o.secret[p]; delete o.secret; }
+      if (o.secret) { if (o.secret[p]) { o.text = o.secret[p]; o.priv = true; } delete o.secret; }
       return o;
     });
     return v;

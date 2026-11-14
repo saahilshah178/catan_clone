@@ -665,6 +665,8 @@ test('private log lines reach only the players involved', () => {
   const line = (p) => E.viewFor(st, p).log.slice(-1)[0].text;
   ok(/1 ore/.test(line(0)) && /1 ore/.test(line(1)), 'thief and victim see the card');
   ok(!/ore/.test(line(2)), 'a bystander only sees that a card moved: ' + line(2));
+  const flag = (p) => E.viewFor(st, p).log.slice(-1)[0].priv === true;
+  eq([flag(0), flag(1), flag(2)], [true, true, false], 'the private wording is marked as such');
 });
 
 console.log('winning');
