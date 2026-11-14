@@ -22,7 +22,7 @@
   ],
   "functions": {
     "api/room.js": {
-      "maxDuration": 15,
+      "maxDuration": 30,
       "includeFiles": "{server,src/core,src/ai}/**"
     }
   }

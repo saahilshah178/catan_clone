@@ -12,8 +12,20 @@ const BEAT = 25;          // seconds one heartbeat keeps a seat "online"
 function memoryStore() {
   const rooms = new Map();
   const beats = new Map();
+  const waiters = new Map(); // code -> Set of wake functions
+  const wake = (code) => { const set = waiters.get(code); if (set) { waiters.delete(code); for (const fn of set) fn(); } };
   return {
     kind: 'memory',
+    // resolves when the room next changes, or after `ms`
+    wait(code, ms) {
+      return new Promise((resolve) => {
+        let set = waiters.get(code);
+        if (!set) waiters.set(code, (set = new Set()));
+        const done = () => { clearTimeout(timer); set.delete(done); resolve(); };
+        const timer = setTimeout(done, ms);
+        set.add(done);
+      });
+    },
     async get(code) { const r = rooms.get(code); return r ? JSON.parse(r.json) : null; },
     async ver(code) { const r = rooms.get(code); return r ? r.v : null; },
     async put(room, expectV) {
@@ -21,9 +33,10 @@ function memoryStore() {
       if (expectV == null ? !!cur : !cur || cur.v !== expectV) return false;
       room.v = (expectV || 0) + 1;
       rooms.set(room.code, { v: room.v, json: JSON.stringify(room) });
+      wake(room.code);
       return true;
     },
-    async del(code) { rooms.delete(code); },
+    async del(code) { rooms.delete(code); wake(code); },
     async beat(code, seat) { beats.set(code + ':' + seat, Date.now()); },
     async online(code) { return [0, 1, 2, 3].map((s) => Date.now() - (beats.get(code + ':' + s) || 0) < BEAT * 1000); },
   };
@@ -35,6 +48,7 @@ const CAS = [
   "if (ARGV[1] == '' and not cur) or (cur == ARGV[1]) then",
   "  redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[4])",
   "  redis.call('SET', KEYS[2], ARGV[3], 'EX', ARGV[4])",
+  "  redis.call('PUBLISH', KEYS[3], ARGV[3])",
   '  return 1',
   'end',
   'return 0',
@@ -55,16 +69,55 @@ function upstashStore(url, token) {
   }
   const rk = (code) => 'bh:room:' + code;
   const vk = (code) => 'bh:ver:' + code;
+  const ck = (code) => 'bh:ch:' + code;
   return {
     kind: 'upstash',
+    // Holds one streaming subscription to the room's channel and resolves on the first message,
+    // or after `ms`. `ready` (optional) runs once the subscription is live, to close the gap
+    // between "nothing new" and "now listening"; if it returns true the wait ends at once.
+    async wait(code, ms, ready) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), ms);
+      try {
+        const res = await fetch(base + '/subscribe/' + encodeURIComponent(ck(code)), {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'text/event-stream' }, signal: ctl.signal,
+        });
+        if (!res.ok || !res.body) return;
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '', live = false;
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) return;
+          buf += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (line.indexOf('data:') !== 0) continue;
+            const data = line.slice(5).trim();
+            if (data.indexOf('message') === 0) return;
+            if (!live && data.indexOf('subscribe') === 0) {
+              live = true;
+              if (ready && (await ready())) return;
+            }
+          }
+        }
+      } catch (err) {
+        // timed out or the stream dropped: either way the caller re-reads the version
+      } finally {
+        clearTimeout(timer);
+        ctl.abort();
+      }
+    },
     async get(code) { const s = await cmd('GET', rk(code)); return s == null ? null : typeof s === 'string' ? JSON.parse(s) : s; },
     async ver(code) { const s = await cmd('GET', vk(code)); return s == null ? null : Number(s); },
     async put(room, expectV) {
       room.v = (expectV || 0) + 1;
-      const ok = await cmd('EVAL', CAS, '2', rk(room.code), vk(room.code), expectV == null ? '' : String(expectV), JSON.stringify(room), String(room.v), String(TTL));
+      const ok = await cmd('EVAL', CAS, '3', rk(room.code), vk(room.code), ck(room.code), expectV == null ? '' : String(expectV), JSON.stringify(room), String(room.v), String(TTL));
       return Number(ok) === 1;
     },
-    async del(code) { await cmd('DEL', rk(code), vk(code)); },
+    async del(code) { await cmd('DEL', rk(code), vk(code)); await cmd('PUBLISH', ck(code), 'gone'); },
     async beat(code, seat) { await cmd('SET', 'bh:on:' + code + ':' + seat, '1', 'EX', String(BEAT)); },
     async online(code) {
       const r = await cmd('MGET', 'bh:on:' + code + ':0', 'bh:on:' + code + ':1', 'bh:on:' + code + ':2', 'bh:on:' + code + ':3');

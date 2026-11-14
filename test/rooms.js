@@ -113,6 +113,20 @@ async function playOut(humans, maxSteps) {
     eq((await handle({ op: 'poll', code: a.code, token: 'nope', since: -1 }, store)).json.reason, 'forbidden');
     eq((await handle({ op: 'nonsense' }, store)).json.reason, 'bad_request');
   });
+  await test('a held poll wakes the moment the room changes, and gives up quietly otherwise', async () => {
+    const store = memoryStore();
+    const a = client(store), b = client(store);
+    await a.create('Ann'); await b.join(a.code, 'Bo'); await a.poll();
+    let t = Date.now();
+    const held = a.call('poll', { since: a.view.v, seat: 0, wait: 10 });
+    setTimeout(() => b.call('me', { name: 'Bobby' }), 150);
+    const woke = await held;
+    ok(woke.view && woke.view.seats[1].name === 'Bobby', 'the held poll returns the change');
+    ok(Date.now() - t < 2000, 'it did not wait for the timeout (' + (Date.now() - t) + ' ms)');
+    t = Date.now();
+    eq(await a.call('poll', { since: a.view.v, seat: 0, wait: 1 }), { ok: true, same: true });
+    ok(Date.now() - t >= 900 && Date.now() - t < 2500, 'an idle held poll lasts about its wait');
+  });
   await test('removing a player locks them out; leaving reopens the seat and passes the host on', async () => {
     const store = memoryStore();
     const a = client(store), b = client(store), c = client(store);

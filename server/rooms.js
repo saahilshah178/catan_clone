@@ -15,6 +15,7 @@ const COLORS = ['crimson', 'azure', 'ivory', 'onyx'];
 const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud'];
 const LEVELS = ['easy', 'medium', 'hard'];
 const LOG_KEEP = 200;
+const MAX_WAIT = 20; // seconds a poll may be held open
 
 class Fail extends Error {
   constructor(reason, message, status) { super(message); this.reason = reason; this.status = status || 400; }
@@ -144,6 +145,15 @@ const OPS = {
       const ver = await store.ver(code);
       await store.beat(code, 2);
       const on = await store.online(code);
+      if (store.wait) {
+        // a held poll must wake when the room changes, well before its timeout
+        const t0 = Date.now();
+        const held = store.wait(code, 6000, null);
+        setTimeout(() => { store.put({ code, v: 0, probe: 4 }, 2).catch(() => {}); }, 400);
+        await held;
+        out.pushMs = Date.now() - t0;
+        out.push = out.pushMs < 4000 ? 'pass' : 'timeout';
+      }
       await store.del(code);
       const gone = await store.get(code);
       out.selftest = a === true && stale === false && fresh === true && back && back.probe === 3 && ver === 2 && on[2] === true && on[0] === false && gone === null ? 'pass' : 'fail';
@@ -187,8 +197,15 @@ const OPS = {
     const code = cleanCode(b.code);
     const beat = b.beat && Number.isInteger(b.seat) && b.seat >= 0 && b.seat < 4;
     if (beat) await store.beat(code, b.seat);
-    const ver = await store.ver(code);
+    let ver = await store.ver(code);
     need(ver != null, 'not_found', 'That room does not exist any more.', 404);
+    // `wait` (seconds) holds the request open until the room changes, so news arrives at once
+    const wait = Math.max(0, Math.min(MAX_WAIT, Number(b.wait) || 0));
+    if (ver === b.since && wait > 0 && store.wait) {
+      await store.wait(code, wait * 1000, async () => (await store.ver(code)) !== b.since);
+      ver = await store.ver(code);
+      need(ver != null, 'not_found', 'That room does not exist any more.', 404);
+    }
     if (ver === b.since) return beat ? { ok: true, same: true, online: await store.online(code) } : { ok: true, same: true };
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
