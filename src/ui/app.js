@@ -274,7 +274,7 @@
     const setV = (list, extra) => { for (const v of list) t.verts[v] = Object.assign({}, extra, t.verts[v] && extra && extra.keep ? t.verts[v] : null); };
     switch (d.type) {
       case 'setup_building':
-        for (const v of E.setupSpots(st)) t.verts[v] = { text: pipsAt(v), ghost: d.kind, label: 'Crossing worth ' + pipsAt(v) + ' pips' };
+        for (const v of E.setupSpots(st)) t.verts[v] = { text: pipsAt(v), ghost: d.kind, label: 'Intersection worth ' + pipsAt(v) + ' pips' };
         onV = (v) => U.act({ t: 'place_building', v });
         break;
       case 'setup_road':
@@ -302,12 +302,12 @@
         onE = (e) => U.act({ t: 'place_road', e });
         break;
       case 'treason_remove':
-        setV(d.options, { kind: 'danger', over: true, label: 'This knight deserts' });
+        setV(d.options, { kind: 'danger', over: true, label: 'Remove this knight' });
         onV = (v) => U.act({ t: 'remove_knight', v });
         break;
       case 'treason_place': {
         const spots = new Set(E.actions(st).filter((a) => a.t === 'post_knight').map((a) => a.v));
-        setV(spots, { label: 'Post a knight here', ghost: 'knight' });
+        setV(spots, { label: 'Place a knight here', ghost: 'knight' });
         const rank = d.ranks.includes(ui.rank) ? ui.rank : Math.max.apply(null, d.ranks);
         onV = (v) => U.act({ t: 'post_knight', v, rank });
         break;
@@ -323,7 +323,7 @@
     const st = U.state, me = U.me, m = ui.mode;
     const after = () => {};
     if (!m) {
-      for (const v of E.myKnights(st, me)) t.verts[v] = { kind: 'select', over: true, label: 'Give this knight orders' };
+      for (const v of E.myKnights(st, me)) t.verts[v] = { kind: 'select', over: true, label: 'Take a knight action' };
       onV = (v) => { ui.mode = { type: 'knight', v }; U.render(); };
       return;
     }
@@ -468,8 +468,8 @@
         case 'setup_building':
           title = d.kind === 'settlement' ? 'Found your first settlement' : 'Found your city';
           detail = d.kind === 'settlement'
-            ? 'Click a crossing. The number on each marker is its pips: how many rolls in 36 pay out there.'
-            : 'Cities earn double, and beside forest, pasture or mountains they also make commodities. You start with one resource from each tile it touches.';
+            ? 'Click an intersection. The number on each marker is its pips: how many rolls in 36 pay out there.'
+            : 'Cities earn double, and beside forest, pasture or mountains they also make commodities. You start with one resource from each hex adjacent to it.';
           break;
         case 'setup_road':
           title = 'Lay a road from it';
@@ -485,25 +485,25 @@
           [title, detail, btns] = mainBanner();
           break;
         case 'discard': title = 'Discard ' + d.count + ' cards'; detail = d.reason === 'sabotage' ? 'Sabotage takes half your hand.' : 'A 7 was rolled and you hold more than ' + E.discardLimit(st, me) + ' cards.'; break;
-        case 'move_robber': title = 'Move the robber'; detail = 'Pick a tile. It stops producing while the robber sits there, and you take a random card from a rival who lives beside it.'; break;
+        case 'move_robber': title = 'Move the robber'; detail = 'Pick a hex. It produces nothing while the robber sits there, and you steal 1 random card from a player who has a building on it.'; break;
         case 'steal': title = 'Choose who to rob'; break;
-        case 'pick_resource': title = 'The aqueduct pays out'; detail = 'The roll gave you nothing, so take any one resource.'; break;
+        case 'pick_resource': title = 'The Aqueduct pays out'; detail = 'You received no production, so take 1 resource of your choice.'; break;
         case 'raze_choice': title = 'The barbarians pillage one of your cities'; detail = 'Choose which city is reduced to a settlement.'; break;
-        case 'deck_choice': title = 'Draw a progress card'; detail = 'You shared the honours in the raid. Pick a deck.'; break;
+        case 'deck_choice': title = 'Draw a progress card'; detail = 'You tied for the highest contribution. Choose a deck.'; break;
         case 'discard_progress': title = 'Too many progress cards'; detail = 'You may hold 4. Choose ' + d.count + ' to discard.'; break;
-        case 'relocate_knight': title = 'Your knight was driven off'; detail = 'Choose an empty crossing on your roads for it to retreat to.'; break;
+        case 'relocate_knight': title = 'Your knight was displaced'; detail = 'Move it to an empty intersection on your continuous routes.'; break;
         case 'place_hall': title = 'Raise the Metropolis of ' + TRACKS[d.track].name; detail = 'Choose which city houses it. That city can never be pillaged.'; break;
         case 'trade_response': title = esc(st.players[d.from].name) + ' offers a trade'; break;
         case 'free_road': title = 'Lay a free road' + (d.count > 1 ? ' (' + d.count + ' left)' : ''); btns = btn('Skip', 'skip'); break;
-        case 'espionage_pick': title = 'Your informant reports'; break;
+        case 'espionage_pick': title = 'Look at their progress cards'; break;
         case 'audit_pick': title = 'Guild Dues: take ' + d.count + ' cards'; break;
         case 'give_cards': title = 'Hand over ' + d.count + ' cards'; break;
         case 'fair_offer': title = 'Commercial Harbor'; break;
         case 'fair_return': title = 'Commercial Harbor'; break;
-        case 'treason_remove': title = 'One of your knights deserts'; detail = 'Choose which knight you lose.'; break;
+        case 'treason_remove': title = 'Remove one of your knights'; detail = 'Choose which knight to take off the board.'; break;
         case 'treason_place': {
-          title = 'Post the treason';
-          detail = 'Choose an empty crossing beside one of your roads.';
+          title = 'Place your knight';
+          detail = 'Choose an empty intersection connected to one of your roads.';
           const cur = d.ranks.includes(ui.rank) ? ui.rank : Math.max.apply(null, d.ranks);
           if (d.ranks.length > 1) btns += d.ranks.map((r) => btn(BH.RANK[r], 'rank', r === cur ? 'on' : '', `data-rank="${r}"`)).join('');
           btns += btn('Skip', 'skip');
@@ -541,27 +541,27 @@
     const st = U.state, me = U.me, m = ui.mode;
     const done = btn('Done', 'mode-off');
     if (!m) {
-      return ['Your move', rollSummary() + 'Build, trade, play progress cards, or click one of your knights to give it orders.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
+      return ['Your move', rollSummary() + 'Build, trade, play progress cards, or click one of your knights to take a knight action.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
     }
     switch (m.type) {
       case 'road': return ['Lay a road', 'Click a glowing lane. Roads must connect to your own network.', done];
-      case 'settlement': return ['Found a settlement', 'Click a glowing crossing. The number is the spot\'s pips.', done];
+      case 'settlement': return ['Found a settlement', 'Click a glowing intersection. The number is the spot\'s pips.', done];
       case 'city': return ['Raise a city', 'Click one of your settlements.', done];
       case 'wall': return ['Raise a city wall', 'Click one of your cities. Each city wall lets you hold 2 more cards when a 7 is rolled.', done];
-      case 'recruit': return ['Recruit a basic knight', 'Click an empty crossing beside one of your roads. New knights arrive inactive.', done];
+      case 'recruit': return ['Recruit a basic knight', 'Click an empty intersection connected to one of your roads. Recruited knights start inactive.', done];
       case 'knight': {
         const g = st.knights[m.v];
         let b = '';
         if (!g.active) b += btn('Activate ' + U.costHTML(COST.activate), 'g-activate', '', E.canAfford(st, me, COST.activate) ? '' : 'disabled title="Needs 1 wheat"');
         const pOk = E.canPromote(st, me, m.v);
         if (g.rank < 3) b += btn('Promote ' + U.costHTML(COST.promote), 'g-promote', '', pOk && E.canAfford(st, me, COST.promote) ? '' : `disabled title="${esc(pOk ? 'Needs 1 wool and 1 ore' : E.promoteWhyNot(st, me, m.v))}"`);
-        if (st.robber >= 0 && topo.hexes[st.robber].v.includes(m.v)) b += btn('Chase the robber', 'g-chase', '', E.canChase(st, me, m.v) ? '' : 'disabled title="Only a knight that started your turn active can act"');
+        if (st.robber >= 0 && topo.hexes[st.robber].v.includes(m.v)) b += btn('Chase away the robber', 'g-chase', '', E.canChase(st, me, m.v) ? '' : 'disabled title="Only a knight that started your Action phase active can act"');
         let detail;
-        if (!g.active) detail = 'Resting. Activate it for 1 wheat so it counts against the raid.';
-        else if (g.fresh) detail = 'On watch. Activated this turn, so it cannot march until your next turn.';
+        if (!g.active) detail = 'Inactive. Activate it for 1 wheat so it counts against the barbarians.';
+        else if (g.fresh) detail = 'Active. You activated it this turn, so it cannot take an action until your next turn.';
         else {
           const n = E.knightMoves(st, me, m.v).length + E.knightDisplacements(st, me, m.v).length;
-          detail = n ? 'On watch. Click a glowing crossing to march there or displace a weaker rival. Moveing puts it to rest.' : 'On watch. It has nowhere to march along your roads.';
+          detail = n ? 'Active. Click a glowing intersection to move there or to displace a weaker knight. After a knight action it becomes inactive.' : 'Active. It has nowhere to move along your roads.';
         }
         return [BH.RANK[g.rank] + ' selected', detail, b + done];
       }
@@ -614,16 +614,16 @@
       const tags = [];
       if (st.greatRoad === p.id) tags.push('<span class="tag gold" title="Longest Route: 2 points">Longest Route</span>');
       if (st.caravan && st.caravan.p === p.id) tags.push('<span class="tag" title="Merchant: 1 point">Merchant</span>');
-      if (p.tokens) tags.push(`<span class="tag gold" title="victory point token tokens">Defender ×${p.tokens}</span>`);
+      if (p.tokens) tags.push(`<span class="tag gold" title="VP token: 1 victory point">Defender ×${p.tokens}</span>`);
       if (p.vpCards.length) tags.push(`<span class="tag" title="${esc(p.vpCards.map((x) => CARDS[x].name).join(', '))}">Point card ×${p.vpCards.length}</span>`);
-      for (const t of TRACK_IDS) if (st.halls[t] && st.halls[t].p === p.id) tags.push(`<span class="tag t-${t}" title="Metropolis: 2 points">${TRACKS[t].name} Hall</span>`);
+      for (const t of TRACK_IDS) if (st.halls[t] && st.halls[t].p === p.id) tags.push(`<span class="tag t-${t}" title="Metropolis: 2 victory points">${TRACKS[t].name} Metropolis</span>`);
       const tracks = TRACK_IDS.map((t) => `<span class="tl t-${t}" title="${TRACKS[t].name} level ${p.tracks[t]}">${icon(t, 'sm')}${p.tracks[t]}</span>`).join('');
       rows +=
         `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}">` +
         `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
         `${seatLabel(p)}<span class="pvp" title="Victory points">${vp}<small>/${st.target}</small></span></div>` +
         `<div class="prow-stats">` +
-        `<span title="Resource and goods cards in hand">${icon('cards', 'sm')}${E.handSize(st, p.id)}</span>` +
+        `<span title="Resource and commodity cards in hand">${icon('cards', 'sm')}${E.handSize(st, p.id)}</span>` +
         `<span title="Progress cards in hand">${icon('scroll', 'sm')}${p.cards.length}</span>` +
         `<span title="Knight strength active / total">${icon('knight', 'sm')}${gs}/${gt}</span>` +
         `<span title="Longest route">${icon('road', 'sm')}${st.roadLen[p.id] || 0}</span>` +
@@ -668,10 +668,10 @@
     const knightsLeft = pc.knights[1];
     let s = `<div class="panel-head"><h2>Building costs</h2><span class="muted">pieces left shown on each</span></div><div class="builds">`;
     s += item('road', 'Road', 'road', COST.road, E.roadSpots(st, me).length, pc.roads, 'No open lane touches your network');
-    s += item('settlement', 'Settlement', 'settlement', COST.settlement, E.settlementSpots(st, me).length, pc.settlements, 'No legal crossing: build roads to reach one');
+    s += item('settlement', 'Settlement', 'settlement', COST.settlement, E.settlementSpots(st, me).length, pc.settlements, 'No legal intersection: build roads to reach one');
     s += item('city', 'City', 'city', COST.city, E.citySpots(st, me).length, pc.cities + (st.buildings.some((b) => b && b.p === me && b.ruin) ? 1 : 0), 'You have no settlement to raise');
     s += item('wall', 'City wall', 'wall', COST.wall, E.wallSpots(st, me).length, pc.walls, 'Every city already has one');
-    s += item('recruit', 'Basic knight', 'knight', COST.recruit, E.recruitSpots(st, me).length, knightsLeft, 'No empty crossing beside your roads');
+    s += item('recruit', 'Basic knight', 'knight', COST.recruit, E.recruitSpots(st, me).length, knightsLeft, 'No empty intersection connected to your roads');
     s += `</div><div class="me-actions">` +
       `<button class="btn" data-act="open-trade" ${myMain ? '' : 'aria-disabled="true" data-why="You can trade during your own turn, after rolling." title="Only during your own turn, after rolling"'}>${icon('swap', 'sm')} Trade</button>` +
       `<button class="btn" data-act="hint" ${d.player === me && st.phase !== 'over' ? '' : 'disabled'}>${icon('bulb', 'sm')} Hint</button>` +

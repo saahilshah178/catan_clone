@@ -1,5 +1,5 @@
 /* Catan — original artwork, drawn in SVG.
- * Tiles are illustrated proceduencouragement (each tile seeds its own little RNG so no two woods look alike). */
+ * Hexes are illustrated procedurally (each hex seeds its own little RNG so no two forests look alike). */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});

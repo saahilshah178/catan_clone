@@ -572,7 +572,7 @@
     const fc = E.raidForecast(state);
     state.raids++;
     const res = { n: state.raids, strength: fc.strength, defense: fc.defense, contrib: fc.contrib, held: fc.defense >= fc.strength, razed: [], hero: null, tied: [] };
-    log(state, 'The barbarians land! Their strength is ' + fc.strength + ' against ' + fc.defense + ' knight strength.', { kind: 'raid' });
+    log(state, 'The barbarians attack! Their strength is ' + fc.strength + ' against ' + fc.defense + ' defenders\' strength.', { kind: 'raid' });
     const order = orderFrom(state, state.cur);
     if (!res.held) {
       const can = order.filter((p) => state.buildings.some((b) => b && b.p === p && b.type === 'city' && !b.hall));
@@ -594,14 +594,14 @@
         const top = order.filter((p) => fc.contrib[p] === max);
         const given = state.players.reduce((n, q) => n + q.tokens, 0);
         if (top.length === 1 && given >= BH.DEFENDER_TOKENS) {
-          log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' led the defence, but every victory point token has already been handed out.', { kind: 'raid', p: top[0] });
+          log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' contributed the most, but every VP token has already been handed out.', { kind: 'raid', p: top[0] });
         } else if (top.length === 1) {
           res.hero = top[0];
           state.players[top[0]].tokens++;
-          log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' takes a victory point token (1 point).', { kind: 'raid', p: top[0] });
+          log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' takes a VP token (1 victory point).', { kind: 'raid', p: top[0] });
         } else {
           res.tied = top;
-          log(state, 'The defenders are victorious. ' + top.map((p) => name(state, p)).join(' and ') + ' share the honours and each draw a progress card.', { kind: 'raid' });
+          log(state, 'The defenders are victorious. ' + top.map((p) => name(state, p)).join(' and ') + ' tie and each draw a progress card.', { kind: 'raid' });
           for (const p of top) state.pending.push({ type: 'deck_choice', player: p });
         }
       } else {
@@ -612,7 +612,7 @@
     for (const g of state.knights) if (g) { g.active = false; g.fresh = false; }
     if (state.robber < 0) {
       state.robber = state.hexes.findIndex((h) => h.terrain === 'desert');
-      log(state, 'A robber slips ashore in the confusion and hides in the desert.', { kind: 'info' });
+      log(state, 'The robber is placed on the desert and is now active.', { kind: 'info' });
     }
     state.lastRaid = res;
   }
@@ -624,7 +624,7 @@
       if (ev === 'raid') {
         state.fleet++;
         if (state.fleet >= BH.FLEET_STEPS) resolveRaid(state);
-        else log(state, 'The barbarian ship draws closer (' + state.fleet + '/' + BH.FLEET_STEPS + ').', { kind: 'fleet' });
+        else log(state, 'The barbarian ship moves along the barbarian track (' + state.fleet + '/' + BH.FLEET_STEPS + ').', { kind: 'fleet' });
       } else {
         const red = state.dice.a;
         for (const p of orderFrom(state, state.cur)) {
@@ -775,9 +775,9 @@
   }
 
   function moveRobberTo(state, p, hex, reason) {
-    need(state.robber >= 0, 'The robber is not on the island yet.');
-    need(Number.isInteger(hex) && topo.hexes[hex], 'Pick a tile.');
-    need(hex !== state.robber, 'The robber must move to a different tile.');
+    need(state.robber >= 0, 'The robber is not on the board yet.');
+    need(Number.isInteger(hex) && topo.hexes[hex], 'Pick a hex.');
+    need(hex !== state.robber, 'The robber must move to a different hex.');
     state.robber = hex;
     log(state, name(state, p) + ' sends the robber to the ' + TERRAIN[state.hexes[hex].terrain].name.toLowerCase() + (state.hexes[hex].num ? ' (' + state.hexes[hex].num + ')' : '') + '.', { kind: 'robber', p, hex });
     const victims = E.robberVictims(state, p, hex);
@@ -994,13 +994,13 @@
       case 'resource_monopoly': {
         let n = 0;
         for (const q of rivals) n += transfer(state, q, p, a.res, 2);
-        log(state, name(state, p) + ' corners the ' + LABEL[a.res].toLowerCase() + ' market and collects ' + n + '.', { kind: 'steal', p });
+        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Resource Monopoly.', { kind: 'steal', p });
         break;
       }
       case 'trade_monopoly': {
         let n = 0;
         for (const q of rivals) n += transfer(state, q, p, a.res, 1);
-        log(state, name(state, p) + ' levies ' + LABEL[a.res].toLowerCase() + ' and collects ' + n + '.', { kind: 'steal', p });
+        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Trade Monopoly.', { kind: 'steal', p });
         break;
       }
       case 'commercial_harbor':
@@ -1031,7 +1031,7 @@
         const owner = state.knights[a.v].p;
         const r = displaceKnight(state, a.v, p);
         if (r.opts.length) state.pending.unshift({ type: 'relocate_knight', player: owner, knight: r.g, from: a.v, options: r.opts });
-        else log(state, name(state, owner) + '\'s knight has nowhere to go and leaves the island.', { kind: 'knight', p: owner });
+        else log(state, name(state, owner) + '\'s knight has nowhere to go and returns to their supply.', { kind: 'knight', p: owner });
         break;
       }
       case 'sabotage': {
@@ -1072,7 +1072,7 @@
   function removeForTreason(state, owner, v, by) {
     const g = state.knights[v];
     state.knights[v] = null;
-    log(state, name(state, owner) + '\'s ' + BH.RANK[g.rank] + ' deserts.', { kind: 'knight', p: owner, v });
+    log(state, name(state, owner) + '\'s ' + BH.RANK[g.rank] + ' is removed from the board.', { kind: 'knight', p: owner, v });
     state.pending.unshift({ type: 'treason_place', player: by, maxRank: g.rank, active: g.active, ranks: [] });
   }
 
@@ -1093,7 +1093,7 @@
     state.dice = { a, b, ev };
     if (state.rolls) state.rolls[a + b]++;
     state.phase = 'rolling';
-    const evText = ev === 'raid' ? 'the barbarian sail' : 'the ' + TRACKS[ev].name + ' crest';
+    const evText = ev === 'raid' ? 'the ship icon' : 'the ' + TRACKS[ev].name + ' icon';
     log(state, name(state, state.cur) + ' rolls ' + (a + b) + ' (red ' + a + ', yellow ' + b + ') and ' + evText + '.', { kind: 'roll', p: state.cur, dice: { a, b, ev } });
     state.steps.push({ t: 'event' }, { t: 'produce' }, { t: 'tomain' });
   }
@@ -1102,7 +1102,7 @@
   const H = {
     setup_building(state, d, a) {
       need(a.t === 'place_building', 'Place your ' + d.kind + '.');
-      need(E.setupSpots(state).includes(a.v), 'That crossing is too close to another building.');
+      need(E.setupSpots(state).includes(a.v), 'That intersection is too close to another building.');
       state.buildings[a.v] = { p: d.player, type: d.kind, wall: false, hall: null, ruin: false };
       state.setup.v = a.v;
       state.setup.stage = 'road';
@@ -1146,7 +1146,7 @@
     },
     move_robber(state, d, a) {
       need(a.t === 'move_robber', 'Move the robber.');
-      need(Number.isInteger(a.hex) && a.hex !== state.robber && topo.hexes[a.hex], 'The robber must move to a different tile.');
+      need(Number.isInteger(a.hex) && a.hex !== state.robber && topo.hexes[a.hex], 'The robber must move to a different hex.');
       state.pending.shift();
       moveRobberTo(state, d.player, a.hex, d.reason);
     },
@@ -1160,7 +1160,7 @@
       need(state.bank[a.res] > 0, 'The supply has none of that left.');
       state.pending.shift();
       gain(state, d.player, a.res, 1);
-      log(state, name(state, d.player) + ' consults the aqueduct and takes 1 ' + LABEL[a.res].toLowerCase() + '.', { kind: 'gain', p: d.player });
+      log(state, name(state, d.player) + ' takes 1 ' + LABEL[a.res].toLowerCase() + ' with the Aqueduct.', { kind: 'gain', p: d.player });
     },
     raze_choice(state, d, a) {
       need(a.t === 'raze' && d.options.includes(a.v), 'Choose which city the barbarians pillage.');
@@ -1168,7 +1168,7 @@
       raze(state, a.v);
     },
     deck_choice(state, d, a) {
-      need(a.t === 'choose_deck' && TRACK_IDS.includes(a.deck), 'Choose a guild deck.');
+      need(a.t === 'choose_deck' && TRACK_IDS.includes(a.deck), 'Choose a progress card deck.');
       need(state.decks[a.deck].length > 0, 'That deck is empty.');
       state.pending.shift();
       drawCard(state, d.player, a.deck);
@@ -1257,7 +1257,7 @@
     },
     fair_offer(state, d, a) {
       if (a.t === 'fair_done') { state.pending.shift(); return; }
-      need(a.t === 'fair_give' && d.remaining.includes(a.target), 'Choose a rival to deal with, or finish.');
+      need(a.t === 'fair_give' && d.remaining.includes(a.target), 'Choose a player to offer to, or finish.');
       need(RES.includes(a.res) && state.players[d.player].hand[a.res] > 0, 'Offer one of your resources.');
       d.remaining = d.remaining.filter((q) => q !== a.target);
       const th = state.players[a.target].hand;
@@ -1276,14 +1276,14 @@
       fairReturn(state, d.player, d.to, a.goods, d.got);
     },
     treason_remove(state, d, a) {
-      need(a.t === 'remove_knight' && d.options.includes(a.v) && state.knights[a.v] && state.knights[a.v].p === d.player, 'Choose which of your knights deserts.');
+      need(a.t === 'remove_knight' && d.options.includes(a.v) && state.knights[a.v] && state.knights[a.v].p === d.player, 'Choose which of your knights to remove.');
       state.pending.shift();
       removeForTreason(state, d.player, a.v, d.by);
     },
     treason_place(state, d, a) {
       if (a.t === 'skip') { state.pending.shift(); return; }
       need(a.t === 'post_knight' && d.ranks.includes(a.rank), 'Choose a rank you have available.');
-      need(postSpots(state, d.player).includes(a.v), 'Knights must stand on an empty crossing beside one of your roads.');
+      need(postSpots(state, d.player).includes(a.v), 'Knights must stand on an empty intersection connected to one of your roads.');
       state.pending.shift();
       placeKnight(state, a.v, d.player, a.rank, d.active);
       if (d.active) state.knights[a.v].fresh = true;
@@ -1302,7 +1302,7 @@
           break;
         case 'build_settlement':
           need(E.pieces(state, p).settlements > 0, 'You have no settlement pieces left.');
-          need(E.settlementSpots(state, p).includes(a.v), 'Settlements need an empty crossing on your road, two steps from any other building.');
+          need(E.settlementSpots(state, p).includes(a.v), 'Settlements need an empty intersection on your road, two edges from any other building.');
           pay(state, p, COST.settlement);
           state.buildings[a.v] = { p, type: 'settlement', wall: false, hall: null, ruin: false };
           log(state, name(state, p) + ' founds a settlement.', { kind: 'build', p, v: a.v });
@@ -1319,8 +1319,8 @@
           log(state, name(state, p) + ' raises a city wall.', { kind: 'build', p, v: a.v });
           break;
         case 'recruit':
-          need(E.pieces(state, p).knights[1] > 0, 'Both of your Basic pieces are in play. Promote one first.');
-          need(E.recruitSpots(state, p).includes(a.v), 'Knights must stand on an empty crossing beside one of your roads.');
+          need(E.pieces(state, p).knights[1] > 0, 'Both of your basic knights are in play. Promote one first.');
+          need(E.recruitSpots(state, p).includes(a.v), 'Knights must stand on an empty intersection connected to one of your roads.');
           pay(state, p, COST.recruit);
           placeKnight(state, a.v, p, 1, false);
           log(state, name(state, p) + ' recruits a Basic.', { kind: 'knight', p, v: a.v });
@@ -1339,7 +1339,7 @@
           break;
         }
         case 'knight_move': {
-          need(E.knightMoves(state, p, a.from).includes(a.to), 'That knight cannot march there.');
+          need(E.knightMoves(state, p, a.from).includes(a.to), 'That knight cannot move there.');
           const g = state.knights[a.from];
           state.knights[a.from] = null;
           g.active = false;
@@ -1348,7 +1348,7 @@
           break;
         }
         case 'knight_displace': {
-          need(E.knightDisplacements(state, p, a.from).includes(a.to), 'That knight cannot displace a rival there.');
+          need(E.knightDisplacements(state, p, a.from).includes(a.to), 'That knight cannot displace another player\'s knight there.');
           const g = state.knights[a.from];
           const owner = state.knights[a.to].p;
           state.knights[a.from] = null;
@@ -1358,7 +1358,7 @@
           log(state, name(state, p) + '\'s ' + BH.RANK[g.rank] + ' displaces ' + name(state, owner) + '\'s ' + BH.RANK[r.g.rank] + '.', { kind: 'knight', p, v: a.to });
           const opts = r.opts.filter((w) => !occupied(state, w));
           if (opts.length) state.pending.unshift({ type: 'relocate_knight', player: owner, knight: r.g, from: a.to, options: opts });
-          else log(state, name(state, owner) + '\'s knight has nowhere to go and leaves the island.', { kind: 'knight', p: owner });
+          else log(state, name(state, owner) + '\'s knight has nowhere to go and returns to their supply.', { kind: 'knight', p: owner });
           break;
         }
         case 'knight_chase': {
@@ -1384,7 +1384,7 @@
           break;
         }
         case 'offer_trade': {
-          need(state.players[a.to] && a.to !== p, 'Choose a rival to trade with.');
+          need(state.players[a.to] && a.to !== p, 'Choose a player to trade with.');
           need(state.flags.offers < 24, 'That is enough haggling for one turn.');
           const give = a.give || {}, get = a.get || {};
           const g = checkCards(state, p, give, null);
@@ -1424,9 +1424,9 @@
   function promoteWhyNot(state, p, v) {
     const g = state.knights[v];
     if (!g || g.p !== p) return 'Pick one of your knights.';
-    if (g.rank >= 3) return 'Mighty knights are the highest rank.';
+    if (g.rank >= 3) return 'Mighty knights are the highest strength.';
     if (g.promoted) return 'A knight can only be promoted once per turn.';
-    if (g.rank === 2 && state.players[p].tracks.politics < 3) return 'You need the Fortress (Politics 3) to promote a Strong.';
+    if (g.rank === 2 && state.players[p].tracks.politics < 3) return 'You need the Fortress (Politics 3) to promote a strong knight to mighty.';
     return 'Both of your ' + BH.RANK[g.rank + 1] + ' pieces are already in play.';
   }
   E.promoteWhyNot = promoteWhyNot;

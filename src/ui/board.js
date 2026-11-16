@@ -38,7 +38,7 @@
     const y = 338, n = BH.FLEET_STEPS;
     const x = (i) => f(-231 + i * (462 / n));
     const left = n - state.fleet;
-    let s = `<g class="fleet-lane"><title>Barbarian ship: ${left} step${left === 1 ? '' : 's'} from landfall. It moves one step whenever the event die shows a sail.</title>`;
+    let s = `<g class="fleet-lane"><title>Barbarian track: ${left} space${left === 1 ? '' : 's'} until the barbarians attack. The ship moves one space whenever the event die shows a ship icon.</title>`;
     s += `<path d="M${x(0)} ${y}H${x(n)}" class="ft-wake"/>`;
     for (let i = 0; i <= n; i++) {
       s += `<circle cx="${x(i)}" cy="${y}" r="${i === n ? 13 : 9}" class="ft-step${i < state.fleet ? ' passed' : ''}${i === n ? ' land' : ''}"/>`;
@@ -59,7 +59,7 @@
     nx /= len; ny /= len;
     const cx = mx + nx * 31, cy = my + ny * 31;
     const ratio = p.type === 'any' ? '3:1' : '2:1';
-    const label = p.type === 'any' ? 'Open harbor: trade any 3 matching cards for 1' : BH.LABEL[p.type] + ' harbor: trade 2 ' + BH.LABEL[p.type].toLowerCase() + ' for 1';
+    const label = p.type === 'any' ? '3:1 port: trade any 3 matching cards for 1' : BH.LABEL[p.type] + ' port: trade 2 ' + BH.LABEL[p.type].toLowerCase() + ' for 1';
     let s = `<g class="port"><title>${esc(label)}</title>`;
     s += `<path d="M${vx(e.a)} ${vy(e.a)}L${f(cx)} ${f(cy)}L${vx(e.b)} ${vy(e.b)}" class="pier"/>`;
     s += `<rect x="${f(cx - 15)}" y="${f(cy - 15)}" width="30" height="30" rx="8" class="port-sign"/>`;
@@ -78,7 +78,7 @@
     if (!T.res) return T.name + ': produces nothing';
     let t = T.name + ' ' + h.num + ': ' + BH.PIPS[h.num] + ' in 36 rolls. Settlements get 1 ' + BH.LABEL[T.res].toLowerCase() + '; cities get ';
     t += T.goods ? '1 ' + BH.LABEL[T.res].toLowerCase() + ' + 1 ' + BH.LABEL[T.goods].toLowerCase() : '2 ' + BH.LABEL[T.res].toLowerCase();
-    if (state.robber === id) t += '. The robber is blocking this tile';
+    if (state.robber === id) t += '. The robber is blocking this hex';
     return t;
   }
 
@@ -108,7 +108,7 @@
     // hex targets sit under the pieces so pieces stay readable
     for (const id in tg.hexes) {
       const t = tg.hexes[id];
-      s += `<g class="tgt tgt-h ${t.kind || ''}" data-h="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose tile')}" transform="translate(${hx(id)},${hy(id)})">` +
+      s += `<g class="tgt tgt-h ${t.kind || ''}" data-h="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose hex')}" transform="translate(${hx(id)},${hy(id)})">` +
         `<polygon points="${Art.hexPoints(S - 5)}" class="tgt-hex"/></g>`;
     }
 
@@ -116,7 +116,7 @@
       s += `<g transform="translate(${f(hx(state.caravan.hex) - 26)},${f(hy(state.caravan.hex) + 27)})" class="piece"><title>${esc(state.players[state.caravan.p].name)}'s merchant</title>${Art.caravan(colors[state.caravan.p])}</g>`;
     }
     if (state.robber >= 0) {
-      s += `<g transform="translate(${f(hx(state.robber) + 25)},${f(hy(state.robber) - 14)})" class="piece robber"><title>The robber: this tile produces nothing</title>${Art.robber()}</g>`;
+      s += `<g transform="translate(${f(hx(state.robber) + 25)},${f(hy(state.robber) - 14)})" class="piece robber"><title>The robber: this hex produces nothing</title>${Art.robber()}</g>`;
     }
 
     // roads
@@ -176,7 +176,7 @@
         body = `<circle r="24" class="tgt-hit"/><circle r="${t.over ? 19 : 10.5}" class="tgt-ring"/>` +
           (t.text != null ? `<text y="3.6" text-anchor="middle" class="tgt-text">${esc(t.text)}</text>` : '');
       }
-      s += `<g class="tgt tgt-v ${t.kind || ''}${t.over ? ' over' : ''}${t.ghost ? ' ghosted' : ''}" data-v="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose crossing')}" transform="translate(${vx(id)},${vy(id)})">${body}</g>`;
+      s += `<g class="tgt tgt-v ${t.kind || ''}${t.over ? ' over' : ''}${t.ghost ? ' ghosted' : ''}" data-v="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose intersection')}" transform="translate(${vx(id)},${vy(id)})">${body}</g>`;
     }
 
     // hint marker

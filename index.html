@@ -979,17 +979,17 @@ select:disabled { opacity: 0.75; }
     science: {
       name: 'Science', goods: 'paper',
       levels: ['School', 'Library', 'Aqueduct', 'Theater', 'University'],
-      perk: 'Aqueduct: when a production roll gives you nothing, take 1 resource of your choice.',
+      perk: 'Aqueduct: if you receive no production, take 1 resource of your choice (except on a 7).',
     },
     trade: {
       name: 'Trade', goods: 'cloth',
       levels: ['Market', 'Trading House', 'Merchant Guild', 'Bank', 'Great Exchange'],
-      perk: 'Merchant Guild: swap 2 matching commodities for any 1 card from the supply.',
+      perk: 'Merchant Guild: you may trade any 2 identical commodities for any 1 other commodity or resource.',
     },
     politics: {
       name: 'Politics', goods: 'coin',
       levels: ['Town Hall', 'Embassy', 'Fortress', 'Courthouse', 'High Assembly'],
-      perk: 'Fortress: you may promote Strong knights to Mighty knights.',
+      perk: 'Fortress: you may promote strong knights (level 2) to mighty knights (level 3).',
     },
   };
   BH.TRACK_IDS = ['science', 'trade', 'politics'];
@@ -1014,59 +1014,59 @@ select:disabled { opacity: 0.75; }
   BH.CARDS = {
     // ---- Science (paper) ----
     alchemy: { deck: 'science', n: 2, name: 'Alchemy', when: 'preroll',
-      text: 'Play before you roll. Set both production dice to any faces you like. The event die is still rolled.' },
+      text: 'Play before you roll. Set both production dice, then roll and resolve the event die as usual.' },
     crane: { deck: 'science', n: 2, name: 'Crane', when: 'main',
-      text: 'Raise one city improvement track by a level for 1 commodity fewer than usual.' },
+      text: 'Build 1 city improvement for 1 commodity less than usual.' },
     engineering: { deck: 'science', n: 1, name: 'Engineering', when: 'main',
-      text: 'Put up a city wall around one of your cities for free.' },
+      text: 'Build 1 city wall at no cost.' },
     invention: { deck: 'science', n: 2, name: 'Invention', when: 'main',
-      text: 'Swap two number discs on the island. You may not pick a 2, 6, 8 or 12.' },
+      text: 'Swap 2 number discs (not a 2, 6, 8, or 12).' },
     irrigation: { deck: 'science', n: 2, name: 'Irrigation', when: 'main',
-      text: 'Take 2 wheat for every fields tile that touches at least one of your buildings.' },
+      text: 'Take 2 wheat for each field hex adjacent to at least one of your buildings.' },
     mining: { deck: 'science', n: 2, name: 'Mining', when: 'main',
-      text: 'Take 2 ore for every mountain tile that touches at least one of your buildings.' },
+      text: 'Take 2 ore for each mountain hex adjacent to at least one of your buildings.' },
     medicine: { deck: 'science', n: 2, name: 'Medicine', when: 'main',
-      text: 'Raise one of your settlements into a city for 2 ore and 1 wheat.' },
+      text: 'Upgrade one of your settlements to a city for 1 wheat and 2 ore.' },
     road_building: { deck: 'science', n: 2, name: 'Road Building', when: 'main',
-      text: 'Lay 2 roads for free.' },
+      text: 'Build 2 roads at no cost.' },
     smithing: { deck: 'science', n: 2, name: 'Smithing', when: 'main',
-      text: 'Promote up to 2 of your knights for free, one rank each. You still need a spare piece of the higher rank, and the Fortress for a mighty knight.' },
+      text: 'Promote up to 2 of your knights at no cost. A knight may only be promoted once per turn, and mighty knights still need the Fortress.' },
     printing: { deck: 'science', n: 1, name: 'Printing', when: 'vp',
-      text: 'Worth 1 victory point. Revealed the moment it is drawn.' },
+      text: 'Worth 1 victory point. Play immediately, even if it is not your turn.' },
 
     // ---- Trade (cloth) ----
     merchant: { deck: 'trade', n: 6, name: 'Merchant', when: 'main',
-      text: 'Move the merchant to any tile beside one of your buildings. While it is yours it is worth 1 victory point and lets you trade that tile\'s resource 2:1.' },
+      text: 'Place the merchant on a land hex next to one of your buildings. While you control it, trade that hex\'s resource 2:1. Worth 1 victory point.' },
     resource_monopoly: { deck: 'trade', n: 4, name: 'Resource Monopoly', when: 'main',
-      text: 'Name a resource. Every rival hands you 2 of it (or 1 if that is all they hold).' },
+      text: 'Name a resource. Each other player gives you 2 of that type, or 1 if that is all they have.' },
     trade_monopoly: { deck: 'trade', n: 2, name: 'Trade Monopoly', when: 'main',
-      text: 'Name a commodity. Every rival who holds any hands you 1.' },
+      text: 'Name a commodity. Each other player gives you 1 of that type if they have it.' },
     commercial_harbor: { deck: 'trade', n: 2, name: 'Commercial Harbor', when: 'main',
-      text: 'Once per rival: hand them 1 resource and they must hand back 1 commodity of their choosing. If they hold none you take your resource back.' },
+      text: 'Offer each other player 1 resource. They must give you 1 commodity of their choice. If they have none, take your resource back.' },
     guild_dues: { deck: 'trade', n: 2, name: 'Guild Dues', when: 'main',
-      text: 'Look at the hand of a rival with more victory points than you and take any 2 cards.' },
+      text: 'Look at the hand of a player with more victory points than you. Take any 2 resource and/or commodity cards.' },
     merchant_fleet: { deck: 'trade', n: 2, name: 'Merchant Fleet', when: 'main',
-      text: 'Pick one resource or commodity. Until your turn ends you may trade it with the supply 2:1.' },
+      text: 'Name 1 resource or commodity. For the rest of this turn, trade it with the supply 2:1.' },
 
     // ---- Politics (coin) ----
     diplomacy: { deck: 'politics', n: 2, name: 'Diplomacy', when: 'main',
-      text: 'Remove a road with a loose end from the island. If it was your own, lay 1 road for free.' },
+      text: 'Remove an open road. If it was yours, you may build 1 road at no cost.' },
     encouragement: { deck: 'politics', n: 2, name: 'Encouragement', when: 'main',
-      text: 'Activate all of your knights for free.' },
+      text: 'Activate all of your knights at no cost.' },
     espionage: { deck: 'politics', n: 3, name: 'Espionage', when: 'main',
-      text: 'Look at a rival\'s progress cards. You may take one.' },
+      text: 'Look at another player\'s progress cards. You may take 1 (not a victory point card).' },
     intrigue: { deck: 'politics', n: 2, name: 'Intrigue', when: 'main',
-      text: 'Displace a rival knight standing on a crossing that one of your roads touches. Its owner must relocate it, or lose it if there is nowhere to go.' },
+      text: 'Displace another player\'s knight on an intersection connected to one of your roads, without using one of your knights.' },
     sabotage: { deck: 'politics', n: 2, name: 'Sabotage', when: 'main',
-      text: 'Every rival with at least as many victory points as you discards half their hand, rounded down.' },
+      text: 'Each player with as many or more victory points as you discards half their resource and/or commodity cards (rounded down).' },
     taxation: { deck: 'politics', n: 2, name: 'Taxation', when: 'main',
-      text: 'Move the robber to a new tile and take 1 random card from every rival with a building there. Only usable once the robber is on the island.' },
+      text: 'Move the robber to a new hex and steal 1 random card from each player with a building there. Only after the first barbarian attack.' },
     treason: { deck: 'politics', n: 2, name: 'Treason', when: 'main',
-      text: 'Choose a rival. They remove one of their knights. You may then post one of your own, of equal or lower rank and in the same state.' },
+      text: 'Choose another player. They remove one of their knights. You may then place one of equal or lower strength, with the same active or inactive status.' },
     wedding: { deck: 'politics', n: 2, name: 'Wedding', when: 'main',
-      text: 'Every rival with more victory points than you gives you 2 cards of their choosing.' },
+      text: 'Each player with more victory points than you gives you 2 resource and/or commodity cards of their choice.' },
     constitution: { deck: 'politics', n: 1, name: 'Constitution', when: 'vp',
-      text: 'Worth 1 victory point. Revealed the moment it is drawn.' },
+      text: 'Worth 1 victory point. Play immediately, even if it is not your turn.' },
   };
 
   BH.deckList = function (deck) {
@@ -1782,7 +1782,7 @@ select:disabled { opacity: 0.75; }
     const fc = E.raidForecast(state);
     state.raids++;
     const res = { n: state.raids, strength: fc.strength, defense: fc.defense, contrib: fc.contrib, held: fc.defense >= fc.strength, razed: [], hero: null, tied: [] };
-    log(state, 'The barbarians land! Their strength is ' + fc.strength + ' against ' + fc.defense + ' knight strength.', { kind: 'raid' });
+    log(state, 'The barbarians attack! Their strength is ' + fc.strength + ' against ' + fc.defense + ' defenders\' strength.', { kind: 'raid' });
     const order = orderFrom(state, state.cur);
     if (!res.held) {
       const can = order.filter((p) => state.buildings.some((b) => b && b.p === p && b.type === 'city' && !b.hall));
@@ -1804,14 +1804,14 @@ select:disabled { opacity: 0.75; }
         const top = order.filter((p) => fc.contrib[p] === max);
         const given = state.players.reduce((n, q) => n + q.tokens, 0);
         if (top.length === 1 && given >= BH.DEFENDER_TOKENS) {
-          log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' led the defence, but every victory point token has already been handed out.', { kind: 'raid', p: top[0] });
+          log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' contributed the most, but every VP token has already been handed out.', { kind: 'raid', p: top[0] });
         } else if (top.length === 1) {
           res.hero = top[0];
           state.players[top[0]].tokens++;
-          log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' takes a victory point token (1 point).', { kind: 'raid', p: top[0] });
+          log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' takes a VP token (1 victory point).', { kind: 'raid', p: top[0] });
         } else {
           res.tied = top;
-          log(state, 'The defenders are victorious. ' + top.map((p) => name(state, p)).join(' and ') + ' share the honours and each draw a progress card.', { kind: 'raid' });
+          log(state, 'The defenders are victorious. ' + top.map((p) => name(state, p)).join(' and ') + ' tie and each draw a progress card.', { kind: 'raid' });
           for (const p of top) state.pending.push({ type: 'deck_choice', player: p });
         }
       } else {
@@ -1822,7 +1822,7 @@ select:disabled { opacity: 0.75; }
     for (const g of state.knights) if (g) { g.active = false; g.fresh = false; }
     if (state.robber < 0) {
       state.robber = state.hexes.findIndex((h) => h.terrain === 'desert');
-      log(state, 'A robber slips ashore in the confusion and hides in the desert.', { kind: 'info' });
+      log(state, 'The robber is placed on the desert and is now active.', { kind: 'info' });
     }
     state.lastRaid = res;
   }
@@ -1834,7 +1834,7 @@ select:disabled { opacity: 0.75; }
       if (ev === 'raid') {
         state.fleet++;
         if (state.fleet >= BH.FLEET_STEPS) resolveRaid(state);
-        else log(state, 'The barbarian ship draws closer (' + state.fleet + '/' + BH.FLEET_STEPS + ').', { kind: 'fleet' });
+        else log(state, 'The barbarian ship moves along the barbarian track (' + state.fleet + '/' + BH.FLEET_STEPS + ').', { kind: 'fleet' });
       } else {
         const red = state.dice.a;
         for (const p of orderFrom(state, state.cur)) {
@@ -1985,9 +1985,9 @@ select:disabled { opacity: 0.75; }
   }
 
   function moveRobberTo(state, p, hex, reason) {
-    need(state.robber >= 0, 'The robber is not on the island yet.');
-    need(Number.isInteger(hex) && topo.hexes[hex], 'Pick a tile.');
-    need(hex !== state.robber, 'The robber must move to a different tile.');
+    need(state.robber >= 0, 'The robber is not on the board yet.');
+    need(Number.isInteger(hex) && topo.hexes[hex], 'Pick a hex.');
+    need(hex !== state.robber, 'The robber must move to a different hex.');
     state.robber = hex;
     log(state, name(state, p) + ' sends the robber to the ' + TERRAIN[state.hexes[hex].terrain].name.toLowerCase() + (state.hexes[hex].num ? ' (' + state.hexes[hex].num + ')' : '') + '.', { kind: 'robber', p, hex });
     const victims = E.robberVictims(state, p, hex);
@@ -2204,13 +2204,13 @@ select:disabled { opacity: 0.75; }
       case 'resource_monopoly': {
         let n = 0;
         for (const q of rivals) n += transfer(state, q, p, a.res, 2);
-        log(state, name(state, p) + ' corners the ' + LABEL[a.res].toLowerCase() + ' market and collects ' + n + '.', { kind: 'steal', p });
+        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Resource Monopoly.', { kind: 'steal', p });
         break;
       }
       case 'trade_monopoly': {
         let n = 0;
         for (const q of rivals) n += transfer(state, q, p, a.res, 1);
-        log(state, name(state, p) + ' levies ' + LABEL[a.res].toLowerCase() + ' and collects ' + n + '.', { kind: 'steal', p });
+        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Trade Monopoly.', { kind: 'steal', p });
         break;
       }
       case 'commercial_harbor':
@@ -2241,7 +2241,7 @@ select:disabled { opacity: 0.75; }
         const owner = state.knights[a.v].p;
         const r = displaceKnight(state, a.v, p);
         if (r.opts.length) state.pending.unshift({ type: 'relocate_knight', player: owner, knight: r.g, from: a.v, options: r.opts });
-        else log(state, name(state, owner) + '\'s knight has nowhere to go and leaves the island.', { kind: 'knight', p: owner });
+        else log(state, name(state, owner) + '\'s knight has nowhere to go and returns to their supply.', { kind: 'knight', p: owner });
         break;
       }
       case 'sabotage': {
@@ -2282,7 +2282,7 @@ select:disabled { opacity: 0.75; }
   function removeForTreason(state, owner, v, by) {
     const g = state.knights[v];
     state.knights[v] = null;
-    log(state, name(state, owner) + '\'s ' + BH.RANK[g.rank] + ' deserts.', { kind: 'knight', p: owner, v });
+    log(state, name(state, owner) + '\'s ' + BH.RANK[g.rank] + ' is removed from the board.', { kind: 'knight', p: owner, v });
     state.pending.unshift({ type: 'treason_place', player: by, maxRank: g.rank, active: g.active, ranks: [] });
   }
 
@@ -2303,7 +2303,7 @@ select:disabled { opacity: 0.75; }
     state.dice = { a, b, ev };
     if (state.rolls) state.rolls[a + b]++;
     state.phase = 'rolling';
-    const evText = ev === 'raid' ? 'the barbarian sail' : 'the ' + TRACKS[ev].name + ' crest';
+    const evText = ev === 'raid' ? 'the ship icon' : 'the ' + TRACKS[ev].name + ' icon';
     log(state, name(state, state.cur) + ' rolls ' + (a + b) + ' (red ' + a + ', yellow ' + b + ') and ' + evText + '.', { kind: 'roll', p: state.cur, dice: { a, b, ev } });
     state.steps.push({ t: 'event' }, { t: 'produce' }, { t: 'tomain' });
   }
@@ -2312,7 +2312,7 @@ select:disabled { opacity: 0.75; }
   const H = {
     setup_building(state, d, a) {
       need(a.t === 'place_building', 'Place your ' + d.kind + '.');
-      need(E.setupSpots(state).includes(a.v), 'That crossing is too close to another building.');
+      need(E.setupSpots(state).includes(a.v), 'That intersection is too close to another building.');
       state.buildings[a.v] = { p: d.player, type: d.kind, wall: false, hall: null, ruin: false };
       state.setup.v = a.v;
       state.setup.stage = 'road';
@@ -2356,7 +2356,7 @@ select:disabled { opacity: 0.75; }
     },
     move_robber(state, d, a) {
       need(a.t === 'move_robber', 'Move the robber.');
-      need(Number.isInteger(a.hex) && a.hex !== state.robber && topo.hexes[a.hex], 'The robber must move to a different tile.');
+      need(Number.isInteger(a.hex) && a.hex !== state.robber && topo.hexes[a.hex], 'The robber must move to a different hex.');
       state.pending.shift();
       moveRobberTo(state, d.player, a.hex, d.reason);
     },
@@ -2370,7 +2370,7 @@ select:disabled { opacity: 0.75; }
       need(state.bank[a.res] > 0, 'The supply has none of that left.');
       state.pending.shift();
       gain(state, d.player, a.res, 1);
-      log(state, name(state, d.player) + ' consults the aqueduct and takes 1 ' + LABEL[a.res].toLowerCase() + '.', { kind: 'gain', p: d.player });
+      log(state, name(state, d.player) + ' takes 1 ' + LABEL[a.res].toLowerCase() + ' with the Aqueduct.', { kind: 'gain', p: d.player });
     },
     raze_choice(state, d, a) {
       need(a.t === 'raze' && d.options.includes(a.v), 'Choose which city the barbarians pillage.');
@@ -2378,7 +2378,7 @@ select:disabled { opacity: 0.75; }
       raze(state, a.v);
     },
     deck_choice(state, d, a) {
-      need(a.t === 'choose_deck' && TRACK_IDS.includes(a.deck), 'Choose a guild deck.');
+      need(a.t === 'choose_deck' && TRACK_IDS.includes(a.deck), 'Choose a progress card deck.');
       need(state.decks[a.deck].length > 0, 'That deck is empty.');
       state.pending.shift();
       drawCard(state, d.player, a.deck);
@@ -2467,7 +2467,7 @@ select:disabled { opacity: 0.75; }
     },
     fair_offer(state, d, a) {
       if (a.t === 'fair_done') { state.pending.shift(); return; }
-      need(a.t === 'fair_give' && d.remaining.includes(a.target), 'Choose a rival to deal with, or finish.');
+      need(a.t === 'fair_give' && d.remaining.includes(a.target), 'Choose a player to offer to, or finish.');
       need(RES.includes(a.res) && state.players[d.player].hand[a.res] > 0, 'Offer one of your resources.');
       d.remaining = d.remaining.filter((q) => q !== a.target);
       const th = state.players[a.target].hand;
@@ -2486,14 +2486,14 @@ select:disabled { opacity: 0.75; }
       fairReturn(state, d.player, d.to, a.goods, d.got);
     },
     treason_remove(state, d, a) {
-      need(a.t === 'remove_knight' && d.options.includes(a.v) && state.knights[a.v] && state.knights[a.v].p === d.player, 'Choose which of your knights deserts.');
+      need(a.t === 'remove_knight' && d.options.includes(a.v) && state.knights[a.v] && state.knights[a.v].p === d.player, 'Choose which of your knights to remove.');
       state.pending.shift();
       removeForTreason(state, d.player, a.v, d.by);
     },
     treason_place(state, d, a) {
       if (a.t === 'skip') { state.pending.shift(); return; }
       need(a.t === 'post_knight' && d.ranks.includes(a.rank), 'Choose a rank you have available.');
-      need(postSpots(state, d.player).includes(a.v), 'Knights must stand on an empty crossing beside one of your roads.');
+      need(postSpots(state, d.player).includes(a.v), 'Knights must stand on an empty intersection connected to one of your roads.');
       state.pending.shift();
       placeKnight(state, a.v, d.player, a.rank, d.active);
       if (d.active) state.knights[a.v].fresh = true;
@@ -2512,7 +2512,7 @@ select:disabled { opacity: 0.75; }
           break;
         case 'build_settlement':
           need(E.pieces(state, p).settlements > 0, 'You have no settlement pieces left.');
-          need(E.settlementSpots(state, p).includes(a.v), 'Settlements need an empty crossing on your road, two steps from any other building.');
+          need(E.settlementSpots(state, p).includes(a.v), 'Settlements need an empty intersection on your road, two edges from any other building.');
           pay(state, p, COST.settlement);
           state.buildings[a.v] = { p, type: 'settlement', wall: false, hall: null, ruin: false };
           log(state, name(state, p) + ' founds a settlement.', { kind: 'build', p, v: a.v });
@@ -2529,8 +2529,8 @@ select:disabled { opacity: 0.75; }
           log(state, name(state, p) + ' raises a city wall.', { kind: 'build', p, v: a.v });
           break;
         case 'recruit':
-          need(E.pieces(state, p).knights[1] > 0, 'Both of your Basic pieces are in play. Promote one first.');
-          need(E.recruitSpots(state, p).includes(a.v), 'Knights must stand on an empty crossing beside one of your roads.');
+          need(E.pieces(state, p).knights[1] > 0, 'Both of your basic knights are in play. Promote one first.');
+          need(E.recruitSpots(state, p).includes(a.v), 'Knights must stand on an empty intersection connected to one of your roads.');
           pay(state, p, COST.recruit);
           placeKnight(state, a.v, p, 1, false);
           log(state, name(state, p) + ' recruits a Basic.', { kind: 'knight', p, v: a.v });
@@ -2549,7 +2549,7 @@ select:disabled { opacity: 0.75; }
           break;
         }
         case 'knight_move': {
-          need(E.knightMoves(state, p, a.from).includes(a.to), 'That knight cannot march there.');
+          need(E.knightMoves(state, p, a.from).includes(a.to), 'That knight cannot move there.');
           const g = state.knights[a.from];
           state.knights[a.from] = null;
           g.active = false;
@@ -2558,7 +2558,7 @@ select:disabled { opacity: 0.75; }
           break;
         }
         case 'knight_displace': {
-          need(E.knightDisplacements(state, p, a.from).includes(a.to), 'That knight cannot displace a rival there.');
+          need(E.knightDisplacements(state, p, a.from).includes(a.to), 'That knight cannot displace another player\'s knight there.');
           const g = state.knights[a.from];
           const owner = state.knights[a.to].p;
           state.knights[a.from] = null;
@@ -2568,7 +2568,7 @@ select:disabled { opacity: 0.75; }
           log(state, name(state, p) + '\'s ' + BH.RANK[g.rank] + ' displaces ' + name(state, owner) + '\'s ' + BH.RANK[r.g.rank] + '.', { kind: 'knight', p, v: a.to });
           const opts = r.opts.filter((w) => !occupied(state, w));
           if (opts.length) state.pending.unshift({ type: 'relocate_knight', player: owner, knight: r.g, from: a.to, options: opts });
-          else log(state, name(state, owner) + '\'s knight has nowhere to go and leaves the island.', { kind: 'knight', p: owner });
+          else log(state, name(state, owner) + '\'s knight has nowhere to go and returns to their supply.', { kind: 'knight', p: owner });
           break;
         }
         case 'knight_chase': {
@@ -2594,7 +2594,7 @@ select:disabled { opacity: 0.75; }
           break;
         }
         case 'offer_trade': {
-          need(state.players[a.to] && a.to !== p, 'Choose a rival to trade with.');
+          need(state.players[a.to] && a.to !== p, 'Choose a player to trade with.');
           need(state.flags.offers < 24, 'That is enough haggling for one turn.');
           const give = a.give || {}, get = a.get || {};
           const g = checkCards(state, p, give, null);
@@ -2634,9 +2634,9 @@ select:disabled { opacity: 0.75; }
   function promoteWhyNot(state, p, v) {
     const g = state.knights[v];
     if (!g || g.p !== p) return 'Pick one of your knights.';
-    if (g.rank >= 3) return 'Mighty knights are the highest rank.';
+    if (g.rank >= 3) return 'Mighty knights are the highest strength.';
     if (g.promoted) return 'A knight can only be promoted once per turn.';
-    if (g.rank === 2 && state.players[p].tracks.politics < 3) return 'You need the Fortress (Politics 3) to promote a Strong.';
+    if (g.rank === 2 && state.players[p].tracks.politics < 3) return 'You need the Fortress (Politics 3) to promote a strong knight to mighty.';
     return 'Both of your ' + BH.RANK[g.rank + 1] + ' pieces are already in play.';
   }
   E.promoteWhyNot = promoteWhyNot;
@@ -3259,7 +3259,7 @@ select:disabled { opacity: 0.75; }
       const ruin = st.buildings[bv].ruin;
       const value = (10 + bs * c.pipV) * c.L.cityW + (c.cities[p] === 0 ? 14 : 0) + winBonus(c, 1);
       const why = ruin ? 'Rebuild your pillaged city: it is a point back and restores its double production.'
-        : 'Raise this settlement into a city: it is worth another point and doubles what the crossing produces' + (c.cities[p] === 0 ? ', and you need a city to improve your city improvements.' : '.');
+        : 'Upgrade this settlement to a city: it is worth another point and doubles what the intersection produces' + (c.cities[p] === 0 ? ', and you need a city to make city improvements.' : '.');
       goals.push({ kind: 'city', key: 'city', cost: COST.city, value, a: { t: 'build_city', v: bv }, why });
       if (cards.includes('medicine')) {
         goals.push({ kind: 'city', key: 'city', cost: MB_COST, value: value + 1, a: { t: 'play', card: 'medicine', v: bv }, why: 'Play Medicine: a city for only 2 ore and 1 wheat.' });
@@ -3272,7 +3272,7 @@ select:disabled { opacity: 0.75; }
       let bv = -1, bs = -1;
       for (const v of vSpots) { const s = settlementWorth(c, v); if (s > bs) { bs = s; bv = v; } }
       goals.push({ kind: 'settlement', key: 'settlement', cost: COST.settlement, value: bs * c.L.settlementW + winBonus(c, 1), a: { t: 'build_settlement', v: bv },
-        why: 'Found a settlement here: a point and more income' + (c.vport[bv] ? ', plus a harbor.' : '.') });
+        why: 'Found a settlement here: a point and more income' + (c.vport[bv] ? ', plus a port.' : '.') });
     }
 
     // roads
@@ -3649,7 +3649,7 @@ select:disabled { opacity: 0.75; }
           if (!best || s > best.s) best = { s, k, exp };
         }
         if (!best || (best.s < 3.5 && !full)) return null;
-        return { a: play({ res: best.k }), score: best.s + 0.5, why: 'Play ' + nm + ' on ' + lc(best.k) + ': you need it and your rivals probably hold some.' };
+        return { a: play({ res: best.k }), score: best.s + 0.5, why: 'Play ' + nm + ' on ' + lc(best.k) + ': you need it and the other players probably hold some.' };
       }
       case 'commercial_harbor': {
         let spare = false;
@@ -3718,14 +3718,14 @@ select:disabled { opacity: 0.75; }
           if (s > 0 && (!best || s > best.s)) best = { s, v: o.v };
         }
         if (!best || (best.s < 4 && !full)) return null;
-        return { a: play({ v: best.v }), score: best.s, why: 'Play Intrigue to drive a rival knight off this crossing.' };
+        return { a: play({ v: best.v }), score: best.s, why: 'Play Intrigue to displace another player\'s knight from this intersection.' };
       }
       case 'sabotage': {
         let n = 0;
         for (const q of c.rivals) if (c.vp[q] >= c.myVp) n += Math.floor(c.sizes[q] / 2) * (0.7 + 0.3 * c.threat[q]);
         if (n < (L.smartCards ? 3 : 2) && !full) return null;
         if (n <= 0) return null;
-        return { a: play(), score: n * 1.5, why: 'Start the Sabotage: rivals level with you or ahead lose half their hands.' };
+        return { a: play(), score: n * 1.5, why: 'Play Sabotage: players level with you or ahead discard half their hands.' };
       }
       case 'taxation': {
         const stakes = hexStakes(c);
@@ -3740,7 +3740,7 @@ select:disabled { opacity: 0.75; }
         if (!best) return null;
         const mineBlocked = stakes[st.robber][p] > 0;
         if (best.victims < 2 && !mineBlocked && !full && L.smartCards) return null;
-        return { a: play({ hex: best.hex }), score: best.s + (mineBlocked ? 3 : 0), why: 'Play Taxation: move the robber and take a card from everyone on that tile.' };
+        return { a: play({ hex: best.hex }), score: best.s + (mineBlocked ? 3 : 0), why: 'Play Taxation: move the robber and steal a card from everyone on that hex.' };
       }
       case 'treason': {
         let best = null;
@@ -3760,7 +3760,7 @@ select:disabled { opacity: 0.75; }
         let n = 0;
         for (const q of c.rivals) if (c.vp[q] > c.myVp && c.sizes[q] > 0) n += Math.min(2, c.sizes[q]);
         if (!n) return null;
-        return { a: play(), score: n * 2.2 + 0.5, why: 'Play Wedding: every rival ahead of you must hand over 2 cards.' };
+        return { a: play(), score: n * 2.2 + 0.5, why: 'Play Wedding: every player ahead of you must give you 2 cards.' };
       }
       case 'invention': {
         const stakes = hexStakes(c);
@@ -3777,7 +3777,7 @@ select:disabled { opacity: 0.75; }
           if (!best || s > best.s) best = { s, o };
         }
         if (!best || best.s < 5) return null;
-        return { a: play(best.o), score: best.s, why: 'Play Invention: swapping these two number discs improves your income and hurts your rivals.' };
+        return { a: play(best.o), score: best.s, why: 'Play Invention: swapping these two number discs improves your income and hurts the other players.' };
       }
       default:
         return null;
@@ -3867,7 +3867,7 @@ select:disabled { opacity: 0.75; }
       }
     }
     const hx = st.hexes[bh];
-    return { a: { t: 'move_robber', hex: bh }, why: 'Send the robber to the ' + TERRAIN[hx.terrain].name.toLowerCase() + (hx.num ? ' (' + hx.num + ')' : '') + ': it hurts the strongest rival there and keeps it off your own tiles.' };
+    return { a: { t: 'move_robber', hex: bh }, why: 'Send the robber to the ' + TERRAIN[hx.terrain].name.toLowerCase() + (hx.num ? ' (' + hx.num + ')' : '') + ': it hurts the strongest player there and keeps it off your own hexes.' };
   }
 
   function chaseCandidate(c) {
@@ -3887,7 +3887,7 @@ select:disabled { opacity: 0.75; }
     let score = myStake * 0.6 + bs * 0.3 + 1.5;
     if (c.fleetLeft <= 4) score -= c.hand.wheat >= 1 ? 3 : 30 * (PSOON[c.fleetLeft] || 0) + 3;
     else score -= 1;
-    return { a: { t: 'knight_chase', from }, score, why: 'Have your knight chase the robber off' + (myStake ? ' your tile' : '') + ': you then move it and rob a rival.' };
+    return { a: { t: 'knight_chase', from }, score, why: 'Have your knight chase away the robber' + (myStake ? ' from your hex' : '') + ': you then move it and steal a card.' };
   }
 
   // ---------------------------------------------------------------- trading with players
@@ -4089,7 +4089,7 @@ select:disabled { opacity: 0.75; }
       if (s > bs) { bs = s; bv = v; }
     }
     return { a: { t: 'place_building', v: bv }, why: city
-      ? 'Found your city here: cities produce double, plus commodities on forest, pasture and mountains, and you start with a card from each tile it touches.'
+      ? 'Found your city here: cities produce double, plus commodities on forest, pasture and mountains, and you start with a card from each hex adjacent to it.'
       : 'Found your settlement here: the best mix of likely numbers and different resources still open.' };
   }
 
@@ -4114,7 +4114,7 @@ select:disabled { opacity: 0.75; }
       s += 0.01 * BH.rand(c.box);
       if (s > bs) { bs = s; be = e; }
     }
-    return { a: { t: 'place_road', e: be }, why: 'Point your road at the best crossing you could found a settlement on later.' };
+    return { a: { t: 'place_road', e: be }, why: 'Point your road at the best intersection you could found a settlement on later.' };
   }
 
   // ---------------------------------------------------------------- dice
@@ -4240,12 +4240,12 @@ select:disabled { opacity: 0.75; }
         return { a: { t: 'discard_card', card: bc }, why: 'Discard ' + CARDS[bc].name + ': it is the progress card you are least likely to use.' };
       }
       case 'relocate_knight': {
-        return { a: { t: 'relocate', v: bestKnightSpot(c, d.options) }, why: 'Retreat to a crossing that does not block your own settlement sites.' };
+        return { a: { t: 'relocate', v: bestKnightSpot(c, d.options) }, why: 'Move to an intersection that does not block your own settlement sites.' };
       }
       case 'place_hall': {
         let bv = d.options[0], bs = -Infinity;
         for (const v of d.options) { const s = spotPips(c, v, 'upgrade') + (st.buildings[v].wall ? 3 : 0); if (s > bs) { bs = s; bv = v; } }
-        return { a: { t: 'place_hall', v: bv }, why: 'Raise the Metropolis in your most productive city: a city with a hall can never be pillaged.' };
+        return { a: { t: 'place_hall', v: bv }, why: 'Place the metropolis on your most productive city: a city with a metropolis cannot be pillaged.' };
       }
       case 'trade_response': {
         prepare(c);
@@ -4305,11 +4305,11 @@ select:disabled { opacity: 0.75; }
       case 'treason_place': {
         prepare(c);
         const acts = E.actions(st).filter((a) => a.t === 'post_knight');
-        if (!acts.length) return { a: { t: 'skip' }, why: 'You have nowhere to post a knight.' };
+        if (!acts.length) return { a: { t: 'skip' }, why: 'You have nowhere to place a knight.' };
         let rank = 0;
         for (const a of acts) if (a.rank > rank) rank = a.rank;
         const spots = acts.filter((a) => a.rank === rank).map((a) => a.v);
-        return { a: { t: 'post_knight', v: bestKnightSpot(c, spots), rank }, why: 'Post the strongest knight you are allowed.' };
+        return { a: { t: 'post_knight', v: bestKnightSpot(c, spots), rank }, why: 'Place the strongest knight you are allowed.' };
       }
       default:
         return null;
@@ -4678,8 +4678,8 @@ select:disabled { opacity: 0.75; }
       case 'fair_give': return 'Offer 1 ' + lc(a.res) + ' to ' + pname(st, a.target);
       case 'fair_done': return 'Finish the Commercial Harbor';
       case 'fair_return': return 'Hand over 1 ' + lc(a.goods);
-      case 'remove_knight': return 'Let this ' + knightName(a.v) + ' desert';
-      case 'post_knight': return 'Post a ' + BH.RANK[a.rank] + ' here';
+      case 'remove_knight': return 'Remove this ' + knightName(a.v);
+      case 'post_knight': return 'Place a ' + BH.RANK[a.rank] + ' here';
       case 'build_road': return 'Build a road';
       case 'build_settlement': return 'Build a settlement';
       case 'build_city': return st.buildings[a.v] && st.buildings[a.v].ruin ? 'Rebuild your pillaged city' : 'Raise a settlement into a city';
@@ -4688,8 +4688,8 @@ select:disabled { opacity: 0.75; }
       case 'promote': { const g = st.knights[a.v]; return g ? 'Promote your ' + BH.RANK[g.rank] + ' to ' + BH.RANK[g.rank + 1] : 'Promote a knight'; }
       case 'activate': return 'Activate your ' + knightName(a.v);
       case 'knight_move': return 'Move your ' + knightName(a.from) + ' to a new post';
-      case 'knight_displace': return 'Displace a rival knight with your ' + knightName(a.from);
-      case 'knight_chase': return 'Chase the robber away with your ' + knightName(a.from);
+      case 'knight_displace': return 'Displace another player\'s knight with your ' + knightName(a.from);
+      case 'knight_chase': return 'Chase away the robber with your ' + knightName(a.from);
       case 'improve': {
         const d = E.decision(st);
         const lvl = d && st.players[d.player] ? st.players[d.player].tracks[a.track] + 1 : 0;
@@ -4710,7 +4710,7 @@ select:disabled { opacity: 0.75; }
 
 // ---- src/ui/art.js
 /* Catan — original artwork, drawn in SVG.
- * Tiles are illustrated proceduencouragement (each tile seeds its own little RNG so no two woods look alike). */
+ * Hexes are illustrated procedurally (each hex seeds its own little RNG so no two forests look alike). */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
@@ -5144,7 +5144,7 @@ select:disabled { opacity: 0.75; }
     const y = 338, n = BH.FLEET_STEPS;
     const x = (i) => f(-231 + i * (462 / n));
     const left = n - state.fleet;
-    let s = `<g class="fleet-lane"><title>Barbarian ship: ${left} step${left === 1 ? '' : 's'} from landfall. It moves one step whenever the event die shows a sail.</title>`;
+    let s = `<g class="fleet-lane"><title>Barbarian track: ${left} space${left === 1 ? '' : 's'} until the barbarians attack. The ship moves one space whenever the event die shows a ship icon.</title>`;
     s += `<path d="M${x(0)} ${y}H${x(n)}" class="ft-wake"/>`;
     for (let i = 0; i <= n; i++) {
       s += `<circle cx="${x(i)}" cy="${y}" r="${i === n ? 13 : 9}" class="ft-step${i < state.fleet ? ' passed' : ''}${i === n ? ' land' : ''}"/>`;
@@ -5165,7 +5165,7 @@ select:disabled { opacity: 0.75; }
     nx /= len; ny /= len;
     const cx = mx + nx * 31, cy = my + ny * 31;
     const ratio = p.type === 'any' ? '3:1' : '2:1';
-    const label = p.type === 'any' ? 'Open harbor: trade any 3 matching cards for 1' : BH.LABEL[p.type] + ' harbor: trade 2 ' + BH.LABEL[p.type].toLowerCase() + ' for 1';
+    const label = p.type === 'any' ? '3:1 port: trade any 3 matching cards for 1' : BH.LABEL[p.type] + ' port: trade 2 ' + BH.LABEL[p.type].toLowerCase() + ' for 1';
     let s = `<g class="port"><title>${esc(label)}</title>`;
     s += `<path d="M${vx(e.a)} ${vy(e.a)}L${f(cx)} ${f(cy)}L${vx(e.b)} ${vy(e.b)}" class="pier"/>`;
     s += `<rect x="${f(cx - 15)}" y="${f(cy - 15)}" width="30" height="30" rx="8" class="port-sign"/>`;
@@ -5184,7 +5184,7 @@ select:disabled { opacity: 0.75; }
     if (!T.res) return T.name + ': produces nothing';
     let t = T.name + ' ' + h.num + ': ' + BH.PIPS[h.num] + ' in 36 rolls. Settlements get 1 ' + BH.LABEL[T.res].toLowerCase() + '; cities get ';
     t += T.goods ? '1 ' + BH.LABEL[T.res].toLowerCase() + ' + 1 ' + BH.LABEL[T.goods].toLowerCase() : '2 ' + BH.LABEL[T.res].toLowerCase();
-    if (state.robber === id) t += '. The robber is blocking this tile';
+    if (state.robber === id) t += '. The robber is blocking this hex';
     return t;
   }
 
@@ -5214,7 +5214,7 @@ select:disabled { opacity: 0.75; }
     // hex targets sit under the pieces so pieces stay readable
     for (const id in tg.hexes) {
       const t = tg.hexes[id];
-      s += `<g class="tgt tgt-h ${t.kind || ''}" data-h="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose tile')}" transform="translate(${hx(id)},${hy(id)})">` +
+      s += `<g class="tgt tgt-h ${t.kind || ''}" data-h="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose hex')}" transform="translate(${hx(id)},${hy(id)})">` +
         `<polygon points="${Art.hexPoints(S - 5)}" class="tgt-hex"/></g>`;
     }
 
@@ -5222,7 +5222,7 @@ select:disabled { opacity: 0.75; }
       s += `<g transform="translate(${f(hx(state.caravan.hex) - 26)},${f(hy(state.caravan.hex) + 27)})" class="piece"><title>${esc(state.players[state.caravan.p].name)}'s merchant</title>${Art.caravan(colors[state.caravan.p])}</g>`;
     }
     if (state.robber >= 0) {
-      s += `<g transform="translate(${f(hx(state.robber) + 25)},${f(hy(state.robber) - 14)})" class="piece robber"><title>The robber: this tile produces nothing</title>${Art.robber()}</g>`;
+      s += `<g transform="translate(${f(hx(state.robber) + 25)},${f(hy(state.robber) - 14)})" class="piece robber"><title>The robber: this hex produces nothing</title>${Art.robber()}</g>`;
     }
 
     // roads
@@ -5282,7 +5282,7 @@ select:disabled { opacity: 0.75; }
         body = `<circle r="24" class="tgt-hit"/><circle r="${t.over ? 19 : 10.5}" class="tgt-ring"/>` +
           (t.text != null ? `<text y="3.6" text-anchor="middle" class="tgt-text">${esc(t.text)}</text>` : '');
       }
-      s += `<g class="tgt tgt-v ${t.kind || ''}${t.over ? ' over' : ''}${t.ghost ? ' ghosted' : ''}" data-v="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose crossing')}" transform="translate(${vx(id)},${vy(id)})">${body}</g>`;
+      s += `<g class="tgt tgt-v ${t.kind || ''}${t.over ? ' over' : ''}${t.ghost ? ' ghosted' : ''}" data-v="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose intersection')}" transform="translate(${vx(id)},${vy(id)})">${body}</g>`;
     }
 
     // hint marker
@@ -5319,7 +5319,7 @@ select:disabled { opacity: 0.75; }
   R.TABS = [
     { id: 'basics', name: 'Basics' },
     { id: 'turn', name: 'Your turn' },
-    { id: 'knights', name: 'Knights and raids' },
+    { id: 'knights', name: 'Knights and barbarians' },
     { id: 'guilds', name: 'City improvement tracks' },
     { id: 'cards', name: 'Progress cards' },
     { id: 'strategy', name: 'Strategy' },
@@ -5330,17 +5330,17 @@ select:disabled { opacity: 0.75; }
       <h3>The goal</h3>
       <p>Be the first to hold <b>13 victory points</b> during your own turn. Points come from:</p>
       <table class="rt"><tbody>
-        <tr><td>Settlement</td><td>1 point each (5 pieces)</td></tr>
-        <tr><td>City</td><td>2 points each (4 pieces)</td></tr>
-        <tr><td>Metropolis</td><td>+2 points on one of your cities (3 exist, one per city improvement)</td></tr>
-        <tr><td>Victory point token</td><td>1 point per token, won by having the most active knight strength when the barbarians attack (6 tokens exist)</td></tr>
-        <tr><td>Longest Route</td><td>2 points for the longest unbroken route of 5 or more roads</td></tr>
-        <tr><td>Merchant</td><td>1 point while it is yours</td></tr>
-        <tr><td>Point cards</td><td>Printing and Constitution, 1 point each</td></tr>
+        <tr><td>Settlement</td><td>1 VP each (5 pieces)</td></tr>
+        <tr><td>City</td><td>2 VPs each (4 pieces)</td></tr>
+        <tr><td>Metropolis</td><td>+2 VPs on one of your cities (3 exist, one per city improvement track)</td></tr>
+        <tr><td>VP token</td><td>1 VP per token, won by contributing the most active knight strength when the barbarians attack (6 tokens exist)</td></tr>
+        <tr><td>Longest Route</td><td>2 VPs for the longest unbroken route of 5 or more roads</td></tr>
+        <tr><td>Merchant</td><td>1 VP while you control it</td></tr>
+        <tr><td>Victory point cards</td><td>Printing and Constitution, 1 VP each</td></tr>
       </tbody></table>
       <h3>The island</h3>
-      <p>Nineteen tiles. Each carries a number disc; when the two production dice add up to that number, every building on the tile's corners is paid. The bar under each number shows how often it comes up: 6 and 8 are the best (5 rolls in 36), 2 and 12 the worst (1 in 36).</p>
-      <table class="rt"><thead><tr><th>Tile</th><th>Settlement earns</th><th>City earns</th></tr></thead><tbody>
+      <p>Nineteen hexes. Each carries a number disc; when the two production dice add up to that number, every building on the hex's corners is paid. The bar under each number shows how often it comes up: 6 and 8 are the best (5 rolls in 36), 2 and 12 the worst (1 in 36).</p>
+      <table class="rt"><thead><tr><th>Hex</th><th>Settlement earns</th><th>City earns</th></tr></thead><tbody>
         <tr><td>Forest</td><td>${icon('wood', 'sm')} wood</td><td>${icon('wood', 'sm')} wood + ${icon('paper', 'sm')} paper</td></tr>
         <tr><td>Pasture</td><td>${icon('wool', 'sm')} wool</td><td>${icon('wool', 'sm')} wool + ${icon('cloth', 'sm')} cloth</td></tr>
         <tr><td>Mountains</td><td>${icon('ore', 'sm')} ore</td><td>${icon('ore', 'sm')} ore + ${icon('coin', 'sm')} coin</td></tr>
@@ -5350,68 +5350,68 @@ select:disabled { opacity: 0.75; }
       </tbody></table>
       <p>Paper, cloth and coin are <b>commodities</b>. Only cities make them, and they are what you spend on the city improvement tracks.</p>
       <h3>Setting up</h3>
-      <p>Everyone places a settlement and a road, then in reverse order a <b>city</b> and a road. You start with one resource from each tile your city touches. No building may sit next to another: there must be an empty crossing between any two.</p>
+      <p>Everyone places a settlement and a road, then in reverse order a <b>city</b> and a road. You start with one resource from each hex adjacent to your city. Follow the Distance Rule: no building may sit next to another.</p>
       <h3>What things cost</h3>
       <table class="rt"><tbody>
         <tr><td>Road</td><td>${cost(COST.road)}</td><td>Extends your network. 15 pieces.</td></tr>
-        <tr><td>Settlement</td><td>${cost(COST.settlement)}</td><td>On your road, two steps from any building.</td></tr>
+        <tr><td>Settlement</td><td>${cost(COST.settlement)}</td><td>On your road, two edges from any building.</td></tr>
         <tr><td>City</td><td>${cost(COST.city)}</td><td>Replaces one of your settlements.</td></tr>
         <tr><td>City wall</td><td>${cost(COST.wall)}</td><td>Around a city: hold 2 more cards safely on a 7. Up to 3.</td></tr>
-        <tr><td>Recruit a basic knight</td><td>${cost(COST.recruit)}</td><td>On an empty crossing beside your road. Arrives inactive.</td></tr>
+        <tr><td>Recruit a basic knight</td><td>${cost(COST.recruit)}</td><td>On an empty intersection connected to your road. Starts inactive.</td></tr>
         <tr><td>Promote a knight</td><td>${cost(COST.promote)}</td><td>Basic → Strong → Mighty. Once per knight per turn.</td></tr>
         <tr><td>Activate a knight</td><td>${cost(COST.activate)}</td><td>Makes an inactive knight active.</td></tr>
         <tr><td>City improvement <i>n</i></td><td><i>n</i> of that track's commodity</td><td>Needs at least one city.</td></tr>
       </tbody></table>`,
 
     turn: () => `
-      <h3>1. Roll</h3>
-      <p>You roll three dice: a <b>red</b> die and a <b>yellow</b> die for production, and the <b>event die</b>. The event die is settled first.</p>
+      <h3>1. Roll Dice phase</h3>
+      <p>You may play Alchemy first. Then you roll three dice: a <b>red</b> die and a <b>yellow</b> die for production, and the <b>event die</b>. Resolve the event die first.</p>
       <ul>
-        <li><b>Ship</b> (3 faces): the barbarian ship moves one step closer. On its seventh step the barbarians attack.</li>
-        <li><b>City improvement icon</b> (Science, Trade or Politics, 1 face each): every player with at least level 1 on that track draws a card from that deck if the red die is no higher than their level + 1. Level 1 draws on 1–2, level 5 on anything.</li>
+        <li><b>Ship icon</b> (3 faces): move the barbarian ship one space along the barbarian track. When it reaches the last space, the barbarians attack.</li>
+        <li><b>City improvement icon</b> (Science, Trade or Politics, 1 face each): if the number on the red die is in the range next to your cube on that track, draw a progress card from that deck. Level 1 draws on 1–2, level 5 on 1–6.</li>
       </ul>
-      <h3>2. Production</h3>
-      <p>The two production dice are added. Every tile with that number pays the buildings on its corners, unless the robber is standing on it.</p>
-      <p><b>On a 7</b> nothing is produced. Anyone holding more than 7 cards (plus 2 per city wall) returns half, rounded down, to the supply. Once the robber is on the island, the roller must also move it to another tile and take one random card from a rival with a building there.</p>
-      <p>The robber only arrives after the first barbarian attack. Until then a 7 just forces discards.</p>
-      <h3>3. Act</h3>
+      <h3>2. Production phase</h3>
+      <p>Add the two production dice. Every hex with that number pays the buildings on its intersections, unless the robber is on it.</p>
+      <p><b>On a 7</b> hexes produce nothing. Anyone holding more than 7 cards (plus 2 per city wall) returns half, rounded down, to the supply. Once the robber is on the board, you must also move it to a new hex and steal 1 random card from a player who has a building there.</p>
+      <p>The robber does not activate until after the first barbarian attack. Until then a 7 only forces discards.</p>
+      <h3>3. Action phase</h3>
       <p>In any order, as often as you can pay for it:</p>
       <ul>
-        <li><b>Build</b> roads, settlements, cities, city walls and city improvements.</li>
-        <li><b>Recruit, activate and promote knights</b>, and give orders to active knights.</li>
-        <li><b>Trade</b> with the supply or with rivals.</li>
-        <li><b>Play progress cards</b>, as many as you like.</li>
+        <li><b>Trade</b> with the supply or with other players.</li>
+        <li><b>Build</b> roads, settlements, cities, city walls, and city improvements.</li>
+        <li><b>Recruit, promote, and activate knights</b>.</li>
+        <li><b>Take knight actions</b> with knights that were already active: move, displace, or chase away the robber. A knight becomes inactive after it acts.</li>
+        <li><b>Play progress cards</b>, as many as you like (Alchemy only before the roll).</li>
       </ul>
       <h3>Trading</h3>
-      <p>The supply swaps 4 matching cards for any 1. An open harbor (3:1) improves every trade; a named harbor gives 2:1 on its resource. The merchant gives its holder 2:1 on its tile's resource, the Merchant Guild (Trade level 3) gives 2:1 on commodities, and Merchant Fleet gives 2:1 on one type for a turn. Resources and commodities can be traded for each other freely.</p>
-      <p>On your turn you may also offer any swap to a rival. Progress cards cannot be traded.</p>
+      <p>The supply swaps 4 matching cards for any 1. A 3:1 port improves every trade; a 2:1 port gives that rate on its resource. The merchant gives its holder 2:1 on its hex's resource, the Merchant Guild (Trade level 3) gives 2:1 on commodities, and Merchant Fleet gives 2:1 on one type for a turn. Resources and commodities can be traded for each other. Progress cards cannot be traded.</p>
       <h3>The Longest Route</h3>
-      <p>The longest unbroken route of at least 5 roads is worth 2 points. A rival's building or knight on a crossing cuts a route in two there. If the holder is tied, they keep it; if their route is cut and others tie for longest, nobody holds it.</p>
+      <p>The longest unbroken route of at least 5 roads is worth 2 points. Another player's building or knight on an intersection cuts a route in two there. If the holder is tied, they keep it; if their route is cut and others tie for longest, nobody holds it.</p>
       <h3>Winning</h3>
       <p>The moment you have 13 points on your own turn, you win. Points gained on someone else's turn count once your turn starts.</p>`,
 
     knights: () => `
       <h3>Knights</h3>
-      <p>You have six knight pieces: two Basic knights (strength 1), two Strong knights (2) and two Mighty knights (3). You can only recruit Basic knights; promotion swaps the piece for the next rank, so you need a spare piece of that rank. Mighty knights also need the Fortress (Politics level 3).</p>
-      <p>A knight is either <b>inactive</b> or <b>active</b>. Only active knights count against the barbarians. Activating costs 1 wheat.</p>
-      <p>Knights stand on crossings. They block rival roads and settlements there, and they cut rival routes for the Longest Route.</p>
-      <h3>Orders</h3>
-      <p>A knight that was already active when your action phase began may do one of these, and then becomes inactive:</p>
+      <p>You have six knight pieces: two basic knights (strength 1), two strong knights (2) and two mighty knights (3). You can only recruit basic knights; promotion replaces the piece with the next strength, so you need a spare piece of that strength. Mighty knights also need the Fortress (Politics level 3). Promotion keeps the same active or inactive status.</p>
+      <p>A knight is either <b>inactive</b> or <b>active</b>. Only active knights count against the barbarians. Activating costs 1 wheat. You may not activate a knight and then take an action with it on the same turn.</p>
+      <p>Knights stand on intersections connected to your roads (they ignore the Distance Rule). They block other players' roads and settlements there, and they cut other players' routes for the Longest Route.</p>
+      <h3>Knight actions</h3>
+      <p>A knight that is active at the beginning of your Action phase may do one of these, and then becomes inactive:</p>
       <ul>
-        <li><b>Move</b> to any empty crossing it can reach along your own roads.</li>
-        <li><b>Displace</b> a weaker rival knight it can reach along your roads. The rival must move that knight to an empty crossing on their own network, or lose it if there is none.</li>
-        <li><b>Chase the robber</b> off a tile it stands beside: you move the robber and rob someone, exactly as on a 7.</li>
+        <li><b>Move</b> along your continuous routes to an empty intersection.</li>
+        <li><b>Displace</b> a weaker knight of another player that you can reach along your roads. That player must then move their knight along their own routes, or return it to their supply if they cannot.</li>
+        <li><b>Chase away the robber</b> from a hex the knight is adjacent to: move the robber and steal a card, as on a 7.</li>
       </ul>
-      <p>You can activate a knight again after it acts (to keep it counting against the barbarians), but a knight activated this turn cannot take another order until your next turn.</p>
-      <h3>The barbarian attack</h3>
-      <p>When the ship lands, compare:</p>
+      <p>You can activate a knight again after it acts (so it still counts against the barbarians), but a knight activated this turn cannot take an action until your next turn.</p>
+      <h3>Barbarians attack</h3>
+      <p>When the barbarian ship reaches the last space of the barbarian track, compare:</p>
       <ul>
-        <li><b>Barbarians' strength</b> = the number of cities on the whole island.</li>
-        <li><b>Defenders' strength</b> = the total strength of every active knight, all players together.</li>
+        <li><b>Barbarians' strength</b> = the number of cities on the board, including metropolises.</li>
+        <li><b>Defenders' strength</b> = the total strength of every active knight on the board.</li>
       </ul>
-      <p><b>If the defenders are at least as strong as the barbarians, the defenders are victorious.</b> The single biggest contributor takes a victory point token worth 1 point. If two or more tie for biggest, each of them instead draws a progress card from a deck of their choice.</p>
-      <p><b>If the barbarians are stronger, the barbarians are victorious.</b> Among players who own a city that can be pillaged, whoever has the least active strength loses one city: it drops back to a settlement and its city wall is destroyed. Ties all lose one. Cities with a Metropolis cannot be pillaged. If you have no settlement pieces left the city lies in ruins and must be rebuilt before you raise any other.</p>
-      <p>Afterwards every knight on the island becomes inactive and the ship returns to the horizon.</p>
+      <p><b>If the defenders' strength is greater than or equal to the barbarians' strength, the defenders are victorious.</b> The player who contributed the most active knight strength takes a VP token worth 1 VP. If two or more tie, each instead draws a progress card from the deck of their choice.</p>
+      <p><b>If the barbarians' strength is greater, the barbarians are victorious</b> and pillage one or more cities. Among players who own a city that can be pillaged, whoever contributed the least active strength has a city reduced to a settlement; its city wall is also removed. Ties all lose one. Cities with a metropolis cannot be pillaged. If you have no settlement pieces left, turn the city on its side and upgrade it back to a city before upgrading any other settlement.</p>
+      <p>Then the barbarians return home: the ship goes back to the start of the track, and every knight becomes inactive.</p>
       <p>The side panel always shows what would happen if the barbarians attacked right now.</p>`,
 
     guilds: () => {
@@ -5423,12 +5423,12 @@ select:disabled { opacity: 0.75; }
       }
       s += `<h3>What levels do</h3>
         <ul>
-          <li><b>Cards.</b> Each level widens the range of red-die values that draw you a card when that track's icon is rolled. The city improvement board prints the range on every space.</li>
-          <li><b>Level 3</b> unlocks that track's permanent perk.</li>
-          <li><b>Level 4</b>: the first player to get there raises that track's <b>Metropolis</b> on one of their cities: +2 points, and that city can never be pillaged.</li>
-          <li><b>Level 5</b>: a rival who reaches level 5 before the current holder seizes the Metropolis. Once its holder is at level 5 it is theirs for good.</li>
+          <li><b>Progress cards.</b> Each level widens the range of red-die values that draw you a card when that track's city improvement icon is rolled. The city improvement board prints the range on every space.</li>
+          <li><b>Level 3</b> unlocks that track's permanent ability.</li>
+          <li><b>Level 4</b>: the first player to get there takes that track's <b>metropolis</b> and places it on one of their cities: +2 VP, and that city cannot be pillaged.</li>
+          <li><b>Level 5</b>: the first player to reach level 5 gains permanent control of that metropolis. Until then, another player who reaches level 5 first seizes it.</li>
         </ul>
-        <p>You need a city without a Metropolis to house a new one, so three halls need three cities.</p>
+        <p>Each metropolis needs its own city, so three metropolises need three cities.</p>
         <h3>Progress cards</h3>
         <p>You may hold 4 progress cards. Draw a fifth on someone else's turn and you discard at once; on your own turn you have until the end of the turn to play or discard down. Point cards are revealed immediately and do not count. Played cards go to the bottom of their deck.</p>`;
       return s;
@@ -5451,26 +5451,26 @@ select:disabled { opacity: 0.75; }
     strategy: () => `
       <h3>Opening placement</h3>
       <ul>
-        <li>Add up the pips. A crossing touching 6, 9 and 4 is worth 5 + 4 + 3 = 12 pips; under 8 is thin.</li>
-        <li>Put your <b>city</b> where it will make commodities: forest, pasture or mountains with good numbers. Goods are the only way up the city improvement tracks.</li>
-        <li>Make sure the pair of buildings covers <b>wheat and ore</b>. Cities cost 2 wheat + 3 ore, knights need ore and wool, and every knight eats a wheat to go active.</li>
-        <li>Wood and brick matter early for roads and settlements, much less later. A harbor can stand in for a resource you lack.</li>
+        <li>Add up the pips. An intersection touching 6, 9 and 4 is worth 5 + 4 + 3 = 12 pips; under 8 is thin.</li>
+        <li>Put your <b>city</b> where it will make commodities: forest, pasture or mountains with good numbers. Commodities are the only way up the city improvement tracks.</li>
+        <li>Make sure the pair of buildings covers <b>wheat and ore</b>. Cities cost 2 wheat + 3 ore, knights need ore and wool, and every knight needs a wheat to activate.</li>
+        <li>Wood and brick matter early for roads and settlements, much less later. A port can stand in for a resource you lack.</li>
       </ul>
-      <h3>The first raid</h3>
+      <h3>The first barbarian attack</h3>
       <ul>
-        <li>The fleet needs 7 sail results and half of all rolls are sails, so the first raid lands around turn 14 of the table, roughly your fourth turn.</li>
-        <li>At the start there are four cities and no knights. If nobody acts, everyone tied on zero loses their only city, and with it all commodities income.</li>
+        <li>The barbarian ship needs 7 ship results and half of all rolls are ships, so the first attack lands around turn 14 of the table, roughly your fourth turn.</li>
+        <li>At the start there are four cities and no knights. If nobody acts, everyone tied on zero loses their only city, and with it all commodity income.</li>
         <li>A basic knight (wool + ore) activated (wheat) before that attack is the single most important early purchase. You do not need to save the island: you only need not to be the weakest.</li>
-        <li>Outright winning the defence is worth a point every time. Two Basic knights active often does it early.</li>
+        <li>Winning the defense is worth a VP token every time. Two basic knights active often does it early.</li>
       </ul>
       <h3>Mid game</h3>
       <ul>
-        <li>Every new city raises the raid strength by one. Count knights before upgrading.</li>
+        <li>Every new city raises the barbarians' strength by one. Count knights before upgrading.</li>
         <li>Knights go inactive after each attack. Keep a wheat or two in hand as the ship approaches.</li>
-        <li>Pick one or two city improvement tracks that match the goods you actually produce. Level 3 perks are strong, and a Metropolis is 2 points plus a city that cannot be pillaged.</li>
+        <li>Pick one or two city improvement tracks that match the commodities you actually produce. Level 3 abilities are strong, and a metropolis is 2 VP plus a city that cannot be pillaged.</li>
         <li>The Merchant Guild (Trade 3) turns spare commodities into anything at 2:1. It is the best fix for an uneven economy.</li>
         <li>Over 7 cards before a likely 7? Spend, trade down, or build a city wall.</li>
-        <li>Watch rivals at level 4 holding a Metropolis: beating them to level 5 swings 4 points.</li>
+        <li>Watch other players at level 4 holding a metropolis: beating them to level 5 swings 4 points.</li>
       </ul>
       <h3>Closing</h3>
       <ul>
@@ -5761,7 +5761,7 @@ select:disabled { opacity: 0.75; }
     const setV = (list, extra) => { for (const v of list) t.verts[v] = Object.assign({}, extra, t.verts[v] && extra && extra.keep ? t.verts[v] : null); };
     switch (d.type) {
       case 'setup_building':
-        for (const v of E.setupSpots(st)) t.verts[v] = { text: pipsAt(v), ghost: d.kind, label: 'Crossing worth ' + pipsAt(v) + ' pips' };
+        for (const v of E.setupSpots(st)) t.verts[v] = { text: pipsAt(v), ghost: d.kind, label: 'Intersection worth ' + pipsAt(v) + ' pips' };
         onV = (v) => U.act({ t: 'place_building', v });
         break;
       case 'setup_road':
@@ -5789,12 +5789,12 @@ select:disabled { opacity: 0.75; }
         onE = (e) => U.act({ t: 'place_road', e });
         break;
       case 'treason_remove':
-        setV(d.options, { kind: 'danger', over: true, label: 'This knight deserts' });
+        setV(d.options, { kind: 'danger', over: true, label: 'Remove this knight' });
         onV = (v) => U.act({ t: 'remove_knight', v });
         break;
       case 'treason_place': {
         const spots = new Set(E.actions(st).filter((a) => a.t === 'post_knight').map((a) => a.v));
-        setV(spots, { label: 'Post a knight here', ghost: 'knight' });
+        setV(spots, { label: 'Place a knight here', ghost: 'knight' });
         const rank = d.ranks.includes(ui.rank) ? ui.rank : Math.max.apply(null, d.ranks);
         onV = (v) => U.act({ t: 'post_knight', v, rank });
         break;
@@ -5810,7 +5810,7 @@ select:disabled { opacity: 0.75; }
     const st = U.state, me = U.me, m = ui.mode;
     const after = () => {};
     if (!m) {
-      for (const v of E.myKnights(st, me)) t.verts[v] = { kind: 'select', over: true, label: 'Give this knight orders' };
+      for (const v of E.myKnights(st, me)) t.verts[v] = { kind: 'select', over: true, label: 'Take a knight action' };
       onV = (v) => { ui.mode = { type: 'knight', v }; U.render(); };
       return;
     }
@@ -5955,8 +5955,8 @@ select:disabled { opacity: 0.75; }
         case 'setup_building':
           title = d.kind === 'settlement' ? 'Found your first settlement' : 'Found your city';
           detail = d.kind === 'settlement'
-            ? 'Click a crossing. The number on each marker is its pips: how many rolls in 36 pay out there.'
-            : 'Cities earn double, and beside forest, pasture or mountains they also make commodities. You start with one resource from each tile it touches.';
+            ? 'Click an intersection. The number on each marker is its pips: how many rolls in 36 pay out there.'
+            : 'Cities earn double, and beside forest, pasture or mountains they also make commodities. You start with one resource from each hex adjacent to it.';
           break;
         case 'setup_road':
           title = 'Lay a road from it';
@@ -5972,25 +5972,25 @@ select:disabled { opacity: 0.75; }
           [title, detail, btns] = mainBanner();
           break;
         case 'discard': title = 'Discard ' + d.count + ' cards'; detail = d.reason === 'sabotage' ? 'Sabotage takes half your hand.' : 'A 7 was rolled and you hold more than ' + E.discardLimit(st, me) + ' cards.'; break;
-        case 'move_robber': title = 'Move the robber'; detail = 'Pick a tile. It stops producing while the robber sits there, and you take a random card from a rival who lives beside it.'; break;
+        case 'move_robber': title = 'Move the robber'; detail = 'Pick a hex. It produces nothing while the robber sits there, and you steal 1 random card from a player who has a building on it.'; break;
         case 'steal': title = 'Choose who to rob'; break;
-        case 'pick_resource': title = 'The aqueduct pays out'; detail = 'The roll gave you nothing, so take any one resource.'; break;
+        case 'pick_resource': title = 'The Aqueduct pays out'; detail = 'You received no production, so take 1 resource of your choice.'; break;
         case 'raze_choice': title = 'The barbarians pillage one of your cities'; detail = 'Choose which city is reduced to a settlement.'; break;
-        case 'deck_choice': title = 'Draw a progress card'; detail = 'You shared the honours in the raid. Pick a deck.'; break;
+        case 'deck_choice': title = 'Draw a progress card'; detail = 'You tied for the highest contribution. Choose a deck.'; break;
         case 'discard_progress': title = 'Too many progress cards'; detail = 'You may hold 4. Choose ' + d.count + ' to discard.'; break;
-        case 'relocate_knight': title = 'Your knight was driven off'; detail = 'Choose an empty crossing on your roads for it to retreat to.'; break;
+        case 'relocate_knight': title = 'Your knight was displaced'; detail = 'Move it to an empty intersection on your continuous routes.'; break;
         case 'place_hall': title = 'Raise the Metropolis of ' + TRACKS[d.track].name; detail = 'Choose which city houses it. That city can never be pillaged.'; break;
         case 'trade_response': title = esc(st.players[d.from].name) + ' offers a trade'; break;
         case 'free_road': title = 'Lay a free road' + (d.count > 1 ? ' (' + d.count + ' left)' : ''); btns = btn('Skip', 'skip'); break;
-        case 'espionage_pick': title = 'Your informant reports'; break;
+        case 'espionage_pick': title = 'Look at their progress cards'; break;
         case 'audit_pick': title = 'Guild Dues: take ' + d.count + ' cards'; break;
         case 'give_cards': title = 'Hand over ' + d.count + ' cards'; break;
         case 'fair_offer': title = 'Commercial Harbor'; break;
         case 'fair_return': title = 'Commercial Harbor'; break;
-        case 'treason_remove': title = 'One of your knights deserts'; detail = 'Choose which knight you lose.'; break;
+        case 'treason_remove': title = 'Remove one of your knights'; detail = 'Choose which knight to take off the board.'; break;
         case 'treason_place': {
-          title = 'Post the treason';
-          detail = 'Choose an empty crossing beside one of your roads.';
+          title = 'Place your knight';
+          detail = 'Choose an empty intersection connected to one of your roads.';
           const cur = d.ranks.includes(ui.rank) ? ui.rank : Math.max.apply(null, d.ranks);
           if (d.ranks.length > 1) btns += d.ranks.map((r) => btn(BH.RANK[r], 'rank', r === cur ? 'on' : '', `data-rank="${r}"`)).join('');
           btns += btn('Skip', 'skip');
@@ -6028,27 +6028,27 @@ select:disabled { opacity: 0.75; }
     const st = U.state, me = U.me, m = ui.mode;
     const done = btn('Done', 'mode-off');
     if (!m) {
-      return ['Your move', rollSummary() + 'Build, trade, play progress cards, or click one of your knights to give it orders.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
+      return ['Your move', rollSummary() + 'Build, trade, play progress cards, or click one of your knights to take a knight action.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
     }
     switch (m.type) {
       case 'road': return ['Lay a road', 'Click a glowing lane. Roads must connect to your own network.', done];
-      case 'settlement': return ['Found a settlement', 'Click a glowing crossing. The number is the spot\'s pips.', done];
+      case 'settlement': return ['Found a settlement', 'Click a glowing intersection. The number is the spot\'s pips.', done];
       case 'city': return ['Raise a city', 'Click one of your settlements.', done];
       case 'wall': return ['Raise a city wall', 'Click one of your cities. Each city wall lets you hold 2 more cards when a 7 is rolled.', done];
-      case 'recruit': return ['Recruit a basic knight', 'Click an empty crossing beside one of your roads. New knights arrive inactive.', done];
+      case 'recruit': return ['Recruit a basic knight', 'Click an empty intersection connected to one of your roads. Recruited knights start inactive.', done];
       case 'knight': {
         const g = st.knights[m.v];
         let b = '';
         if (!g.active) b += btn('Activate ' + U.costHTML(COST.activate), 'g-activate', '', E.canAfford(st, me, COST.activate) ? '' : 'disabled title="Needs 1 wheat"');
         const pOk = E.canPromote(st, me, m.v);
         if (g.rank < 3) b += btn('Promote ' + U.costHTML(COST.promote), 'g-promote', '', pOk && E.canAfford(st, me, COST.promote) ? '' : `disabled title="${esc(pOk ? 'Needs 1 wool and 1 ore' : E.promoteWhyNot(st, me, m.v))}"`);
-        if (st.robber >= 0 && topo.hexes[st.robber].v.includes(m.v)) b += btn('Chase the robber', 'g-chase', '', E.canChase(st, me, m.v) ? '' : 'disabled title="Only a knight that started your turn active can act"');
+        if (st.robber >= 0 && topo.hexes[st.robber].v.includes(m.v)) b += btn('Chase away the robber', 'g-chase', '', E.canChase(st, me, m.v) ? '' : 'disabled title="Only a knight that started your Action phase active can act"');
         let detail;
-        if (!g.active) detail = 'Resting. Activate it for 1 wheat so it counts against the raid.';
-        else if (g.fresh) detail = 'On watch. Activated this turn, so it cannot march until your next turn.';
+        if (!g.active) detail = 'Inactive. Activate it for 1 wheat so it counts against the barbarians.';
+        else if (g.fresh) detail = 'Active. You activated it this turn, so it cannot take an action until your next turn.';
         else {
           const n = E.knightMoves(st, me, m.v).length + E.knightDisplacements(st, me, m.v).length;
-          detail = n ? 'On watch. Click a glowing crossing to march there or displace a weaker rival. Moveing puts it to rest.' : 'On watch. It has nowhere to march along your roads.';
+          detail = n ? 'Active. Click a glowing intersection to move there or to displace a weaker knight. After a knight action it becomes inactive.' : 'Active. It has nowhere to move along your roads.';
         }
         return [BH.RANK[g.rank] + ' selected', detail, b + done];
       }
@@ -6101,16 +6101,16 @@ select:disabled { opacity: 0.75; }
       const tags = [];
       if (st.greatRoad === p.id) tags.push('<span class="tag gold" title="Longest Route: 2 points">Longest Route</span>');
       if (st.caravan && st.caravan.p === p.id) tags.push('<span class="tag" title="Merchant: 1 point">Merchant</span>');
-      if (p.tokens) tags.push(`<span class="tag gold" title="victory point token tokens">Defender ×${p.tokens}</span>`);
+      if (p.tokens) tags.push(`<span class="tag gold" title="VP token: 1 victory point">Defender ×${p.tokens}</span>`);
       if (p.vpCards.length) tags.push(`<span class="tag" title="${esc(p.vpCards.map((x) => CARDS[x].name).join(', '))}">Point card ×${p.vpCards.length}</span>`);
-      for (const t of TRACK_IDS) if (st.halls[t] && st.halls[t].p === p.id) tags.push(`<span class="tag t-${t}" title="Metropolis: 2 points">${TRACKS[t].name} Hall</span>`);
+      for (const t of TRACK_IDS) if (st.halls[t] && st.halls[t].p === p.id) tags.push(`<span class="tag t-${t}" title="Metropolis: 2 victory points">${TRACKS[t].name} Metropolis</span>`);
       const tracks = TRACK_IDS.map((t) => `<span class="tl t-${t}" title="${TRACKS[t].name} level ${p.tracks[t]}">${icon(t, 'sm')}${p.tracks[t]}</span>`).join('');
       rows +=
         `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}">` +
         `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
         `${seatLabel(p)}<span class="pvp" title="Victory points">${vp}<small>/${st.target}</small></span></div>` +
         `<div class="prow-stats">` +
-        `<span title="Resource and goods cards in hand">${icon('cards', 'sm')}${E.handSize(st, p.id)}</span>` +
+        `<span title="Resource and commodity cards in hand">${icon('cards', 'sm')}${E.handSize(st, p.id)}</span>` +
         `<span title="Progress cards in hand">${icon('scroll', 'sm')}${p.cards.length}</span>` +
         `<span title="Knight strength active / total">${icon('knight', 'sm')}${gs}/${gt}</span>` +
         `<span title="Longest route">${icon('road', 'sm')}${st.roadLen[p.id] || 0}</span>` +
@@ -6155,10 +6155,10 @@ select:disabled { opacity: 0.75; }
     const knightsLeft = pc.knights[1];
     let s = `<div class="panel-head"><h2>Building costs</h2><span class="muted">pieces left shown on each</span></div><div class="builds">`;
     s += item('road', 'Road', 'road', COST.road, E.roadSpots(st, me).length, pc.roads, 'No open lane touches your network');
-    s += item('settlement', 'Settlement', 'settlement', COST.settlement, E.settlementSpots(st, me).length, pc.settlements, 'No legal crossing: build roads to reach one');
+    s += item('settlement', 'Settlement', 'settlement', COST.settlement, E.settlementSpots(st, me).length, pc.settlements, 'No legal intersection: build roads to reach one');
     s += item('city', 'City', 'city', COST.city, E.citySpots(st, me).length, pc.cities + (st.buildings.some((b) => b && b.p === me && b.ruin) ? 1 : 0), 'You have no settlement to raise');
     s += item('wall', 'City wall', 'wall', COST.wall, E.wallSpots(st, me).length, pc.walls, 'Every city already has one');
-    s += item('recruit', 'Basic knight', 'knight', COST.recruit, E.recruitSpots(st, me).length, knightsLeft, 'No empty crossing beside your roads');
+    s += item('recruit', 'Basic knight', 'knight', COST.recruit, E.recruitSpots(st, me).length, knightsLeft, 'No empty intersection connected to your roads');
     s += `</div><div class="me-actions">` +
       `<button class="btn" data-act="open-trade" ${myMain ? '' : 'aria-disabled="true" data-why="You can trade during your own turn, after rolling." title="Only during your own turn, after rolling"'}>${icon('swap', 'sm')} Trade</button>` +
       `<button class="btn" data-act="hint" ${d.player === me && st.phase !== 'over' ? '' : 'disabled'}>${icon('bulb', 'sm')} Hint</button>` +
@@ -6314,7 +6314,7 @@ select:disabled { opacity: 0.75; }
   };
   // cube rotation that brings face n to the front (faces: 1 front, 6 back, 2 top, 5 bottom, 3 right, 4 left)
   const TURN = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
-  // the event die: three barbarian sails and one crest for each guild
+  // the event die: three ship icons and one city improvement icon for each track
   const EVENT_FACES = { 1: 'raid', 2: 'science', 3: 'raid', 4: 'trade', 5: 'politics', 6: 'raid' };
   const EVENT_SHOW = { raid: 1, science: 2, trade: 4, politics: 5 };
 
@@ -6338,15 +6338,15 @@ select:disabled { opacity: 0.75; }
       const e = EVENT_FACES[f];
       evFaces[f] = `<span class="evface ev-${e}">${icon(e === 'raid' ? 'sail' : e)}</span>`;
     }
-    const evName = ev === 'raid' ? 'barbarian sail' : TRACKS[ev].name + ' crest';
+    const evName = ev === 'raid' ? 'ship icon' : TRACKS[ev].name + ' icon';
     let cap;
     if (!d) cap = 'The dice are waiting for the first roll. Red and yellow add up for production; the red die also decides who draws progress cards.';
     else {
       const sum = a + b;
       cap = `<b>Red ${a} + yellow ${b} = ${sum}.</b> `;
       if (sum === 7) cap += 'A seven: nothing is produced and big hands are halved. ';
-      if (ev === 'raid') cap += 'Barbarian sail: the fleet sails one step closer.';
-      else cap += `${TRACKS[ev].name} crest with red ${a}: anyone at ${TRACKS[ev].name} level ${Math.max(1, a - 1)} or higher draws a card.`;
+      if (ev === 'raid') cap += 'Ship icon: the barbarian ship moves one space closer.';
+      else cap += `${TRACKS[ev].name} icon with red ${a}: anyone at ${TRACKS[ev].name} level ${Math.max(1, a - 1)} or higher draws a progress card.`;
     }
     const decks = TRACK_IDS.map((t) =>
       `<div class="deck d-${t}" title="${TRACKS[t].name} deck: ${st.decks[t].length} cards left"><span class="deck-back">${icon(t)}</span><b>${st.decks[t].length}</b><small>${TRACKS[t].name}</small></div>`).join('');
@@ -6373,13 +6373,13 @@ select:disabled { opacity: 0.75; }
       const mineCities = st.buildings.some((b) => b && b.p === me && b.type === 'city' && !b.hall);
       const sackable = st.players.filter((p) => st.buildings.some((b) => b && b.p === p.id && b.type === 'city' && !b.hall));
       const min = sackable.length ? Math.min.apply(null, sackable.map((p) => fc.contrib[p.id])) : 0;
-      if (!holds && mineCities && fc.contrib[me] === min) warn = `<p class="warnline">If the raid landed now you would lose a city: you are the weakest defender.</p>`;
-      else if (!holds) warn = `<p class="noteline">The island would fall, but a weaker defender than you would pay for it.</p>`;
+      if (!holds && mineCities && fc.contrib[me] === min) warn = `<p class="warnline">If the barbarians attacked now you would lose a city: you contributed the least active knight strength.</p>`;
+      else if (!holds) warn = `<p class="noteline">The barbarians would be victorious, but another player contributed less than you.</p>`;
       else {
         const max = Math.max.apply(null, fc.contrib);
         const top = fc.contrib.filter((c) => c === max).length;
-        if (max > 0 && fc.contrib[me] === max) warn = `<p class="goodline">${top === 1 ? 'You would take a victory point token (1 point).' : 'You would share the honours and draw a progress card.'}</p>`;
-        else warn = `<p class="noteline">The island would hold.</p>`;
+        if (max > 0 && fc.contrib[me] === max) warn = `<p class="goodline">${top === 1 ? 'You would take a VP token (1 victory point).' : 'You would tie and draw a progress card.'}</p>`;
+        else warn = `<p class="noteline">The defenders would be victorious.</p>`;
       }
     }
     const chips = st.players.map((p) => `<span class="gchip" style="--pc:${Art.COLORS[p.color].fill}" title="${esc(p.name)}: ${fc.contrib[p.id]} strength active">${fc.contrib[p.id]}</span>`).join('');
@@ -6397,9 +6397,9 @@ select:disabled { opacity: 0.75; }
       hist = `<div class="hist" role="img" aria-label="How often each total has been rolled this game">${bars}</div><p class="tnote">${total} rolls so far. Hover a bar to compare with the odds.</p>`;
     }
     return (
-      `<div class="panel-head"><h2>Raid watch</h2><span class="muted">fleet ${left} step${left === 1 ? '' : 's'} out · about ${left * 2} rolls</span></div>` +
-      `<div class="forecast"><span class="tok raid${holds ? '' : ' bad'}" title="Barbarians' strength: one per city on the island"><b>${fc.strength}</b><small>raid</small></span>` +
-      `<span class="fc-vs">against</span><span class="tok knight" title="Total strength of every knight active"><b>${fc.defense}</b><small>active</small></span><span class="gchips">${chips}</span></div>` +
+      `<div class="panel-head"><h2>Barbarians</h2><span class="muted">${left} space${left === 1 ? '' : 's'} left on the track · about ${left * 2} rolls</span></div>` +
+      `<div class="forecast"><span class="tok raid${holds ? '' : ' bad'}" title="Barbarians' strength: one per city on the board, including metropolises"><b>${fc.strength}</b><small>barbarians</small></span>` +
+      `<span class="fc-vs">against</span><span class="tok knight" title="Defenders' strength: total of every active knight"><b>${fc.defense}</b><small>defenders</small></span><span class="gchips">${chips}</span></div>` +
       warn + hist
     );
   };
@@ -6420,7 +6420,7 @@ select:disabled { opacity: 0.75; }
     const st = U.state, me = U.me;
     const pl = st.players[me];
     let s = `<div class="panel-head"><h2>Progress cards</h2><span class="muted">${pl.cards.length} of ${BH.LIMITS.cards}</span></div>`;
-    if (!pl.cards.length) return s + `<p class="empty">None yet. Move up a city improvement track, then hope its crest comes up on the event die.</p>`;
+    if (!pl.cards.length) return s + `<p class="empty">None yet. Move up a city improvement track, then hope its icon comes up on the event die.</p>`;
     s += `<div class="gcards">`;
     pl.cards.forEach((c) => {
       const C = CARDS[c];
@@ -6462,7 +6462,7 @@ select:disabled { opacity: 0.75; }
         const inner =
           `<span class="gb-lv">${n}</span><span class="gb-name">${esc(T.levels[n - 1])}</span>` +
           `<span class="gb-cost">${U.costHTML(cost)}</span>` +
-          `<span class="gb-draw" title="When the ${T.name} crest is rolled, this level draws a card if the red die shows ${range}"><i class="mini-die"></i>${range}</span>${extra}` +
+          `<span class="gb-draw" title="When the ${T.name} icon is rolled, this level draws a progress card if the red die shows ${range}"><i class="mini-die"></i>${range}</span>${extra}` +
           `<span class="gb-pegs">${pegs(t, n)}</span>${n === lvl ? cubeEl : ''}`;
         if (n === lvl + 1) {
           const can = myMain && info.ok;
@@ -6476,7 +6476,7 @@ select:disabled { opacity: 0.75; }
         `<span class="gb-pegs">${pegs(t, 0)}</span>${lvl === 0 ? cubeEl : ''}</div>${cells}</div>`;
     }
     return (
-      `<div class="gb-title"><h2>City improvement board</h2><span>Pay the commodities shown to move your cube one space along a track. Small pegs mark your rivals.</span></div>` +
+      `<div class="gb-title"><h2>City improvement board</h2><span>Pay the commodities shown to move your cube one space along a track. Small pegs mark the other players.</span></div>` +
       `<div class="gb-scroll"><div class="gb">${rows}</div></div>`
     );
   };
@@ -6874,8 +6874,8 @@ select:disabled { opacity: 0.75; }
     const check = (k, label, note) => `<label class="check"><input type="checkbox" id="ro-${k}" data-ropt="${k}"${o[k] ? ' checked' : ''}${lock}><span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span></label>`;
     return (
       `<div class="field"><span>Island</span>` +
-      check('shuffleTiles', 'Shuffle the tiles', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the harbors', '') +
-      check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no crossing above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
+      check('shuffleTiles', 'Shuffle the hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the ports', '') +
+      check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no intersection above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
       [10, 13, 16].map((n) => `<option value="${n}"${o.target === n ? ' selected' : ''}>${n}${n === 13 ? ' (standard)' : n === 10 ? ' (shorter)' : ' (longer)'}</option>`).join('') + `</select></label>` +
       (host ? '' : `<p class="muted">Only the host can change these.</p>`)
@@ -7163,13 +7163,13 @@ select:disabled { opacity: 0.75; }
       case 'pick_resource':
         return {
           title: 'Take one resource', peekable: true,
-          body: `<p>Your Aqueduct Office pays out whenever a roll gives you nothing.</p><div class="chips">` +
+          body: `<p>Your Aqueduct pays out whenever a roll gives you nothing (except on a 7).</p><div class="chips">` +
             RES.map((k) => chipBtn(k, pl.hand[k], 'pick-res', st.bank[k] > 0 ? '' : 'disabled')).join('') + `</div><p class="muted">The number on each card is how many you hold now.</p>`,
         };
       case 'deck_choice':
         return {
           title: 'Draw a progress card', peekable: true,
-          body: `<p>You shared the honours in the raid. Choose a deck to draw from.</p><div class="choices">` +
+          body: `<p>You tied for the highest contribution. Choose a progress card deck.</p><div class="choices">` +
             TRACK_IDS.map((t) => `<button class="choice d-${t}" data-act="deck" data-deck="${t}" ${st.decks[t].length ? '' : 'disabled'}>${icon(t)}<strong>${TRACKS[t].name}</strong><span class="muted">${deckBlurb(t)}</span></button>`).join('') + `</div>`,
         };
       case 'discard_progress':
@@ -7198,7 +7198,7 @@ select:disabled { opacity: 0.75; }
       case 'fair_offer':
         return {
           title: 'Commercial Harbor', peekable: true,
-          body: `<p>Hand a rival one resource and they must return one commodity of their choosing. Once per rival. If they hold no commodities you keep your card.</p>` +
+          body: `<p>Offer each other player 1 resource. They must give you 1 commodity of their choice. Once per player. If they have none, take your resource back.</p>` +
             d.remaining.map((q) => `<div class="fair-row"><div>${U.pname(q)} <span class="muted">${E.handSize(st, q)} cards</span></div><div class="chips">` +
               RES.filter((k) => pl.hand[k] > 0).map((k) => `<button class="chip pickable r-${k}" data-act="fair-give" data-k="${k}" data-p="${q}" title="Give 1 ${low(k)}">${icon(k)}<b>${pl.hand[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div></div>`).join(''),
           actions: btn('Finish', 'fair-done', 'primary'),
@@ -7264,7 +7264,7 @@ select:disabled { opacity: 0.75; }
       const total = m.a + m.b;
       const hits = st.hexes.map((h, i) => ({ h, i })).filter((x) => x.h.num === total);
       body += row('a', m.a) + row('b', m.b) +
-        `<p class="noteline">Total <b>${total}</b>${total === 7 ? ': a seven. Nothing is produced and big hands are halved.' : hits.length ? ': pays ' + hits.map((x) => BH.TERRAIN[x.h.terrain].name.toLowerCase()).join(' and ') + '.' : ': no tile carries that number.'} The red die also decides who draws progress cards.</p>`;
+        `<p class="noteline">Total <b>${total}</b>${total === 7 ? ': a seven. Nothing is produced and big hands are halved.' : hits.length ? ': pays ' + hits.map((x) => BH.TERRAIN[x.h.terrain].name.toLowerCase()).join(' and ') + '.' : ': no hex carries that number.'} The red die also decides who draws progress cards.</p>`;
       actions += btn('Set the dice', 'choose-dice', 'primary');
     }
     return { title: 'Play ' + esc(C.name), body, actions };
@@ -7277,8 +7277,8 @@ select:disabled { opacity: 0.75; }
     const t = ui.trade;
     const h = st.players[me].hand;
     let body = `<div class="tabs" role="tablist">` +
-      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Supply and harbors</button>` +
-      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Rivals</button></div>`;
+      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Supply and ports</button>` +
+      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Players</button></div>`;
     let actions = '';
     if (t.tab === 'bank') {
       const ratio = t.give ? E.tradeRatio(st, me, t.give) : 0;
@@ -7287,7 +7287,7 @@ select:disabled { opacity: 0.75; }
         return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
       }).join('') + `</div><p class="dlg-label">You take</p><div class="chips">` + ALL.map((k) =>
         `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>` +
-        `<p class="muted">Standard rate is 4:1. An open harbor makes everything 3:1; a matching harbor, the merchant, the Merchant Guild (Trade 3, commodities only) or Merchant Fleet make it 2:1.</p>`;
+        `<p class="muted">Standard rate is 4:1. A 3:1 port makes everything 3:1; a matching 2:1 port, the merchant, the Merchant Guild (Trade 3, commodities only) or Merchant Fleet make it 2:1.</p>`;
       const ready = t.give && t.get && h[t.give] >= ratio && !t.waiting;
       actions = waitLine(t) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : t.waiting ? 'An offer is out' : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
     } else {
@@ -7309,7 +7309,7 @@ select:disabled { opacity: 0.75; }
         btn('Ask ' + esc(p.name), 'tr-ask', 'small', `data-p="${p.id}"` + (ok ? '' : ' disabled'))).join('') +
         btn('Ask everyone', 'tr-ask', 'small primary', 'data-p="all"' + (ok ? '' : ' disabled')) + `</div>`;
       if (t.msgs.length) body += `<ul class="trade-msgs">` + t.msgs.slice(-4).map((m) => `<li class="${m.ok ? 'yes' : 'no'}">${m.text}</li>`).join('') + `</ul>`;
-      body += `<p class="muted">Rivals judge an offer by what they need and by how close you are to winning. Nobody has to say yes.</p>`;
+      body += `<p class="muted">Other players judge an offer by what they need and by how close you are to winning. Nobody has to say yes.</p>`;
       actions = waitLine(t) + btn('Done', 'close-modal');
     }
     return { title: 'Trade', body, actions, cls: 'wide' };
@@ -7332,16 +7332,16 @@ select:disabled { opacity: 0.75; }
       `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
-      `<div class="field"><span>Rivals</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
+      `<div class="field"><span>Other players</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field"><span>Island</span>` +
-      check('shuffleTiles', 'Shuffle the tiles', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the harbors', '') +
-      check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no crossing above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
+      check('shuffleTiles', 'Shuffle the hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the ports', '') +
+      check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no intersection above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ng-target" data-bind="target">` +
       [10, 13, 16].map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}${n === 13 ? ' (standard)' : n === 10 ? ' (shorter)' : ' (longer)'}</option>`).join('') + `</select></label>` +
       `</div><div class="ng-preview"><svg viewBox="${Board.VIEWBOX}" class="preview-board" role="img" aria-label="Preview of the island">${previewCache[key]}</svg>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
-    const intro = m.first ? `<p class="intro">Settle the island, climb the city improvement tracks and keep knights active against the barbarian ship. First to ${s.target} points wins. Pick how tough your three rivals are and deal the island you like.</p>` : '';
+    const intro = m.first ? `<p class="intro">Settle the island, climb the city improvement tracks and keep knights active against the barbarian ship. First to ${s.target} victory points wins. Pick how tough your three other players are and deal the island you like.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return { title: m.first ? 'Welcome to Catan' : 'New game', body: intro + body, actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + online + btn('Start game', 'ng-start', 'primary'), cls: 'wide' };
   }
@@ -7356,14 +7356,14 @@ select:disabled { opacity: 0.75; }
       return `<tr><td>${U.pname(p.id)}</td><td class="num">${r.contrib[p.id]}</td><td>${out}</td></tr>`;
     }).join('');
     const body =
-      `<div class="versus ${r.held ? 'held' : 'fell'}"><div><b>${r.strength}</b><span>raid strength<br><small>one per city on the island</small></span></div>` +
-      `<div class="vs">${r.held ? 'held by' : 'beats'}</div><div><b>${r.defense}</b><span>knight strength<br><small>knights active, all players</small></span></div></div>` +
-      `<table class="score"><thead><tr><th>Player</th><th class="num">On watch</th><th></th></tr></thead><tbody>${rows}</tbody></table>` +
+      `<div class="versus ${r.held ? 'held' : 'fell'}"><div><b>${r.strength}</b><span>barbarians' strength<br><small>one per city on the board</small></span></div>` +
+      `<div class="vs">${r.held ? 'held by' : 'beats'}</div><div><b>${r.defense}</b><span>defenders' strength<br><small>active knights, all players</small></span></div></div>` +
+      `<table class="score"><thead><tr><th>Player</th><th class="num">Active</th><th></th></tr></thead><tbody>${rows}</tbody></table>` +
       `<p>${r.held
-        ? 'When the defenders are victorious, the single strongest defender earns a victory point token worth 1 point. A tie for strongest earns each of them a progress card instead.'
-        : 'When the barbarians win, whoever had the least strength active loses a city (it drops to a settlement, city wall included). Cities with a Metropolis are safe.'}</p>` +
-      `<p class="muted">All knights go back to inactive after every raid, and the fleet starts again from the horizon.${r.n === 1 ? ' The robber is on the island now: from here on, a roll of 7 lets the roller move it and rob someone.' : ''}</p>`;
-    return { title: r.held ? 'Raid ' + r.n + ': the defenders are victorious' : 'Raid ' + r.n + ': the barbarians are victorious', body, actions: btn('Continue', 'report-ok', 'primary'), locked: true };
+        ? 'When the defenders are victorious, the player who contributed the most active knight strength receives a VP token worth 1 VP. A tie instead lets each of them draw a progress card.'
+        : 'When the barbarians are victorious, whoever contributed the least active knight strength has a city pillaged (reduced to a settlement; its city wall is also removed). Cities with a metropolis cannot be pillaged.'}</p>` +
+      `<p class="muted">The barbarians return home: every knight becomes inactive, and the ship goes back to the start of the barbarian track.${r.n === 1 ? ' The robber is now on the desert. From here on, a 7 lets you move it and steal a card.' : ''}</p>`;
+    return { title: r.held ? 'Barbarians attack: the defenders are victorious' : 'Barbarians attack: the barbarians are victorious', body, actions: btn('Continue', 'report-ok', 'primary'), locked: true };
   }
 
   function overModal() {
@@ -7374,7 +7374,7 @@ select:disabled { opacity: 0.75; }
         [v.settlements, v.cities, v.halls, v.tokens, v.road, v.caravan, v.cards].map((n) => `<td class="num">${n || '·'}</td>`).join('') + `<td class="num total">${v.total}</td></tr>`;
     }).join('');
     const body =
-      `<p>${st.winner === U.me ? 'The island is yours.' : esc(st.players[st.winner].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns and ${st.raids} raid${st.raids === 1 ? '' : 's'}.</p>` +
+      `<p>${st.winner === U.me ? 'The island is yours.' : esc(st.players[st.winner].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns and ${st.raids} barbarian attack${st.raids === 1 ? '' : 's'}.</p>` +
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Metropolises</th><th class="num">Tokens</th><th class="num">Route</th><th class="num">Merchant</th><th class="num">Cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     let actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary');
     let more = '';

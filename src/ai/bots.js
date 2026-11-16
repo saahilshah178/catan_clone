@@ -470,7 +470,7 @@
       const ruin = st.buildings[bv].ruin;
       const value = (10 + bs * c.pipV) * c.L.cityW + (c.cities[p] === 0 ? 14 : 0) + winBonus(c, 1);
       const why = ruin ? 'Rebuild your pillaged city: it is a point back and restores its double production.'
-        : 'Raise this settlement into a city: it is worth another point and doubles what the crossing produces' + (c.cities[p] === 0 ? ', and you need a city to improve your city improvements.' : '.');
+        : 'Upgrade this settlement to a city: it is worth another point and doubles what the intersection produces' + (c.cities[p] === 0 ? ', and you need a city to make city improvements.' : '.');
       goals.push({ kind: 'city', key: 'city', cost: COST.city, value, a: { t: 'build_city', v: bv }, why });
       if (cards.includes('medicine')) {
         goals.push({ kind: 'city', key: 'city', cost: MB_COST, value: value + 1, a: { t: 'play', card: 'medicine', v: bv }, why: 'Play Medicine: a city for only 2 ore and 1 wheat.' });
@@ -483,7 +483,7 @@
       let bv = -1, bs = -1;
       for (const v of vSpots) { const s = settlementWorth(c, v); if (s > bs) { bs = s; bv = v; } }
       goals.push({ kind: 'settlement', key: 'settlement', cost: COST.settlement, value: bs * c.L.settlementW + winBonus(c, 1), a: { t: 'build_settlement', v: bv },
-        why: 'Found a settlement here: a point and more income' + (c.vport[bv] ? ', plus a harbor.' : '.') });
+        why: 'Found a settlement here: a point and more income' + (c.vport[bv] ? ', plus a port.' : '.') });
     }
 
     // roads
@@ -860,7 +860,7 @@
           if (!best || s > best.s) best = { s, k, exp };
         }
         if (!best || (best.s < 3.5 && !full)) return null;
-        return { a: play({ res: best.k }), score: best.s + 0.5, why: 'Play ' + nm + ' on ' + lc(best.k) + ': you need it and your rivals probably hold some.' };
+        return { a: play({ res: best.k }), score: best.s + 0.5, why: 'Play ' + nm + ' on ' + lc(best.k) + ': you need it and the other players probably hold some.' };
       }
       case 'commercial_harbor': {
         let spare = false;
@@ -929,14 +929,14 @@
           if (s > 0 && (!best || s > best.s)) best = { s, v: o.v };
         }
         if (!best || (best.s < 4 && !full)) return null;
-        return { a: play({ v: best.v }), score: best.s, why: 'Play Intrigue to drive a rival knight off this crossing.' };
+        return { a: play({ v: best.v }), score: best.s, why: 'Play Intrigue to displace another player\'s knight from this intersection.' };
       }
       case 'sabotage': {
         let n = 0;
         for (const q of c.rivals) if (c.vp[q] >= c.myVp) n += Math.floor(c.sizes[q] / 2) * (0.7 + 0.3 * c.threat[q]);
         if (n < (L.smartCards ? 3 : 2) && !full) return null;
         if (n <= 0) return null;
-        return { a: play(), score: n * 1.5, why: 'Start the Sabotage: rivals level with you or ahead lose half their hands.' };
+        return { a: play(), score: n * 1.5, why: 'Play Sabotage: players level with you or ahead discard half their hands.' };
       }
       case 'taxation': {
         const stakes = hexStakes(c);
@@ -951,7 +951,7 @@
         if (!best) return null;
         const mineBlocked = stakes[st.robber][p] > 0;
         if (best.victims < 2 && !mineBlocked && !full && L.smartCards) return null;
-        return { a: play({ hex: best.hex }), score: best.s + (mineBlocked ? 3 : 0), why: 'Play Taxation: move the robber and take a card from everyone on that tile.' };
+        return { a: play({ hex: best.hex }), score: best.s + (mineBlocked ? 3 : 0), why: 'Play Taxation: move the robber and steal a card from everyone on that hex.' };
       }
       case 'treason': {
         let best = null;
@@ -971,7 +971,7 @@
         let n = 0;
         for (const q of c.rivals) if (c.vp[q] > c.myVp && c.sizes[q] > 0) n += Math.min(2, c.sizes[q]);
         if (!n) return null;
-        return { a: play(), score: n * 2.2 + 0.5, why: 'Play Wedding: every rival ahead of you must hand over 2 cards.' };
+        return { a: play(), score: n * 2.2 + 0.5, why: 'Play Wedding: every player ahead of you must give you 2 cards.' };
       }
       case 'invention': {
         const stakes = hexStakes(c);
@@ -988,7 +988,7 @@
           if (!best || s > best.s) best = { s, o };
         }
         if (!best || best.s < 5) return null;
-        return { a: play(best.o), score: best.s, why: 'Play Invention: swapping these two number discs improves your income and hurts your rivals.' };
+        return { a: play(best.o), score: best.s, why: 'Play Invention: swapping these two number discs improves your income and hurts the other players.' };
       }
       default:
         return null;
@@ -1078,7 +1078,7 @@
       }
     }
     const hx = st.hexes[bh];
-    return { a: { t: 'move_robber', hex: bh }, why: 'Send the robber to the ' + TERRAIN[hx.terrain].name.toLowerCase() + (hx.num ? ' (' + hx.num + ')' : '') + ': it hurts the strongest rival there and keeps it off your own tiles.' };
+    return { a: { t: 'move_robber', hex: bh }, why: 'Send the robber to the ' + TERRAIN[hx.terrain].name.toLowerCase() + (hx.num ? ' (' + hx.num + ')' : '') + ': it hurts the strongest player there and keeps it off your own hexes.' };
   }
 
   function chaseCandidate(c) {
@@ -1098,7 +1098,7 @@
     let score = myStake * 0.6 + bs * 0.3 + 1.5;
     if (c.fleetLeft <= 4) score -= c.hand.wheat >= 1 ? 3 : 30 * (PSOON[c.fleetLeft] || 0) + 3;
     else score -= 1;
-    return { a: { t: 'knight_chase', from }, score, why: 'Have your knight chase the robber off' + (myStake ? ' your tile' : '') + ': you then move it and rob a rival.' };
+    return { a: { t: 'knight_chase', from }, score, why: 'Have your knight chase away the robber' + (myStake ? ' from your hex' : '') + ': you then move it and steal a card.' };
   }
 
   // ---------------------------------------------------------------- trading with players
@@ -1300,7 +1300,7 @@
       if (s > bs) { bs = s; bv = v; }
     }
     return { a: { t: 'place_building', v: bv }, why: city
-      ? 'Found your city here: cities produce double, plus commodities on forest, pasture and mountains, and you start with a card from each tile it touches.'
+      ? 'Found your city here: cities produce double, plus commodities on forest, pasture and mountains, and you start with a card from each hex adjacent to it.'
       : 'Found your settlement here: the best mix of likely numbers and different resources still open.' };
   }
 
@@ -1325,7 +1325,7 @@
       s += 0.01 * BH.rand(c.box);
       if (s > bs) { bs = s; be = e; }
     }
-    return { a: { t: 'place_road', e: be }, why: 'Point your road at the best crossing you could found a settlement on later.' };
+    return { a: { t: 'place_road', e: be }, why: 'Point your road at the best intersection you could found a settlement on later.' };
   }
 
   // ---------------------------------------------------------------- dice
@@ -1451,12 +1451,12 @@
         return { a: { t: 'discard_card', card: bc }, why: 'Discard ' + CARDS[bc].name + ': it is the progress card you are least likely to use.' };
       }
       case 'relocate_knight': {
-        return { a: { t: 'relocate', v: bestKnightSpot(c, d.options) }, why: 'Retreat to a crossing that does not block your own settlement sites.' };
+        return { a: { t: 'relocate', v: bestKnightSpot(c, d.options) }, why: 'Move to an intersection that does not block your own settlement sites.' };
       }
       case 'place_hall': {
         let bv = d.options[0], bs = -Infinity;
         for (const v of d.options) { const s = spotPips(c, v, 'upgrade') + (st.buildings[v].wall ? 3 : 0); if (s > bs) { bs = s; bv = v; } }
-        return { a: { t: 'place_hall', v: bv }, why: 'Raise the Metropolis in your most productive city: a city with a hall can never be pillaged.' };
+        return { a: { t: 'place_hall', v: bv }, why: 'Place the metropolis on your most productive city: a city with a metropolis cannot be pillaged.' };
       }
       case 'trade_response': {
         prepare(c);
@@ -1516,11 +1516,11 @@
       case 'treason_place': {
         prepare(c);
         const acts = E.actions(st).filter((a) => a.t === 'post_knight');
-        if (!acts.length) return { a: { t: 'skip' }, why: 'You have nowhere to post a knight.' };
+        if (!acts.length) return { a: { t: 'skip' }, why: 'You have nowhere to place a knight.' };
         let rank = 0;
         for (const a of acts) if (a.rank > rank) rank = a.rank;
         const spots = acts.filter((a) => a.rank === rank).map((a) => a.v);
-        return { a: { t: 'post_knight', v: bestKnightSpot(c, spots), rank }, why: 'Post the strongest knight you are allowed.' };
+        return { a: { t: 'post_knight', v: bestKnightSpot(c, spots), rank }, why: 'Place the strongest knight you are allowed.' };
       }
       default:
         return null;
@@ -1889,8 +1889,8 @@
       case 'fair_give': return 'Offer 1 ' + lc(a.res) + ' to ' + pname(st, a.target);
       case 'fair_done': return 'Finish the Commercial Harbor';
       case 'fair_return': return 'Hand over 1 ' + lc(a.goods);
-      case 'remove_knight': return 'Let this ' + knightName(a.v) + ' desert';
-      case 'post_knight': return 'Post a ' + BH.RANK[a.rank] + ' here';
+      case 'remove_knight': return 'Remove this ' + knightName(a.v);
+      case 'post_knight': return 'Place a ' + BH.RANK[a.rank] + ' here';
       case 'build_road': return 'Build a road';
       case 'build_settlement': return 'Build a settlement';
       case 'build_city': return st.buildings[a.v] && st.buildings[a.v].ruin ? 'Rebuild your pillaged city' : 'Raise a settlement into a city';
@@ -1899,8 +1899,8 @@
       case 'promote': { const g = st.knights[a.v]; return g ? 'Promote your ' + BH.RANK[g.rank] + ' to ' + BH.RANK[g.rank + 1] : 'Promote a knight'; }
       case 'activate': return 'Activate your ' + knightName(a.v);
       case 'knight_move': return 'Move your ' + knightName(a.from) + ' to a new post';
-      case 'knight_displace': return 'Displace a rival knight with your ' + knightName(a.from);
-      case 'knight_chase': return 'Chase the robber away with your ' + knightName(a.from);
+      case 'knight_displace': return 'Displace another player\'s knight with your ' + knightName(a.from);
+      case 'knight_chase': return 'Chase away the robber with your ' + knightName(a.from);
       case 'improve': {
         const d = E.decision(st);
         const lvl = d && st.players[d.player] ? st.players[d.player].tracks[a.track] + 1 : 0;

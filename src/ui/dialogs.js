@@ -67,13 +67,13 @@
       case 'pick_resource':
         return {
           title: 'Take one resource', peekable: true,
-          body: `<p>Your Aqueduct Office pays out whenever a roll gives you nothing.</p><div class="chips">` +
+          body: `<p>Your Aqueduct pays out whenever a roll gives you nothing (except on a 7).</p><div class="chips">` +
             RES.map((k) => chipBtn(k, pl.hand[k], 'pick-res', st.bank[k] > 0 ? '' : 'disabled')).join('') + `</div><p class="muted">The number on each card is how many you hold now.</p>`,
         };
       case 'deck_choice':
         return {
           title: 'Draw a progress card', peekable: true,
-          body: `<p>You shared the honours in the raid. Choose a deck to draw from.</p><div class="choices">` +
+          body: `<p>You tied for the highest contribution. Choose a progress card deck.</p><div class="choices">` +
             TRACK_IDS.map((t) => `<button class="choice d-${t}" data-act="deck" data-deck="${t}" ${st.decks[t].length ? '' : 'disabled'}>${icon(t)}<strong>${TRACKS[t].name}</strong><span class="muted">${deckBlurb(t)}</span></button>`).join('') + `</div>`,
         };
       case 'discard_progress':
@@ -102,7 +102,7 @@
       case 'fair_offer':
         return {
           title: 'Commercial Harbor', peekable: true,
-          body: `<p>Hand a rival one resource and they must return one commodity of their choosing. Once per rival. If they hold no commodities you keep your card.</p>` +
+          body: `<p>Offer each other player 1 resource. They must give you 1 commodity of their choice. Once per player. If they have none, take your resource back.</p>` +
             d.remaining.map((q) => `<div class="fair-row"><div>${U.pname(q)} <span class="muted">${E.handSize(st, q)} cards</span></div><div class="chips">` +
               RES.filter((k) => pl.hand[k] > 0).map((k) => `<button class="chip pickable r-${k}" data-act="fair-give" data-k="${k}" data-p="${q}" title="Give 1 ${low(k)}">${icon(k)}<b>${pl.hand[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div></div>`).join(''),
           actions: btn('Finish', 'fair-done', 'primary'),
@@ -168,7 +168,7 @@
       const total = m.a + m.b;
       const hits = st.hexes.map((h, i) => ({ h, i })).filter((x) => x.h.num === total);
       body += row('a', m.a) + row('b', m.b) +
-        `<p class="noteline">Total <b>${total}</b>${total === 7 ? ': a seven. Nothing is produced and big hands are halved.' : hits.length ? ': pays ' + hits.map((x) => BH.TERRAIN[x.h.terrain].name.toLowerCase()).join(' and ') + '.' : ': no tile carries that number.'} The red die also decides who draws progress cards.</p>`;
+        `<p class="noteline">Total <b>${total}</b>${total === 7 ? ': a seven. Nothing is produced and big hands are halved.' : hits.length ? ': pays ' + hits.map((x) => BH.TERRAIN[x.h.terrain].name.toLowerCase()).join(' and ') + '.' : ': no hex carries that number.'} The red die also decides who draws progress cards.</p>`;
       actions += btn('Set the dice', 'choose-dice', 'primary');
     }
     return { title: 'Play ' + esc(C.name), body, actions };
@@ -181,8 +181,8 @@
     const t = ui.trade;
     const h = st.players[me].hand;
     let body = `<div class="tabs" role="tablist">` +
-      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Supply and harbors</button>` +
-      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Rivals</button></div>`;
+      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Supply and ports</button>` +
+      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Players</button></div>`;
     let actions = '';
     if (t.tab === 'bank') {
       const ratio = t.give ? E.tradeRatio(st, me, t.give) : 0;
@@ -191,7 +191,7 @@
         return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
       }).join('') + `</div><p class="dlg-label">You take</p><div class="chips">` + ALL.map((k) =>
         `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>` +
-        `<p class="muted">Standard rate is 4:1. An open harbor makes everything 3:1; a matching harbor, the merchant, the Merchant Guild (Trade 3, commodities only) or Merchant Fleet make it 2:1.</p>`;
+        `<p class="muted">Standard rate is 4:1. A 3:1 port makes everything 3:1; a matching 2:1 port, the merchant, the Merchant Guild (Trade 3, commodities only) or Merchant Fleet make it 2:1.</p>`;
       const ready = t.give && t.get && h[t.give] >= ratio && !t.waiting;
       actions = waitLine(t) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : t.waiting ? 'An offer is out' : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
     } else {
@@ -213,7 +213,7 @@
         btn('Ask ' + esc(p.name), 'tr-ask', 'small', `data-p="${p.id}"` + (ok ? '' : ' disabled'))).join('') +
         btn('Ask everyone', 'tr-ask', 'small primary', 'data-p="all"' + (ok ? '' : ' disabled')) + `</div>`;
       if (t.msgs.length) body += `<ul class="trade-msgs">` + t.msgs.slice(-4).map((m) => `<li class="${m.ok ? 'yes' : 'no'}">${m.text}</li>`).join('') + `</ul>`;
-      body += `<p class="muted">Rivals judge an offer by what they need and by how close you are to winning. Nobody has to say yes.</p>`;
+      body += `<p class="muted">Other players judge an offer by what they need and by how close you are to winning. Nobody has to say yes.</p>`;
       actions = waitLine(t) + btn('Done', 'close-modal');
     }
     return { title: 'Trade', body, actions, cls: 'wide' };
@@ -236,16 +236,16 @@
       `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
-      `<div class="field"><span>Rivals</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
+      `<div class="field"><span>Other players</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field"><span>Island</span>` +
-      check('shuffleTiles', 'Shuffle the tiles', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the harbors', '') +
-      check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no crossing above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
+      check('shuffleTiles', 'Shuffle the hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the ports', '') +
+      check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no intersection above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ng-target" data-bind="target">` +
       [10, 13, 16].map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}${n === 13 ? ' (standard)' : n === 10 ? ' (shorter)' : ' (longer)'}</option>`).join('') + `</select></label>` +
       `</div><div class="ng-preview"><svg viewBox="${Board.VIEWBOX}" class="preview-board" role="img" aria-label="Preview of the island">${previewCache[key]}</svg>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
-    const intro = m.first ? `<p class="intro">Settle the island, climb the city improvement tracks and keep knights active against the barbarian ship. First to ${s.target} points wins. Pick how tough your three rivals are and deal the island you like.</p>` : '';
+    const intro = m.first ? `<p class="intro">Settle the island, climb the city improvement tracks and keep knights active against the barbarian ship. First to ${s.target} victory points wins. Pick how tough your three other players are and deal the island you like.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return { title: m.first ? 'Welcome to Catan' : 'New game', body: intro + body, actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + online + btn('Start game', 'ng-start', 'primary'), cls: 'wide' };
   }
@@ -260,14 +260,14 @@
       return `<tr><td>${U.pname(p.id)}</td><td class="num">${r.contrib[p.id]}</td><td>${out}</td></tr>`;
     }).join('');
     const body =
-      `<div class="versus ${r.held ? 'held' : 'fell'}"><div><b>${r.strength}</b><span>raid strength<br><small>one per city on the island</small></span></div>` +
-      `<div class="vs">${r.held ? 'held by' : 'beats'}</div><div><b>${r.defense}</b><span>knight strength<br><small>knights active, all players</small></span></div></div>` +
-      `<table class="score"><thead><tr><th>Player</th><th class="num">On watch</th><th></th></tr></thead><tbody>${rows}</tbody></table>` +
+      `<div class="versus ${r.held ? 'held' : 'fell'}"><div><b>${r.strength}</b><span>barbarians' strength<br><small>one per city on the board</small></span></div>` +
+      `<div class="vs">${r.held ? 'held by' : 'beats'}</div><div><b>${r.defense}</b><span>defenders' strength<br><small>active knights, all players</small></span></div></div>` +
+      `<table class="score"><thead><tr><th>Player</th><th class="num">Active</th><th></th></tr></thead><tbody>${rows}</tbody></table>` +
       `<p>${r.held
-        ? 'When the defenders are victorious, the single strongest defender earns a victory point token worth 1 point. A tie for strongest earns each of them a progress card instead.'
-        : 'When the barbarians win, whoever had the least strength active loses a city (it drops to a settlement, city wall included). Cities with a Metropolis are safe.'}</p>` +
-      `<p class="muted">All knights go back to inactive after every raid, and the fleet starts again from the horizon.${r.n === 1 ? ' The robber is on the island now: from here on, a roll of 7 lets the roller move it and rob someone.' : ''}</p>`;
-    return { title: r.held ? 'Raid ' + r.n + ': the defenders are victorious' : 'Raid ' + r.n + ': the barbarians are victorious', body, actions: btn('Continue', 'report-ok', 'primary'), locked: true };
+        ? 'When the defenders are victorious, the player who contributed the most active knight strength receives a VP token worth 1 VP. A tie instead lets each of them draw a progress card.'
+        : 'When the barbarians are victorious, whoever contributed the least active knight strength has a city pillaged (reduced to a settlement; its city wall is also removed). Cities with a metropolis cannot be pillaged.'}</p>` +
+      `<p class="muted">The barbarians return home: every knight becomes inactive, and the ship goes back to the start of the barbarian track.${r.n === 1 ? ' The robber is now on the desert. From here on, a 7 lets you move it and steal a card.' : ''}</p>`;
+    return { title: r.held ? 'Barbarians attack: the defenders are victorious' : 'Barbarians attack: the barbarians are victorious', body, actions: btn('Continue', 'report-ok', 'primary'), locked: true };
   }
 
   function overModal() {
@@ -278,7 +278,7 @@
         [v.settlements, v.cities, v.halls, v.tokens, v.road, v.caravan, v.cards].map((n) => `<td class="num">${n || '·'}</td>`).join('') + `<td class="num total">${v.total}</td></tr>`;
     }).join('');
     const body =
-      `<p>${st.winner === U.me ? 'The island is yours.' : esc(st.players[st.winner].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns and ${st.raids} raid${st.raids === 1 ? '' : 's'}.</p>` +
+      `<p>${st.winner === U.me ? 'The island is yours.' : esc(st.players[st.winner].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns and ${st.raids} barbarian attack${st.raids === 1 ? '' : 's'}.</p>` +
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Metropolises</th><th class="num">Tokens</th><th class="num">Route</th><th class="num">Merchant</th><th class="num">Cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     let actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary');
     let more = '';

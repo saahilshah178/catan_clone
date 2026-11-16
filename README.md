@@ -11,24 +11,24 @@ published game.
 
 Open `index.html` in a browser. Everything is in that one file; there is nothing to install.
 
-- **New game** lets you set each rival to Easy, Medium or Hard, shuffle tiles, number discs
-  and harbors (with an optional fairness check), and preview the island before you start.
+- **New game** lets you set each other player to Easy, Medium or Hard, shuffle hexes, number discs
+  and ports (with an optional fairness check), and preview the island before you start.
 - **How to play** is the full rulebook plus a strategy primer and the list of all 54 progress cards.
 - **Hint** shows what the strongest bot would do in your position and why.
 - The **dice tray** rolls a red die, a yellow die and the event die; the red die also decides
   who draws progress cards. The **city improvement board** under the island shows every level's cost and
-  draw range, with a cube for you and pegs for your rivals.
+  draw range, with a cube for you and pegs for the other players.
 - The game saves itself in the browser after every move.
 
 ## What is in the box
 
 | | |
 |---|---|
-| Island | 19 tiles (4 forest, 4 pasture, 4 fields, 3 hills, 3 mountains, 1 desert), 18 number discs, 9 harbors |
+| Island | 19 hexes (4 forest, 4 pasture, 4 fields, 3 hills, 3 mountains, 1 desert), 18 number discs, 9 ports |
 | Supply | 19 each of wood, brick, wool, wheat, ore; 12 each of paper, cloth, coin |
 | Each player | 15 roads, 5 settlements, 4 cities, 3 city walls, 6 knights (2 per rank) |
 | Progress cards | 54: Science, Trade and Politics decks of 18 |
-| Dice | two production dice (one amber) and an event die (3 barbarian sails, 3 city improvement icons) |
+| Dice | two production dice (one red) and an event die (3 ship icons, 3 city improvement icons) |
 
 ## Play online
 
@@ -94,7 +94,7 @@ node test/monkey.js 2000
 
 | Path | What it holds |
 |---|---|
-| `src/core/topology.js` | Hex geometry: tiles, crossings, lanes, coast, harbor slots |
+| `src/core/topology.js` | Hex geometry: hexes, intersections, edges, coast, port slots |
 | `src/core/cards.js` | Constants, costs, city improvement tracks and the 54 progress cards |
 | `src/core/boardgen.js` | Seeded RNG and fair island generation |
 | `src/core/engine.js` | The rules: one JSON state, `E.decision(state)` and `E.apply(state, action)` |

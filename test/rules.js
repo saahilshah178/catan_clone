@@ -64,10 +64,10 @@ function forceRaid(st) {
 }
 
 console.log('topology');
-test('19 tiles, 54 crossings, 72 lanes, 9 harbors', () => {
+test('19 hexes, 54 intersections, 72 edges, 9 ports', () => {
   eq([topo.hexes.length, topo.verts.length, topo.edges.length, topo.portSlots.length], [19, 54, 72, 9]);
   const used = new Set();
-  for (const e of topo.portSlots) for (const v of [topo.edges[e].a, topo.edges[e].b]) { ok(!used.has(v), 'harbors share a crossing'); used.add(v); }
+  for (const e of topo.portSlots) for (const v of [topo.edges[e].a, topo.edges[e].b]) { ok(!used.has(v), 'ports share an intersection'); used.add(v); }
 });
 test('decks: 18 cards each, 54 in all', () => {
   eq(BH.TRACK_IDS.map((t) => BH.deckList(t).length), [18, 18, 18]);
@@ -355,7 +355,7 @@ test('the Aqueduct pays out on an empty roll, never on a 7', () => {
 });
 
 console.log('trade');
-test('bank rates: 4:1, harbors, the Merchant Guild, the merchant', () => {
+test('bank rates: 4:1, ports, the Merchant Guild, the merchant', () => {
   const st = blank();
   eq(E.tradeRatio(st, 0, 'wool'), 4);
   const any = st.ports.find((p) => p.type === 'any'), wool = st.ports.find((p) => p.type === 'wool');

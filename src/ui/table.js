@@ -16,7 +16,7 @@
   };
   // cube rotation that brings face n to the front (faces: 1 front, 6 back, 2 top, 5 bottom, 3 right, 4 left)
   const TURN = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
-  // the event die: three barbarian sails and one crest for each guild
+  // the event die: three ship icons and one city improvement icon for each track
   const EVENT_FACES = { 1: 'raid', 2: 'science', 3: 'raid', 4: 'trade', 5: 'politics', 6: 'raid' };
   const EVENT_SHOW = { raid: 1, science: 2, trade: 4, politics: 5 };
 
@@ -40,15 +40,15 @@
       const e = EVENT_FACES[f];
       evFaces[f] = `<span class="evface ev-${e}">${icon(e === 'raid' ? 'sail' : e)}</span>`;
     }
-    const evName = ev === 'raid' ? 'barbarian sail' : TRACKS[ev].name + ' crest';
+    const evName = ev === 'raid' ? 'ship icon' : TRACKS[ev].name + ' icon';
     let cap;
     if (!d) cap = 'The dice are waiting for the first roll. Red and yellow add up for production; the red die also decides who draws progress cards.';
     else {
       const sum = a + b;
       cap = `<b>Red ${a} + yellow ${b} = ${sum}.</b> `;
       if (sum === 7) cap += 'A seven: nothing is produced and big hands are halved. ';
-      if (ev === 'raid') cap += 'Barbarian sail: the fleet sails one step closer.';
-      else cap += `${TRACKS[ev].name} crest with red ${a}: anyone at ${TRACKS[ev].name} level ${Math.max(1, a - 1)} or higher draws a card.`;
+      if (ev === 'raid') cap += 'Ship icon: the barbarian ship moves one space closer.';
+      else cap += `${TRACKS[ev].name} icon with red ${a}: anyone at ${TRACKS[ev].name} level ${Math.max(1, a - 1)} or higher draws a progress card.`;
     }
     const decks = TRACK_IDS.map((t) =>
       `<div class="deck d-${t}" title="${TRACKS[t].name} deck: ${st.decks[t].length} cards left"><span class="deck-back">${icon(t)}</span><b>${st.decks[t].length}</b><small>${TRACKS[t].name}</small></div>`).join('');
@@ -75,13 +75,13 @@
       const mineCities = st.buildings.some((b) => b && b.p === me && b.type === 'city' && !b.hall);
       const sackable = st.players.filter((p) => st.buildings.some((b) => b && b.p === p.id && b.type === 'city' && !b.hall));
       const min = sackable.length ? Math.min.apply(null, sackable.map((p) => fc.contrib[p.id])) : 0;
-      if (!holds && mineCities && fc.contrib[me] === min) warn = `<p class="warnline">If the raid landed now you would lose a city: you are the weakest defender.</p>`;
-      else if (!holds) warn = `<p class="noteline">The island would fall, but a weaker defender than you would pay for it.</p>`;
+      if (!holds && mineCities && fc.contrib[me] === min) warn = `<p class="warnline">If the barbarians attacked now you would lose a city: you contributed the least active knight strength.</p>`;
+      else if (!holds) warn = `<p class="noteline">The barbarians would be victorious, but another player contributed less than you.</p>`;
       else {
         const max = Math.max.apply(null, fc.contrib);
         const top = fc.contrib.filter((c) => c === max).length;
-        if (max > 0 && fc.contrib[me] === max) warn = `<p class="goodline">${top === 1 ? 'You would take a victory point token (1 point).' : 'You would share the honours and draw a progress card.'}</p>`;
-        else warn = `<p class="noteline">The island would hold.</p>`;
+        if (max > 0 && fc.contrib[me] === max) warn = `<p class="goodline">${top === 1 ? 'You would take a VP token (1 victory point).' : 'You would tie and draw a progress card.'}</p>`;
+        else warn = `<p class="noteline">The defenders would be victorious.</p>`;
       }
     }
     const chips = st.players.map((p) => `<span class="gchip" style="--pc:${Art.COLORS[p.color].fill}" title="${esc(p.name)}: ${fc.contrib[p.id]} strength active">${fc.contrib[p.id]}</span>`).join('');
@@ -99,9 +99,9 @@
       hist = `<div class="hist" role="img" aria-label="How often each total has been rolled this game">${bars}</div><p class="tnote">${total} rolls so far. Hover a bar to compare with the odds.</p>`;
     }
     return (
-      `<div class="panel-head"><h2>Raid watch</h2><span class="muted">fleet ${left} step${left === 1 ? '' : 's'} out · about ${left * 2} rolls</span></div>` +
-      `<div class="forecast"><span class="tok raid${holds ? '' : ' bad'}" title="Barbarians' strength: one per city on the island"><b>${fc.strength}</b><small>raid</small></span>` +
-      `<span class="fc-vs">against</span><span class="tok knight" title="Total strength of every knight active"><b>${fc.defense}</b><small>active</small></span><span class="gchips">${chips}</span></div>` +
+      `<div class="panel-head"><h2>Barbarians</h2><span class="muted">${left} space${left === 1 ? '' : 's'} left on the track · about ${left * 2} rolls</span></div>` +
+      `<div class="forecast"><span class="tok raid${holds ? '' : ' bad'}" title="Barbarians' strength: one per city on the board, including metropolises"><b>${fc.strength}</b><small>barbarians</small></span>` +
+      `<span class="fc-vs">against</span><span class="tok knight" title="Defenders' strength: total of every active knight"><b>${fc.defense}</b><small>defenders</small></span><span class="gchips">${chips}</span></div>` +
       warn + hist
     );
   };
@@ -122,7 +122,7 @@
     const st = U.state, me = U.me;
     const pl = st.players[me];
     let s = `<div class="panel-head"><h2>Progress cards</h2><span class="muted">${pl.cards.length} of ${BH.LIMITS.cards}</span></div>`;
-    if (!pl.cards.length) return s + `<p class="empty">None yet. Move up a city improvement track, then hope its crest comes up on the event die.</p>`;
+    if (!pl.cards.length) return s + `<p class="empty">None yet. Move up a city improvement track, then hope its icon comes up on the event die.</p>`;
     s += `<div class="gcards">`;
     pl.cards.forEach((c) => {
       const C = CARDS[c];
@@ -164,7 +164,7 @@
         const inner =
           `<span class="gb-lv">${n}</span><span class="gb-name">${esc(T.levels[n - 1])}</span>` +
           `<span class="gb-cost">${U.costHTML(cost)}</span>` +
-          `<span class="gb-draw" title="When the ${T.name} crest is rolled, this level draws a card if the red die shows ${range}"><i class="mini-die"></i>${range}</span>${extra}` +
+          `<span class="gb-draw" title="When the ${T.name} icon is rolled, this level draws a progress card if the red die shows ${range}"><i class="mini-die"></i>${range}</span>${extra}` +
           `<span class="gb-pegs">${pegs(t, n)}</span>${n === lvl ? cubeEl : ''}`;
         if (n === lvl + 1) {
           const can = myMain && info.ok;
@@ -178,7 +178,7 @@
         `<span class="gb-pegs">${pegs(t, 0)}</span>${lvl === 0 ? cubeEl : ''}</div>${cells}</div>`;
     }
     return (
-      `<div class="gb-title"><h2>City improvement board</h2><span>Pay the commodities shown to move your cube one space along a track. Small pegs mark your rivals.</span></div>` +
+      `<div class="gb-title"><h2>City improvement board</h2><span>Pay the commodities shown to move your cube one space along a track. Small pegs mark the other players.</span></div>` +
       `<div class="gb-scroll"><div class="gb">${rows}</div></div>`
     );
   };
