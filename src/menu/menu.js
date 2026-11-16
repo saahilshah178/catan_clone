@@ -83,8 +83,12 @@
       note('save-ck', 'Continue saved game: ' + (ck.phase === 'setup' ? 'setting up' : 'turn ' + (ck.turn || 1)) + ' against ' + rivals(ck) + '.');
       document.getElementById('go-ck-label').textContent = 'Continue Cities & Knights';
     }
+    const sfRoom = get('saltwind.room');
     const sf = get('saltwind.save');
-    if (live(sf)) {
+    if (sfRoom && sfRoom.code) {
+      note('save-sf', 'You have a seat in online room <b>' + esc(sfRoom.code) + '</b>. Open the game to rejoin it.', 'room');
+      document.getElementById('go-sf-label').textContent = 'Rejoin room ' + sfRoom.code;
+    } else if (live(sf)) {
       const where = SCENARIOS[sf.scenario] || 'Saltwind Isles';
       note('save-sf', 'Continue saved game: ' + esc(where) + ', ' + (sf.phase === 'setup' ? 'setting up' : 'turn ' + (sf.turn || 1)) + ' against ' + rivals(sf) + '.');
       document.getElementById('go-sf-label').textContent = 'Continue Saltwind Isles';

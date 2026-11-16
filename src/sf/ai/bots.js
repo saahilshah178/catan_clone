@@ -5,6 +5,7 @@
  *   SF.Bots.describe(state, a)    short plain-English description of an action
  *   SF.Bots.evaluateOffer(state, p, {from, give, get})   would p (hard logic) accept that trade?
  *   SF.Bots.explain(state)        the hard bot's shopping list for whoever is to act (tests, tuning)
+ *   SF.Bots.saveMem / loadMem     carry the per-turn memory between processes (the online server)
  *   SF.Bots.PROFILE, SF.Bots.stats
  *
  * The level comes from state.players[p].bot ('easy' | 'medium' | 'hard'; a human seat is advised as hard).
@@ -89,8 +90,9 @@
 
   // ---------------------------------------------------------------- per-turn memory
   const MEM = new Map();
+  const memKey = (state, p) => seedOf(state) + ':' + state.scenario + ':' + state.turn + ':' + p;
   function getMem(state, p, create) {
-    const k = seedOf(state) + ':' + state.scenario + ':' + state.turn + ':' + p;
+    const k = memKey(state, p);
     let m = MEM.get(k);
     if (m && state.seq < m.seq) { MEM.delete(k); m = null; } // the game went back in time: a restart or an undo
     if (!m) {
@@ -102,6 +104,15 @@
     }
     return m;
   }
+  /* A server that handles each move in a fresh process has no MEM between moves: it carries the
+   * current turn's notes itself with these two (`state` needs only seed, scenario and turn). */
+  Bots.saveMem = function (state, p) {
+    const m = MEM.get(memKey(state, p));
+    return m ? JSON.parse(JSON.stringify(m)) : null;
+  };
+  Bots.loadMem = function (state, p, m) {
+    if (m && typeof m === 'object') MEM.set(memKey(state, p), JSON.parse(JSON.stringify(m)));
+  };
   function note(mem, d, a, state) {
     mem.seq = state.seq;
     if (!a || d.type !== 'main') return;

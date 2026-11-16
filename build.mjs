@@ -4,7 +4,7 @@
 //   seafarers.html               — Saltwind Isles, the seafaring game, also standalone
 //   dist/artifact.html           — Cities & Knights without the document shell, for hosts that add their own
 //                                  (no server there, so it alone switches online play off)
-//   dist/seafarers-artifact.html — Saltwind Isles without the document shell
+//   dist/seafarers-artifact.html — Saltwind Isles without the document shell (online play off, as above)
 //   public/                      — copies of the three pages, the only thing a static host (Vercel) serves
 // Usage: node build.mjs
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -81,6 +81,7 @@ const sfScripts = [
   'src/sf/ui/board.js',
   'src/sf/ui/rules.js',
   'src/sf/ui/app.js',
+  'src/sf/ui/net.js',
   'src/sf/ui/dialogs.js',
 ];
 const sfReady = existsSync(join(root, 'src/sf/ui/page.html')) && existsSync(join(root, 'src/sf/ui/app.js'));
@@ -92,9 +93,10 @@ const sfHead = (extraCss) => `<title>Saltwind Isles</title>
 ${fonts}
 <style>
 ${sfCss}${extraCss}</style>`;
-const sfBody = (page) => `${page}
+// `flags`: as for Cities & Knights, the artifact has no server behind it and hides online play
+const sfBody = (flags, page) => `${page}
 <script>
-${sfJs}
+${flags}${sfJs}
 SF.UI.init();
 </script>`;
 
@@ -102,9 +104,11 @@ SF.UI.init();
 const menuJs = bundle(['src/ui/art.js', 'src/sf/ui/art.js', 'src/menu/menu.js']);
 const menuCss = read('src/ui/styles.css') + '\n' + read('src/menu/menu.css');
 const menuPage = read('src/menu/page.html');
-// an invite link to an online room (?room=CODE) belongs to Cities & Knights: forward it before anything draws
+// an invite link to an online room (?room=CODE) goes to its game's page before anything draws: Saltwind
+// Isles invites say game=seafarers, anything else is Cities & Knights (whose page sends a code of the
+// other game on to the right page once the server has said which it is)
 const forward = `<script>
-(function () { var q = location.search; if (/[?&]room=/i.test(q)) location.replace('cities.html' + q + location.hash); })();
+(function () { var q = location.search; if (/[?&]room=/i.test(q)) location.replace((/[?&]game=seafarers(&|$)/i.test(q) ? 'seafarers.html' : 'cities.html') + q + location.hash); })();
 </script>`;
 const menuHtml = doc(
   `<title>Catan — choose a game</title>
@@ -131,8 +135,8 @@ out('dist/artifact.html', `${ckHead('')}\n${ckBody('window.BH_NO_ONLINE = true;\
 out('cities.html', doc(ckHead(MENU_CSS), ckBody('', ckPageMenu)));
 const built = ['index.html', 'cities.html'];
 if (sfReady) {
-  out('dist/seafarers-artifact.html', `${sfHead('')}\n${sfBody(sfPage.replace(/<!--menu-->/g, ''))}\n`);
-  out('seafarers.html', doc(sfHead(MENU_CSS), sfBody(sfPage.replace(/<!--menu-->/g, MENU_LINK))));
+  out('dist/seafarers-artifact.html', `${sfHead('')}\n${sfBody('window.BH_NO_ONLINE = true;\n', sfPage.replace(/<!--menu-->/g, ''))}\n`);
+  out('seafarers.html', doc(sfHead(MENU_CSS), sfBody('', sfPage.replace(/<!--menu-->/g, MENU_LINK))));
   built.push('seafarers.html');
 }
 out('index.html', menuHtml);

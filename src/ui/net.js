@@ -14,6 +14,7 @@
   const HOLD = 15;                     // seconds the server may hold a poll open
   const STALL = 4000;                  // a bot left waiting this long gets a nudge from anyone
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+  const PAGES = { seafarers: 'seafarers.html' }; // where a room of the other game (Saltwind Isles) is played
   const NOT_SET_UP = 'Online play is not set up on this server yet.';
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -245,8 +246,15 @@
   // ------------------------------------------------------------ in and out of a room
   function dropQuery() {
     try {
-      if (/[?&]room=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+      if (/[?&](room|game|name)=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
     } catch (err) { /* the address stays as it is */ }
+  }
+  // a room of the other game: open it on that game's page, invite form filled in
+  function goPlay(game, code, name) {
+    const page = PAGES[game];
+    if (!page || !code) return false;
+    location.assign(page + '?room=' + encodeURIComponent(code) + '&game=' + game + (name ? '&name=' + encodeURIComponent(name) : ''));
+    return true;
   }
   function sit(code, token, seat, name) {
     clearTimeout(ui.timer);
@@ -319,14 +327,21 @@
 
   Net.boot = function () {
     const s = store.get(KEY);
-    let asked = '';
-    try { asked = cleanCode(new URLSearchParams(location.search).get('room')); } catch (err) { asked = ''; }
+    let asked = '', game = '', named = '';
+    try {
+      const q = new URLSearchParams(location.search);
+      asked = cleanCode(q.get('room'));
+      game = q.get('game') || '';
+      named = cleanName(q.get('name'));
+    } catch (err) { asked = ''; }
+    // an invite to a Saltwind Isles room that came here: on to its own page
+    if (asked && game && game !== 'cities' && goPlay(game, asked, named)) return;
     const seated = !!(s && typeof s.code === 'string' && typeof s.token === 'string' && Number.isInteger(s.seat));
     if (seated && (!asked || asked === s.code)) { resume(s); return; }
     if (asked) {
       // an invite link: straight to the join form with the code filled in
       clearTimeout(ui.timer);
-      ui.modal = { type: 'online', name: U.settings.name, code: asked, err: '', invited: true };
+      ui.modal = { type: 'online', name: named || U.settings.name, code: asked, err: '', invited: true };
       U.render();
     }
   };
@@ -481,6 +496,8 @@
         enter(r, m.name);
         return;
       }
+      // the code belongs to a Saltwind Isles room: play it there
+      if (joining && r.reason === 'wrong_game' && goPlay(r.game, body.code, m.name)) return;
       m.err = entryError(r, joining);
       if (ui.modal === m) { U.freshModal(); U.render(); }
     });

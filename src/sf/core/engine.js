@@ -134,7 +134,8 @@
 
   /* What player p may know: rival hands become a hidden count, rival development cards (and their
    * victory point cards) become '?', and the dice generator, deck order and fog contents are removed.
-   * Pass -1 for an onlooker. Queries and E.decision still work on the copy. */
+   * Pass -1 for an onlooker. Queries and E.decision still work on the copy. Once the game is over the
+   * victory point cards are turned face up, so everyone's final score adds up. */
   E.viewFor = function (state, p) {
     const l = state.log;
     state.log = null;
@@ -142,15 +143,18 @@
     state.log = l;
     delete v.rng;
     delete v.seed;
+    const over = state.phase === 'over';
     v.players.forEach((pl, q) => {
       if (q === p) return;
       const n = sumHand(pl.hand);
       pl.hand = emptyHand();
       pl.hand.hidden = n;
       pl.dev = pl.dev.map(() => '?');
-      for (let i = 0; i < pl.vpCards; i++) pl.dev.push('?');
+      if (!over) {
+        for (let i = 0; i < pl.vpCards; i++) pl.dev.push('?');
+        pl.vpCards = 0;
+      }
       pl.devNew = pl.devNew.map(() => '?');
-      pl.vpCards = 0;
     });
     v.devDeck = v.devDeck.map(() => '?');
     if (v.fog) v.fog = { bag: v.fog.bag.map(() => '?'), nums: v.fog.nums.map(() => '?') };
