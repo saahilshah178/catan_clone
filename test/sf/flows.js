@@ -25,6 +25,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const click = async (sel) => {
     try { await page.click(sel, { timeout: 2500 }); return true; } catch (e) {
+      if (process.env.WHY) console.log(e.message.split("\n").slice(0, 14).join("\n"));
       try { await page.click(sel, { timeout: 800, force: true }); return 'forced'; } catch (e2) { return false; }
     }
   };
@@ -74,7 +75,8 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
     }
     if (d.type === 'free_route' && list.length > 1) return list[Math.floor(r() * (list.length - 1))];
     // E.actions lists both answers to an offer: only one the human can afford is a real choice
-    const ok = list.filter((a) => d.type !== 'trade_response' || E.tryApply(E.clone(st), a).ok);
+    const pays = () => Object.keys(d.get || {}).every((k) => st.players[0].hand[k] >= d.get[k]);
+    const ok = list.filter((a) => d.type !== 'trade_response' || (!a.accept || pays()));
     return ok[Math.floor(r() * ok.length)];
   });
 

@@ -34,7 +34,9 @@
   const PIPS = BH.PIPS;
 
   /* What separates the levels. `easy` has its own simple code further down; `medium` and `hard` share the
-   * planner and differ in the switches and weights below (settled by self-play with test/sf/sim.js). */
+   * planner and differ in the switches and weights below (settled by self-play with test/sf/sim.js; try
+   * `--set=hard.seaBoost=3` there). Trading is the strongest lever in this game: a table of bots that offer
+   * each other trades finishes ~10 turns sooner, and hard's edge comes largely from trading more and better. */
   const PROFILE = {
     easy: { id: 'easy' },
     medium: {
@@ -47,7 +49,7 @@
       deep: false, // robber/pirate: simple "hit the leader"; no ship moves; plain dev-card timing
       handCare: false, // ignores the 7-card limit
       routeW: 0.85, devW: 0.8, exploreW: 1, seaW: 0.7, longW: 0.6, bonusW: 0.9,
-      seaBoost: 2, seaSetup: 0.5, // voyages to new islands and the mist; coastal openings
+      seaBoost: 2, seaSetup: 0.5, accessW: 0, // voyages to new islands and the mist; coastal openings; no eye for sea-access sites
       setupNoise: 0.25,
     },
     hard: {
@@ -55,12 +57,13 @@
       noise: 0,
       plan: 1,
       maxBank: 6,
-      offers: 2, offer2: 1, // up to two offers a turn, 2-for-1 when it has cards to burn
+      offers: 4, offer2: 1, perRival: 2, // up to four offers a turn (two per bot, one to a human), 2-for-1 when it has cards to burn
       tradeMargin: 1.2, accept2: 1, refuseGap: 2,
       deep: true,
       handCare: true,
       routeW: 1, devW: 1, exploreW: 1, seaW: 1, longW: 1, bonusW: 1,
-      seaBoost: 2.2, seaSetup: 0.5,
+      seaBoost: 2.2, seaSetup: 0.5, // how much more a voyage to a new island or the mist counts; coastal openings
+      horizon: 9, // rolls left per victory point still missing (sets how much production is worth)
       setupNoise: 0,
     },
   };
@@ -273,9 +276,25 @@
   }
   function settlementWorth(c, v) {
     let s = 10 + (spotPips(c, v) + portBonus(c, v)) * c.pipV + newIslands(c, v) * c.bonusV;
-    // my first harbour-side corner: ships can only be launched from a coastal building
-    if (!c.coastal && c.seaGoals && c.T.verts[v].edges.some((e) => c.shipOk[e])) s += 10 * (c.L.seaW || 1) * (c.R / 100);
+    // a corner that opens the way to the mist or a new island, while my ships cannot reach either yet
+    if (c.seaGoals && !seaAccess(c) && c.T.verts[v].edges.some((e) => c.shipOk[e])) {
+      if (!c.seaPot) c.seaPot = {};
+      if (c.seaPot[v] == null) c.seaPot[v] = seaPotential(c, v, c.home);
+      s += (c.L.seaW || 1) * (c.L.accessW == null ? 1 : c.L.accessW) * Math.min(25, 4 + c.seaPot[v] * c.pipV * 0.5);
+    }
     return s;
+  }
+  /* Can my ships (from my coastal buildings and ship lines) reach the mist or a site on a new island? */
+  function seaAccess(c) {
+    if (c.access != null) return c.access;
+    c.access = false;
+    if (c.pieces.ships <= 0) return c.access;
+    const R = reach(c, 'ship', 7);
+    for (let v = 0; v < R.dist.length && !c.access; v++) {
+      if (R.dist[v] < 1 || R.dist[v] > 7) continue;
+      if (c.hiddenV[v] || (c.spotOk[v] && newIslands(c, v) > 0)) c.access = true;
+    }
+    return c.access;
   }
   function winBonus(c, vpGain) {
     return c.state.cur === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
@@ -875,7 +894,7 @@
   /* A context for the same player after a hypothetical change to the pieces (keeps hand and weights). */
   function makeSubCtx(c) {
     const s = Object.assign({}, c);
-    s.plans = null; s.goals = null; s.stakes = null;
+    s.plans = null; s.goals = null; s.stakes = null; s.access = null; s.seaPot = null;
     const st = c.state, T = c.T;
     s.spotOk = new Uint8Array(c.spotOk.length);
     for (let v = 0; v < T.verts.length; v++) {

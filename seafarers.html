@@ -3501,7 +3501,9 @@ select:disabled { opacity: 0.75; }
   const PIPS = BH.PIPS;
 
   /* What separates the levels. `easy` has its own simple code further down; `medium` and `hard` share the
-   * planner and differ in the switches and weights below (settled by self-play with test/sf/sim.js). */
+   * planner and differ in the switches and weights below (settled by self-play with test/sf/sim.js; try
+   * `--set=hard.seaBoost=3` there). Trading is the strongest lever in this game: a table of bots that offer
+   * each other trades finishes ~10 turns sooner, and hard's edge comes largely from trading more and better. */
   const PROFILE = {
     easy: { id: 'easy' },
     medium: {
@@ -3509,11 +3511,12 @@ select:disabled { opacity: 0.75; }
       noise: 0.25, // how much its valuations wobble from turn to turn
       plan: 0.6, // how heavily a purchase is charged for delaying what it is saving for
       maxBank: 2, // bank trades per turn
-      offers: 0, offer2: 0, // never proposes a trade
+      offers: 1, offer2: 0, // one plain 1-for-1 offer a turn at most
       tradeMargin: 0.8, accept2: 0, refuseGap: 1, // incoming offers: how good they must be; refuses who is within refuseGap of winning
       deep: false, // robber/pirate: simple "hit the leader"; no ship moves; plain dev-card timing
       handCare: false, // ignores the 7-card limit
-      routeW: 0.85, devW: 0.8, exploreW: 0.7, seaW: 0.5, longW: 0.6, bonusW: 0.8,
+      routeW: 0.85, devW: 0.8, exploreW: 1, seaW: 0.7, longW: 0.6, bonusW: 0.9,
+      seaBoost: 2, seaSetup: 0.5, accessW: 0, // voyages to new islands and the mist; coastal openings; no eye for sea-access sites
       setupNoise: 0.25,
     },
     hard: {
@@ -3521,11 +3524,13 @@ select:disabled { opacity: 0.75; }
       noise: 0,
       plan: 1,
       maxBank: 6,
-      offers: 2, offer2: 1, // up to two offers a turn, 2-for-1 when it has cards to burn
+      offers: 4, offer2: 1, perRival: 2, // up to four offers a turn (two per bot, one to a human), 2-for-1 when it has cards to burn
       tradeMargin: 1.2, accept2: 1, refuseGap: 2,
       deep: true,
       handCare: true,
       routeW: 1, devW: 1, exploreW: 1, seaW: 1, longW: 1, bonusW: 1,
+      seaBoost: 2.2, seaSetup: 0.5, // how much more a voyage to a new island or the mist counts; coastal openings
+      horizon: 9, // rolls left per victory point still missing (sets how much production is worth)
       setupNoise: 0,
     },
   };
@@ -3625,7 +3630,7 @@ select:disabled { opacity: 0.75; }
     c.maxRival = mx;
     c.maxVp = Math.max(mx, c.myVp);
     c.avgVp = c.vp.reduce((a, b) => a + b, 0) / P;
-    c.R = clamp((state.target - c.maxVp) * 9, 10, 100); // rolls the game probably still has in it
+    c.R = clamp((state.target - c.maxVp) * (L.horizon || 9), 10, 100); // rolls the game probably still has in it
     c.pipV = c.R * 0.061; // points for one pip (1/36 card per roll) of production
     c.threat = c.vp.map((v, q) => (q === p ? 0 : 0.6 + 0.22 * Math.max(0, v - c.avgVp + 1)
       + (v >= state.target - 4 ? 0.8 : 0) + (v >= state.target - 2 ? 2 : 0)) + 0.15 * c.devCount[q]);
@@ -3738,9 +3743,25 @@ select:disabled { opacity: 0.75; }
   }
   function settlementWorth(c, v) {
     let s = 10 + (spotPips(c, v) + portBonus(c, v)) * c.pipV + newIslands(c, v) * c.bonusV;
-    // my first harbour-side corner: ships can only be launched from a coastal building
-    if (!c.coastal && c.seaGoals && c.T.verts[v].edges.some((e) => c.shipOk[e])) s += 10 * (c.L.seaW || 1) * (c.R / 100);
+    // a corner that opens the way to the mist or a new island, while my ships cannot reach either yet
+    if (c.seaGoals && !seaAccess(c) && c.T.verts[v].edges.some((e) => c.shipOk[e])) {
+      if (!c.seaPot) c.seaPot = {};
+      if (c.seaPot[v] == null) c.seaPot[v] = seaPotential(c, v, c.home);
+      s += (c.L.seaW || 1) * (c.L.accessW == null ? 1 : c.L.accessW) * Math.min(25, 4 + c.seaPot[v] * c.pipV * 0.5);
+    }
     return s;
+  }
+  /* Can my ships (from my coastal buildings and ship lines) reach the mist or a site on a new island? */
+  function seaAccess(c) {
+    if (c.access != null) return c.access;
+    c.access = false;
+    if (c.pieces.ships <= 0) return c.access;
+    const R = reach(c, 'ship', 7);
+    for (let v = 0; v < R.dist.length && !c.access; v++) {
+      if (R.dist[v] < 1 || R.dist[v] > 7) continue;
+      if (c.hiddenV[v] || (c.spotOk[v] && newIslands(c, v) > 0)) c.access = true;
+    }
+    return c.access;
   }
   function winBonus(c, vpGain) {
     return c.state.cur === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
@@ -3814,7 +3835,8 @@ select:disabled { opacity: 0.75; }
         if (d < (minD == null ? 1 : minD) || d > maxD) continue;
         const t = targetValue(c, v);
         if (!t.val) continue;
-        const score = t.val / (1 + 0.5 * d);
+        const far = t.kind === 'mist' || (t.kind === 'site' && newIslands(c, v) > 0);
+        const score = (t.val * (far ? c.L.seaBoost || 1 : 1)) / (1 + 0.5 * d);
         out.push({ mode, e: R.first[v], v, d, val: t.val, kind: t.kind, isl: t.kind === 'site' ? newIslands(c, v) : 0, score });
       }
     }
@@ -4045,6 +4067,8 @@ select:disabled { opacity: 0.75; }
         const pl = pls.find((x) => x.mode === mode);
         if (!pl) continue;
         let v = (L.routeW * pl.val * 2) / (2 * pl.d + 4);
+        // a voyage to a new island or into the mist: the bonus points are what end the game
+        if (pl.isl || pl.kind === 'mist') v *= L.seaBoost || 1;
         if (vSpots.length && pl.val < 1.3 * bestSite) v *= 0.35;
         if (c.pieces.settlements <= 0 && pl.kind === 'site') v *= tSpots.length ? 0.3 : 0.05;
         per[mode][pl.e] = v;
@@ -4337,7 +4361,7 @@ select:disabled { opacity: 0.75; }
   /* A context for the same player after a hypothetical change to the pieces (keeps hand and weights). */
   function makeSubCtx(c) {
     const s = Object.assign({}, c);
-    s.plans = null; s.goals = null; s.stakes = null;
+    s.plans = null; s.goals = null; s.stakes = null; s.access = null; s.seaPot = null;
     const st = c.state, T = c.T;
     s.spotOk = new Uint8Array(c.spotOk.length);
     for (let v = 0; v < T.verts.length; v++) {
@@ -4372,9 +4396,9 @@ select:disabled { opacity: 0.75; }
         if (give === get || c.hand[give] < 1) continue;
         const two = c.L.offer2 && c.ratio[give] >= 3 && c.hand[give] >= 3 && copyValue(c, give, c.hand[give] - 1) <= 2;
         for (const q of c.rivals) {
-          if (c.vp[q] >= st.target - c.L.refuseGap || q === justDeclined || mem.asked[q] || mem.tries[q + ':' + get]) continue;
+          if (c.vp[q] >= st.target - c.L.refuseGap || q === justDeclined || (mem.asked[q] || 0) >= (st.players[q].bot ? c.L.perRival || 1 : 1) || mem.tries[q + ':' + get]) continue;
           const has = c.prod.rate[q][get] * 36, makes = c.prod.rate[q][give] * 36;
-          if (c.sizes[q] < 3 || has < 3) continue;
+          if (c.sizes[q] < 3 || has < (c.L.minHas || 3)) continue;
           const like = has + 0.3 * c.sizes[q] - 0.5 * makes - 0.3 * c.threat[q] + (two ? 2 : 0) + jitter(c);
           if (!best || like > best.like) best = { like, q, give, get, n: two ? 2 : 1 };
         }
@@ -4547,7 +4571,7 @@ select:disabled { opacity: 0.75; }
         dist[w] = dist[u] + 1;
         if (st.buildings[w]) continue;
         q.push(w);
-        if (c.hiddenV[w]) best = Math.max(best, (2 + c.hiddenV[w] * 1.5) / (1 + 0.5 * dist[w]));
+        if (c.hiddenV[w]) best = Math.max(best, (6 + c.hiddenV[w] * 1.5) / (1 + 0.5 * dist[w]));
         if (!c.spotOk[w]) continue;
         const isl = E.vertexIslands(st, w);
         if (!isl.length || isl.every((id) => homeSet[id])) continue;
@@ -4585,7 +4609,7 @@ select:disabled { opacity: 0.75; }
         // a second island at the start is one island bonus fewer later
         if (d.round === 2 && firstIsl.length && !E.vertexIslands(st, v).some((id) => firstIsl.includes(id))) s -= 1.6 * L.seaW;
       }
-      s += 0.22 * L.seaW * seaPotential(c, v, hs);
+      s += (L.seaSetup || 0.22) * L.seaW * seaPotential(c, v, hs);
       // a round-two settlement brings its cards straight away
       if (d.round === 2) s += 0.15 * nt + 0.4 * gold;
       if (L.setupNoise) s *= 1 + L.setupNoise * (2 * BH.rand(c.box) - 1);
