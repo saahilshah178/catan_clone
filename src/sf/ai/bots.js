@@ -910,7 +910,7 @@
         if (give === get || c.hand[give] < 1) continue;
         const two = c.L.offer2 && c.ratio[give] >= 3 && c.hand[give] >= 3 && copyValue(c, give, c.hand[give] - 1) <= 2;
         for (const q of c.rivals) {
-          if (c.vp[q] >= st.target - c.L.refuseGap || q === justDeclined || (mem.asked[q] || 0) >= (c.L.perRival || 1) || mem.tries[q + ':' + get]) continue;
+          if (c.vp[q] >= st.target - c.L.refuseGap || q === justDeclined || (mem.asked[q] || 0) >= (st.players[q].bot ? c.L.perRival || 1 : 1) || mem.tries[q + ':' + get]) continue;
           const has = c.prod.rate[q][get] * 36, makes = c.prod.rate[q][give] * 36;
           if (c.sizes[q] < 3 || has < (c.L.minHas || 3)) continue;
           const like = has + 0.3 * c.sizes[q] - 0.5 * makes - 0.3 * c.threat[q] + (two ? 2 : 0) + jitter(c);
