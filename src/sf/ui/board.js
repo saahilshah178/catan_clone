@@ -187,7 +187,7 @@
       s += `<g class="tgt tgt-e ${isShip ? 'tgt-ship ' : ''}${t.kind || ''}${t.ghost ? ' ghosted' : ''}" data-e="${id}" tabindex="0" role="button" aria-label="${esc(t.label || (isShip ? 'Place a ship here' : 'Place a road here'))}"${t.ghost ? ` style="--gc:${mine.fill};--gl:${mine.line}"` : ''}>` +
         `<circle cx="${f(ed.x * S)}" cy="${f(ed.y * S)}" r="13" class="tgt-dot"/>` +
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tgt-hit"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tgt-line"/>` +
-        (isShip ? `<g transform="translate(${f(ed.x * S)},${f(ed.y * S - 1)}) scale(${f(PK * 0.85)})" class="ghost">${Art.ship(mine)}</g>` : '') + `</g>`;
+        (isShip ? `<circle cx="${f(ed.x * S)}" cy="${f(ed.y * S)}" r="17" class="tgt-buoy"/><g transform="translate(${f(ed.x * S)},${f(ed.y * S - 1)}) scale(${f(PK * 0.85)})" class="ghost">${Art.ship(mine)}</g>` : '') + `</g>`;
     }
 
     // buildings

@@ -141,6 +141,7 @@
   U.boot = function () {
     const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
+    if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!SF.E || !SF.E.newGame) {
       $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Saltwind Isles has no engine yet.</span></div></div>`;
       return;
@@ -193,6 +194,7 @@
       }
       const own = personal(en);
       if (own && en.kind === 'steal' && en.p !== U.me) U.toast(own, 'warn');
+      else if (own && en.kind === 'steal' && en.p === U.me) U.toast(own, 'good');
       if (en.kind === 'gain' && en.p === U.me && en.cards && st.cur !== U.me && st.phase !== 'setup') U.toast('You collect ' + U.listCards(en.cards) + '.', 'good');
       if (en.kind === 'discover' && en.p === U.me) U.toast(en.text, 'good');
       if (en.kind === 'bonus' && en.p === U.me) U.toast(en.text, 'good');
@@ -475,7 +477,7 @@
 
   function mainBanner() {
     const st = U.state, me = U.me, m = ui.mode;
-    const done = btn('Done', 'mode-off');
+    const done = btn('Done', 'mode-off') + btn('End turn', 'end', 'primary', 'title="Shortcut: E"');
     if (!m) {
       return ['Your move', rollSummary() + 'Build, trade, buy or play a development card, move a ship, then end your turn.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
     }
@@ -695,7 +697,8 @@
       s += `<div class="dv dv-${c}${!why ? ' playable' : ''}"><div class="dv-head">${icon(c === 'knight' ? 'army' : c === 'victory_point' ? 'star' : c === 'road_building' ? 'road' : c === 'monopoly' ? 'swap' : 'cards', 'sm')}<strong>${esc(C.name)}</strong><b>×${n}</b>${newNote}</div>` +
         `<p>${esc(C.text)}</p>` +
         (c === 'victory_point' ? `<p class="dv-why">Counts automatically.</p>` : btn('Play', 'play-dev', 'small' + (why ? '' : ' primary'), `data-card="${c}"` + (why ? ` aria-disabled="true" data-why="${esc(C.name + ': ' + why)}"` : ''))) +
-        (why && c !== 'victory_point' ? `<p class="dv-why">${esc(why)}</p>` : '') + `</div>`;
+        // the timing reason applies to every card alike, so it is only told on a click
+        (why && c !== 'victory_point' && !/own turn|under way/.test(why) ? `<p class="dv-why">${esc(why)}</p>` : '') + `</div>`;
     }
     return s + `</div>`;
   }
@@ -781,8 +784,16 @@
     zoom(ds) {
       const steps = [1, 1.6, 2.2];
       const i = Math.max(0, Math.min(steps.length - 1, steps.indexOf(ui.zoom) + parseInt(ds.z, 10)));
+      if (steps[i] === ui.zoom) return;
+      const sc = document.querySelector('.board-scroll');
+      // keep the middle of what you were looking at in the middle
+      const cx = sc && ui.zoom > 1 ? (sc.scrollLeft + sc.clientWidth / 2) / sc.scrollWidth : 0.5;
+      const cy = sc && ui.zoom > 1 ? (sc.scrollTop + sc.clientHeight / 2) / sc.scrollHeight : 0.5;
       ui.zoom = steps[i];
+      U.settings.zoom = ui.zoom;
+      save();
       U.render();
+      if (sc && ui.zoom > 1) { sc.scrollLeft = cx * sc.scrollWidth - sc.clientWidth / 2; sc.scrollTop = cy * sc.scrollHeight - sc.clientHeight / 2; }
     },
     hint() {
       const st = U.state;

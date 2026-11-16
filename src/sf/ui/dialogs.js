@@ -202,11 +202,11 @@
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
       `<div class="field"><span>Other players</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
-      `<div class="field"><span>Scenario</span><div class="choices">${scen}</div></div>` +
-      `<div class="field"><span>Chart</span>` +
+      `<div class="field f-scen"><span>Scenario</span><div class="choices">${scen}</div></div>` +
+      `<div class="field f-late"><span>Chart</span>` +
       check('shuffleTiles', 'Shuffle the land hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the harbors', '') +
       check('fair', 'Keep the shuffle fair', 'No 6 beside an 8, no matching numbers side by side, no corner above 12 pips, gold never on 6 or 8, and the home island holds every resource.') + `</div>` +
-      `<label class="field"><span>Points to win</span><select id="ng-target" data-bind="target">` +
+      `<label class="field f-late"><span>Points to win</span><select id="ng-target" data-bind="target">` +
       `<option value="0" ${!s.target ? 'selected' : ''}>Scenario default (${sc.target})</option>` +
       targets.map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}</option>`).join('') + `</select></label>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board sf-preview" role="img" aria-label="Preview of the chart">${pv.svg}</svg>` +
@@ -307,7 +307,7 @@
     'open-rules'() { ui.modal = { type: 'rules', tab: 'basics' }; U.render(); },
     'open-rules-first'() { readName(); ui.modal = { type: 'rules', tab: 'basics', back: ui.modal }; U.render(); },
     'rules-tab'(ds) { ui.modal.tab = ds.tab; U.render(); const b = $('.dlg-body'); if (b) b.scrollTop = 0; },
-    'open-trade'() { ui.mode = null; ui.trade = ui.trade || newTrade(); ui.trade.msgs = []; ui.modal = { type: 'trade' }; U.render(); },
+    'open-trade'() { ui.mode = null; ui.trade = newTrade(); ui.modal = { type: 'trade' }; U.render(); },
     'show-over'() { ui.overSeen = false; U.render(); },
     'close-over'() { ui.overSeen = true; U.render(); },
 
