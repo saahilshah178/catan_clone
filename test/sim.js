@@ -35,20 +35,20 @@ function check(state, where) {
   let cards = 0;
   for (const t of BH.TRACK_IDS) cards += state.decks[t].length;
   for (const p of state.players) cards += p.cards.length + p.vpCards.length;
-  if (cards !== 54) bad('guild cards drifted: ' + cards);
+  if (cards !== 54) bad('progress cards drifted: ' + cards);
   for (const p of state.players) {
     const pc = E.pieces(state, p.id);
-    if (pc.roads < 0 || pc.villages < 0 || pc.towns < 0 || pc.walls < 0) bad('piece limit broken ' + JSON.stringify(pc));
-    for (let r = 1; r <= 3; r++) if (pc.guards[r] < 0) bad('guard limit broken');
+    if (pc.roads < 0 || pc.settlements < 0 || pc.cities < 0 || pc.walls < 0) bad('piece limit broken ' + JSON.stringify(pc));
+    for (let r = 1; r <= 3; r++) if (pc.knights[r] < 0) bad('knight limit broken');
     for (const t of BH.TRACK_IDS) if (p.tracks[t] < 0 || p.tracks[t] > 5) bad('track out of range');
   }
   for (const v of topo.verts) {
-    if (state.buildings[v.id] && state.guards[v.id]) bad('building and guard share a crossing');
+    if (state.buildings[v.id] && state.knights[v.id]) bad('building and knight share a crossing');
     const b = state.buildings[v.id];
     if (b) {
       for (const u of v.adj) if (state.buildings[u]) bad('distance rule broken');
-      if (b.wall && b.type !== 'town') bad('palisade on a village');
-      if (b.hall && b.type !== 'town') bad('hall on a village');
+      if (b.wall && b.type !== 'city') bad('city wall on a settlement');
+      if (b.hall && b.type !== 'city') bad('hall on a settlement');
     }
   }
   for (const t of BH.TRACK_IDS) {
@@ -69,7 +69,7 @@ const winsBySeat = [0, 0, 0, 0];
 const winsByLevelSeat = Object.fromEntries(uniq.map((l) => [l, [0, 0, 0, 0]]));
 const lengths = [];
 let draws = 0, illegal = 0, exceptions = 0, invariantFails = 0, stuck = 0, totalActions = 0, raids = 0;
-const vpSources = Object.fromEntries(uniq.map((l) => [l, { villages: 0, towns: 0, halls: 0, tokens: 0, cards: 0, road: 0, caravan: 0 }]));
+const vpSources = Object.fromEntries(uniq.map((l) => [l, { settlements: 0, cities: 0, halls: 0, tokens: 0, cards: 0, road: 0, caravan: 0 }]));
 const typeCount = {};
 const box = { rng: 12345 };
 const t0 = Date.now();

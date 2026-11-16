@@ -1,5 +1,5 @@
-// Scripted UI test: walks every human-facing flow once through real clicks (each build, guard
-// orders, bank and rival trades, a guild track, and all 25 kinds of guild card).
+// Scripted UI test: walks every human-facing flow once through real clicks (each build, knight
+// orders, bank and rival trades, a city improvement track, and all 25 kinds of progress card).
 // Usage: node test/flows.js [seed]
 const path = require('path');
 const { chromium } = require('playwright');
@@ -58,8 +58,8 @@ const seed = parseInt(process.argv[2] || '4242', 10);
       if (s.over) return true;
       if (s.mine && s.type === 'main' && !s.mode && !s.modal) return true;
       if (!s.mine) { await ev(() => { const st = BH.UI.state; BH.E.apply(st, BH.Bot.choose(st)); BH.UI.changed(); }); continue; }
-      const order = ['hint-do', 'card-confirm', 'report-ok', 'submit-discard', 'submit-give', 'submit-audit', 'choose-dice', 'choose-res', 'choose-target', 'choose-track',
-        'steal', 'pick-res', 'deck', 'spy-take', 'fair-give', 'fair-return', 'fair-done', 'discard-card', 'pick-add', 'respond', 'skip'];
+      const order = ['hint-do', 'card-confirm', 'report-ok', 'submit-discard', 'submit-give', 'submit-guild_dues', 'choose-dice', 'choose-res', 'choose-target', 'choose-track',
+        'steal', 'pick-res', 'deck', 'espionage-take', 'fair-give', 'fair-return', 'fair-done', 'discard-card', 'pick-add', 'respond', 'skip'];
       let done = false;
       for (const act of order) {
         if (await has(`.dialog [data-act="${act}"], .banner [data-act="${act}"]`)) { done = await click(`.dialog [data-act="${act}"]:not([disabled]), .banner [data-act="${act}"]:not([disabled])`); if (done) break; }
@@ -82,7 +82,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
     else break;
   }
   let s = await ev(() => ({ phase: BH.UI.state.phase, mine: BH.UI.state.buildings.filter((b) => b && b.p === 0).map((b) => b.type).sort(), roads: BH.UI.state.roads.filter((r) => r === 0).length }));
-  note('setup: one village, one town, two roads placed by clicking', s.mine.join() === 'town,village' && s.roads === 2, JSON.stringify(s));
+  note('setup: one settlement, one city, two roads placed by clicking', s.mine.join() === 'city,settlement' && s.roads === 2, JSON.stringify(s));
 
   // ---- roll
   await ev(() => { const U = BH.UI, E = BH.E, st = U.state; let n = 0; while (!(E.decision(st).player === 0 && E.decision(st).type === 'preroll') && n++ < 500) E.apply(st, BH.Bot.choose(st)); U.ui.report = null; U.ui.raidSeen = st.raids; U.ui.logN = st.seq - 1; U.render(); });
@@ -92,46 +92,46 @@ const seed = parseInt(process.argv[2] || '4242', 10);
 
   // ---- builds
   await stock(null);
-  const count = () => ev(() => { const st = BH.UI.state; return { roads: st.roads.filter((r) => r === 0).length, villages: st.buildings.filter((b) => b && b.p === 0 && b.type === 'village').length, towns: st.buildings.filter((b) => b && b.p === 0 && b.type === 'town').length, walls: st.buildings.filter((b) => b && b.p === 0 && b.wall).length, guards: st.guards.filter((g) => g && g.p === 0).length, lore: st.players[0].tracks.lore }; });
+  const count = () => ev(() => { const st = BH.UI.state; return { roads: st.roads.filter((r) => r === 0).length, settlements: st.buildings.filter((b) => b && b.p === 0 && b.type === 'settlement').length, cities: st.buildings.filter((b) => b && b.p === 0 && b.type === 'city').length, walls: st.buildings.filter((b) => b && b.p === 0 && b.wall).length, knights: st.knights.filter((g) => g && g.p === 0).length, science: st.players[0].tracks.science }; });
   let c0 = await count();
   await click('[data-act="mode"][data-mode="road"]'); await click('#board .tgt-e'); await click('#board .tgt-e'); await click('[data-act="mode-off"]');
   let c1 = await count();
   note('build two roads in one go', c1.roads === c0.roads + 2, c0.roads + ' -> ' + c1.roads);
   await stock(null);
-  await click('[data-act="mode"][data-mode="town"]'); await click('#board .tgt-v');
+  await click('[data-act="mode"][data-mode="city"]'); await click('#board .tgt-v');
   c1 = await count();
-  note('raise a town', c1.towns === c0.towns + 1);
+  note('raise a city', c1.cities === c0.cities + 1);
   await click('[data-act="mode"][data-mode="wall"]'); await click('#board .tgt-v');
   c1 = await count();
-  note('raise a palisade', c1.walls === c0.walls + 1);
+  note('raise a city wall', c1.walls === c0.walls + 1);
   await stock(null);
   await click('[data-act="mode"][data-mode="recruit"]'); await click('#board .tgt-v'); await ev(() => { BH.UI.ui.mode = null; BH.UI.render(); });
   c1 = await count();
-  note('recruit a Sentry', c1.guards === c0.guards + 1);
+  note('recruit a Basic', c1.knights === c0.knights + 1);
   await click('#board .tgt-v.select');
   const okA = await click('[data-act="g-activate"]');
   const okP = await click('[data-act="g-promote"]');
-  s = await ev(() => { const st = BH.UI.state; const g = st.guards.find((x) => x && x.p === 0); return g && { rank: g.rank, active: g.active }; });
-  note('select a guard, rouse and promote it', okA && okP && s && s.rank === 2 && s.active, JSON.stringify(s));
+  s = await ev(() => { const st = BH.UI.state; const g = st.knights.find((x) => x && x.p === 0); return g && { rank: g.rank, active: g.active }; });
+  note('select a knight, activate and promote it', okA && okP && s && s.rank === 2 && s.active, JSON.stringify(s));
   await ev(() => { BH.UI.ui.mode = null; BH.UI.render(); });
   await stock(null);
-  await click('[data-act="improve"][data-track="lore"]');
+  await click('[data-act="improve"][data-track="science"]');
   c1 = await count();
-  note('build a guild level', c1.lore === c0.lore + 1);
-  s = await ev(() => ({ cube: !!document.querySelector('.gb-row.t-lore .gb-cell.done .gb-cube'), cells: document.querySelectorAll('.gb-cell').length }));
-  note('guild board shows 15 spaces and my cube on the level just built', s.cube && s.cells === 15, JSON.stringify(s));
+  note('build a city improvement', c1.science === c0.science + 1);
+  s = await ev(() => ({ cube: !!document.querySelector('.gb-row.t-science .gb-cell.done .gb-cube'), cells: document.querySelectorAll('.gb-cell').length }));
+  note('city improvement board shows 15 spaces and my cube on the level just built', s.cube && s.cells === 15, JSON.stringify(s));
 
   // ---- dice tray
   s = await ev(() => ({ lab: Array.from(document.querySelectorAll('.die3d')).map((el) => el.getAttribute('aria-label')), dice: BH.UI.state.dice, sum: document.querySelector('.tray-sum').textContent }));
   note('dice tray shows the red, yellow and event dice as rolled',
     s.lab.length === 3 && s.lab[0] === 'Red die: ' + s.dice.a && s.lab[1] === 'Yellow die: ' + s.dice.b && s.lab[2].indexOf('Event die') === 0 && +s.sum === s.dice.a + s.dice.b, JSON.stringify(s));
 
-  // ---- Grand Hall: reach level 4 with two free towns, then choose the town on the board
+  // ---- Metropolis: reach level 4 with two free cities, then choose the city on the board
   await ev(() => {
     const st = BH.UI.state, me = st.players[0];
-    st.buildings.forEach((b) => { if (b && b.p === 0 && b.type === 'village' && !b.ruin) b.type = 'town'; });
+    st.buildings.forEach((b) => { if (b && b.p === 0 && b.type === 'settlement' && !b.ruin) b.type = 'city'; });
     me.tracks.trade = 3;
-    const n = Math.min(4, st.bank.textiles); st.bank.textiles -= n; me.hand.textiles += n;
+    const n = Math.min(4, st.bank.cloth); st.bank.cloth -= n; me.hand.cloth += n;
     BH.UI.render();
   });
   const vp0 = await ev(() => BH.E.vp(BH.UI.state, 0));
@@ -139,68 +139,68 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   s = await ev(() => ({ type: BH.E.decision(BH.UI.state).type, targets: document.querySelectorAll('#board .tgt-v').length }));
   const choose = s.type === 'place_hall' && s.targets >= 2;
   await click('#board .tgt-v');
-  s = await ev(() => { const st = BH.UI.state; const h = st.halls.trade; return { hall: h, onTown: !!(h && st.buildings[h.v].hall === 'trade'), vp: BH.E.vp(st, 0), type: BH.E.decision(st).type, cube: !!document.querySelector('.gb-row.t-trade .gb-cell:nth-of-type(5) .gb-cube') }; });
-  note('Grand Hall: level 4 asks which town, places the hall there and scores 2', choose && s.hall && s.hall.p === 0 && s.onTown && s.vp === vp0 + 2 && s.type === 'main' && s.cube, JSON.stringify(s));
+  s = await ev(() => { const st = BH.UI.state; const h = st.halls.trade; return { hall: h, onCity: !!(h && st.buildings[h.v].hall === 'trade'), vp: BH.E.vp(st, 0), type: BH.E.decision(st).type, cube: !!document.querySelector('.gb-row.t-trade .gb-cell:nth-of-type(5) .gb-cube') }; });
+  note('Metropolis: level 4 asks which city, places the hall there and scores 2', choose && s.hall && s.hall.p === 0 && s.onCity && s.vp === vp0 + 2 && s.type === 'main' && s.cube, JSON.stringify(s));
 
-  // ---- village needs a legal crossing: extend roads until one exists
+  // ---- settlement needs a legal crossing: extend roads until one exists
   for (let i = 0; i < 6; i++) {
     await stock(null);
-    if (await has('[data-act="mode"][data-mode="village"]')) break;
+    if (await has('[data-act="mode"][data-mode="settlement"]')) break;
     await click('[data-act="mode"][data-mode="road"]'); await click('#board .tgt-e'); await ev(() => { BH.UI.ui.mode = null; BH.UI.render(); });
   }
   c0 = await count();
-  await click('[data-act="mode"][data-mode="village"]'); await click('#board .tgt-v');
+  await click('[data-act="mode"][data-mode="settlement"]'); await click('#board .tgt-v');
   c1 = await count();
-  note('found a village', c1.villages === c0.villages + 1);
+  note('found a settlement', c1.settlements === c0.settlements + 1);
 
   // ---- trading
   await stock(null);
   let h0 = (await snap()).hand;
   await click('[data-act="open-trade"]');
-  await click('[data-act="bank-give"][data-k="timber"]'); await click('[data-act="bank-get"][data-k="ore"]'); await click('[data-act="bank-trade"]');
+  await click('[data-act="bank-give"][data-k="wood"]'); await click('[data-act="bank-get"][data-k="ore"]'); await click('[data-act="bank-trade"]');
   let h1 = (await snap()).hand;
-  note('bank trade', h1.ore === h0.ore + 1 && h1.timber < h0.timber, 'timber ' + h0.timber + ' -> ' + h1.timber);
+  note('bank trade', h1.ore === h0.ore + 1 && h1.wood < h0.wood, 'wood ' + h0.wood + ' -> ' + h1.wood);
   await click('[data-act="trade-tab"][data-tab="rivals"]');
-  await click('[data-act="tr-give-add"][data-k="grain"]'); await click('[data-act="tr-give-add"][data-k="grain"]'); await click('[data-act="tr-give-add"][data-k="clay"]');
+  await click('[data-act="tr-give-add"][data-k="wheat"]'); await click('[data-act="tr-give-add"][data-k="wheat"]'); await click('[data-act="tr-give-add"][data-k="brick"]');
   await click('[data-act="tr-want-add"][data-k="wool"]');
   await click('[data-act="tr-ask"][data-p="all"]');
   const msgs = await ev(() => Array.from(document.querySelectorAll('.trade-msgs li')).map((li) => li.textContent));
   note('offer a trade to every rival and get answers', msgs.length >= 1, msgs.join(' | '));
   await click('.dlg-actions [data-act="close-modal"]');
 
-  // ---- guard orders: march
-  await ev(() => { const st = BH.UI.state; for (const g of st.guards) if (g && g.p === 0) { g.active = true; g.fresh = false; } BH.UI.render(); });
+  // ---- knight orders: march
+  await ev(() => { const st = BH.UI.state; for (const g of st.knights) if (g && g.p === 0) { g.active = true; g.fresh = false; } BH.UI.render(); });
   await click('#board .tgt-v.select');
   const marched = await click('#board .tgt-v:not(.select)');
-  note('march a guard along the road', marched && !(await ev(() => BH.UI.state.guards.some((g) => g && g.p === 0 && g.active))));
+  note('march a knight along the road', marched && !(await ev(() => BH.UI.state.knights.some((g) => g && g.p === 0 && g.active))));
   await ev(() => { BH.UI.ui.mode = null; BH.UI.render(); });
 
-  // ---- Drillmaster: two guards, clicked in the order that used to be rejected
-  await stock('drillmaster');
+  // ---- Smithing: two knights, clicked in the order that used to be rejected
+  await stock('smithing');
   const two = await ev(() => {
     const st = BH.UI.state, topo = BH.topo();
-    for (let v = 0; v < st.guards.length; v++) if (st.guards[v] && st.guards[v].p === 0) st.guards[v] = null;
+    for (let v = 0; v < st.knights.length; v++) if (st.knights[v] && st.knights[v].p === 0) st.knights[v] = null;
     const spots = [];
     for (const v of topo.verts) {
-      if (st.buildings[v.id] || st.guards[v.id]) continue;
+      if (st.buildings[v.id] || st.knights[v.id]) continue;
       if (v.edges.some((e) => st.roads[e] === 0)) spots.push(v.id);
       if (spots.length === 2) break;
     }
-    for (const v of spots) st.guards[v] = { p: 0, rank: 1, active: false, fresh: false, promoted: false };
+    for (const v of spots) st.knights[v] = { p: 0, rank: 1, active: false, fresh: false, promoted: false };
     BH.UI.ui.mode = null; BH.UI.ui.modal = null; BH.UI.render();
     return spots;
   });
-  await click('[data-act="card"][data-card="drillmaster"]');
+  await click('[data-act="card"][data-card="smithing"]');
   await click('[data-act="card-play"]');
   const hiV = Math.max(two[0], two[1]), loV = Math.min(two[0], two[1]);
   await click(`#board .tgt-v[data-v="${hiV}"]`);
   await click(`#board .tgt-v[data-v="${loV}"]`);
   const dmLabel = await ev(() => { const b = document.querySelector('[data-act="card-confirm"]'); return b && b.textContent; });
   await click('[data-act="card-confirm"]');
-  s = await ev((two) => { const st = BH.UI.state; return { ranks: two.map((v) => st.guards[v] && st.guards[v].rank), held: st.players[0].cards.includes('drillmaster') }; }, two);
-  note('Drillmaster promotes two guards clicked in either order', two.length === 2 && s.ranks.join() === '2,2' && !s.held && /2 guards/.test(dmLabel || ''), JSON.stringify({ s, dmLabel }));
+  s = await ev((two) => { const st = BH.UI.state; return { ranks: two.map((v) => st.knights[v] && st.knights[v].rank), held: st.players[0].cards.includes('smithing') }; }, two);
+  note('Smithing promotes two knights clicked in either order', two.length === 2 && s.ranks.join() === '2,2' && !s.held && /2 knights/.test(dmLabel || ''), JSON.stringify({ s, dmLabel }));
 
-  // ---- every guild card
+  // ---- every progress card
   await ev(() => { const st = BH.UI.state, me = st.players[0]; for (const k of BH.ALL) { st.bank[k] += me.hand[k]; me.hand[k] = 0; } BH.UI.act({ t: 'end_turn' }); });
   await toMyMain(30);
   await ev(() => { BH.UI.state.target = 99; }); // the card tour hands out points; do not let it end the game
@@ -211,16 +211,16 @@ const seed = parseInt(process.argv[2] || '4242', 10);
     // arrange the position so that every card has something to act on
     await ev((card) => {
       const st = BH.UI.state, topo = BH.topo();
-      for (const g of st.guards) if (g) { g.fresh = false; g.promoted = false; }
-      if (card === 'drillmaster') st.players[0].tracks.rule = Math.max(3, st.players[0].tracks.rule);
-      if (card === 'master_builder' && !BH.E.townSpots(st, 0).length) { const b = st.buildings.find((x) => x && x.p === 0 && x.type === 'town' && !x.hall); if (b) { b.type = 'village'; b.wall = false; } }
-      if (card === 'audit' || card === 'wedding') st.players[1].tokens += 6;
-      if (card === 'ambush') {
+      for (const g of st.knights) if (g) { g.fresh = false; g.promoted = false; }
+      if (card === 'smithing') st.players[0].tracks.politics = Math.max(3, st.players[0].tracks.politics);
+      if (card === 'medicine' && !BH.E.citySpots(st, 0).length) { const b = st.buildings.find((x) => x && x.p === 0 && x.type === 'city' && !x.hall); if (b) { b.type = 'settlement'; b.wall = false; } }
+      if (card === 'guild_dues' || card === 'wedding') st.players[1].tokens += 6;
+      if (card === 'intrigue') {
         const e = st.roads.findIndex((r) => r === 0);
-        const v = [topo.edges[e].a, topo.edges[e].b].find((x) => !st.buildings[x] && !st.guards[x]) ;
-        const spare = st.guards.findIndex((g) => g && g.p === 1);
-        if (spare >= 0) st.guards[spare] = null;
-        if (v != null) st.guards[v] = { p: 1, rank: 1, active: true, fresh: false, promoted: false };
+        const v = [topo.edges[e].a, topo.edges[e].b].find((x) => !st.buildings[x] && !st.knights[x]) ;
+        const spare = st.knights.findIndex((g) => g && g.p === 1);
+        if (spare >= 0) st.knights[spare] = null;
+        if (v != null) st.knights[v] = { p: 1, rank: 1, active: true, fresh: false, promoted: false };
       }
       BH.UI.render();
     }, card);
@@ -231,7 +231,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
     const ok = await settle();
     const after = await snap();
     note('card ' + card, ok && !after.cards.includes(card));
-    if (card === 'caravan_master') {
+    if (card === 'merchant') {
       const cv = await ev(() => { const st = BH.UI.state; const c = st.caravan; const res = c && BH.TERRAIN[st.hexes[c.hex].terrain].res; return { p: c && c.p, res, ratio: res ? BH.E.tradeRatio(st, 0, res) : null, vp: BH.E.vpBreakdown(st, 0).caravan, beside: c && BH.topo().hexes[c.hex].v.some((v) => st.buildings[v] && st.buildings[v].p === 0) }; });
       let shown = true;
       if (cv.res) {
@@ -241,26 +241,26 @@ const seed = parseInt(process.argv[2] || '4242', 10);
       }
       note('caravan: placed beside my building, 1 point, 2:1 shown in the trade dialog', cv.p === 0 && cv.vp === 1 && cv.beside && (cv.ratio === 2 || !cv.res) && shown, JSON.stringify(cv));
     }
-    await ev((card) => { if (card === 'audit' || card === 'wedding') BH.UI.state.players[1].tokens -= 6; }, card);
+    await ev((card) => { if (card === 'guild_dues' || card === 'wedding') BH.UI.state.players[1].tokens -= 6; }, card);
   }
 
-  // ---- stargazer before the roll
+  // ---- alchemy before the roll
   await ev(() => { BH.UI.act({ t: 'end_turn' }); });
   await ev(() => { const U = BH.UI, E = BH.E, st = U.state; clearTimeout(U.ui.timer); let n = 0; while (st.phase !== 'over' && !(E.decision(st).player === 0 && E.decision(st).type === 'preroll') && n++ < 3000) { const d = E.decision(st); if (d.player === 0 && d.type === 'discard_progress') E.apply(st, { t: 'discard_card', card: st.players[0].cards[0] }); else E.apply(st, BH.Bot.choose(st, 'medium')); } U.ui.report = null; U.ui.raidSeen = st.raids; U.ui.logN = st.seq - 1; U.render(); });
   if (!(await snap()).over) {
-    await stock('stargazer');
-    await click('.banner [data-act="card"][data-card="stargazer"]');
+    await stock('alchemy');
+    await click('.banner [data-act="card"][data-card="alchemy"]');
     await click('[data-act="card-play"]');
     await click('[data-act="choose-die"][data-which="a"][data-n="2"]'); await click('[data-act="choose-die"][data-which="b"][data-n="4"]');
     await click('[data-act="choose-dice"]');
     const dice = await ev(() => BH.UI.state.dice);
-    note('card stargazer sets the dice', !!dice && dice.a === 2 && dice.b === 4, JSON.stringify(dice));
+    note('card alchemy sets the dice', !!dice && dice.a === 2 && dice.b === 4, JSON.stringify(dice));
     await settle();
   }
 
   // ---- rulebook and new game dialog
   await click('[data-act="open-rules"]');
-  for (const t of ['turn', 'guards', 'guilds', 'cards', 'strategy']) await click(`[data-act="rules-tab"][data-tab="${t}"]`);
+  for (const t of ['turn', 'knights', 'guilds', 'cards', 'strategy']) await click(`[data-act="rules-tab"][data-tab="${t}"]`);
   note('rulebook opens on every tab', (await ev(() => document.querySelectorAll('.rules .cardrow').length + document.querySelectorAll('.rules li').length)) > 5);
   await click('.dlg-actions [data-act="close-modal"]');
   await click('[data-act="open-new"]');

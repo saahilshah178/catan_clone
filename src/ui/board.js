@@ -1,4 +1,4 @@
-/* Brackenhold — board renderer. Produces one SVG string from the game state plus a "view"
+/* Catan — board renderer. Produces one SVG string from the game state plus a "view"
  * (click targets, selection, hint, freshly placed pieces). */
 (function (root) {
   'use strict';
@@ -18,7 +18,7 @@
   Board.vertexXY = (v) => [vx(v), vy(v)];
   Board.hexXY = (h) => [hx(h), hy(h)];
 
-  function plaque(num, blocked, pulse) {
+  function disc(num, blocked, pulse) {
     if (!num) return '';
     const pips = BH.PIPS[num];
     const hot = num === 6 || num === 8;
@@ -27,24 +27,24 @@
       bars += `<rect x="${f(-10.9 + i * 4.6)}" y="8" width="3.4" height="3" rx="1" class="${i < pips ? 'pip on' : 'pip'}"/>`;
     }
     return (
-      `<g class="plaque${hot ? ' hot' : ''}${blocked ? ' blocked' : ''}${pulse ? ' pulse' : ''}">` +
-      `<ellipse cx="0" cy="2.4" rx="18" ry="17.4" class="plaque-edge"/><circle r="17.4" class="plaque-bg"/><circle r="14.6" class="plaque-rim"/>` +
-      `<text y="3.6" text-anchor="middle" class="plaque-num">${num}</text>${bars}</g>`
+      `<g class="disc${hot ? ' hot' : ''}${blocked ? ' blocked' : ''}${pulse ? ' pulse' : ''}">` +
+      `<ellipse cx="0" cy="2.4" rx="18" ry="17.4" class="disc-edge"/><circle r="17.4" class="disc-bg"/><circle r="14.6" class="disc-rim"/>` +
+      `<text y="3.6" text-anchor="middle" class="disc-num">${num}</text>${bars}</g>`
     );
   }
 
-  // the sea lane the raiders sail down: seven steps from the horizon to landfall
+  // the sea lane the barbarians sail down: seven steps from the horizon to landfall
   function fleetTrack(state) {
     const y = 338, n = BH.FLEET_STEPS;
     const x = (i) => f(-231 + i * (462 / n));
     const left = n - state.fleet;
-    let s = `<g class="fleet-lane"><title>Raider fleet: ${left} step${left === 1 ? '' : 's'} from landfall. It moves one step whenever the event die shows a sail.</title>`;
+    let s = `<g class="fleet-lane"><title>Barbarian ship: ${left} step${left === 1 ? '' : 's'} from landfall. It moves one step whenever the event die shows a sail.</title>`;
     s += `<path d="M${x(0)} ${y}H${x(n)}" class="ft-wake"/>`;
     for (let i = 0; i <= n; i++) {
       s += `<circle cx="${x(i)}" cy="${y}" r="${i === n ? 13 : 9}" class="ft-step${i < state.fleet ? ' passed' : ''}${i === n ? ' land' : ''}"/>`;
       if (i > 0 && i < n) s += `<text x="${x(i)}" y="${y + 3.4}" text-anchor="middle" class="ft-num">${n - i}</text>`;
     }
-    s += `<path d="M${f(+x(n) - 6)} ${y + 5}v-7l3 -3l3 3v-5l3.5 -3.5l3.5 3.5v12z" class="ft-town"/>`;
+    s += `<path d="M${f(+x(n) - 6)} ${y + 5}v-7l3 -3l3 3v-5l3.5 -3.5l3.5 3.5v12z" class="ft-city"/>`;
     s += `<text x="${x(0)}" y="${y + 24}" text-anchor="middle" class="ft-label">horizon</text><text x="${x(n)}" y="${y + 28}" text-anchor="middle" class="ft-label">landfall</text>`;
     s += `<g transform="translate(${x(state.fleet)},${y - 17})" class="ft-ship">${Art.ship()}</g></g>`;
     return s;
@@ -59,7 +59,7 @@
     nx /= len; ny /= len;
     const cx = mx + nx * 31, cy = my + ny * 31;
     const ratio = p.type === 'any' ? '3:1' : '2:1';
-    const label = p.type === 'any' ? 'Open harbour: trade any 3 matching cards for 1' : BH.LABEL[p.type] + ' harbour: trade 2 ' + BH.LABEL[p.type].toLowerCase() + ' for 1';
+    const label = p.type === 'any' ? 'Open harbor: trade any 3 matching cards for 1' : BH.LABEL[p.type] + ' harbor: trade 2 ' + BH.LABEL[p.type].toLowerCase() + ' for 1';
     let s = `<g class="port"><title>${esc(label)}</title>`;
     s += `<path d="M${vx(e.a)} ${vy(e.a)}L${f(cx)} ${f(cy)}L${vx(e.b)} ${vy(e.b)}" class="pier"/>`;
     s += `<rect x="${f(cx - 15)}" y="${f(cy - 15)}" width="30" height="30" rx="8" class="port-sign"/>`;
@@ -76,9 +76,9 @@
     const h = state.hexes[id];
     const T = BH.TERRAIN[h.terrain];
     if (!T.res) return T.name + ': produces nothing';
-    let t = T.name + ' ' + h.num + ': ' + BH.PIPS[h.num] + ' in 36 rolls. Villages get 1 ' + BH.LABEL[T.res].toLowerCase() + '; towns get ';
+    let t = T.name + ' ' + h.num + ': ' + BH.PIPS[h.num] + ' in 36 rolls. Settlements get 1 ' + BH.LABEL[T.res].toLowerCase() + '; cities get ';
     t += T.goods ? '1 ' + BH.LABEL[T.res].toLowerCase() + ' + 1 ' + BH.LABEL[T.goods].toLowerCase() : '2 ' + BH.LABEL[T.res].toLowerCase();
-    if (state.bandit === id) t += '. The bandit is blocking this tile';
+    if (state.robber === id) t += '. The robber is blocking this tile';
     return t;
   }
 
@@ -102,7 +102,7 @@
       const t = state.hexes[h.id];
       s += `<g transform="translate(${hx(h.id)},${hy(h.id)})"><title>${esc(hexTitle(state, h.id))}</title>` +
         Art.tile(t.terrain, (state.artSeed != null ? state.artSeed : state.seed % 9973) + h.id * 7) +
-        plaque(t.num, state.bandit === h.id, view.pulseNum && view.pulseNum === t.num && state.bandit !== h.id) + `</g>`;
+        disc(t.num, state.robber === h.id, view.pulseNum && view.pulseNum === t.num && state.robber !== h.id) + `</g>`;
     }
 
     // hex targets sit under the pieces so pieces stay readable
@@ -113,10 +113,10 @@
     }
 
     if (state.caravan) {
-      s += `<g transform="translate(${f(hx(state.caravan.hex) - 26)},${f(hy(state.caravan.hex) + 27)})" class="piece"><title>${esc(state.players[state.caravan.p].name)}'s caravan</title>${Art.caravan(colors[state.caravan.p])}</g>`;
+      s += `<g transform="translate(${f(hx(state.caravan.hex) - 26)},${f(hy(state.caravan.hex) + 27)})" class="piece"><title>${esc(state.players[state.caravan.p].name)}'s merchant</title>${Art.caravan(colors[state.caravan.p])}</g>`;
     }
-    if (state.bandit >= 0) {
-      s += `<g transform="translate(${f(hx(state.bandit) + 25)},${f(hy(state.bandit) - 14)})" class="piece bandit"><title>The bandit: this tile produces nothing</title>${Art.bandit()}</g>`;
+    if (state.robber >= 0) {
+      s += `<g transform="translate(${f(hx(state.robber) + 25)},${f(hy(state.robber) - 14)})" class="piece robber"><title>The robber: this tile produces nothing</title>${Art.robber()}</g>`;
     }
 
     // roads
@@ -149,19 +149,19 @@
       if (!b) return;
       const c = colors[b.p];
       const who = state.players[b.p].name;
-      const art = b.ruin ? Art.ruin(c) : b.type === 'town' ? Art.town(c, { wall: b.wall, hall: b.hall }) : Art.village(c);
-      const what = b.ruin ? 'sacked town (must be rebuilt first)' : b.type === 'town' ? (b.hall ? 'town with the Grand Hall of ' + BH.TRACKS[b.hall].name : 'town') + (b.wall ? ' with a palisade' : '') : 'village';
+      const art = b.ruin ? Art.ruin(c) : b.type === 'city' ? Art.city(c, { wall: b.wall, hall: b.hall }) : Art.settlement(c);
+      const what = b.ruin ? 'pillaged city (must be rebuilt first)' : b.type === 'city' ? (b.hall ? 'city with the Metropolis of ' + BH.TRACKS[b.hall].name : 'city') + (b.wall ? ' with a city wall' : '') : 'settlement';
       s += `<g transform="translate(${vx(v)},${vy(v)})" class="piece"><title>${esc(who + "'s " + what)}</title><g class="${fresh.verts[v] ? 'pop' : ''}">${art}</g></g>`;
     });
 
-    // guards
-    state.guards.forEach((g, v) => {
+    // knights
+    state.knights.forEach((g, v) => {
       if (!g) return;
       const c = colors[g.p];
       const sel = view.selected === v;
-      s += `<g transform="translate(${vx(v)},${vy(v)})" class="piece guard${sel ? ' sel' : ''}">` +
-        `<title>${esc(state.players[g.p].name + "'s " + BH.RANK[g.rank] + ' (strength ' + g.rank + ', ' + (g.active ? 'on watch' : 'resting') + ')')}</title>` +
-        (sel ? `<circle r="20" class="sel-ring"/>` : '') + `<g class="${fresh.verts[v] ? 'pop' : ''}">` + Art.guard(c, g.rank, g.active) + `</g></g>`;
+      s += `<g transform="translate(${vx(v)},${vy(v)})" class="piece knight${sel ? ' sel' : ''}">` +
+        `<title>${esc(state.players[g.p].name + "'s " + BH.RANK[g.rank] + ' (strength ' + g.rank + ', ' + (g.active ? 'active' : 'inactive') + ')')}</title>` +
+        (sel ? `<circle r="20" class="sel-ring"/>` : '') + `<g class="${fresh.verts[v] ? 'pop' : ''}">` + Art.knight(c, g.rank, g.active) + `</g></g>`;
     });
 
     // vertex targets
@@ -169,7 +169,7 @@
       const t = tg.verts[id];
       let body;
       if (t.ghost) {
-        const art = t.ghost === 'town' ? Art.town(mine) : t.ghost === 'guard' ? Art.guard(mine, 1, true) : Art.village(mine);
+        const art = t.ghost === 'city' ? Art.city(mine) : t.ghost === 'knight' ? Art.knight(mine, 1, true) : Art.settlement(mine);
         body = `<circle r="24" class="tgt-hit"/><g class="ghost">${art}</g>` +
           (t.text != null ? `<g transform="translate(13,-14)"><circle r="8.5" class="ghost-badge"/><text y="3.4" text-anchor="middle" class="tgt-text">${esc(t.text)}</text></g>` : '');
       } else {

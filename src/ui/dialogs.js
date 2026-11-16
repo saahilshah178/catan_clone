@@ -1,4 +1,4 @@
-/* Brackenhold — dialogs: forced decisions, trading, card play, new game, raid report, final scores. */
+/* Catan — dialogs: forced decisions, trading, card play, new game, raid report, final scores. */
 (function (root) {
   'use strict';
   const BH = root.BH;
@@ -43,42 +43,42 @@
       case 'discard':
         return {
           title: 'Discard ' + d.count + ' card' + (d.count === 1 ? '' : 's'), peekable: true,
-          body: `<p>${d.reason === 'arson' ? 'A granary fire: you lose half your hand.' : 'A 7 was rolled and you hold more than ' + E.discardLimit(st, me) + ' cards, so half go back to the bank. Palisades raise that limit by 2 each.'}</p>` + picker(pl.hand, d.count, 'Discarding'),
+          body: `<p>${d.reason === 'sabotage' ? 'Sabotage: you lose half your hand.' : 'A 7 was rolled and you hold more than ' + E.discardLimit(st, me) + ' cards, so half go back to the supply. City walls raise that limit by 2 each.'}</p>` + picker(pl.hand, d.count, 'Discarding'),
           actions: btn('Discard', 'submit-discard', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
         };
       case 'give_cards':
         return {
           title: 'Hand ' + d.count + ' card' + (d.count === 1 ? '' : 's') + ' to ' + esc(st.players[d.to].name), peekable: true,
-          body: `<p>${esc(st.players[d.to].name)} played Dowry: everyone ahead of them on points pays up.</p>` + picker(pl.hand, d.count, 'Giving'),
+          body: `<p>${esc(st.players[d.to].name)} played Wedding: everyone ahead of them on points pays up.</p>` + picker(pl.hand, d.count, 'Giving'),
           actions: btn('Hand over', 'submit-give', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
         };
       case 'audit_pick':
         return {
-          title: 'Audit ' + esc(st.players[d.target].name), peekable: true,
+          title: 'Guild Dues ' + esc(st.players[d.target].name), peekable: true,
           body: `<p>This is their whole hand. Take any ${d.count}.</p>` + picker(st.players[d.target].hand, d.count, 'Taking'),
-          actions: btn('Take', 'submit-audit', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
+          actions: btn('Take', 'submit-guild_dues', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
         };
       case 'steal':
         return {
-          title: 'Who does the bandit rob?', peekable: true,
+          title: 'Who does the robber rob?', peekable: true,
           body: `<p>You take one random card from their hand.</p><div class="choices">` +
             d.options.map((q) => `<button class="choice" data-act="steal" data-p="${q}">${U.pname(q)}<span class="muted">${E.handSize(st, q)} cards · ${E.vp(st, q)} points</span></button>`).join('') + `</div>`,
         };
       case 'pick_resource':
         return {
           title: 'Take one resource', peekable: true,
-          body: `<p>Your Almanac Office pays out whenever a roll gives you nothing.</p><div class="chips">` +
+          body: `<p>Your Aqueduct Office pays out whenever a roll gives you nothing.</p><div class="chips">` +
             RES.map((k) => chipBtn(k, pl.hand[k], 'pick-res', st.bank[k] > 0 ? '' : 'disabled')).join('') + `</div><p class="muted">The number on each card is how many you hold now.</p>`,
         };
       case 'deck_choice':
         return {
-          title: 'Draw a guild card', peekable: true,
+          title: 'Draw a progress card', peekable: true,
           body: `<p>You shared the honours in the raid. Choose a deck to draw from.</p><div class="choices">` +
             TRACK_IDS.map((t) => `<button class="choice d-${t}" data-act="deck" data-deck="${t}" ${st.decks[t].length ? '' : 'disabled'}>${icon(t)}<strong>${TRACKS[t].name}</strong><span class="muted">${deckBlurb(t)}</span></button>`).join('') + `</div>`,
         };
       case 'discard_progress':
         return {
-          title: 'Discard ' + d.count + ' guild card' + (d.count === 1 ? '' : 's'),
+          title: 'Discard ' + d.count + ' progress card' + (d.count === 1 ? '' : 's'),
           body: `<p>You may hold ${BH.LIMITS.cards}. Click a card to discard it.</p><div class="cardlist">` +
             pl.cards.map((c) => cardRow(c, 'discard-card', 'Discard')).join('') + `</div>`,
         };
@@ -91,26 +91,26 @@
           actions: btn('Decline', 'respond', '', 'data-ok="0"') + btn('Accept', 'respond', 'primary', 'data-ok="1"' + (can ? '' : ' disabled')),
         };
       }
-      case 'spy_pick': {
+      case 'espionage_pick': {
         const cards = st.players[d.target].cards;
         return {
-          title: esc(st.players[d.target].name) + '\'s guild cards',
-          body: `<p>You may take one.</p><div class="cardlist">` + cards.map((c) => cardRow(c, 'spy-take', 'Take')).join('') + `</div>`,
+          title: esc(st.players[d.target].name) + '\'s progress cards',
+          body: `<p>You may take one.</p><div class="cardlist">` + cards.map((c) => cardRow(c, 'espionage-take', 'Take')).join('') + `</div>`,
           actions: btn('Take nothing', 'skip'),
         };
       }
       case 'fair_offer':
         return {
-          title: 'Harbour Fair', peekable: true,
-          body: `<p>Hand a rival one resource and they must return one refined good of their choosing. Once per rival. If they hold no refined goods you keep your card.</p>` +
+          title: 'Commercial Harbor', peekable: true,
+          body: `<p>Hand a rival one resource and they must return one commodity of their choosing. Once per rival. If they hold no commodities you keep your card.</p>` +
             d.remaining.map((q) => `<div class="fair-row"><div>${U.pname(q)} <span class="muted">${E.handSize(st, q)} cards</span></div><div class="chips">` +
               RES.filter((k) => pl.hand[k] > 0).map((k) => `<button class="chip pickable r-${k}" data-act="fair-give" data-k="${k}" data-p="${q}" title="Give 1 ${low(k)}">${icon(k)}<b>${pl.hand[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div></div>`).join(''),
           actions: btn('Finish', 'fair-done', 'primary'),
         };
       case 'fair_return':
         return {
-          title: 'Harbour Fair', peekable: true,
-          body: `<p>${esc(st.players[d.to].name)} gave you 1 ${low(d.got)}. Choose a refined good to hand back.</p><div class="chips">` +
+          title: 'Commercial Harbor', peekable: true,
+          body: `<p>${esc(st.players[d.to].name)} gave you 1 ${low(d.got)}. Choose a commodity to hand back.</p><div class="chips">` +
             GOODS.filter((k) => pl.hand[k] > 0).map((k) => chipBtn(k, pl.hand[k], 'fair-return')).join('') + `</div>`,
         };
     }
@@ -118,7 +118,7 @@
   }
 
   function deckBlurb(t) {
-    return { lore: 'building and production tricks', trade: 'trading power, the caravan, monopolies', rule: 'guards, sabotage, the bandit' }[t];
+    return { science: 'building and production tricks', trade: 'trading power, the merchant, monopolies', politics: 'knights, sabotage, the robber' }[t];
   }
   function cardRow(c, act, label) {
     const C = CARDS[c];
@@ -133,16 +133,16 @@
     const opts = d.player === me ? E.playOptions(st, me, m.card) : [];
     let why = '';
     if (!opts.length) {
-      if (C.when === 'preroll') why = 'Stargazer can only be played at the start of your turn, before you roll.';
-      else if (st.cur !== me) why = 'You can only play guild cards on your own turn.';
-      else if (st.phase !== 'main') why = 'Roll first: guild cards are played after the dice.';
+      if (C.when === 'preroll') why = 'Alchemy can only be played at the start of your turn, before you roll.';
+      else if (st.cur !== me) why = 'You can only play progress cards on your own turn.';
+      else if (st.phase !== 'main') why = 'Roll first: progress cards are played after the dice.';
       else if (d.type !== 'main') why = 'Finish the current decision first.';
       else why = 'There is nothing for this card to act on right now.';
     }
     return {
       title: esc(C.name),
       body: `<p><span class="tag t-${C.deck}">${TRACKS[C.deck].name} deck</span> <span class="muted">${C.n} in the deck of 18</span></p><p class="cardtext">${esc(C.text)}</p>` +
-        `<p class="muted">In the tabletop game this card is called ${esc(BH.Rules.REF_CARDS[m.card])}.</p>` + (why ? `<p class="noteline">${why}</p>` : ''),
+        (why ? `<p class="noteline">${why}</p>` : ''),
       actions: btn('Close', 'close-modal') + btn('Play', 'card-play', 'primary', `data-card="${m.card}"` + (opts.length ? '' : ' disabled')),
     };
   }
@@ -156,7 +156,7 @@
       body += `<div class="chips">` + m.options.map((k) => chipBtn(k, st.players[me].hand[k], 'choose-res')).join('') + `</div><p class="muted">The number on each card is how many you hold.</p>`;
     } else if (m.key === 'target') {
       body += `<div class="choices">` + m.options.map((q) =>
-        `<button class="choice" data-act="choose-target" data-p="${q}">${U.pname(q)}<span class="muted">${E.vp(st, q)} points · ${E.handSize(st, q)} cards · ${st.players[q].cards.length} guild cards · ${E.myGuards(st, q).length} guards</span></button>`).join('') + `</div>`;
+        `<button class="choice" data-act="choose-target" data-p="${q}">${U.pname(q)}<span class="muted">${E.vp(st, q)} points · ${E.handSize(st, q)} cards · ${st.players[q].cards.length} progress cards · ${E.myKnights(st, q).length} knights</span></button>`).join('') + `</div>`;
     } else if (m.key === 'track') {
       body += `<div class="choices">` + m.options.map((t) => {
         const info = E.improveInfo(st, me, t, 1);
@@ -168,7 +168,7 @@
       const total = m.a + m.b;
       const hits = st.hexes.map((h, i) => ({ h, i })).filter((x) => x.h.num === total);
       body += row('a', m.a) + row('b', m.b) +
-        `<p class="noteline">Total <b>${total}</b>${total === 7 ? ': a seven. Nothing is produced and big hands are halved.' : hits.length ? ': pays ' + hits.map((x) => BH.TERRAIN[x.h.terrain].name.toLowerCase()).join(' and ') + '.' : ': no tile carries that number.'} The red die also decides who draws guild cards.</p>`;
+        `<p class="noteline">Total <b>${total}</b>${total === 7 ? ': a seven. Nothing is produced and big hands are halved.' : hits.length ? ': pays ' + hits.map((x) => BH.TERRAIN[x.h.terrain].name.toLowerCase()).join(' and ') + '.' : ': no tile carries that number.'} The red die also decides who draws progress cards.</p>`;
       actions += btn('Set the dice', 'choose-dice', 'primary');
     }
     return { title: 'Play ' + esc(C.name), body, actions };
@@ -181,7 +181,7 @@
     const t = ui.trade;
     const h = st.players[me].hand;
     let body = `<div class="tabs" role="tablist">` +
-      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Bank and harbours</button>` +
+      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Supply and harbors</button>` +
       `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Rivals</button></div>`;
     let actions = '';
     if (t.tab === 'bank') {
@@ -191,7 +191,7 @@
         return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
       }).join('') + `</div><p class="dlg-label">You take</p><div class="chips">` + ALL.map((k) =>
         `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>` +
-        `<p class="muted">Standard rate is 4:1. An open harbour makes everything 3:1; a matching harbour, the caravan, the Exchange (Trade 3, refined goods only) or Trade Winds make it 2:1.</p>`;
+        `<p class="muted">Standard rate is 4:1. An open harbor makes everything 3:1; a matching harbor, the merchant, the Merchant Guild (Trade 3, commodities only) or Merchant Fleet make it 2:1.</p>`;
       const ready = t.give && t.get && h[t.give] >= ratio && !t.waiting;
       actions = waitLine(t) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : t.waiting ? 'An offer is out' : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
     } else {
@@ -239,35 +239,35 @@
       `<div class="field"><span>Rivals</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field"><span>Island</span>` +
-      check('shuffleTiles', 'Shuffle the tiles', '') + check('shuffleNumbers', 'Shuffle the number plaques', '') + check('shufflePorts', 'Shuffle the harbours', '') +
+      check('shuffleTiles', 'Shuffle the tiles', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the harbors', '') +
       check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no crossing above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ng-target" data-bind="target">` +
       [10, 13, 16].map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}${n === 13 ? ' (standard)' : n === 10 ? ' (shorter)' : ' (longer)'}</option>`).join('') + `</select></label>` +
       `</div><div class="ng-preview"><svg viewBox="${Board.VIEWBOX}" class="preview-board" role="img" aria-label="Preview of the island">${previewCache[key]}</svg>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
-    const intro = m.first ? `<p class="intro">Settle the island, climb the guild tracks and keep guards on watch against the raider fleet. First to ${s.target} points wins. Pick how tough your three rivals are and deal the island you like.</p>` : '';
+    const intro = m.first ? `<p class="intro">Settle the island, climb the city improvement tracks and keep knights active against the barbarian ship. First to ${s.target} points wins. Pick how tough your three rivals are and deal the island you like.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
-    return { title: m.first ? 'Welcome to Brackenhold' : 'New game', body: intro + body, actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + online + btn('Start game', 'ng-start', 'primary'), cls: 'wide' };
+    return { title: m.first ? 'Welcome to Catan' : 'New game', body: intro + body, actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + online + btn('Start game', 'ng-start', 'primary'), cls: 'wide' };
   }
 
   function reportModal(r) {
     const st = U.state;
     const rows = st.players.map((p) => {
       let out = '';
-      if (r.razed.includes(p.id)) out = '<span class="tag bad">Town sacked</span>';
-      else if (r.hero === p.id) out = '<span class="tag gold">Defender of the Isle +1</span>';
-      else if (r.tied.includes(p.id)) out = '<span class="tag">Draws a guild card</span>';
+      if (r.razed.includes(p.id)) out = '<span class="tag bad">City pillaged</span>';
+      else if (r.hero === p.id) out = '<span class="tag gold">victory point token +1</span>';
+      else if (r.tied.includes(p.id)) out = '<span class="tag">Draws a progress card</span>';
       return `<tr><td>${U.pname(p.id)}</td><td class="num">${r.contrib[p.id]}</td><td>${out}</td></tr>`;
     }).join('');
     const body =
-      `<div class="versus ${r.held ? 'held' : 'fell'}"><div><b>${r.strength}</b><span>raid strength<br><small>one per town on the island</small></span></div>` +
-      `<div class="vs">${r.held ? 'held by' : 'beats'}</div><div><b>${r.defense}</b><span>guard strength<br><small>guards on watch, all players</small></span></div></div>` +
+      `<div class="versus ${r.held ? 'held' : 'fell'}"><div><b>${r.strength}</b><span>raid strength<br><small>one per city on the island</small></span></div>` +
+      `<div class="vs">${r.held ? 'held by' : 'beats'}</div><div><b>${r.defense}</b><span>knight strength<br><small>knights active, all players</small></span></div></div>` +
       `<table class="score"><thead><tr><th>Player</th><th class="num">On watch</th><th></th></tr></thead><tbody>${rows}</tbody></table>` +
       `<p>${r.held
-        ? 'When the island holds, the single strongest defender earns a Defender token worth 1 point. A tie for strongest earns each of them a guild card instead.'
-        : 'When the raiders win, whoever had the least strength on watch loses a town (it drops to a village, palisade included). Towns with a Grand Hall are safe.'}</p>` +
-      `<p class="muted">All guards go back to resting after every raid, and the fleet starts again from the horizon.${r.n === 1 ? ' The bandit is on the island now: from here on, a roll of 7 lets the roller move it and rob someone.' : ''}</p>`;
-    return { title: r.held ? 'Raid ' + r.n + ': the island holds' : 'Raid ' + r.n + ': the island is overrun', body, actions: btn('Continue', 'report-ok', 'primary'), locked: true };
+        ? 'When the defenders are victorious, the single strongest defender earns a victory point token worth 1 point. A tie for strongest earns each of them a progress card instead.'
+        : 'When the barbarians win, whoever had the least strength active loses a city (it drops to a settlement, city wall included). Cities with a Metropolis are safe.'}</p>` +
+      `<p class="muted">All knights go back to inactive after every raid, and the fleet starts again from the horizon.${r.n === 1 ? ' The robber is on the island now: from here on, a roll of 7 lets the roller move it and rob someone.' : ''}</p>`;
+    return { title: r.held ? 'Raid ' + r.n + ': the defenders are victorious' : 'Raid ' + r.n + ': the barbarians are victorious', body, actions: btn('Continue', 'report-ok', 'primary'), locked: true };
   }
 
   function overModal() {
@@ -275,11 +275,11 @@
     const rows = st.players.slice().sort((a, b) => E.vp(st, b.id) - E.vp(st, a.id)).map((p) => {
       const v = E.vpBreakdown(st, p.id);
       return `<tr class="${p.id === st.winner ? 'win' : ''}"><td>${U.pname(p.id)}${p.bot ? ` <span class="muted">${p.bot}</span>` : ''}</td>` +
-        [v.villages, v.towns, v.halls, v.tokens, v.road, v.caravan, v.cards].map((n) => `<td class="num">${n || '·'}</td>`).join('') + `<td class="num total">${v.total}</td></tr>`;
+        [v.settlements, v.cities, v.halls, v.tokens, v.road, v.caravan, v.cards].map((n) => `<td class="num">${n || '·'}</td>`).join('') + `<td class="num total">${v.total}</td></tr>`;
     }).join('');
     const body =
       `<p>${st.winner === U.me ? 'The island is yours.' : esc(st.players[st.winner].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns and ${st.raids} raid${st.raids === 1 ? '' : 's'}.</p>` +
-      `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Villages</th><th class="num">Towns</th><th class="num">Halls</th><th class="num">Defender</th><th class="num">Road</th><th class="num">Caravan</th><th class="num">Cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Metropolises</th><th class="num">Tokens</th><th class="num">Route</th><th class="num">Merchant</th><th class="num">Cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     let actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary');
     let more = '';
     if (net.on && net.view) {
@@ -411,18 +411,18 @@
     'pick-del'(ds) { ui.pick[ds.k]--; if (ui.pick[ds.k] <= 0) delete ui.pick[ds.k]; ui.keepScroll = true; U.render(); },
     'submit-discard': () => U.act({ t: 'discard', cards: clean(ui.pick) }),
     'submit-give': () => U.act({ t: 'give', cards: clean(ui.pick) }),
-    'submit-audit': () => U.act({ t: 'audit_take', cards: clean(ui.pick) }),
+    'submit-guild_dues': () => U.act({ t: 'audit_take', cards: clean(ui.pick) }),
     steal: (ds) => U.act({ t: 'steal', target: parseInt(ds.p, 10) }),
     'pick-res': (ds) => U.act({ t: 'pick', res: ds.k }),
     deck: (ds) => U.act({ t: 'choose_deck', deck: ds.deck }),
     'discard-card': (ds) => U.act({ t: 'discard_card', card: ds.card }),
     respond: (ds) => U.act({ t: 'respond', accept: ds.ok === '1' }),
-    'spy-take': (ds) => U.act({ t: 'spy_take', card: ds.card }),
+    'espionage-take': (ds) => U.act({ t: 'espionage_take', card: ds.card }),
     'fair-give': (ds) => U.act({ t: 'fair_give', target: parseInt(ds.p, 10), res: ds.k }),
     'fair-done': () => U.act({ t: 'fair_done' }),
     'fair-return': (ds) => U.act({ t: 'fair_return', goods: ds.k }),
 
-    // guild cards
+    // progress cards
     card(ds) { ui.modal = { type: 'card', card: ds.card }; U.render(); },
     'card-play': (ds) => U.startCard(ds.card),
     // (U.act redraws the table whether or not the move goes through)

@@ -1,4 +1,4 @@
-/* Brackenhold — board topology.
+/* Catan — board topology.
  * A radius-2 island of pointy-top hexes: 19 tiles, 54 crossings, 72 lanes.
  * Everything here is static geometry shared by every game. */
 (function (root) {
@@ -76,7 +76,7 @@
     coast.sort((a, b) => ang(a) - ang(b));
     for (const id of coast) edges[id].coastal = true;
 
-    // nine harbour slots spaced 3-3-4 around the 30-lane coastline
+    // nine harbor slots spaced 3-3-4 around the 30-lane coastline
     const portSlots = [];
     let i = 1;
     const gaps = [3, 3, 4];

@@ -39,5 +39,5 @@ function start(port) {
 module.exports = { start };
 
 if (require.main === module) {
-  start(parseInt(process.argv[2] || '5173', 10)).then((s) => console.log('Brackenhold on http://127.0.0.1:' + s.address().port));
+  start(parseInt(process.argv[2] || '5173', 10)).then((s) => console.log('Catan on http://127.0.0.1:' + s.address().port));
 }

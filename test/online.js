@@ -52,7 +52,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     };
   });
   // the public position, as this page sees it
-  const pub = (who) => who.page.evaluate(() => { const st = BH.UI.state; return JSON.stringify({ buildings: st.buildings, roads: st.roads, guards: st.guards, turn: st.turn }); });
+  const pub = (who) => who.page.evaluate(() => { const st = BH.UI.state; return JSON.stringify({ buildings: st.buildings, roads: st.roads, knights: st.knights, turn: st.turn }); });
   const hand = (who) => who.page.evaluate(() => Object.assign({}, BH.UI.state.players[BH.UI.me].hand));
   // wait until the table is waiting for a person and every page holds the same version of it
   async function settled(people, ms) {
@@ -84,7 +84,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // One step of play by this page, the way a person would do it: close a raid report, or when
   // it is this page's decision ask for a Hint and press "Do it". If the hint has nothing to
   // press, use the dialog's own buttons or the board.
-  const OWN = ['submit-discard', 'submit-give', 'submit-audit', 'steal', 'pick-res', 'deck', 'spy-take', 'fair-return', 'fair-done', 'discard-card', 'respond', 'pick-add', 'skip', 'roll', 'end'];
+  const OWN = ['submit-discard', 'submit-give', 'submit-guild_dues', 'steal', 'pick-res', 'deck', 'espionage-take', 'fair-return', 'fair-done', 'discard-card', 'respond', 'pick-add', 'skip', 'roll', 'end'];
   async function move(who) {
     const s = await snap(who);
     if (s.busy || s.over || (s.on && s.phase !== 'playing')) return null;
