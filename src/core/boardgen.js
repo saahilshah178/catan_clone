@@ -1,4 +1,4 @@
-/* Brackenhold — seeded RNG and fair island generation. */
+/* Catan — seeded RNG and fair island generation. */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
@@ -23,15 +23,15 @@
   BH.PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
 
   const TILE_BAG = [
-    'woodland', 'woodland', 'woodland', 'woodland',
-    'meadow', 'meadow', 'meadow', 'meadow',
-    'farmland', 'farmland', 'farmland', 'farmland',
-    'claypit', 'claypit', 'claypit',
-    'crags', 'crags', 'crags',
-    'barrens',
+    'forest', 'forest', 'forest', 'forest',
+    'pasture', 'pasture', 'pasture', 'pasture',
+    'fields', 'fields', 'fields', 'fields',
+    'hills', 'hills', 'hills',
+    'mountains', 'mountains', 'mountains',
+    'desert',
   ];
   const NUMBER_BAG = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
-  const PORT_BAG = ['any', 'any', 'any', 'any', 'timber', 'clay', 'wool', 'grain', 'ore'];
+  const PORT_BAG = ['any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wheat', 'ore'];
 
   function tilesFair(topo, tiles) {
     // no terrain may form a clump: at most one touching pair per terrain, two pairs island-wide
@@ -68,7 +68,7 @@
     // every resource gets a fair share of the good numbers
     const tot = {}, cnt = {}, hots = {};
     tiles.forEach((t, i) => {
-      if (t === 'barrens') return;
+      if (t === 'desert') return;
       tot[t] = (tot[t] || 0) + BH.PIPS[nums[i]];
       cnt[t] = (cnt[t] || 0) + 1;
       if (hot(nums[i])) hots[t] = (hots[t] || 0) + 1;
@@ -93,7 +93,7 @@
     let last = null;
     for (let n = 0; n < 20000; n++) {
       const bag = BH.shuffle(box, NUMBER_BAG.slice());
-      const nums = tiles.map((t) => (t === 'barrens' ? 0 : bag.pop()));
+      const nums = tiles.map((t) => (t === 'desert' ? 0 : bag.pop()));
       last = nums;
       if (!fair || numbersFair(topo, tiles, nums)) return nums;
     }

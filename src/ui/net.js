@@ -1,4 +1,4 @@
-/* Brackenhold — online play: the room transport, the sync loop that keeps this browser on the
+/* Catan — online play: the room transport, the sync loop that keeps this browser on the
  * server's position, and the dialogs for getting into a room and running it. The server owns an
  * online game: nothing in here ever applies a move to a view, it only asks and redraws. */
 (function (root) {
@@ -389,8 +389,8 @@
     const check = (k, label, note) => `<label class="check"><input type="checkbox" id="ro-${k}" data-ropt="${k}"${o[k] ? ' checked' : ''}${lock}><span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span></label>`;
     return (
       `<div class="field"><span>Island</span>` +
-      check('shuffleTiles', 'Shuffle the tiles', '') + check('shuffleNumbers', 'Shuffle the number plaques', '') + check('shufflePorts', 'Shuffle the harbours', '') +
-      check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no crossing above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
+      check('shuffleTiles', 'Shuffle the hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the ports', '') +
+      check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no intersection above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
       [10, 13, 16].map((n) => `<option value="${n}"${o.target === n ? ' selected' : ''}>${n}${n === 13 ? ' (standard)' : n === 10 ? ' (shorter)' : ' (longer)'}</option>`).join('') + `</select></label>` +
       (host ? '' : `<p class="muted">Only the host can change these.</p>`)

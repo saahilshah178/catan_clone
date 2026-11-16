@@ -22,9 +22,9 @@ function checkPrivate(view, where) {
   st.players.forEach((pl, q) => {
     if (q === view.you) return;
     const d = st.pending[0];
-    const opened = d && d.player === view.you && d.target === q && (d.type === 'audit_pick' || d.type === 'spy_pick');
+    const opened = d && d.player === view.you && d.target === q && (d.type === 'audit_pick' || d.type === 'espionage_pick');
     if (!(opened && d.type === 'audit_pick')) ok(BH.ALL.every((k) => pl.hand[k] === 0), where + ': seat ' + view.you + ' can see the hand of seat ' + q);
-    if (!(opened && d.type === 'spy_pick')) ok(pl.cards.every((c) => c === '?'), where + ': seat ' + view.you + ' can see the cards of seat ' + q);
+    if (!(opened && d.type === 'espionage_pick')) ok(pl.cards.every((c) => c === '?'), where + ': seat ' + view.you + ' can see the cards of seat ' + q);
   });
   for (const t of BH.TRACK_IDS) ok(st.decks[t].every((c) => c === '?'), where + ': deck order leaked');
   ok(st.log.every((en) => !en.secret), where + ': private log text leaked');

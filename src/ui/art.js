@@ -1,5 +1,5 @@
-/* Brackenhold — original artwork, drawn in SVG.
- * Tiles are illustrated procedurally (each tile seeds its own little RNG so no two woods look alike). */
+/* Catan — original artwork, drawn in SVG.
+ * Hexes are illustrated procedurally (each hex seeds its own little RNG so no two forests look alike). */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
@@ -28,7 +28,7 @@
     return pts.join(' ');
   };
 
-  // keep the middle of each tile quiet so the number plaque reads cleanly
+  // keep the middle of each tile quiet so the number disc reads cleanly
   const clear = (x, y, r) => x * x + (y - 2) * (y - 2) < (r || 23) * (r || 23);
   const inHex = (x, y, m) => {
     const ax = Math.abs(x), ay = Math.abs(y), h = R - (m || 0);
@@ -48,7 +48,7 @@
     );
   }
 
-  function woodland(rand) {
+  function forest(rand) {
     let s = `<rect x="-62" y="-62" width="124" height="124" fill="url(#bh-g-wood)"/>`;
     for (let i = 0; i < 7; i++) {
       const x = (rand() - 0.5) * 100, y = (rand() - 0.5) * 100;
@@ -69,8 +69,8 @@
     return s;
   }
 
-  function claypit(rand) {
-    let s = `<rect x="-62" y="-62" width="124" height="124" fill="url(#bh-g-clay)"/>`;
+  function hills(rand) {
+    let s = `<rect x="-62" y="-62" width="124" height="124" fill="url(#bh-g-brick)"/>`;
     // the dig: stepped terraces
     const ring = (rx, ry, fill, dx, dy) => {
       let d = '';
@@ -115,8 +115,8 @@
     );
   }
 
-  function meadow(rand) {
-    let s = `<rect x="-62" y="-62" width="124" height="124" fill="url(#bh-g-meadow)"/>`;
+  function pasture(rand) {
+    let s = `<rect x="-62" y="-62" width="124" height="124" fill="url(#bh-g-pasture)"/>`;
     s += `<path d="M-62 -18q30 -16 60 -4t64 -10v100h-124z" fill="#86c152" opacity=".8"/>`;
     s += `<path d="M-62 22q34 -14 62 -2t62 -8v60h-124z" fill="#79b548" opacity=".8"/>`;
     for (let i = 0; i < 26; i++) {
@@ -136,7 +136,7 @@
     return s;
   }
 
-  function farmland(rand) {
+  function fields(rand) {
     let s = `<rect x="-62" y="-62" width="124" height="124" fill="url(#bh-g-farm)"/>`;
     const tones = ['#ecc94f', '#d9ac30', '#e3bb3f', '#cc9d27', '#efd062'];
     // a patchwork of strip fields, tilted
@@ -162,8 +162,8 @@
     return s;
   }
 
-  function crags(rand) {
-    let s = `<rect x="-62" y="-62" width="124" height="124" fill="url(#bh-g-crag)"/>`;
+  function mountains(rand) {
+    let s = `<rect x="-62" y="-62" width="124" height="124" fill="url(#bh-g-mountain)"/>`;
     for (let i = 0; i < 12; i++) {
       const x = (rand() - 0.5) * 100, y = (rand() - 0.5) * 100;
       s += `<path d="M${f(x)} ${f(y)}l${f(4 + rand() * 5)} ${f(-2 - rand() * 3)}l${f(3 + rand() * 3)} ${f(3 + rand() * 2)}z" fill="#58636f" opacity=".5"/>`;
@@ -190,7 +190,7 @@
     return s;
   }
 
-  function barrens(rand) {
+  function desert(rand) {
     let s = `<rect x="-62" y="-62" width="124" height="124" fill="url(#bh-g-sand)"/>`;
     for (let i = 0; i < 6; i++) {
       const y = -46 + i * 18 + rand() * 6;
@@ -215,7 +215,7 @@
     return s;
   }
 
-  const MOTIF = { woodland, claypit, meadow, farmland, crags, barrens };
+  const MOTIF = { forest, hills, pasture, fields, mountains, desert };
 
   const tileCache = {};
   Art.tile = function (terrain, seed) {
@@ -235,10 +235,10 @@
       `<defs>` +
       `<clipPath id="bh-hexclip"><polygon points="${Art.hexPoints(R - 1)}"/></clipPath>` +
       grad('bh-g-wood', '#2d7a45', '#1f5d33') +
-      grad('bh-g-clay', '#bf6341', '#a04c31') +
-      grad('bh-g-meadow', '#a3d468', '#8cc655') +
+      grad('bh-g-brick', '#bf6341', '#a04c31') +
+      grad('bh-g-pasture', '#a3d468', '#8cc655') +
       grad('bh-g-farm', '#e8c245', '#d8a92c') +
-      grad('bh-g-crag', '#838e9b', '#6a7582') +
+      grad('bh-g-mountain', '#838e9b', '#6a7582') +
       grad('bh-g-sand', '#dcc58f', '#ccb078') +
       `<pattern id="bh-waves" width="46" height="26" patternUnits="userSpaceOnUse">` +
       `<path d="M2 9q6 -6 12 0t12 0" class="wave" fill="none" stroke-width="1.5" stroke-linecap="round"/>` +
@@ -258,14 +258,14 @@
     onyx: { fill: '#3a3f4a', dark: '#1c1f26', line: '#f1ede2', text: '#ffffff', name: 'Onyx' },
   };
 
-  Art.village = function (c) {
+  Art.settlement = function (c) {
     return (
       `<g filter="url(#bh-shadow)"><path d="M-9 9V-1L0 -10L9 -1V9Z" fill="${c.fill}" stroke="${c.line}" stroke-width="1.8" stroke-linejoin="round"/>` +
       `<path d="M0 -10L9 -1V9H0Z" fill="${c.dark}" opacity=".55"/>` +
       `<rect x="-2.2" y="2.5" width="4.4" height="6.5" fill="${c.line}" opacity=".8"/></g>`
     );
   };
-  Art.town = function (c, opts) {
+  Art.city = function (c, opts) {
     opts = opts || {};
     let s = `<g filter="url(#bh-shadow)">`;
     if (opts.hall) s += `<circle r="21" fill="#ffd45a" opacity=".35" filter="url(#bh-glow)"/>`;
@@ -279,7 +279,7 @@
       s += `<path d="M-19 14V6l3 -3l3 3l3 -3l3 3l3 -3l3 3l3 -3l3 3l3 -3l3 3l3 -3l3 3l3 -3l3 3V14Z" fill="#8f6b3a" stroke="#3a2a14" stroke-width="1.4" stroke-linejoin="round"/>`;
     }
     if (opts.hall) {
-      const col = { lore: '#16a394', trade: '#d2478a', rule: '#5563de' }[opts.hall];
+      const col = { science: '#16a394', trade: '#d2478a', politics: '#5563de' }[opts.hall];
       s +=
         `<path d="M-4 -19V-34" stroke="#3a2a14" stroke-width="1.6" stroke-linecap="round"/>` +
         `<path d="M-4 -34L10 -30L-4 -25Z" fill="${col}" stroke="#2a1d0c" stroke-width="1"/>` +
@@ -294,7 +294,7 @@
       `<path d="M-9 -9q3 -5 0 -9M2 -11q3 -5 0 -9" stroke="#444" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/>`
     );
   };
-  Art.guard = function (c, rank, active) {
+  Art.knight = function (c, rank, active) {
     let s = `<g filter="url(#bh-shadow)" ${active ? '' : 'opacity=".78"'}>`;
     if (active) s += `<circle r="15.5" fill="none" stroke="#ffd45a" stroke-width="2.6"/><circle r="15.5" fill="#ffd45a" opacity=".22"/>`;
     else s += `<circle r="14.5" fill="rgba(30,36,40,.35)" stroke="rgba(240,240,230,.75)" stroke-width="1.4" stroke-dasharray="3 3"/>`;
@@ -306,7 +306,7 @@
     }
     return s + `</g>`;
   };
-  Art.bandit = function () {
+  Art.robber = function () {
     return (
       `<g filter="url(#bh-shadow)"><path d="M-12 16C-12 2 -8 -6 0 -8C8 -6 12 2 12 16Z" fill="#23262b" stroke="#f1ede2" stroke-width="1.4"/>` +
       `<circle cy="-12" r="7.5" fill="#23262b" stroke="#f1ede2" stroke-width="1.4"/>` +
@@ -334,16 +334,16 @@
 
   // ------------------------------------------------------------ icon sprite
   const ICONS = {
-    timber:
+    wood:
       `<rect x="2.5" y="13" width="19" height="7.5" rx="3.7" fill="#8a5a2b"/><circle cx="17.7" cy="16.7" r="3.7" fill="#e0ac6e"/><circle cx="17.7" cy="16.7" r="1.5" fill="none" stroke="#8a5a2b" stroke-width=".9"/>` +
       `<rect x="4.5" y="4.5" width="17" height="7.5" rx="3.7" fill="#a06c36"/><circle cx="17.7" cy="8.2" r="3.7" fill="#edc088"/><circle cx="17.7" cy="8.2" r="1.5" fill="none" stroke="#8a5a2b" stroke-width=".9"/>`,
-    clay:
+    brick:
       `<rect x="2" y="14" width="9.5" height="6" rx="1" fill="#c9623f" stroke="#6e2f1e" stroke-width="1"/><rect x="12.5" y="14" width="9.5" height="6" rx="1" fill="#d97a55" stroke="#6e2f1e" stroke-width="1"/>` +
       `<rect x="7" y="7.5" width="9.5" height="6" rx="1" fill="#e08d68" stroke="#6e2f1e" stroke-width="1"/>`,
     wool:
       `<circle cx="8" cy="13" r="5" fill="#fbf8ee" stroke="#b9b29c" stroke-width="1"/><circle cx="15.5" cy="13.5" r="5.2" fill="#fbf8ee" stroke="#b9b29c" stroke-width="1"/>` +
       `<circle cx="11.5" cy="8.6" r="4.8" fill="#fbf8ee" stroke="#b9b29c" stroke-width="1"/><circle cx="11.8" cy="13" r="4.4" fill="#fbf8ee"/>`,
-    grain:
+    wheat:
       `<path d="M12 22V9" stroke="#a87a14" stroke-width="1.6" stroke-linecap="round"/>` +
       `<ellipse cx="12" cy="5" rx="2.2" ry="3.4" fill="#f0c53b" stroke="#a87a14" stroke-width=".8"/>` +
       `<ellipse cx="8.4" cy="9" rx="2" ry="3.2" transform="rotate(-28 8.4 9)" fill="#f0c53b" stroke="#a87a14" stroke-width=".8"/><ellipse cx="15.6" cy="9" rx="2" ry="3.2" transform="rotate(28 15.6 9)" fill="#f0c53b" stroke="#a87a14" stroke-width=".8"/>` +
@@ -352,31 +352,31 @@
       `<path d="M3 18L7 9L13 6L20 11L21 18L14 21L7 21Z" fill="#7b8794" stroke="#3b4550" stroke-width="1"/>` +
       `<path d="M7 9L13 6L12 13L7 14Z" fill="#a9b4c0"/><path d="M12 13L20 11L21 18L14 21Z" fill="#5b6672"/>` +
       `<path d="M9.5 16.5l2 -2l2 2l-2 2z" fill="#bfe6f2"/><path d="M15 10.5l1.4 -1.4l1.4 1.4l-1.4 1.4z" fill="#bfe6f2"/>`,
-    scrolls:
+    paper:
       `<rect x="5" y="5" width="14" height="14" fill="#f3e6c2" stroke="#8a7242" stroke-width="1"/>` +
       `<rect x="3" y="3" width="18" height="4" rx="2" fill="#d9c48d" stroke="#8a7242" stroke-width="1"/><rect x="3" y="17" width="18" height="4" rx="2" fill="#d9c48d" stroke="#8a7242" stroke-width="1"/>` +
       `<path d="M8 10h8M8 13h8" stroke="#16a394" stroke-width="1.4" stroke-linecap="round"/>`,
-    textiles:
+    cloth:
       `<path d="M3 8C3 5 6 4 9 4H19C21 4 21 7 19 7H9" fill="#e06aa2" stroke="#7d1f4f" stroke-width="1"/>` +
       `<path d="M3 8V17C3 19 5 20 7 20H19C21 20 21 17 19 17V7H9C6 7 6 9 3 8Z" fill="#d2478a" stroke="#7d1f4f" stroke-width="1" stroke-linejoin="round"/>` +
       `<path d="M8 11H17M8 14.5H17" stroke="#f7c1da" stroke-width="1.4" stroke-linecap="round"/>`,
-    silver:
+    coin:
       `<ellipse cx="9" cy="16.5" rx="6.5" ry="3.5" fill="#aab6c4" stroke="#4d5966" stroke-width="1"/><ellipse cx="9" cy="14.5" rx="6.5" ry="3.5" fill="#dfe6ee" stroke="#4d5966" stroke-width="1"/>` +
       `<ellipse cx="15.5" cy="10" rx="6" ry="3.3" fill="#aab6c4" stroke="#4d5966" stroke-width="1"/><ellipse cx="15.5" cy="8" rx="6" ry="3.3" fill="#eef2f6" stroke="#4d5966" stroke-width="1"/>` +
       `<path d="M13.5 8h4" stroke="#5563de" stroke-width="1.2" stroke-linecap="round"/>`,
     road: `<path d="M4 19L20 5" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>`,
-    village: `<path d="M4 20V10L12 3L20 10V20Z" fill="currentColor"/>`,
-    town: `<path d="M2 21V11L7.5 6L13 11V7L17.5 2.5L22 7V21Z" fill="currentColor"/>`,
+    settlement: `<path d="M4 20V10L12 3L20 10V20Z" fill="currentColor"/>`,
+    city: `<path d="M2 21V11L7.5 6L13 11V7L17.5 2.5L22 7V21Z" fill="currentColor"/>`,
     wall: `<path d="M2 21V9l2.5 -3L7 9l2.5 -3L12 9l2.5 -3L17 9l2.5 -3L22 9V21Z" fill="currentColor"/>`,
-    guard: `<path d="M4 3H20V12C20 17 15 20 12 22C9 20 4 17 4 12Z" fill="currentColor"/>`,
+    knight: `<path d="M4 3H20V12C20 17 15 20 12 22C9 20 4 17 4 12Z" fill="currentColor"/>`,
     star: `<path d="M12 2l2.9 6.3l6.9 .8l-5.1 4.7l1.4 6.8L12 17.2L5.9 20.6l1.4 -6.8L2.2 9.1l6.9 -.8z" fill="currentColor"/>`,
     cards: `<rect x="3" y="6" width="11" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 4.5l9.5 1.6a1.6 1.6 0 0 1 1.3 1.9L18 18.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
     scroll: `<path d="M6 3H18V18a3 3 0 0 1 -3 3H6a3 3 0 0 0 3 -3V6A3 3 0 0 0 6 3ZM11 8h5M11 12h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
     sail: `<path d="M12 2V16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M13.5 3.5C18 6 19 11 18.5 14.5H13.5Z" fill="currentColor"/><path d="M10.5 5.5C7.5 8 6.5 11.5 6.5 14.5H10.5Z" fill="currentColor"/><path d="M2.5 17H21.5L18.5 21.5H5.5Z" fill="currentColor"/>`,
-    lore: `<path d="M3 5.5C6 4 9 4 12 6C15 4 18 4 21 5.5V19C18 17.5 15 17.5 12 19.5C9 17.5 6 17.5 3 19Z" fill="currentColor"/><path d="M12 6V19.5" stroke="#fff" stroke-width="1.2" opacity=".7"/>`,
+    science: `<path d="M3 5.5C6 4 9 4 12 6C15 4 18 4 21 5.5V19C18 17.5 15 17.5 12 19.5C9 17.5 6 17.5 3 19Z" fill="currentColor"/><path d="M12 6V19.5" stroke="#fff" stroke-width="1.2" opacity=".7"/>`,
     trade: `<path d="M12 3V21M5 21H19M4 7H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M4 7L1.5 14a3 3 0 0 0 5 0ZM20 7l-2.5 7a3 3 0 0 0 5 0Z" fill="currentColor"/>`,
-    rule: `<path d="M3 18L2 7l5.5 4.5L12 4l4.5 7.5L22 7l-1 11Z" fill="currentColor"/><rect x="3" y="19.2" width="18" height="2.6" rx="1" fill="currentColor"/>`,
-    bandit: `<circle cx="12" cy="7" r="4.5" fill="currentColor"/><path d="M4 22C4 14 8 12 12 12s8 2 8 10Z" fill="currentColor"/>`,
+    politics: `<path d="M3 18L2 7l5.5 4.5L12 4l4.5 7.5L22 7l-1 11Z" fill="currentColor"/><rect x="3" y="19.2" width="18" height="2.6" rx="1" fill="currentColor"/>`,
+    robber: `<circle cx="12" cy="7" r="4.5" fill="currentColor"/><path d="M4 22C4 14 8 12 12 12s8 2 8 10Z" fill="currentColor"/>`,
     caravan: `<path d="M3 14V9a6 6 0 0 1 6 -5h6a6 6 0 0 1 6 5v5Z" fill="currentColor"/><circle cx="7.5" cy="18" r="3" fill="currentColor"/><circle cx="16.5" cy="18" r="3" fill="currentColor"/>`,
     swap: `<path d="M4 8H19M15 4l4 4l-4 4M20 16H5M9 12l-4 4l4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
     bulb: `<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0 -3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,

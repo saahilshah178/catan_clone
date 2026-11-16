@@ -1,4 +1,4 @@
-/* Layout: a harbour-master's table. The chart fills the left, the ledgers (fleet, standings, log)
+/* Layout: a harbor-master's table. The chart fills the left, the ledgers (fleet, standings, log)
    stack on the right, and your own holdings run along the bottom edge. */
 :root {
   --bg: #e2ebeb;
@@ -20,21 +20,21 @@
   --wave: rgba(255, 255, 255, 0.4);
   --shore: #ecdcaa;
   --foam: rgba(255, 255, 255, 0.35);
-  --lore: #0c877c;
+  --science: #0c877c;
   --trade: #b9357a;
-  --rule: #4350c9;
+  --politics: #4350c9;
   --scrim: rgba(13, 30, 36, 0.55);
   --shadow: 0 1px 2px rgba(20, 39, 45, 0.08), 0 8px 22px rgba(20, 39, 45, 0.09);
   --font-display: 'Bricolage Grotesque', 'Trebuchet MS', 'Segoe UI', sans-serif;
   --font-body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* fixed inks used on the board art and on solid crests, the same in both themes */
-  --lore-s: #0f8f83;
+  --science-s: #0f8f83;
   --trade-s: #c13a7b;
-  --rule-s: #4755cf;
-  --plaque: #14262d;
-  --plaque-ink: #f7f2e5;
-  --plaque-hot: #ffc93c;
-  --plaque-hot-ink: #1b1403;
+  --politics-s: #4755cf;
+  --disc: #14262d;
+  --disc-ink: #f7f2e5;
+  --disc-hot: #ffc93c;
+  --disc-hot-ink: #1b1403;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -42,7 +42,7 @@
     --accent: #37bdb8; --accent-ink: #04201f; --accent-soft: #163f3e;
     --warn: #ff7c8e; --warn-soft: #43202a; --good: #62d192; --good-soft: #163a29; --gold: #ffc93c; --gold-soft: #40330f;
     --sea: #1a4f5f; --wave: rgba(255, 255, 255, 0.13); --shore: #cbb983; --foam: rgba(255, 255, 255, 0.13);
-    --lore: #3acbbc; --trade: #f284b6; --rule: #96a1ff; --scrim: rgba(2, 8, 10, 0.7);
+    --science: #3acbbc; --trade: #f284b6; --politics: #96a1ff; --scrim: rgba(2, 8, 10, 0.7);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.3);
     color-scheme: dark;
   }
@@ -52,7 +52,7 @@
   --accent: #37bdb8; --accent-ink: #04201f; --accent-soft: #163f3e;
   --warn: #ff7c8e; --warn-soft: #43202a; --good: #62d192; --good-soft: #163a29; --gold: #ffc93c; --gold-soft: #40330f;
   --sea: #1a4f5f; --wave: rgba(255, 255, 255, 0.13); --shore: #cbb983; --foam: rgba(255, 255, 255, 0.13);
-  --lore: #3acbbc; --trade: #f284b6; --rule: #96a1ff; --scrim: rgba(2, 8, 10, 0.7);
+  --science: #3acbbc; --trade: #f284b6; --politics: #96a1ff; --scrim: rgba(2, 8, 10, 0.7);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.3);
   color-scheme: dark;
 }
@@ -180,17 +180,17 @@ select, input[type='text'] {
 .port-sign { fill: #f7f1e0; stroke: #3a2a14; stroke-width: 1.6; }
 .port-ratio { font: 800 9px var(--font-display); fill: #2a1d0c; }
 .port-ratio.big { font-size: 12.5px; }
-.plaque-bg { fill: var(--plaque); stroke: rgba(255, 255, 255, 0.8); stroke-width: 1.4; }
-.plaque-num { font: 800 17px var(--font-display); fill: var(--plaque-ink); }
-.plaque .pip { fill: rgba(255, 255, 255, 0.22); }
-.plaque .pip.on { fill: var(--plaque-ink); }
-.plaque.hot .plaque-bg { fill: var(--plaque-hot); stroke: #5a3d00; }
-.plaque.hot .plaque-num { fill: var(--plaque-hot-ink); }
-.plaque.hot .pip { fill: rgba(0, 0, 0, 0.18); }
-.plaque.hot .pip.on { fill: var(--plaque-hot-ink); }
-.plaque.blocked { opacity: 0.45; }
-.plaque, .pop, .road { transform-box: fill-box; transform-origin: center; }
-.plaque.pulse { animation: bh-pulse 1.1s ease-out 1; }
+.disc-bg { fill: var(--disc); stroke: rgba(255, 255, 255, 0.8); stroke-width: 1.4; }
+.disc-num { font: 800 17px var(--font-display); fill: var(--disc-ink); }
+.disc .pip { fill: rgba(255, 255, 255, 0.22); }
+.disc .pip.on { fill: var(--disc-ink); }
+.disc.hot .disc-bg { fill: var(--disc-hot); stroke: #5a3d00; }
+.disc.hot .disc-num { fill: var(--disc-hot-ink); }
+.disc.hot .pip { fill: rgba(0, 0, 0, 0.18); }
+.disc.hot .pip.on { fill: var(--disc-hot-ink); }
+.disc.blocked { opacity: 0.45; }
+.disc, .pop, .road { transform-box: fill-box; transform-origin: center; }
+.disc.pulse { animation: bh-pulse 1.1s ease-out 1; }
 .pop { animation: bh-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 1; }
 @keyframes bh-pulse { 0% { transform: scale(1); } 30% { transform: scale(1.4); } 100% { transform: scale(1); } }
 @keyframes bh-pop { 0% { transform: scale(0.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
@@ -221,7 +221,7 @@ select, input[type='text'] {
 }
 @keyframes bh-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.62; } }
 @media (prefers-reduced-motion: reduce) {
-  .pop, .plaque.pulse, .dice.rolled .die, .dice.rolled .die-ev { animation: none !important; }
+  .pop, .disc.pulse, .dice.rolled .die, .dice.rolled .die-ev { animation: none !important; }
 }
 
 /* ---------- raid watch ---------- */
@@ -263,15 +263,15 @@ select, input[type='text'] {
 .prow-stats > span { display: inline-flex; align-items: center; gap: 3px; }
 .tls { display: inline-flex; gap: 7px; margin-left: auto; }
 .tl { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; }
-.t-lore { --tc: var(--lore); }
+.t-science { --tc: var(--science); }
 .t-trade { --tc: var(--trade); }
-.t-rule { --tc: var(--rule); }
+.t-politics { --tc: var(--politics); }
 .tl { color: var(--tc); }
 .prow-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .tag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); white-space: nowrap; }
 .tag.gold { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
 .tag.bad { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
-.tag.t-lore, .tag.t-trade, .tag.t-rule { border-color: var(--tc); color: var(--tc); }
+.tag.t-science, .tag.t-trade, .tag.t-politics { border-color: var(--tc); color: var(--tc); }
 .pn { color: var(--ink); font-weight: 700; text-decoration: underline; text-decoration-color: var(--pc); text-decoration-thickness: 3px; text-underline-offset: 2px; }
 
 /* ---------- log ---------- */
@@ -302,14 +302,14 @@ select, input[type='text'] {
 .chip.pickable:hover:not(:disabled) { border-color: var(--accent); border-top-color: var(--rc); }
 .chip.pickable.on { background: var(--accent-soft); border-color: var(--accent); border-top-color: var(--rc); }
 .chip.pickable:disabled { opacity: 0.4; }
-.r-timber { --rc: #2d7a45; }
-.r-clay { --rc: #b9583a; }
+.r-wood { --rc: #2d7a45; }
+.r-brick { --rc: #b9583a; }
 .r-wool { --rc: #8cc655; }
-.r-grain { --rc: #dfb233; }
+.r-wheat { --rc: #dfb233; }
 .r-ore { --rc: #77828f; }
-.r-scrolls { --rc: var(--lore-s); }
-.r-textiles { --rc: var(--trade-s); }
-.r-silver { --rc: var(--rule-s); }
+.r-paper { --rc: var(--science-s); }
+.r-cloth { --rc: var(--trade-s); }
+.r-coin { --rc: var(--politics-s); }
 .empty { color: var(--ink-2); font-size: 13px; }
 
 .builds { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
@@ -337,9 +337,9 @@ select, input[type='text'] {
 .gcard .ic { color: var(--tc); }
 .gcard.playable { border-color: var(--tc); background: var(--panel); box-shadow: 0 0 0 2px var(--accent-soft); }
 .gcard:hover { border-color: var(--accent); border-left-color: var(--tc); }
-.d-lore { --tc: var(--lore); }
+.d-science { --tc: var(--science); }
 .d-trade { --tc: var(--trade); }
-.d-rule { --tc: var(--rule); }
+.d-politics { --tc: var(--politics); }
 
 @media (max-width: 640px) {
   /* phones: one tight row of eight so the build buttons stay on screen under the board */
@@ -488,21 +488,21 @@ body {
 .board-wrap { border: 7px solid #6b4a2b; box-shadow: inset 0 0 0 2px #3c2814, inset 0 0 26px rgba(0, 0, 0, 0.28), 0 2px 0 #3c2814, 0 10px 22px rgba(10, 25, 30, 0.22); }
 
 /* number tokens: stamped coins */
-.plaque-edge { fill: #071216; }
-.plaque-bg { stroke: none; }
-.plaque-rim { fill: none; stroke: rgba(255, 255, 255, 0.4); stroke-width: 1; }
-.plaque.hot .plaque-edge { fill: #7a5200; }
-.plaque.hot .plaque-bg { stroke: none; }
-.plaque.hot .plaque-rim { stroke: rgba(90, 61, 0, 0.6); }
-.plaque-num { font-size: 16.5px; }
+.disc-edge { fill: #071216; }
+.disc-bg { stroke: none; }
+.disc-rim { fill: none; stroke: rgba(255, 255, 255, 0.4); stroke-width: 1; }
+.disc.hot .disc-edge { fill: #7a5200; }
+.disc.hot .disc-bg { stroke: none; }
+.disc.hot .disc-rim { stroke: rgba(90, 61, 0, 0.6); }
+.disc-num { font-size: 16.5px; }
 
-/* raider lane on the sea */
+/* barbarian lane on the sea */
 .ft-wake { fill: none; stroke: rgba(255, 255, 255, 0.7); stroke-width: 2.6; stroke-dasharray: 1 8; stroke-linecap: round; }
 .ft-step { fill: #f4efe2; stroke: #20313a; stroke-width: 1.6; }
 .ft-step.passed { fill: #eaa0ab; }
 .ft-step.land { fill: #c8283c; stroke: #3a0a12; stroke-width: 2; }
 .ft-num { font: 800 9.5px var(--font-display); fill: #20313a; }
-.ft-town { fill: #fff6e3; }
+.ft-city { fill: #fff6e3; }
 .ft-label { font: 700 8.5px var(--font-body); fill: rgba(255, 255, 255, 0.92); letter-spacing: 0.14em; text-transform: uppercase; }
 
 /* ghost pieces: what you are about to place */
@@ -543,9 +543,9 @@ body {
 .evface { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: #fff; }
 .evface .ic { width: 23px; height: 23px; }
 .ev-raid { background: #1d2329; color: #ff8a98; }
-.ev-lore { background: var(--lore-s); }
+.ev-science { background: var(--science-s); }
 .ev-trade { background: var(--trade-s); }
-.ev-rule { background: var(--rule-s); }
+.ev-politics { background: var(--politics-s); }
 .die-shadow { position: absolute; left: 2px; right: -8px; bottom: -13px; height: 13px; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); }
 .felt.idle .die3d { opacity: 0.6; }
 .tray-sum { margin-left: auto; font-family: var(--font-display); font-weight: 800; font-size: 34px; line-height: 1; color: #fdf7e6; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); font-variant-numeric: tabular-nums; }
@@ -568,10 +568,10 @@ body {
   .felt.rolling .die3d, .felt.rolling .tray-sum, .tgt .ghost { animation: none !important; }
 }
 
-/* card decks and the bank */
-.d-lore { --ts: var(--lore-s); }
+/* card decks and the supply */
+.d-science { --ts: var(--science-s); }
 .d-trade { --ts: var(--trade-s); }
-.d-rule { --ts: var(--rule-s); }
+.d-politics { --ts: var(--politics-s); }
 .decks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .deck { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'c n' 'c l'; align-items: center; column-gap: 12px; row-gap: 0; padding-bottom: 6px; }
 .deck-back {
@@ -590,7 +590,7 @@ body {
 .tok { display: inline-grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 4px; padding: 3px 9px 3px 7px; border-radius: 99px; border: 2px solid #3a0a12; background: #c8283c; color: #fff; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3); }
 .tok b { font-family: var(--font-display); font-weight: 800; font-size: 19px; font-variant-numeric: tabular-nums; }
 .tok small { font-size: 11px; font-weight: 600; }
-.tok.guard { background: #f0bf3a; border-color: #5a3d00; color: #2a1c00; }
+.tok.knight { background: #f0bf3a; border-color: #5a3d00; color: #2a1c00; }
 
 /* resource cards */
 .chip {
@@ -623,7 +623,7 @@ body {
 .chips { gap: 12px 10px; padding-top: 6px; }
 .chosen { min-height: 88px; padding: 12px 10px 8px; }
 
-/* guild cards in hand */
+/* progress cards in hand */
 .gcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; }
 .gcard {
   display: grid; grid-template-rows: auto auto minmax(0, 1fr); align-content: start; gap: 3px; text-align: left; min-height: 112px; padding: 0 0 6px;
@@ -637,7 +637,7 @@ body {
 .gcard:hover { border-color: #1c2b31; border-left-color: #1c2b31; transform: translateY(-2px); }
 .gcard.playable { background: linear-gradient(170deg, #fffaf0, #f1e9d6); border-color: #1c2b31; box-shadow: 0 0 0 3px var(--accent), 0 3px 6px rgba(0, 0, 0, 0.25); }
 
-/* guild board: a wooden board, painted flaps, cube markers */
+/* city improvement board: a wooden board, painted flaps, cube markers */
 .guildboard {
   border-radius: 14px; padding: 10px 12px 12px; min-width: 0; color: #fdf3df;
   background:
@@ -651,9 +651,9 @@ body {
 .gb-scroll { overflow-x: auto; padding-bottom: 2px; }
 .gb { display: grid; gap: 6px; min-width: 590px; }
 .gb-row { display: grid; grid-template-columns: 132px repeat(5, minmax(0, 1fr)); gap: 5px; }
-.t-lore { --ts: var(--lore-s); }
+.t-science { --ts: var(--science-s); }
 .t-trade { --ts: var(--trade-s); }
-.t-rule { --ts: var(--rule-s); }
+.t-politics { --ts: var(--politics-s); }
 .gb-head, .gb-cell { position: relative; border-radius: 7px; min-height: 54px; }
 .gb-head { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'ic n' 'h h'; align-items: center; align-content: center; column-gap: 6px; padding: 5px 8px; background: var(--ts); color: #fff; border: 1.5px solid rgba(0, 0, 0, 0.4); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22); }
 .gb-head .ic { grid-area: ic; }
@@ -696,7 +696,7 @@ body {
   .felt { gap: 14px; padding-left: 16px; }
 }
 
-/* narrow screens: island first, then your own cards and builds, then the guild board */
+/* narrow screens: island first, then your own cards and builds, then the city improvement board */
 @media (max-width: 980px) {
   .board-col { display: contents; }
   .table { grid-template-areas: 'banner' 'board' 'mine' 'guild' 'side'; }

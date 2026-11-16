@@ -1,4 +1,4 @@
-/* Brackenhold — the table: game loop, board targets, banner and side panels. */
+/* Catan — the table: game loop, board targets, banner and side panels. */
 (function (root) {
   'use strict';
   const BH = root.BH;
@@ -85,6 +85,7 @@
     if (saved) Object.assign(U.settings, saved);
     const st = (data && data.state) || store.get('brackenhold.save');
     if (playable(st)) {
+      if (E.migrate(st)) store.set('brackenhold.save', st);
       U.state = st;
       if (!st.log) st.log = [];
       U.me = 0;
@@ -136,7 +137,7 @@
     while (from > 0 && st.log[from - 1].n > ui.logN) from--;
     const news = st.log.slice(from);
     for (const en of news) {
-      if (en.v != null && (en.kind === 'build' || en.kind === 'guard' || en.kind === 'award')) ui.fresh.verts[en.v] = 1;
+      if (en.v != null && (en.kind === 'build' || en.kind === 'knight' || en.kind === 'award')) ui.fresh.verts[en.v] = 1;
       if (en.e != null && st.roads[en.e] != null) ui.fresh.edges[en.e] = 1;
       if (en.kind === 'roll') { ui.pulse = en.dice.a + en.dice.b; ui.rolled = en.n; ui.rollAnim = true; }
       const own = personal(en);
@@ -166,11 +167,11 @@
     const me = U.me;
     const ok = {
       road: () => E.canAfford(st, me, COST.road) && E.roadSpots(st, me).length,
-      village: () => E.canAfford(st, me, COST.village) && E.villageSpots(st, me).length,
-      town: () => E.canAfford(st, me, COST.town) && E.townSpots(st, me).length,
+      settlement: () => E.canAfford(st, me, COST.settlement) && E.settlementSpots(st, me).length,
+      city: () => E.canAfford(st, me, COST.city) && E.citySpots(st, me).length,
       wall: () => E.canAfford(st, me, COST.wall) && E.wallSpots(st, me).length,
       recruit: () => E.canAfford(st, me, COST.recruit) && E.recruitSpots(st, me).length,
-      guard: () => st.guards[m.v] && st.guards[m.v].p === me,
+      knight: () => st.knights[m.v] && st.knights[m.v].p === me,
       card: () => st.players[me].cards.includes(m.card) && E.playOptions(st, me, m.card).length,
     }[m.type];
     if (!ok || !ok()) ui.mode = null;
@@ -273,42 +274,42 @@
     const setV = (list, extra) => { for (const v of list) t.verts[v] = Object.assign({}, extra, t.verts[v] && extra && extra.keep ? t.verts[v] : null); };
     switch (d.type) {
       case 'setup_building':
-        for (const v of E.setupSpots(st)) t.verts[v] = { text: pipsAt(v), ghost: d.kind, label: 'Crossing worth ' + pipsAt(v) + ' pips' };
+        for (const v of E.setupSpots(st)) t.verts[v] = { text: pipsAt(v), ghost: d.kind, label: 'Intersection worth ' + pipsAt(v) + ' pips' };
         onV = (v) => U.act({ t: 'place_building', v });
         break;
       case 'setup_road':
         for (const e of topo.verts[d.v].edges) if (st.roads[e] == null) t.edges[e] = { ghost: true };
         onE = (e) => U.act({ t: 'place_road', e });
         break;
-      case 'move_bandit':
-        for (const h of topo.hexes) if (h.id !== st.bandit) t.hexes[h.id] = { kind: 'danger', label: 'Send the bandit here' };
-        onH = (h) => U.act({ t: 'move_bandit', hex: h });
+      case 'move_robber':
+        for (const h of topo.hexes) if (h.id !== st.robber) t.hexes[h.id] = { kind: 'danger', label: 'Send the robber here' };
+        onH = (h) => U.act({ t: 'move_robber', hex: h });
         break;
       case 'raze_choice':
-        setV(d.options, { kind: 'danger', over: true, label: 'Let the raiders sack this town' });
+        setV(d.options, { kind: 'danger', over: true, label: 'Let the barbarians pillage this city' });
         onV = (v) => U.act({ t: 'raze', v });
         break;
-      case 'relocate_guard':
+      case 'relocate_knight':
         setV(d.options, { label: 'Retreat here' });
         onV = (v) => U.act({ t: 'relocate', v });
         break;
       case 'place_hall':
-        setV(d.options, { over: true, kind: 'gold', label: 'Raise the Grand Hall here' });
+        setV(d.options, { over: true, kind: 'gold', label: 'Raise the Metropolis here' });
         onV = (v) => U.act({ t: 'place_hall', v });
         break;
       case 'free_road':
         for (const e of E.roadSpots(st, me)) t.edges[e] = { ghost: true };
         onE = (e) => U.act({ t: 'place_road', e });
         break;
-      case 'turncoat_remove':
-        setV(d.options, { kind: 'danger', over: true, label: 'This guard deserts' });
-        onV = (v) => U.act({ t: 'remove_guard', v });
+      case 'treason_remove':
+        setV(d.options, { kind: 'danger', over: true, label: 'Remove this knight' });
+        onV = (v) => U.act({ t: 'remove_knight', v });
         break;
-      case 'turncoat_place': {
-        const spots = new Set(E.actions(st).filter((a) => a.t === 'post_guard').map((a) => a.v));
-        setV(spots, { label: 'Post a guard here', ghost: 'guard' });
+      case 'treason_place': {
+        const spots = new Set(E.actions(st).filter((a) => a.t === 'post_knight').map((a) => a.v));
+        setV(spots, { label: 'Place a knight here', ghost: 'knight' });
         const rank = d.ranks.includes(ui.rank) ? ui.rank : Math.max.apply(null, d.ranks);
-        onV = (v) => U.act({ t: 'post_guard', v, rank });
+        onV = (v) => U.act({ t: 'post_knight', v, rank });
         break;
       }
       case 'main':
@@ -322,8 +323,8 @@
     const st = U.state, me = U.me, m = ui.mode;
     const after = () => {};
     if (!m) {
-      for (const v of E.myGuards(st, me)) t.verts[v] = { kind: 'select', over: true, label: 'Give this guard orders' };
-      onV = (v) => { ui.mode = { type: 'guard', v }; U.render(); };
+      for (const v of E.myKnights(st, me)) t.verts[v] = { kind: 'select', over: true, label: 'Take a knight action' };
+      onV = (v) => { ui.mode = { type: 'knight', v }; U.render(); };
       return;
     }
     switch (m.type) {
@@ -331,37 +332,37 @@
         for (const e of E.roadSpots(st, me)) t.edges[e] = { ghost: true };
         onE = (e) => U.act({ t: 'build_road', e });
         break;
-      case 'village':
-        for (const v of E.villageSpots(st, me)) t.verts[v] = { text: pipsAt(v), ghost: 'village' };
-        onV = (v) => U.act({ t: 'build_village', v });
+      case 'settlement':
+        for (const v of E.settlementSpots(st, me)) t.verts[v] = { text: pipsAt(v), ghost: 'settlement' };
+        onV = (v) => U.act({ t: 'build_settlement', v });
         break;
-      case 'town':
-        for (const v of E.townSpots(st, me)) t.verts[v] = { over: true };
-        onV = (v) => U.act({ t: 'build_town', v });
+      case 'city':
+        for (const v of E.citySpots(st, me)) t.verts[v] = { over: true };
+        onV = (v) => U.act({ t: 'build_city', v });
         break;
       case 'wall':
         for (const v of E.wallSpots(st, me)) t.verts[v] = { over: true };
         onV = (v) => U.act({ t: 'build_wall', v });
         break;
       case 'recruit':
-        for (const v of E.recruitSpots(st, me)) t.verts[v] = { ghost: 'guard' };
+        for (const v of E.recruitSpots(st, me)) t.verts[v] = { ghost: 'knight' };
         onV = (v) => U.act({ t: 'recruit', v });
         break;
-      case 'guard': {
-        const moves = E.guardMoves(st, me, m.v), disp = E.guardDisplacements(st, me, m.v);
-        for (const v of moves) t.verts[v] = { label: 'March here', ghost: 'guard' };
-        for (const v of disp) t.verts[v] = { kind: 'danger', over: true, label: 'Drive off this guard' };
-        for (const v of E.myGuards(st, me)) if (v !== m.v) t.verts[v] = { kind: 'select', over: true, label: 'Select this guard' };
+      case 'knight': {
+        const moves = E.knightMoves(st, me, m.v), disp = E.knightDisplacements(st, me, m.v);
+        for (const v of moves) t.verts[v] = { label: 'Move here', ghost: 'knight' };
+        for (const v of disp) t.verts[v] = { kind: 'danger', over: true, label: 'Displace this knight' };
+        for (const v of E.myKnights(st, me)) if (v !== m.v) t.verts[v] = { kind: 'select', over: true, label: 'Select this knight' };
         onV = (v) => {
           if (moves.includes(v)) {
-            // keep the guard selected where it now stands
-            U.act({ t: 'guard_move', from: m.v, to: v }).then((ok) => {
-              const g = U.state.guards[v], d = decision();
-              if (ok && g && g.p === U.me && d.type === 'main' && d.player === U.me) { ui.mode = { type: 'guard', v }; U.render(); }
+            // keep the knight selected where it now stands
+            U.act({ t: 'knight_move', from: m.v, to: v }).then((ok) => {
+              const g = U.state.knights[v], d = decision();
+              if (ok && g && g.p === U.me && d.type === 'main' && d.player === U.me) { ui.mode = { type: 'knight', v }; U.render(); }
             });
           }
-          else if (disp.includes(v)) { U.act({ t: 'guard_displace', from: m.v, to: v }); }
-          else { ui.mode = { type: 'guard', v }; U.render(); }
+          else if (disp.includes(v)) { U.act({ t: 'knight_displace', from: m.v, to: v }); }
+          else { ui.mode = { type: 'knight', v }; U.render(); }
         };
         break;
       }
@@ -369,14 +370,14 @@
         const opts = E.playOptions(st, me, m.card);
         const play = (params) => { const c = m.card; ui.mode = null; U.act(Object.assign({ t: 'play', card: c }, params)); };
         if (m.key === 'v') {
-          const over = m.card !== 'ambush' || true;
-          for (const o of opts) t.verts[o.v] = { over, kind: m.card === 'ambush' ? 'danger' : '' };
+          const over = m.card !== 'intrigue' || true;
+          for (const o of opts) t.verts[o.v] = { over, kind: m.card === 'intrigue' ? 'danger' : '' };
           onV = (v) => play({ v });
         } else if (m.key === 'e') {
           for (const o of opts) t.edges[o.e] = { kind: 'danger' };
           onE = (e) => play({ e });
         } else if (m.key === 'hex') {
-          for (const o of opts) t.hexes[o.hex] = { kind: m.card === 'toll' ? 'danger' : '' };
+          for (const o of opts) t.hexes[o.hex] = { kind: m.card === 'taxation' ? 'danger' : '' };
           onH = (h) => play({ hex: h });
         } else if (m.key === 'pair') {
           if (m.first == null) {
@@ -389,11 +390,11 @@
             }
             onH = (h) => play({ a: Math.min(m.first, h), b: Math.max(m.first, h) });
           }
-        } else if (m.key === 'guards') {
-          const can = (list) => opts.some((o) => o.guards.length === list.length && list.every((v) => o.guards.includes(v)));
-          for (const v of E.myGuards(st, me)) {
+        } else if (m.key === 'knights') {
+          const can = (list) => opts.some((o) => o.knights.length === list.length && list.every((v) => o.knights.includes(v)));
+          for (const v of E.myKnights(st, me)) {
             if (m.picked.includes(v)) t.verts[v] = { kind: 'gold', over: true, label: 'Chosen for promotion: click to undo' };
-            else if (can(m.picked.concat([v]))) t.verts[v] = { over: true, label: 'Promote this guard' };
+            else if (can(m.picked.concat([v]))) t.verts[v] = { over: true, label: 'Promote this knight' };
           }
           onV = (v) => {
             const i = m.picked.indexOf(v);
@@ -407,7 +408,7 @@
     after();
   }
 
-  // start playing a guild card from the hand: either fire it or enter a targeting step
+  // start playing a progress card from the hand: either fire it or enter a targeting step
   U.startCard = function (card) {
     const st = U.state, me = U.me;
     const opts = E.playOptions(st, me, card);
@@ -420,7 +421,7 @@
     else if (keys.includes('target')) ui.modal = { type: 'choose', card, key: 'target', options: opts.map((o) => o.target) };
     else if (keys.includes('track')) ui.modal = { type: 'choose', card, key: 'track', options: opts.map((o) => o.track) };
     else if (keys.includes('a')) ui.mode = { type: 'card', card, key: 'pair', first: null };
-    else if (keys.includes('guards')) ui.mode = { type: 'card', card, key: 'guards', picked: [] };
+    else if (keys.includes('knights')) ui.mode = { type: 'card', card, key: 'knights', picked: [] };
     else ui.mode = { type: 'card', card, key: keys[0] };
     U.render();
   };
@@ -428,8 +429,8 @@
   // ------------------------------------------------------------ banner
   const BOT_VERB = {
     setup_building: 'is choosing where to settle', setup_road: 'is placing a road', preroll: 'is about to roll',
-    main: 'is taking their turn', discard: 'is discarding', move_bandit: 'is moving the bandit', steal: 'is picking a pocket',
-    trade_response: 'is weighing an offer', raze_choice: 'is choosing which town falls',
+    main: 'is taking their turn', discard: 'is discarding', move_robber: 'is moving the robber', steal: 'is picking a pocket',
+    trade_response: 'is weighing an offer', raze_choice: 'is choosing which city falls',
   };
   const btn = (label, act, cls, attrs) => `<button class="btn ${cls || ''}" data-act="${act}" ${attrs || ''}>${label}</button>`;
   U.btn = btn;
@@ -465,10 +466,10 @@
     } else {
       switch (d.type) {
         case 'setup_building':
-          title = d.kind === 'village' ? 'Found your first village' : 'Found your town';
-          detail = d.kind === 'village'
-            ? 'Click a crossing. The number on each marker is its pips: how many rolls in 36 pay out there.'
-            : 'Towns earn double, and beside woodland, meadow or crags they also make refined goods. You start with one resource from each tile it touches.';
+          title = d.kind === 'settlement' ? 'Found your first settlement' : 'Found your city';
+          detail = d.kind === 'settlement'
+            ? 'Click an intersection. The number on each marker is its pips: how many rolls in 36 pay out there.'
+            : 'Cities earn double, and beside forest, pasture or mountains they also make commodities. You start with one resource from each hex adjacent to it.';
           break;
         case 'setup_road':
           title = 'Lay a road from it';
@@ -478,31 +479,31 @@
           title = 'Your turn';
           detail = 'Roll to see what the island produces.';
           btns = btn('Roll the dice', 'roll', 'primary', 'title="Shortcut: R"');
-          if (st.players[me].cards.includes('stargazer')) btns = btn('Play Stargazer', 'card', '', 'data-card="stargazer"') + btns;
+          if (st.players[me].cards.includes('alchemy')) btns = btn('Play Alchemy', 'card', '', 'data-card="alchemy"') + btns;
           break;
         case 'main':
           [title, detail, btns] = mainBanner();
           break;
-        case 'discard': title = 'Discard ' + d.count + ' cards'; detail = d.reason === 'arson' ? 'A granary fire takes half your hand.' : 'A 7 was rolled and you hold more than ' + E.discardLimit(st, me) + ' cards.'; break;
-        case 'move_bandit': title = 'Move the bandit'; detail = 'Pick a tile. It stops producing while the bandit sits there, and you take a random card from a rival who lives beside it.'; break;
+        case 'discard': title = 'Discard ' + d.count + ' cards'; detail = d.reason === 'sabotage' ? 'Sabotage takes half your hand.' : 'A 7 was rolled and you hold more than ' + E.discardLimit(st, me) + ' cards.'; break;
+        case 'move_robber': title = 'Move the robber'; detail = 'Pick a hex. It produces nothing while the robber sits there, and you steal 1 random card from a player who has a building on it.'; break;
         case 'steal': title = 'Choose who to rob'; break;
-        case 'pick_resource': title = 'The almanac pays out'; detail = 'The roll gave you nothing, so take any one resource.'; break;
-        case 'raze_choice': title = 'The raiders sack one of your towns'; detail = 'Choose which town is reduced to a village.'; break;
-        case 'deck_choice': title = 'Draw a guild card'; detail = 'You shared the honours in the raid. Pick a deck.'; break;
-        case 'discard_progress': title = 'Too many guild cards'; detail = 'You may hold 4. Choose ' + d.count + ' to discard.'; break;
-        case 'relocate_guard': title = 'Your guard was driven off'; detail = 'Choose an empty crossing on your roads for it to retreat to.'; break;
-        case 'place_hall': title = 'Raise the Grand Hall of ' + TRACKS[d.track].name; detail = 'Choose which town houses it. That town can never be sacked.'; break;
+        case 'pick_resource': title = 'The Aqueduct pays out'; detail = 'You received no production, so take 1 resource of your choice.'; break;
+        case 'raze_choice': title = 'The barbarians pillage one of your cities'; detail = 'Choose which city is reduced to a settlement.'; break;
+        case 'deck_choice': title = 'Draw a progress card'; detail = 'You tied for the highest contribution. Choose a deck.'; break;
+        case 'discard_progress': title = 'Too many progress cards'; detail = 'You may hold 4. Choose ' + d.count + ' to discard.'; break;
+        case 'relocate_knight': title = 'Your knight was displaced'; detail = 'Move it to an empty intersection on your continuous routes.'; break;
+        case 'place_hall': title = 'Raise the Metropolis of ' + TRACKS[d.track].name; detail = 'Choose which city houses it. That city can never be pillaged.'; break;
         case 'trade_response': title = esc(st.players[d.from].name) + ' offers a trade'; break;
         case 'free_road': title = 'Lay a free road' + (d.count > 1 ? ' (' + d.count + ' left)' : ''); btns = btn('Skip', 'skip'); break;
-        case 'spy_pick': title = 'Your informant reports'; break;
-        case 'audit_pick': title = 'Audit: take ' + d.count + ' cards'; break;
+        case 'espionage_pick': title = 'Look at their progress cards'; break;
+        case 'audit_pick': title = 'Guild Dues: take ' + d.count + ' cards'; break;
         case 'give_cards': title = 'Hand over ' + d.count + ' cards'; break;
-        case 'fair_offer': title = 'Harbour Fair'; break;
-        case 'fair_return': title = 'Harbour Fair'; break;
-        case 'turncoat_remove': title = 'One of your guards deserts'; detail = 'Choose which guard you lose.'; break;
-        case 'turncoat_place': {
-          title = 'Post the turncoat';
-          detail = 'Choose an empty crossing beside one of your roads.';
+        case 'fair_offer': title = 'Commercial Harbor'; break;
+        case 'fair_return': title = 'Commercial Harbor'; break;
+        case 'treason_remove': title = 'Remove one of your knights'; detail = 'Choose which knight to take off the board.'; break;
+        case 'treason_place': {
+          title = 'Place your knight';
+          detail = 'Choose an empty intersection connected to one of your roads.';
           const cur = d.ranks.includes(ui.rank) ? ui.rank : Math.max.apply(null, d.ranks);
           if (d.ranks.length > 1) btns += d.ranks.map((r) => btn(BH.RANK[r], 'rank', r === cur ? 'on' : '', `data-rank="${r}"`)).join('');
           btns += btn('Skip', 'skip');
@@ -511,7 +512,7 @@
       }
     }
     let hint = '';
-    const inDialog = mine && ['discard', 'give_cards', 'audit_pick', 'steal', 'pick_resource', 'deck_choice', 'discard_progress', 'trade_response', 'spy_pick', 'fair_offer', 'fair_return'].includes(d.type);
+    const inDialog = mine && ['discard', 'give_cards', 'audit_pick', 'steal', 'pick_resource', 'deck_choice', 'discard_progress', 'trade_response', 'espionage_pick', 'fair_offer', 'fair_return'].includes(d.type);
     if (ui.hint && !inDialog) {
       hint = `<div class="hintbox">${icon('bulb')}<p>${esc(ui.hint.text)}</p>` +
         (ui.hint.action ? btn('Do it', 'hint-do', 'small primary') : '') + btn('Dismiss', 'hint-x', 'small') + `</div>`;
@@ -540,46 +541,46 @@
     const st = U.state, me = U.me, m = ui.mode;
     const done = btn('Done', 'mode-off');
     if (!m) {
-      return ['Your move', rollSummary() + 'Build, trade, play guild cards, or click one of your guards to give it orders.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
+      return ['Your move', rollSummary() + 'Build, trade, play progress cards, or click one of your knights to take a knight action.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
     }
     switch (m.type) {
       case 'road': return ['Lay a road', 'Click a glowing lane. Roads must connect to your own network.', done];
-      case 'village': return ['Found a village', 'Click a glowing crossing. The number is the spot\'s pips.', done];
-      case 'town': return ['Raise a town', 'Click one of your villages.', done];
-      case 'wall': return ['Raise a palisade', 'Click one of your towns. Each palisade lets you hold 2 more cards when a 7 is rolled.', done];
-      case 'recruit': return ['Recruit a Sentry', 'Click an empty crossing beside one of your roads. New guards arrive resting.', done];
-      case 'guard': {
-        const g = st.guards[m.v];
+      case 'settlement': return ['Found a settlement', 'Click a glowing intersection. The number is the spot\'s pips.', done];
+      case 'city': return ['Raise a city', 'Click one of your settlements.', done];
+      case 'wall': return ['Raise a city wall', 'Click one of your cities. Each city wall lets you hold 2 more cards when a 7 is rolled.', done];
+      case 'recruit': return ['Recruit a basic knight', 'Click an empty intersection connected to one of your roads. Recruited knights start inactive.', done];
+      case 'knight': {
+        const g = st.knights[m.v];
         let b = '';
-        if (!g.active) b += btn('Rouse ' + U.costHTML(COST.activate), 'g-activate', '', E.canAfford(st, me, COST.activate) ? '' : 'disabled title="Needs 1 grain"');
+        if (!g.active) b += btn('Activate ' + U.costHTML(COST.activate), 'g-activate', '', E.canAfford(st, me, COST.activate) ? '' : 'disabled title="Needs 1 wheat"');
         const pOk = E.canPromote(st, me, m.v);
         if (g.rank < 3) b += btn('Promote ' + U.costHTML(COST.promote), 'g-promote', '', pOk && E.canAfford(st, me, COST.promote) ? '' : `disabled title="${esc(pOk ? 'Needs 1 wool and 1 ore' : E.promoteWhyNot(st, me, m.v))}"`);
-        if (st.bandit >= 0 && topo.hexes[st.bandit].v.includes(m.v)) b += btn('Chase the bandit', 'g-chase', '', E.canChase(st, me, m.v) ? '' : 'disabled title="Only a guard that started your turn on watch can act"');
+        if (st.robber >= 0 && topo.hexes[st.robber].v.includes(m.v)) b += btn('Chase away the robber', 'g-chase', '', E.canChase(st, me, m.v) ? '' : 'disabled title="Only a knight that started your Action phase active can act"');
         let detail;
-        if (!g.active) detail = 'Resting. Rouse it for 1 grain so it counts against the raid.';
-        else if (g.fresh) detail = 'On watch. Roused this turn, so it cannot march until your next turn.';
+        if (!g.active) detail = 'Inactive. Activate it for 1 wheat so it counts against the barbarians.';
+        else if (g.fresh) detail = 'Active. You activated it this turn, so it cannot take an action until your next turn.';
         else {
-          const n = E.guardMoves(st, me, m.v).length + E.guardDisplacements(st, me, m.v).length;
-          detail = n ? 'On watch. Click a glowing crossing to march there or drive off a weaker rival. Marching puts it to rest.' : 'On watch. It has nowhere to march along your roads.';
+          const n = E.knightMoves(st, me, m.v).length + E.knightDisplacements(st, me, m.v).length;
+          detail = n ? 'Active. Click a glowing intersection to move there or to displace a weaker knight. After a knight action it becomes inactive.' : 'Active. It has nowhere to move along your roads.';
         }
         return [BH.RANK[g.rank] + ' selected', detail, b + done];
       }
       case 'card': {
         const c = CARDS[m.card];
         let detail = c.text, b = btn('Cancel', 'mode-off');
-        if (m.key === 'pair') detail = m.first == null ? 'Click the first number plaque to swap.' : 'Now click the plaque to swap it with.';
-        if (m.key === 'guards') {
-          const pairs = E.playOptions(st, me, m.card).filter((o) => o.guards.length === 2);
+        if (m.key === 'pair') detail = m.first == null ? 'Click the first number disc to swap.' : 'Now click the disc to swap it with.';
+        if (m.key === 'knights') {
+          const pairs = E.playOptions(st, me, m.card).filter((o) => o.knights.length === 2);
           if (!m.picked.length) {
-            detail = pairs.length ? 'Click one or two of your guards, then confirm. Both promotions are free.'
-              : 'Only one promotion is possible right now. Click the guard, then confirm.';
+            detail = pairs.length ? 'Click one or two of your knights, then confirm. Both promotions are free.'
+              : 'Only one promotion is possible right now. Click the knight, then confirm.';
           } else if (m.picked.length === 1) {
-            detail = pairs.some((o) => o.guards.includes(m.picked[0])) ? 'One chosen. Click a second guard to promote both, or confirm now.'
-              : 'One chosen. No second guard can go up with it: you have no spare piece of the next rank (two per rank), or it needs the Citadel.';
+            detail = pairs.some((o) => o.knights.includes(m.picked[0])) ? 'One chosen. Click a second knight to promote both, or confirm now.'
+              : 'One chosen. No second knight can go up with it: you have no spare piece of the next rank (two per rank), or it needs the Fortress.';
           } else {
             detail = 'Two chosen. Confirm to promote both for free.';
           }
-          b = btn(m.picked.length === 2 ? 'Promote 2 guards' : m.picked.length === 1 ? 'Promote 1 guard' : 'Promote', 'card-confirm', 'primary', m.picked.length ? '' : 'disabled') + b;
+          b = btn(m.picked.length === 2 ? 'Promote 2 knights' : m.picked.length === 1 ? 'Promote 1 knight' : 'Promote', 'card-confirm', 'primary', m.picked.length ? '' : 'disabled') + b;
         }
         return ['Playing ' + c.name, detail, b];
       }
@@ -609,22 +610,22 @@
       const c = Art.COLORS[p.color];
       const vp = E.vp(st, p.id);
       const pc = E.pieces(st, p.id);
-      const gs = E.guardStrength(st, p.id, true), gt = E.guardStrength(st, p.id, false);
+      const gs = E.knightStrength(st, p.id, true), gt = E.knightStrength(st, p.id, false);
       const tags = [];
-      if (st.greatRoad === p.id) tags.push('<span class="tag gold" title="Great Road: 2 points">Great Road</span>');
-      if (st.caravan && st.caravan.p === p.id) tags.push('<span class="tag" title="Caravan: 1 point">Caravan</span>');
-      if (p.tokens) tags.push(`<span class="tag gold" title="Defender of the Isle tokens">Defender ×${p.tokens}</span>`);
+      if (st.greatRoad === p.id) tags.push('<span class="tag gold" title="Longest Route: 2 points">Longest Route</span>');
+      if (st.caravan && st.caravan.p === p.id) tags.push('<span class="tag" title="Merchant: 1 point">Merchant</span>');
+      if (p.tokens) tags.push(`<span class="tag gold" title="VP token: 1 victory point">Defender ×${p.tokens}</span>`);
       if (p.vpCards.length) tags.push(`<span class="tag" title="${esc(p.vpCards.map((x) => CARDS[x].name).join(', '))}">Point card ×${p.vpCards.length}</span>`);
-      for (const t of TRACK_IDS) if (st.halls[t] && st.halls[t].p === p.id) tags.push(`<span class="tag t-${t}" title="Grand Hall: 2 points">${TRACKS[t].name} Hall</span>`);
+      for (const t of TRACK_IDS) if (st.halls[t] && st.halls[t].p === p.id) tags.push(`<span class="tag t-${t}" title="Metropolis: 2 victory points">${TRACKS[t].name} Metropolis</span>`);
       const tracks = TRACK_IDS.map((t) => `<span class="tl t-${t}" title="${TRACKS[t].name} level ${p.tracks[t]}">${icon(t, 'sm')}${p.tracks[t]}</span>`).join('');
       rows +=
         `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}">` +
         `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
         `${seatLabel(p)}<span class="pvp" title="Victory points">${vp}<small>/${st.target}</small></span></div>` +
         `<div class="prow-stats">` +
-        `<span title="Resource and goods cards in hand">${icon('cards', 'sm')}${E.handSize(st, p.id)}</span>` +
-        `<span title="Guild cards in hand">${icon('scroll', 'sm')}${p.cards.length}</span>` +
-        `<span title="Guard strength on watch / total">${icon('guard', 'sm')}${gs}/${gt}</span>` +
+        `<span title="Resource and commodity cards in hand">${icon('cards', 'sm')}${E.handSize(st, p.id)}</span>` +
+        `<span title="Progress cards in hand">${icon('scroll', 'sm')}${p.cards.length}</span>` +
+        `<span title="Knight strength active / total">${icon('knight', 'sm')}${gs}/${gt}</span>` +
         `<span title="Longest route">${icon('road', 'sm')}${st.roadLen[p.id] || 0}</span>` +
         `<span class="tls">${tracks}</span></div>` +
         (tags.length ? `<div class="prow-tags">${tags.join('')}</div>` : '') +
@@ -664,18 +665,18 @@
       return `<button class="build${on ? ' on' : ''}" data-act="mode" data-mode="${mode}" ${why ? `aria-disabled="true" data-why="${esc(label + ': ' + why.charAt(0).toLowerCase() + why.slice(1))}." title="${esc(why)}"` : ''}>` +
         `<span class="build-top">${icon(ic)}<strong>${label}</strong><em>${left}</em></span>${U.costHTML(cost)}</button>`;
     };
-    const guardsLeft = pc.guards[1];
+    const knightsLeft = pc.knights[1];
     let s = `<div class="panel-head"><h2>Building costs</h2><span class="muted">pieces left shown on each</span></div><div class="builds">`;
     s += item('road', 'Road', 'road', COST.road, E.roadSpots(st, me).length, pc.roads, 'No open lane touches your network');
-    s += item('village', 'Village', 'village', COST.village, E.villageSpots(st, me).length, pc.villages, 'No legal crossing: build roads to reach one');
-    s += item('town', 'Town', 'town', COST.town, E.townSpots(st, me).length, pc.towns + (st.buildings.some((b) => b && b.p === me && b.ruin) ? 1 : 0), 'You have no village to raise');
-    s += item('wall', 'Palisade', 'wall', COST.wall, E.wallSpots(st, me).length, pc.walls, 'Every town already has one');
-    s += item('recruit', 'Sentry', 'guard', COST.recruit, E.recruitSpots(st, me).length, guardsLeft, 'No empty crossing beside your roads');
+    s += item('settlement', 'Settlement', 'settlement', COST.settlement, E.settlementSpots(st, me).length, pc.settlements, 'No legal intersection: build roads to reach one');
+    s += item('city', 'City', 'city', COST.city, E.citySpots(st, me).length, pc.cities + (st.buildings.some((b) => b && b.p === me && b.ruin) ? 1 : 0), 'You have no settlement to raise');
+    s += item('wall', 'City wall', 'wall', COST.wall, E.wallSpots(st, me).length, pc.walls, 'Every city already has one');
+    s += item('recruit', 'Basic knight', 'knight', COST.recruit, E.recruitSpots(st, me).length, knightsLeft, 'No empty intersection connected to your roads');
     s += `</div><div class="me-actions">` +
       `<button class="btn" data-act="open-trade" ${myMain ? '' : 'aria-disabled="true" data-why="You can trade during your own turn, after rolling." title="Only during your own turn, after rolling"'}>${icon('swap', 'sm')} Trade</button>` +
       `<button class="btn" data-act="hint" ${d.player === me && st.phase !== 'over' ? '' : 'disabled'}>${icon('bulb', 'sm')} Hint</button>` +
       `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>End turn</button></div>` +
-      `<p class="tnote costs-note">Click a guard on the board to rouse it ${U.costHTML(COST.activate)} or promote it ${U.costHTML(COST.promote)}.</p>`;
+      `<p class="tnote costs-note">Click a knight on the board to activate it ${U.costHTML(COST.activate)} or promote it ${U.costHTML(COST.promote)}.</p>`;
     return s;
   }
 
@@ -687,7 +688,7 @@
     const targets = computeTargets(d);
     const boardEl = $('#board');
     boardEl.innerHTML = Board.render(st, {
-      targets, fresh: ui.fresh, selected: ui.mode && ui.mode.type === 'guard' ? ui.mode.v : null,
+      targets, fresh: ui.fresh, selected: ui.mode && ui.mode.type === 'knight' ? ui.mode.v : null,
       hint: ui.hint && ui.hint.action, pulseNum: ui.pulse, me: U.me,
     });
     boardEl.classList.toggle('targeting', !!(onV || onE || onH));
@@ -728,11 +729,11 @@
     rank(ds) { ui.rank = parseInt(ds.rank, 10); U.render(); },
     'g-activate': () => U.act({ t: 'activate', v: ui.mode.v }),
     'g-promote': () => U.act({ t: 'promote', v: ui.mode.v }),
-    'g-chase': () => { const v = ui.mode.v; ui.mode = null; U.act({ t: 'guard_chase', from: v }); },
+    'g-chase': () => { const v = ui.mode.v; ui.mode = null; U.act({ t: 'knight_chase', from: v }); },
     'card-confirm'() {
       const m = ui.mode;
       ui.mode = null;
-      U.act({ t: 'play', card: m.card, guards: m.picked.slice().sort((x, y) => x - y) });
+      U.act({ t: 'play', card: m.card, knights: m.picked.slice().sort((x, y) => x - y) });
     },
     hint() {
       const st = U.state;

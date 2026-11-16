@@ -1,118 +1,118 @@
-/* Brackenhold — constants and the three guild decks (54 cards, 18 per guild). */
+/* Catan — constants and the three guild decks (54 cards, 18 per guild). */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
 
-  BH.RES = ['timber', 'clay', 'wool', 'grain', 'ore'];
-  BH.GOODS = ['scrolls', 'textiles', 'silver'];
+  BH.RES = ['wood', 'brick', 'wool', 'wheat', 'ore'];
+  BH.GOODS = ['paper', 'cloth', 'coin'];
   BH.ALL = BH.RES.concat(BH.GOODS);
 
   BH.LABEL = {
-    timber: 'Timber', clay: 'Clay', wool: 'Wool', grain: 'Grain', ore: 'Ore',
-    scrolls: 'Scrolls', textiles: 'Textiles', silver: 'Silver',
+    wood: 'Wood', brick: 'Brick', wool: 'Wool', wheat: 'Wheat', ore: 'Ore',
+    paper: 'Paper', cloth: 'Cloth', coin: 'Coin',
   };
 
   BH.TERRAIN = {
-    woodland: { name: 'Woodland', res: 'timber', goods: 'scrolls' },
-    claypit: { name: 'Clay Pits', res: 'clay', goods: null },
-    meadow: { name: 'Meadow', res: 'wool', goods: 'textiles' },
-    farmland: { name: 'Farmland', res: 'grain', goods: null },
-    crags: { name: 'Crags', res: 'ore', goods: 'silver' },
-    barrens: { name: 'Barrens', res: null, goods: null },
+    forest: { name: 'Forest', res: 'wood', goods: 'paper' },
+    hills: { name: 'Hills', res: 'brick', goods: null },
+    pasture: { name: 'Pasture', res: 'wool', goods: 'cloth' },
+    fields: { name: 'Fields', res: 'wheat', goods: null },
+    mountains: { name: 'Mountains', res: 'ore', goods: 'coin' },
+    desert: { name: 'Desert', res: null, goods: null },
   };
 
   BH.TRACKS = {
-    lore: {
-      name: 'Lore', goods: 'scrolls',
-      levels: ['Scriptorium', 'Academy', 'Almanac Office', 'Observatory', 'Great Archive'],
-      perk: 'Almanac: when a production roll gives you nothing, take 1 resource of your choice.',
+    science: {
+      name: 'Science', goods: 'paper',
+      levels: ['School', 'Library', 'Aqueduct', 'Theater', 'University'],
+      perk: 'Aqueduct: if you receive no production, take 1 resource of your choice (except on a 7).',
     },
     trade: {
-      name: 'Trade', goods: 'textiles',
-      levels: ['Market Stall', 'Depot', 'Exchange', 'Counting House', 'Grand Bazaar'],
-      perk: 'Exchange: swap 2 matching refined goods for any 1 card from the bank.',
+      name: 'Trade', goods: 'cloth',
+      levels: ['Market', 'Trading House', 'Merchant Guild', 'Bank', 'Great Exchange'],
+      perk: 'Merchant Guild: you may trade any 2 identical commodities for any 1 other commodity or resource.',
     },
-    rule: {
-      name: 'Rule', goods: 'silver',
-      levels: ['Moot', 'Garrison', 'Citadel', 'Tribunal', 'High Council'],
-      perk: 'Citadel: you may promote Veterans to Champions.',
+    politics: {
+      name: 'Politics', goods: 'coin',
+      levels: ['Town Hall', 'Embassy', 'Fortress', 'Courthouse', 'High Assembly'],
+      perk: 'Fortress: you may promote strong knights (level 2) to mighty knights (level 3).',
     },
   };
-  BH.TRACK_IDS = ['lore', 'trade', 'rule'];
+  BH.TRACK_IDS = ['science', 'trade', 'politics'];
 
   BH.COST = {
-    road: { timber: 1, clay: 1 },
-    village: { timber: 1, clay: 1, wool: 1, grain: 1 },
-    town: { grain: 2, ore: 3 },
-    wall: { clay: 2 },
+    road: { wood: 1, brick: 1 },
+    settlement: { wood: 1, brick: 1, wool: 1, wheat: 1 },
+    city: { wheat: 2, ore: 3 },
+    wall: { brick: 2 },
     recruit: { wool: 1, ore: 1 },
     promote: { wool: 1, ore: 1 },
-    activate: { grain: 1 },
+    activate: { wheat: 1 },
   };
 
-  BH.LIMITS = { roads: 15, villages: 5, towns: 4, walls: 3, guardsPerRank: 2, cards: 4 };
-  BH.RANK = ['', 'Sentry', 'Veteran', 'Champion'];
+  BH.LIMITS = { roads: 15, settlements: 5, cities: 4, walls: 3, knightsPerRank: 2, cards: 4 };
+  BH.RANK = ['', 'Basic', 'Strong', 'Mighty'];
   BH.FLEET_STEPS = 7;
   BH.DEFENDER_TOKENS = 6;
-  BH.BANK_START = { timber: 19, clay: 19, wool: 19, grain: 19, ore: 19, scrolls: 12, textiles: 12, silver: 12 };
+  BH.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19, paper: 12, cloth: 12, coin: 12 };
 
   // when: 'preroll' cards are played before the dice; 'main' during the action phase; 'vp' reveal at once.
   BH.CARDS = {
-    // ---- Lore (scrolls) ----
-    stargazer: { deck: 'lore', n: 2, name: 'Stargazer', when: 'preroll',
-      text: 'Play before you roll. Set both production dice to any faces you like. The event die is still rolled.' },
-    scaffold: { deck: 'lore', n: 2, name: 'Scaffold', when: 'main',
-      text: 'Raise one guild track by a level for 1 refined good fewer than usual.' },
-    stonemasons: { deck: 'lore', n: 1, name: 'Stonemasons', when: 'main',
-      text: 'Put up a palisade around one of your towns for free.' },
-    surveyor: { deck: 'lore', n: 2, name: 'Surveyor', when: 'main',
-      text: 'Swap two number plaques on the island. You may not pick a 2, 6, 8 or 12.' },
-    bumper_harvest: { deck: 'lore', n: 2, name: 'Bumper Harvest', when: 'main',
-      text: 'Take 2 grain for every farmland tile that touches at least one of your buildings.' },
-    rich_vein: { deck: 'lore', n: 2, name: 'Rich Vein', when: 'main',
-      text: 'Take 2 ore for every crag tile that touches at least one of your buildings.' },
-    master_builder: { deck: 'lore', n: 2, name: 'Master Builder', when: 'main',
-      text: 'Raise one of your villages into a town for 2 ore and 1 grain.' },
-    pathfinders: { deck: 'lore', n: 2, name: 'Pathfinders', when: 'main',
-      text: 'Lay 2 roads for free.' },
-    drillmaster: { deck: 'lore', n: 2, name: 'Drillmaster', when: 'main',
-      text: 'Promote up to 2 of your guards for free, one rank each. You still need a spare piece of the higher rank, and the Citadel for a Champion.' },
-    observatory: { deck: 'lore', n: 1, name: 'The Orrery', when: 'vp',
-      text: 'Worth 1 victory point. Revealed the moment it is drawn.' },
+    // ---- Science (paper) ----
+    alchemy: { deck: 'science', n: 2, name: 'Alchemy', when: 'preroll',
+      text: 'Play before you roll. Set both production dice, then roll and resolve the event die as usual.' },
+    crane: { deck: 'science', n: 2, name: 'Crane', when: 'main',
+      text: 'Build 1 city improvement for 1 commodity less than usual.' },
+    engineering: { deck: 'science', n: 1, name: 'Engineering', when: 'main',
+      text: 'Build 1 city wall at no cost.' },
+    invention: { deck: 'science', n: 2, name: 'Invention', when: 'main',
+      text: 'Swap 2 number discs (not a 2, 6, 8, or 12).' },
+    irrigation: { deck: 'science', n: 2, name: 'Irrigation', when: 'main',
+      text: 'Take 2 wheat for each field hex adjacent to at least one of your buildings.' },
+    mining: { deck: 'science', n: 2, name: 'Mining', when: 'main',
+      text: 'Take 2 ore for each mountain hex adjacent to at least one of your buildings.' },
+    medicine: { deck: 'science', n: 2, name: 'Medicine', when: 'main',
+      text: 'Upgrade one of your settlements to a city for 1 wheat and 2 ore.' },
+    road_building: { deck: 'science', n: 2, name: 'Road Building', when: 'main',
+      text: 'Build 2 roads at no cost.' },
+    smithing: { deck: 'science', n: 2, name: 'Smithing', when: 'main',
+      text: 'Promote up to 2 of your knights at no cost. A knight may only be promoted once per turn, and mighty knights still need the Fortress.' },
+    printing: { deck: 'science', n: 1, name: 'Printing', when: 'vp',
+      text: 'Worth 1 victory point. Play immediately, even if it is not your turn.' },
 
-    // ---- Trade (textiles) ----
-    caravan_master: { deck: 'trade', n: 6, name: 'Caravan Master', when: 'main',
-      text: 'Move the caravan to any tile beside one of your buildings. While it is yours it is worth 1 victory point and lets you trade that tile\'s resource 2:1.' },
-    corner_market: { deck: 'trade', n: 4, name: 'Corner the Market', when: 'main',
-      text: 'Name a resource. Every rival hands you 2 of it (or 1 if that is all they hold).' },
-    guild_levy: { deck: 'trade', n: 2, name: 'Guild Levy', when: 'main',
-      text: 'Name a refined good. Every rival who holds any hands you 1.' },
-    harbor_fair: { deck: 'trade', n: 2, name: 'Harbour Fair', when: 'main',
-      text: 'Once per rival: hand them 1 resource and they must hand back 1 refined good of their choosing. If they hold none you take your resource back.' },
-    audit: { deck: 'trade', n: 2, name: 'The Audit', when: 'main',
-      text: 'Look at the hand of a rival with more victory points than you and take any 2 cards.' },
-    trade_winds: { deck: 'trade', n: 2, name: 'Trade Winds', when: 'main',
-      text: 'Pick one resource or refined good. Until your turn ends you may trade it with the bank 2:1.' },
+    // ---- Trade (cloth) ----
+    merchant: { deck: 'trade', n: 6, name: 'Merchant', when: 'main',
+      text: 'Place the merchant on a land hex next to one of your buildings. While you control it, trade that hex\'s resource 2:1. Worth 1 victory point.' },
+    resource_monopoly: { deck: 'trade', n: 4, name: 'Resource Monopoly', when: 'main',
+      text: 'Name a resource. Each other player gives you 2 of that type, or 1 if that is all they have.' },
+    trade_monopoly: { deck: 'trade', n: 2, name: 'Trade Monopoly', when: 'main',
+      text: 'Name a commodity. Each other player gives you 1 of that type if they have it.' },
+    commercial_harbor: { deck: 'trade', n: 2, name: 'Commercial Harbor', when: 'main',
+      text: 'Offer each other player 1 resource. They must give you 1 commodity of their choice. If they have none, take your resource back.' },
+    guild_dues: { deck: 'trade', n: 2, name: 'Guild Dues', when: 'main',
+      text: 'Look at the hand of a player with more victory points than you. Take any 2 resource and/or commodity cards.' },
+    merchant_fleet: { deck: 'trade', n: 2, name: 'Merchant Fleet', when: 'main',
+      text: 'Name 1 resource or commodity. For the rest of this turn, trade it with the supply 2:1.' },
 
-    // ---- Rule (silver) ----
-    land_reform: { deck: 'rule', n: 2, name: 'Land Reform', when: 'main',
-      text: 'Remove a road with a loose end from the island. If it was your own, lay 1 road for free.' },
-    rally: { deck: 'rule', n: 2, name: 'Rallying Horn', when: 'main',
-      text: 'Rouse all of your guards for free.' },
-    spy: { deck: 'rule', n: 3, name: 'Informant', when: 'main',
-      text: 'Look at a rival\'s guild cards. You may take one.' },
-    ambush: { deck: 'rule', n: 2, name: 'Ambush', when: 'main',
-      text: 'Drive off a rival guard standing on a crossing that one of your roads touches. Its owner must relocate it, or lose it if there is nowhere to go.' },
-    arson: { deck: 'rule', n: 2, name: 'Granary Fire', when: 'main',
-      text: 'Every rival with at least as many victory points as you discards half their hand, rounded down.' },
-    toll: { deck: 'rule', n: 2, name: 'Toll Collector', when: 'main',
-      text: 'Move the bandit to a new tile and take 1 random card from every rival with a building there. Only usable once the bandit is on the island.' },
-    turncoat: { deck: 'rule', n: 2, name: 'Turncoat', when: 'main',
-      text: 'Choose a rival. They remove one of their guards. You may then post one of your own, of equal or lower rank and in the same state.' },
-    wedding: { deck: 'rule', n: 2, name: 'Dowry', when: 'main',
-      text: 'Every rival with more victory points than you gives you 2 cards of their choosing.' },
-    great_seal: { deck: 'rule', n: 1, name: 'The Great Seal', when: 'vp',
-      text: 'Worth 1 victory point. Revealed the moment it is drawn.' },
+    // ---- Politics (coin) ----
+    diplomacy: { deck: 'politics', n: 2, name: 'Diplomacy', when: 'main',
+      text: 'Remove an open road. If it was yours, you may build 1 road at no cost.' },
+    encouragement: { deck: 'politics', n: 2, name: 'Encouragement', when: 'main',
+      text: 'Activate all of your knights at no cost.' },
+    espionage: { deck: 'politics', n: 3, name: 'Espionage', when: 'main',
+      text: 'Look at another player\'s progress cards. You may take 1 (not a victory point card).' },
+    intrigue: { deck: 'politics', n: 2, name: 'Intrigue', when: 'main',
+      text: 'Displace another player\'s knight on an intersection connected to one of your roads, without using one of your knights.' },
+    sabotage: { deck: 'politics', n: 2, name: 'Sabotage', when: 'main',
+      text: 'Each player with as many or more victory points as you discards half their resource and/or commodity cards (rounded down).' },
+    taxation: { deck: 'politics', n: 2, name: 'Taxation', when: 'main',
+      text: 'Move the robber to a new hex and steal 1 random card from each player with a building there. Only after the first barbarian attack.' },
+    treason: { deck: 'politics', n: 2, name: 'Treason', when: 'main',
+      text: 'Choose another player. They remove one of their knights. You may then place one of equal or lower strength, with the same active or inactive status.' },
+    wedding: { deck: 'politics', n: 2, name: 'Wedding', when: 'main',
+      text: 'Each player with more victory points than you gives you 2 resource and/or commodity cards of their choice.' },
+    constitution: { deck: 'politics', n: 1, name: 'Constitution', when: 'vp',
+      text: 'Worth 1 victory point. Play immediately, even if it is not your turn.' },
   };
 
   BH.deckList = function (deck) {

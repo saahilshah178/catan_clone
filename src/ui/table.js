@@ -1,5 +1,5 @@
-/* Brackenhold — the physical bits of the table: dice tray, card decks, raid watch,
- * your hand of cards and the guild board with its cube markers. */
+/* Catan — the physical bits of the table: dice tray, card decks, raid watch,
+ * your hand of cards and the city improvement board with its cube markers. */
 (function (root) {
   'use strict';
   const BH = root.BH;
@@ -16,9 +16,9 @@
   };
   // cube rotation that brings face n to the front (faces: 1 front, 6 back, 2 top, 5 bottom, 3 right, 4 left)
   const TURN = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
-  // the event die: three raider sails and one crest for each guild
-  const EVENT_FACES = { 1: 'raid', 2: 'lore', 3: 'raid', 4: 'trade', 5: 'rule', 6: 'raid' };
-  const EVENT_SHOW = { raid: 1, lore: 2, trade: 4, rule: 5 };
+  // the event die: three ship icons and one city improvement icon for each track
+  const EVENT_FACES = { 1: 'raid', 2: 'science', 3: 'raid', 4: 'trade', 5: 'politics', 6: 'raid' };
+  const EVENT_SHOW = { raid: 1, science: 2, trade: 4, politics: 5 };
 
   function cube(cls, faces, show, label, spin) {
     const t = TURN[show];
@@ -40,27 +40,27 @@
       const e = EVENT_FACES[f];
       evFaces[f] = `<span class="evface ev-${e}">${icon(e === 'raid' ? 'sail' : e)}</span>`;
     }
-    const evName = ev === 'raid' ? 'raider sail' : TRACKS[ev].name + ' crest';
+    const evName = ev === 'raid' ? 'ship icon' : TRACKS[ev].name + ' icon';
     let cap;
-    if (!d) cap = 'The dice are waiting for the first roll. Red and yellow add up for production; the red die also decides who draws guild cards.';
+    if (!d) cap = 'The dice are waiting for the first roll. Red and yellow add up for production; the red die also decides who draws progress cards.';
     else {
       const sum = a + b;
       cap = `<b>Red ${a} + yellow ${b} = ${sum}.</b> `;
       if (sum === 7) cap += 'A seven: nothing is produced and big hands are halved. ';
-      if (ev === 'raid') cap += 'Raider sail: the fleet sails one step closer.';
-      else cap += `${TRACKS[ev].name} crest with red ${a}: anyone at ${TRACKS[ev].name} level ${Math.max(1, a - 1)} or higher draws a card.`;
+      if (ev === 'raid') cap += 'Ship icon: the barbarian ship moves one space closer.';
+      else cap += `${TRACKS[ev].name} icon with red ${a}: anyone at ${TRACKS[ev].name} level ${Math.max(1, a - 1)} or higher draws a progress card.`;
     }
     const decks = TRACK_IDS.map((t) =>
       `<div class="deck d-${t}" title="${TRACKS[t].name} deck: ${st.decks[t].length} cards left"><span class="deck-back">${icon(t)}</span><b>${st.decks[t].length}</b><small>${TRACKS[t].name}</small></div>`).join('');
-    const bank = ALL.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the bank: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('');
+    const bank = ALL.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('');
     return (
       `<div class="panel-head"><h2>Dice tray</h2><span class="muted">${d ? esc(st.players[st.cur].name) + ' rolled' : 'no roll yet'}</span></div>` +
       `<div class="felt${rolling ? ' rolling' : ''}${d ? '' : ' idle'}">` +
       cube('red', numFaces, a, 'Red die: ' + a, 0) + cube('yellow', numFaces, b, 'Yellow die: ' + b, 40) + cube('event', evFaces, EVENT_SHOW[ev], 'Event die: ' + evName, 80) +
       `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Red plus yellow">${d ? a + b : ''}</span></div>` +
       `<p class="tray-cap">${cap}</p>` +
-      `<div class="decks" aria-label="Guild card decks">${decks}</div>` +
-      `<div class="bank" aria-label="Cards left in the bank">${bank}</div>`
+      `<div class="decks" aria-label="Progress card decks">${decks}</div>` +
+      `<div class="bank" aria-label="Cards left in the supply">${bank}</div>`
     );
   };
 
@@ -72,19 +72,19 @@
     const holds = fc.defense >= fc.strength;
     let warn = '';
     if (st.phase !== 'setup') {
-      const mineTowns = st.buildings.some((b) => b && b.p === me && b.type === 'town' && !b.hall);
-      const sackable = st.players.filter((p) => st.buildings.some((b) => b && b.p === p.id && b.type === 'town' && !b.hall));
+      const mineCities = st.buildings.some((b) => b && b.p === me && b.type === 'city' && !b.hall);
+      const sackable = st.players.filter((p) => st.buildings.some((b) => b && b.p === p.id && b.type === 'city' && !b.hall));
       const min = sackable.length ? Math.min.apply(null, sackable.map((p) => fc.contrib[p.id])) : 0;
-      if (!holds && mineTowns && fc.contrib[me] === min) warn = `<p class="warnline">If the raid landed now you would lose a town: you are the weakest defender.</p>`;
-      else if (!holds) warn = `<p class="noteline">The island would fall, but a weaker defender than you would pay for it.</p>`;
+      if (!holds && mineCities && fc.contrib[me] === min) warn = `<p class="warnline">If the barbarians attacked now you would lose a city: you contributed the least active knight strength.</p>`;
+      else if (!holds) warn = `<p class="noteline">The barbarians would be victorious, but another player contributed less than you.</p>`;
       else {
         const max = Math.max.apply(null, fc.contrib);
         const top = fc.contrib.filter((c) => c === max).length;
-        if (max > 0 && fc.contrib[me] === max) warn = `<p class="goodline">${top === 1 ? 'You would be named Defender of the Isle (1 point).' : 'You would share the honours and draw a guild card.'}</p>`;
-        else warn = `<p class="noteline">The island would hold.</p>`;
+        if (max > 0 && fc.contrib[me] === max) warn = `<p class="goodline">${top === 1 ? 'You would take a VP token (1 victory point).' : 'You would tie and draw a progress card.'}</p>`;
+        else warn = `<p class="noteline">The defenders would be victorious.</p>`;
       }
     }
-    const chips = st.players.map((p) => `<span class="gchip" style="--pc:${Art.COLORS[p.color].fill}" title="${esc(p.name)}: ${fc.contrib[p.id]} strength on watch">${fc.contrib[p.id]}</span>`).join('');
+    const chips = st.players.map((p) => `<span class="gchip" style="--pc:${Art.COLORS[p.color].fill}" title="${esc(p.name)}: ${fc.contrib[p.id]} strength active">${fc.contrib[p.id]}</span>`).join('');
     let hist = '';
     const rolls = st.rolls || [];
     const total = rolls.reduce((a, b) => a + (b || 0), 0);
@@ -99,9 +99,9 @@
       hist = `<div class="hist" role="img" aria-label="How often each total has been rolled this game">${bars}</div><p class="tnote">${total} rolls so far. Hover a bar to compare with the odds.</p>`;
     }
     return (
-      `<div class="panel-head"><h2>Raid watch</h2><span class="muted">fleet ${left} step${left === 1 ? '' : 's'} out · about ${left * 2} rolls</span></div>` +
-      `<div class="forecast"><span class="tok raid${holds ? '' : ' bad'}" title="Raid strength: one per town on the island"><b>${fc.strength}</b><small>raid</small></span>` +
-      `<span class="fc-vs">against</span><span class="tok guard" title="Total strength of every guard on watch"><b>${fc.defense}</b><small>on watch</small></span><span class="gchips">${chips}</span></div>` +
+      `<div class="panel-head"><h2>Barbarians</h2><span class="muted">${left} space${left === 1 ? '' : 's'} left on the track · about ${left * 2} rolls</span></div>` +
+      `<div class="forecast"><span class="tok raid${holds ? '' : ' bad'}" title="Barbarians' strength: one per city on the board, including metropolises"><b>${fc.strength}</b><small>barbarians</small></span>` +
+      `<span class="fc-vs">against</span><span class="tok knight" title="Defenders' strength: total of every active knight"><b>${fc.defense}</b><small>defenders</small></span><span class="gchips">${chips}</span></div>` +
       warn + hist
     );
   };
@@ -121,8 +121,8 @@
   U.cardsHTML = function (d) {
     const st = U.state, me = U.me;
     const pl = st.players[me];
-    let s = `<div class="panel-head"><h2>Guild cards</h2><span class="muted">${pl.cards.length} of ${BH.LIMITS.cards}</span></div>`;
-    if (!pl.cards.length) return s + `<p class="empty">None yet. Move up a guild track, then hope its crest comes up on the event die.</p>`;
+    let s = `<div class="panel-head"><h2>Progress cards</h2><span class="muted">${pl.cards.length} of ${BH.LIMITS.cards}</span></div>`;
+    if (!pl.cards.length) return s + `<p class="empty">None yet. Move up a city improvement track, then hope its icon comes up on the event die.</p>`;
     s += `<div class="gcards">`;
     pl.cards.forEach((c) => {
       const C = CARDS[c];
@@ -133,8 +133,8 @@
     return s + `</div>`;
   };
 
-  // ------------------------------------------------------------ guild board
-  const PERK = { lore: 'Almanac', trade: 'Exchange', rule: 'Citadel' };
+  // ------------------------------------------------------------ city improvement board
+  const PERK = { science: 'Aqueduct', trade: 'Merchant Guild', politics: 'Fortress' };
   U.guildBoardHTML = function (d) {
     const st = U.state, me = U.me;
     const pl = st.players[me];
@@ -150,9 +150,9 @@
       const info = E.improveInfo(st, me, t, 0);
       const hall = st.halls[t];
       let hallTxt;
-      if (!hall) hallTxt = 'Grand Hall unclaimed';
-      else if (hall.p === me) hallTxt = pl.tracks[t] >= 5 ? 'Grand Hall: yours for good' : 'Grand Hall: yours for now';
-      else hallTxt = 'Grand Hall: ' + esc(st.players[hall.p].name) + (st.players[hall.p].tracks[t] >= 5 ? ' for good' : '');
+      if (!hall) hallTxt = 'Metropolis unclaimed';
+      else if (hall.p === me) hallTxt = pl.tracks[t] >= 5 ? 'Metropolis: yours for good' : 'Metropolis: yours for now';
+      else hallTxt = 'Metropolis: ' + esc(st.players[hall.p].name) + (st.players[hall.p].tracks[t] >= 5 ? ' for good' : '');
       let cells = '';
       for (let n = 1; n <= 5; n++) {
         const cost = {};
@@ -160,15 +160,15 @@
         const range = n >= 5 ? '1–6' : '1–' + (n + 1);
         const extra = n === 3
           ? `<span class="gb-tag" title="${esc(T.perk)}">${PERK[t]}</span>`
-          : n >= 4 ? `<span class="gb-tag hall" title="${n === 4 ? 'First to reach level 4 raises the Grand Hall: 2 points and a town that cannot be sacked' : 'Reaching level 5 first seizes the Grand Hall and keeps it for good'}">${icon('star', 'sm')}Hall</span>` : '';
+          : n >= 4 ? `<span class="gb-tag hall" title="${n === 4 ? 'First to reach level 4 raises the Metropolis: 2 points and a city that cannot be pillaged' : 'Reaching level 5 first seizes the Metropolis and keeps it for good'}">${icon('star', 'sm')}Metropolis</span>` : '';
         const inner =
           `<span class="gb-lv">${n}</span><span class="gb-name">${esc(T.levels[n - 1])}</span>` +
           `<span class="gb-cost">${U.costHTML(cost)}</span>` +
-          `<span class="gb-draw" title="When the ${T.name} crest is rolled, this level draws a card if the red die shows ${range}"><i class="mini-die"></i>${range}</span>${extra}` +
+          `<span class="gb-draw" title="When the ${T.name} icon is rolled, this level draws a progress card if the red die shows ${range}"><i class="mini-die"></i>${range}</span>${extra}` +
           `<span class="gb-pegs">${pegs(t, n)}</span>${n === lvl ? cubeEl : ''}`;
         if (n === lvl + 1) {
           const can = myMain && info.ok;
-          const why = !myMain ? 'You can build guild levels during your own turn, after rolling.' : info.reason;
+          const why = !myMain ? 'You can build city improvements during your own turn, after rolling.' : info.reason;
           cells += `<button class="gb-cell next${can ? ' can' : ''}" data-act="improve" data-track="${t}" aria-label="Build ${esc(T.levels[n - 1])}, ${T.name} level ${n}" ${can ? '' : `aria-disabled="true" data-why="${esc(T.levels[n - 1]) + ': ' + esc(why.charAt(0).toLowerCase() + why.slice(1))}"`}>${inner}</button>`;
         } else {
           cells += `<div class="gb-cell${n <= lvl ? ' done' : ''}">${inner}</div>`;
@@ -178,7 +178,7 @@
         `<span class="gb-pegs">${pegs(t, 0)}</span>${lvl === 0 ? cubeEl : ''}</div>${cells}</div>`;
     }
     return (
-      `<div class="gb-title"><h2>Guild board</h2><span>Pay the refined goods shown to move your cube one space along a track. Small pegs mark your rivals.</span></div>` +
+      `<div class="gb-title"><h2>City improvement board</h2><span>Pay the commodities shown to move your cube one space along a track. Small pegs mark the other players.</span></div>` +
       `<div class="gb-scroll"><div class="gb">${rows}</div></div>`
     );
   };

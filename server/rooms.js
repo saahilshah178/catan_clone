@@ -89,8 +89,9 @@ async function mutate(store, code, fn) {
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
     const v = room.v;
+    const migrated = !!(room.state && E.migrate(room.state));
     const out = fn(room) || {};
-    if (out.unchanged) return { room, out };
+    if (out.unchanged && !migrated) return { room, out };
     if (out.remove) { await store.del(code); return { room: null, out }; }
     room.touched = Date.now();
     if (room.state && room.state.log && room.state.log.length > LOG_KEEP) room.state.log.splice(0, room.state.log.length - LOG_KEEP);
@@ -219,6 +220,7 @@ const OPS = {
     }
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
+    if (room.state && E.migrate(room.state)) await store.put(room, room.v);
     const seat = seatOf(room, b.token);
     need(seat >= 0, 'forbidden', 'You are no longer seated in this room.', 403);
     const first = !(Number.isInteger(b.since) && b.since >= 0);
@@ -331,6 +333,7 @@ const OPS = {
     const code = cleanCode(b.code);
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
+    if (room.state && E.migrate(room.state)) await store.put(room, room.v);
     const me = mustSit(room, b.token);
     if (room.phase !== 'playing' || E.decision(room.state).player !== me) return { ok: true, hint: null };
     let hint = null;
