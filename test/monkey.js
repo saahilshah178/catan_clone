@@ -22,7 +22,7 @@ const rnd = () => {
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + '\n' + (e.stack || '')));
-  await page.goto('file://' + path.join(__dirname, '..', 'index.html'));
+  await page.goto('file://' + path.join(__dirname, '..', 'cities.html'));
   await page.waitForTimeout(400);
   await page.evaluate(() => { BH.UI.settings.speed = 'instant'; BH.UI.schedule(); });
 

@@ -1,0 +1,37 @@
+<div id="sprite"></div>
+<div class="menu">
+  <header class="menu-top">
+    <svg class="crest" viewBox="0 0 40 44" aria-hidden="true">
+      <path d="M20 2L37 11.5V32.5L20 42L3 32.5V11.5Z" fill="var(--accent)"/>
+      <path d="M11 30V19l4.5-4l4.5 4v-7l4.5-4.5L29 12v18z" fill="var(--accent-ink)"/>
+      <path d="M8 33q4-3 8 0t8 0t8 0" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+    </svg>
+    <div>
+      <h1>Choose your game</h1>
+      <p>Two hex-island strategy games against three computer players. Pick one to start or carry on.</p>
+    </div>
+  </header>
+  <main class="games">
+    <a class="game" href="cities.html" id="go-ck">
+      <svg class="vig" id="vig-ck" viewBox="-150 -92 300 184" role="img" aria-label="A city, a knight and a barbarian ship"></svg>
+      <div class="game-text">
+        <p class="kicker">Settle, defend, improve</p>
+        <h2>Cities &amp; Knights</h2>
+        <p class="blurb">Raise cities, climb three city improvement tracks and keep your knights ready for the barbarian ship. First to 13 points.</p>
+        <p class="save" id="save-ck" hidden></p>
+        <span class="btn primary go" id="go-ck-label">Play Cities &amp; Knights</span>
+      </div>
+    </a>
+    <a class="game sea" href="seafarers.html" id="go-sf">
+      <svg class="vig" id="vig-sf" viewBox="-150 -92 300 184" role="img" aria-label="Islands in the sea with a ship and a pirate"></svg>
+      <div class="game-text">
+        <p class="kicker">Ships &amp; Shoals</p>
+        <h2>Saltwind Isles <span>the seafaring game</span></h2>
+        <p class="blurb">Build ships to cross the sea, settle distant islands for bonus points, strike gold and dodge the pirate.</p>
+        <p class="save" id="save-sf" hidden></p>
+        <span class="btn primary go" id="go-sf-label">Play Saltwind Isles</span>
+      </div>
+    </a>
+  </main>
+  <p class="menu-foot">Everything runs in this browser and saves itself after every move. The artwork is original; neither game is affiliated with any published game.</p>
+</div>

@@ -15,7 +15,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
   const server = await start(0);
-  const base = 'http://127.0.0.1:' + server.address().port + '/';
+  const base = 'http://127.0.0.1:' + server.address().port + '/cities.html';
   const browser = await chromium.launch();
   const errors = [];
   const results = [];
@@ -491,7 +491,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // ============================================================ no server, no online play
   const fs = require('fs');
   const artifact = fs.readFileSync(path.join(__dirname, '..', 'dist', 'artifact.html'), 'utf8');
-  const index = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const index = fs.readFileSync(path.join(__dirname, '..', 'cities.html'), 'utf8');
   const flagAt = artifact.indexOf('window.BH_NO_ONLINE = true'), codeAt = artifact.indexOf('// ---- src/core/topology.js');
   const offCtx = await browser.newContext({ viewport: DESK });
   await offCtx.addInitScript(() => { window.BH_NO_ONLINE = true; });
