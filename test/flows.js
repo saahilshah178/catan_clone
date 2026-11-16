@@ -11,7 +11,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + '\n' + (e.stack || '')));
-  await page.goto('file://' + path.join(__dirname, '..', 'index.html'));
+  await page.goto('file://' + path.join(__dirname, '..', 'cities.html'));
   await page.waitForTimeout(300);
 
   const results = [];

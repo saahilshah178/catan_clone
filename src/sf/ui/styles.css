@@ -1,0 +1,113 @@
+/* Saltwind Isles — additions on top of the shared table styles (src/ui/styles.css). */
+:root { --deep: #17506f; }
+
+/* ---------- the chart ---------- */
+.board-wrap { position: relative; background: var(--deep); }
+.sf #board {
+  --ar: 1.42; --zoom: 1;
+  width: min(100%, max(430px, calc((100vh - 190px) * var(--ar))));
+  aspect-ratio: var(--ar);
+}
+.board-scroll { width: 100%; display: grid; place-items: center; }
+.sf .board-wrap.zoomed .board-scroll { display: block; overflow: auto; max-height: calc(100vh - 140px); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.sf .board-wrap.zoomed #board { width: calc(100% * var(--zoom)); max-width: none; }
+.zoom { position: absolute; right: 8px; bottom: 8px; display: grid; gap: 4px; z-index: 2; }
+.zbtn {
+  width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid rgba(0, 0, 0, 0.45); background: rgba(255, 252, 240, 0.92);
+  color: #14272d; font: 800 19px/1 var(--font-display); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); display: grid; place-items: center;
+}
+.zbtn:hover { background: #fff; }
+.sf-ocean { fill: var(--deep); }
+.sf-fog-q { font: 800 26px var(--font-display); fill: #33505f; }
+@media (prefers-reduced-motion: no-preference) {
+  .sf-swell { animation: sf-swell 6s ease-in-out infinite; }
+  .sf-mist { animation: sf-mist 9s ease-in-out infinite; }
+}
+@keyframes sf-swell { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(4px, 1.5px); } }
+@keyframes sf-mist { 0%, 100% { transform: translate(-5px, 0); } 50% { transform: translate(6px, 0); } }
+.piece.pirate { pointer-events: none; }
+.shipp.sel .sel-ring { fill: rgba(255, 212, 90, 0.25); }
+.sf .ghost-badge.bonus { fill: #ffd45a; stroke: #5a3d00; }
+
+/* island bonus flags */
+.sf-bonus { pointer-events: auto; }
+.sf-bonus-pole { stroke: #3a2a14; stroke-width: 2.2; stroke-linecap: round; }
+.sf-bonus-flag { fill: #ffd45a; stroke: #5a3d00; stroke-width: 1.4; stroke-linejoin: round; }
+.sf-bonus-text { font: 800 9.5px var(--font-display); fill: #2a1c00; }
+
+/* ship targets: a sea lane with a ghost hull */
+.tgt-ship .tgt-line { stroke-dasharray: 2 7; stroke-width: 5.5; }
+.tgt-e.tgt-ship.ghosted .tgt-line { stroke: #ffffff; stroke-width: 5; opacity: 0.95; }
+.tgt-ship .ghost { opacity: 0.8; }
+.tgt-buoy { fill: rgba(255, 255, 255, 0.42); stroke: #ffffff; stroke-width: 2.4; stroke-dasharray: 4 3; }
+.tgt-ship:hover .tgt-buoy, .tgt-ship:focus-visible .tgt-buoy { fill: rgba(255, 212, 90, 0.6); stroke: #ffd45a; }
+@media (prefers-reduced-motion: no-preference) { .tgt-buoy { animation: bh-breathe 1.4s ease-in-out infinite; } }
+.tgt-e.select .tgt-line { stroke: #ffd45a; stroke-width: 4; stroke-dasharray: 3 5; }
+.tgt-e.select .tgt-dot { fill: rgba(255, 212, 90, 0.28); stroke: #ffd45a; stroke-width: 2.5; }
+.tgt-h.pirate .tgt-hex { stroke: #1d1f24; fill: rgba(20, 22, 28, 0.18); }
+.tgt-h.pirate:hover .tgt-hex, .tgt-h.pirate:focus-visible .tgt-hex { fill: rgba(20, 22, 28, 0.38); stroke: #ffd45a; }
+
+/* ---------- panels ---------- */
+.sf .hand-chips.sf-hand { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sf .sf-bank { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.sf .tray .hist { margin-top: 12px; }
+.vpline { font-size: 12px; color: var(--ink-2); }
+.seg { display: inline-flex; gap: 0; }
+.seg .btn { border-radius: 0; }
+.seg .btn:first-child { border-radius: 9px 0 0 9px; }
+.seg .btn:last-child { border-radius: 0 9px 9px 0; margin-left: -1px; }
+.cost.free { font-size: 11px; font-weight: 700; color: #1a7445; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* development cards: little printed cards with a play button */
+.devs { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.dv {
+  display: grid; gap: 4px; align-content: start; padding: 0 8px 8px; border-radius: 8px; overflow: hidden;
+  background: linear-gradient(170deg, #fffaf0, #f1e9d6); color: #2a2418; border: 1px solid #a99c7c; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+.dv-head { display: flex; align-items: center; gap: 5px; margin: 0 -8px; padding: 4px 8px; background: #3c5a8a; color: #fff; }
+.dv-knight .dv-head { background: #8a2b3a; }
+.dv-victory_point .dv-head { background: #8f6200; }
+.dv-road_building .dv-head { background: #2d6a45; }
+.dv-year_of_plenty .dv-head { background: #2a7f86; }
+.dv-monopoly .dv-head { background: #5a3d8a; }
+.dv-head strong { font-family: var(--font-display); font-size: 13px; }
+.dv-head b { margin-left: auto; font-family: var(--font-display); }
+.dv-head .ic { color: #fff; }
+.dv-new { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; background: #ffd45a; color: #2a1c00; border-radius: 99px; padding: 0 6px; }
+.dv p { font-size: 11.5px; line-height: 1.3; color: #5d5441; }
+.dv .btn { justify-self: start; }
+.dv .btn:not(.primary) { background: #fffdf6; color: #1c2b31; border-color: #b9a77f; }
+.dv.playable { box-shadow: 0 0 0 3px var(--accent), 0 3px 6px rgba(0, 0, 0, 0.25); }
+.dv-why { font-style: italic; }
+
+/* ---------- new game ---------- */
+.sf-ng .choices { gap: 6px; }
+.choice.scen { display: grid; gap: 2px; }
+.choice.scen strong { font-family: var(--font-display); font-size: 15px; }
+.choice.scen .scen-meta { font-size: 11.5px; font-weight: 700; color: var(--accent); }
+.choice.scen .muted { font-size: 12.5px; }
+.choice.scen.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); }
+.sf-preview { aspect-ratio: auto; height: auto; background: var(--deep); }
+.scen-now { font-size: 13px; color: var(--ink-2); }
+.scen-now strong { color: var(--ink); }
+.sf-ng .ng-preview { position: sticky; top: 0; }
+/* narrow: the preview sits right under the scenario list, before the finer options */
+@media (max-width: 680px) {
+  .sf-ng .ng-form { display: contents; }
+  .sf-ng { gap: 12px; }
+  .sf-ng .ng-preview { position: static; order: 2; }
+  .sf-ng .f-scen { order: 1; }
+  .sf-ng .f-late { order: 3; }
+}
+
+@media (max-width: 980px) {
+  .sf .table { grid-template-areas: 'banner' 'board' 'mine' 'side'; }
+}
+@media (max-width: 640px) {
+  .sf .hand-chips.sf-hand { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .sf .hand-chips.sf-hand .chip span { display: block; font-size: 9.5px; }
+  .sf .hand-chips.sf-hand .chip { grid-template-areas: 'ic' 'l'; }
+  .devs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sf #board { width: 100%; }
+  .menu-link { padding: 4px 9px; }
+}

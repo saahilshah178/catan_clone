@@ -1,5 +1,5 @@
-// Local server for online play: serves the built page and the room endpoint from one process,
-// with rooms kept in memory. Usage: node server/dev.js [port]
+// Local server for online play: serves the built pages (the menu, Cities & Knights and Saltwind
+// Isles) and the room endpoint from one process, with rooms kept in memory. Usage: node server/dev.js [port]
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -9,7 +9,13 @@ const { getStore } = require('./store.js');
 
 function start(port) {
   const store = getStore();
-  const page = path.join(__dirname, '..', 'index.html');
+  const root = path.join(__dirname, '..');
+  // what a request path serves; extensionless paths too, as the static host does (cleanUrls)
+  const PAGES = {
+    '/': 'index.html', '/index.html': 'index.html',
+    '/cities': 'cities.html', '/cities.html': 'cities.html',
+    '/seafarers': 'seafarers.html', '/seafarers.html': 'seafarers.html',
+  };
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
     if (req.method === 'POST' && url === '/api/room') {
@@ -25,9 +31,10 @@ function start(port) {
       });
       return;
     }
-    if (req.method === 'GET' && (url === '/' || url === '/index.html')) {
+    const file = req.method === 'GET' && Object.prototype.hasOwnProperty.call(PAGES, url) ? path.join(root, PAGES[url]) : null;
+    if (file && fs.existsSync(file)) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(fs.readFileSync(page));
+      res.end(fs.readFileSync(file));
       return;
     }
     res.writeHead(404, { 'Content-Type': 'text/plain' });

@@ -1,15 +1,24 @@
-# Catan: Cities & Knights
+# Catan: Cities & Knights, and Saltwind Isles
 
-A single-player hex-island strategy game for the browser. You settle an island against three
-computer rivals, trade, raise cities, climb three city improvement tracks, and keep knights active
-against a barbarian ship that lands every few rounds. First to 13 points wins.
+Two single-player hex-island strategy games for the browser, each against three computer rivals.
+
+- **Cities & Knights**: settle an island, trade, raise cities, climb three city improvement tracks,
+  and keep knights active against a barbarian ship that lands every few rounds. First to 13 points wins.
+- **Saltwind Isles** (Ships & Shoals), the seafaring game: build roads on land and ships at sea,
+  settle distant islands for bonus points, pan gold fields, push into the mist and dodge the pirate.
+  Four scenarios, including a fresh random archipelago every game.
 
 The artwork is original. The game is not affiliated with, endorsed by, or a reproduction of any
 published game.
 
 ## Play
 
-Open `index.html` in a browser. Everything is in that one file; there is nothing to install.
+Open `index.html` in a browser: it is the main menu, and shows when a saved game of either is
+waiting. Each game is also a single file you can open directly: `cities.html` for Cities & Knights,
+`seafarers.html` for Saltwind Isles. There is nothing to install. An invite link to an online room
+(`?room=CODE`) on the menu goes straight on to Cities & Knights.
+
+Cities & Knights:
 
 - **New game** lets you set each other player to Easy, Medium or Hard, shuffle hexes, number discs
   and ports (with an optional fairness check), and preview the island before you start.
@@ -20,7 +29,18 @@ Open `index.html` in a browser. Everything is in that one file; there is nothing
   draw range, with a cube for you and pegs for the other players.
 - The game saves itself in the browser after every move.
 
-## What is in the box
+Saltwind Isles:
+
+- **New game** picks the scenario (The Outer Isles, Scattered Isles, Sea of Mist, Random
+  Archipelago) with a live preview of the chart, each rival's difficulty, shuffles and the points to win.
+- Build roads and ships from the cost card, move one ship a turn, buy and play development cards,
+  trade with the bank, harbors or a chosen rival. Small **+2** flags mark islands that still pay you
+  the island bonus.
+- **How to play** holds the full rules, a strategy primer for the seafaring rules and the scenario list.
+- Shortcuts: R roll, E end turn, T trade, H hint, D road, S ship, B settlement, C city, V buy a
+  development card, M move a ship. The game saves itself after every move.
+
+## What is in the box (Cities & Knights)
 
 | | |
 |---|---|
@@ -32,7 +52,7 @@ Open `index.html` in a browser. Everything is in that one file; there is nothing
 
 ## Play online
 
-On the hosted site, **Play online** creates a room with a five-character code. Friends open the
+In Cities & Knights on the hosted site, **Play online** creates a room with a five-character code. Friends open the
 site on their own devices, enter the code and take a seat. The host fills the remaining seats
 with bots (easy, medium or hard) or leaves them open, so any mix of people and bots up to four
 works. If someone drops out the host can hand their seat to a bot, or reopen it for a friend.
@@ -66,7 +86,9 @@ integration sets. Without them the site still works and Play online says it is n
 
 ## Develop
 
-Plain JavaScript, no dependencies, no bundler. Sources live in `src/`; `index.html` is generated.
+Plain JavaScript, no dependencies, no bundler. Sources live in `src/`; `build.mjs` generates
+`index.html` (the menu), `cities.html`, `seafarers.html`, copies of all three in `public/`, and
+`dist/artifact.html` plus `dist/seafarers-artifact.html` for hosts that add their own page shell.
 
 ```bash
 node build.mjs
@@ -92,6 +114,10 @@ node test/flows.js
 node test/monkey.js 2000
 ```
 
+```bash
+node test/sf/flows.js 4
+```
+
 | Path | What it holds |
 |---|---|
 | `src/core/topology.js` | Hex geometry: hexes, intersections, edges, coast, port slots |
@@ -102,7 +128,12 @@ node test/monkey.js 2000
 | `server/rooms.js` | Online rooms: create, join, seats, moves, bot turns, per-player views |
 | `server/store.js` | Room storage: memory for local play, Upstash Redis when deployed |
 | `api/room.js` | The Vercel function that exposes the room server |
-| `server/dev.js` | Local server: the page plus the room endpoint in one process |
+| `server/dev.js` | Local server: the three pages plus the room endpoint in one process |
+| `src/menu/` | The main menu page (`index.html`): a painted card per game and any saved game |
+| `src/sf/core/` | Saltwind Isles rules: hex geometry for any chart, cards, scenarios, chart generation, the engine `SF.E` |
+| `src/sf/ai/bots.js` | Saltwind Isles bots and hint advisor |
+| `src/sf/ui/` | Saltwind Isles artwork (sea, gold, fog, ships, pirate), chart renderer, table, dialogs, rulebook, styles |
+| `test/sf/flows.js` | Whole Saltwind Isles games played through the page by clicks, plus every dialog and card flow (needs Playwright) |
 | `src/ui/` | Artwork (procedural SVG), board renderer, dice tray and city improvement board (`table.js`), panels, dialogs, rulebook, styles |
 | `test/rules.js` | Scenario tests for individual rules |
 | `test/fuzz.js` | Random-play fuzzing with invariant checks after every action |

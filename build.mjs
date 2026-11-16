@@ -1,8 +1,11 @@
-// Bundles the sources into two single-file pages:
-//   index.html         — a complete standalone page (open it straight from disk)
-//   dist/artifact.html — the same page without the document shell, for hosts that add their own
-//                        (no server there, so it alone switches online play off)
-//   public/index.html  — a copy of index.html, the only thing a static host (Vercel) serves
+// Bundles the sources into single-file pages:
+//   index.html                   — the main menu: pick Cities & Knights or Saltwind Isles
+//   cities.html                  — Cities & Knights, a complete standalone page (open it straight from disk)
+//   seafarers.html               — Saltwind Isles, the seafaring game, also standalone
+//   dist/artifact.html           — Cities & Knights without the document shell, for hosts that add their own
+//                                  (no server there, so it alone switches online play off)
+//   dist/seafarers-artifact.html — Saltwind Isles without the document shell
+//   public/                      — copies of the three pages, the only thing a static host (Vercel) serves
 // Usage: node build.mjs
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -10,8 +13,29 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(join(root, p), 'utf8');
+const bundle = (files) =>
+  files.filter((f) => existsSync(join(root, f))).map((f) => `// ---- ${f}\n${read(f)}`).join('\n').replace(/<\/script/gi, '<\\/script');
 
-const scripts = [
+const fonts =
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&display=swap">';
+const doc = (head, body) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+${head}
+</head>
+<body>
+${body}
+</body>
+</html>
+`;
+// a quiet way back to the main menu, in the header of each game page (not in the artifacts: no menu there)
+const MENU_LINK = '<a class="btn menu-link" href="index.html" title="Back to the main menu">Menu</a>';
+const MENU_CSS = '.menu-link { text-decoration: none; color: var(--ink-2); font-weight: 600; }\n.menu-link:hover { color: var(--ink); }\n';
+
+// ------------------------------------------------------------ Cities & Knights
+const ckScripts = [
   'src/core/topology.js',
   'src/core/cards.js',
   'src/core/boardgen.js',
@@ -25,43 +49,94 @@ const scripts = [
   'src/ui/net.js',
   'src/ui/dialogs.js',
 ];
-
-const js = scripts.filter((f) => existsSync(join(root, f))).map((f) => `// ---- ${f}\n${read(f)}`).join('\n').replace(/<\/script/gi, '<\\/script');
-const css = read('src/ui/styles.css');
-const page = read('src/ui/page.html');
-const fonts =
-  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&display=swap">';
-
-const head = `<title>Catan</title>
+const ckJs = bundle(ckScripts);
+const ckCss = read('src/ui/styles.css');
+const ckPage = read('src/ui/page.html');
+const ckHead = (extraCss) => `<title>Catan</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 ${fonts}
 <style>
-${css}</style>`;
+${ckCss}${extraCss}</style>`;
 // `flags` is script run before the game: the artifact has no server behind it, so it hides online play
-const body = (flags) => `${page}
+const ckBody = (flags, page) => `${page}
 <script>
-${flags}${js}
+${flags}${ckJs}
 BH.UI.init();
 </script>`;
+const NAV = '<nav class="top-actions" aria-label="Game">';
+if (!ckPage.includes(NAV)) throw new Error('src/ui/page.html: header nav not found for the Menu link');
+const ckPageMenu = ckPage.replace(NAV, NAV + '\n      ' + MENU_LINK);
 
-mkdirSync(join(root, 'dist'), { recursive: true });
-writeFileSync(join(root, 'dist/artifact.html'), `${head}\n${body('window.BH_NO_ONLINE = true;\n')}\n`);
-writeFileSync(
-  join(root, 'index.html'),
-  `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-${head}
-</head>
-<body>
-${body('')}
-</body>
-</html>
-`
+// ------------------------------------------------------------ Saltwind Isles
+const sfScripts = [
+  'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
+  'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
+  'src/sf/core/topology.js',
+  'src/sf/core/cards.js',
+  'src/sf/core/scenarios.js',
+  'src/sf/core/boardgen.js',
+  'src/sf/core/engine.js',
+  'src/sf/ai/bots.js',
+  'src/sf/ui/art.js',
+  'src/sf/ui/board.js',
+  'src/sf/ui/rules.js',
+  'src/sf/ui/app.js',
+  'src/sf/ui/dialogs.js',
+];
+const sfReady = existsSync(join(root, 'src/sf/ui/page.html')) && existsSync(join(root, 'src/sf/ui/app.js'));
+const sfJs = bundle(sfScripts);
+const sfCss = sfReady ? read('src/ui/styles.css') + '\n' + read('src/sf/ui/styles.css') : '';
+const sfPage = sfReady ? read('src/sf/ui/page.html') : '';
+const sfHead = (extraCss) => `<title>Saltwind Isles</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+${fonts}
+<style>
+${sfCss}${extraCss}</style>`;
+const sfBody = (page) => `${page}
+<script>
+${sfJs}
+SF.UI.init();
+</script>`;
+
+// ------------------------------------------------------------ the main menu
+const menuJs = bundle(['src/ui/art.js', 'src/sf/ui/art.js', 'src/menu/menu.js']);
+const menuCss = read('src/ui/styles.css') + '\n' + read('src/menu/menu.css');
+const menuPage = read('src/menu/page.html');
+// an invite link to an online room (?room=CODE) belongs to Cities & Knights: forward it before anything draws
+const forward = `<script>
+(function () { var q = location.search; if (/[?&]room=/i.test(q)) location.replace('cities.html' + q + location.hash); })();
+</script>`;
+const menuHtml = doc(
+  `<title>Catan — choose a game</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+${forward}
+${fonts}
+<style>
+${menuCss}</style>`,
+  `${menuPage}
+<script>
+${menuJs}
+BH.Menu.init();
+</script>`
 );
-// public/ holds only what a static host should serve
+
+// ------------------------------------------------------------ write
+mkdirSync(join(root, 'dist'), { recursive: true });
 mkdirSync(join(root, 'public'), { recursive: true });
-writeFileSync(join(root, 'public/index.html'), readFileSync(join(root, 'index.html'), 'utf8'));
-console.log('built index.html, public/index.html and dist/artifact.html (' + Math.round(js.length / 1024) + ' KB of script)');
+const out = (name, html) => {
+  writeFileSync(join(root, name), html);
+  if (!name.startsWith('dist/')) writeFileSync(join(root, 'public', name), html);
+};
+out('dist/artifact.html', `${ckHead('')}\n${ckBody('window.BH_NO_ONLINE = true;\n', ckPage)}\n`);
+out('cities.html', doc(ckHead(MENU_CSS), ckBody('', ckPageMenu)));
+const built = ['index.html', 'cities.html'];
+if (sfReady) {
+  out('dist/seafarers-artifact.html', `${sfHead('')}\n${sfBody(sfPage.replace(/<!--menu-->/g, ''))}\n`);
+  out('seafarers.html', doc(sfHead(MENU_CSS), sfBody(sfPage.replace(/<!--menu-->/g, MENU_LINK))));
+  built.push('seafarers.html');
+}
+out('index.html', menuHtml);
+console.log(
+  'built ' + built.join(', ') + ' (also in public/), dist/artifact.html' + (sfReady ? ', dist/seafarers-artifact.html' : '') +
+  ' (' + Math.round(ckJs.length / 1024) + ' KB + ' + Math.round(sfJs.length / 1024) + ' KB of script)'
+);
