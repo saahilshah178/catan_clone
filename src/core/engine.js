@@ -113,8 +113,9 @@
     guild_levy: 'trade_monopoly', harbor_fair: 'commercial_harbor', audit: 'guild_dues', trade_winds: 'merchant_fleet',
     land_reform: 'diplomacy', rally: 'encouragement', spy: 'espionage', ambush: 'intrigue', arson: 'sabotage',
     toll: 'taxation', turncoat: 'treason', great_seal: 'constitution',
+    bandit: 'robber', almanac: 'aqueduct', // a robber log entry's kind; the reason on a free-resource pick
   }, OLD_RES, OLD_TRACK);
-  const OLD_KEYS = Object.assign({ guards: 'knights' }, OLD_RES, OLD_TRACK);
+  const OLD_KEYS = Object.assign({ guards: 'knights', guard: 'knight' }, OLD_RES, OLD_TRACK); // guard: a pending knight relocation
   function walkOld(node) {
     let dirty = false;
     if (Array.isArray(node)) {

@@ -77,7 +77,13 @@
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
-  function strHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h; }
+  // The seeded noise below is keyed on goal and action names. Hash the names these keys had before the
+  // vocabulary change, so a given seed still plays out exactly as it did (the sim and replays stay comparable).
+  const HASH_AS = {
+    city: 'town', settlement: 'village', build_city: 'build_town', build_settlement: 'build_village',
+    keepwheat: 'keepgrain', 'improve:science': 'improve:lore', 'improve:politics': 'improve:rule',
+  };
+  function strHash(s) { s = HASH_AS[s] || s; let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h; }
 
   function distanceOk(st, v) {
     if (st.buildings[v]) return false;
