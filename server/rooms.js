@@ -4,11 +4,15 @@
 //   handle(body, store) -> { status, json }      body = { op, code, token, ... }
 //
 // ops: health, create, join, poll, seat, me, opts, start, act, tick, hint, leave, rematch
+//
+// A room plays one of two games, fixed when it is created: `cities` (Cities & Knights, the
+// default, and what every room stored before there was a choice plays) or `seafarers`
+// (Saltwind Isles). Everything that differs between them goes through GAMES below.
 'use strict';
 
 const crypto = require('crypto');
 const BH = require('./core.js');
-const E = BH.E;
+const SF = require('./sfcore.js');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I: codes get read out loud
 const COLORS = ['crimson', 'azure', 'ivory', 'onyx'];
@@ -16,11 +20,103 @@ const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud'];
 const LEVELS = ['easy', 'medium', 'hard'];
 const LOG_KEEP = 200;
 const MAX_WAIT = 20; // seconds a poll may be held open
+const TITLE = { cities: 'Cities & Knights', seafarers: 'Saltwind Isles' };
 
 class Fail extends Error {
-  constructor(reason, message, status) { super(message); this.reason = reason; this.status = status || 400; }
+  constructor(reason, message, status, extra) { super(message); this.reason = reason; this.status = status || 400; this.extra = extra || null; }
 }
-const need = (cond, reason, message, status) => { if (!cond) throw new Fail(reason, message, status); };
+const need = (cond, reason, message, status, extra) => { if (!cond) throw new Fail(reason, message, status, extra); };
+const randomU32 = () => crypto.randomBytes(4).readUInt32LE(0);
+const bool = (o, out, keys) => { for (const k of keys) if (typeof o[k] === 'boolean') out[k] = o[k]; };
+const BOARD_KEYS = ['shuffleTiles', 'shuffleNumbers', 'shufflePorts', 'fair'];
+
+// ------------------------------------------------------------ the two games
+const GAMES = {
+  cities: {
+    id: 'cities',
+    E: BH.E,
+    botNames: BOT_NAMES,
+    defaultOpts: () => ({ shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 13 }),
+    cleanOpts(o, base) {
+      const out = Object.assign({}, base);
+      if (o && typeof o === 'object') {
+        bool(o, out, BOARD_KEYS);
+        if ([10, 13, 16].includes(o.target)) out.target = o.target;
+      }
+      return out;
+    },
+    newGame(room, players) {
+      const o = room.opts;
+      return BH.E.newGame({
+        seed: randomU32(), players, target: o.target,
+        board: { shuffleTiles: o.shuffleTiles, shuffleNumbers: o.shuffleNumbers, shufflePorts: o.shufflePorts, fair: o.fair },
+      });
+    },
+    choose: (st, p, level) => BH.Bot.choose(st, level),
+    saveMem: (st, p, turn) => BH.Bot.saveMem({ seed: st.seed, turn }, p),
+    loadMem: (st, p, m) => BH.Bot.loadMem(st, p, m),
+    advise(st) { const h = BH.Bot.advise(st); return h ? { action: h.action, text: h.text } : null; },
+    migrate: (st) => BH.E.migrate(st),
+  },
+
+  // Saltwind Isles deals its chart in the lobby, so the host sees the real map before starting.
+  // The deal's seed stays on the server (it also drives the dice, the deck and the fog); the
+  // lobby gets the chart as an onlooker would see it.
+  seafarers: {
+    id: 'seafarers',
+    E: SF.E,
+    botNames: ['Cora', 'Marina', 'Tobin', 'Greer'],
+    defaultOpts: () => ({ scenario: 'outer_isles', target: 0, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true }),
+    cleanOpts(o, base) {
+      const out = Object.assign({}, base);
+      if (o && typeof o === 'object') {
+        bool(o, out, BOARD_KEYS);
+        if (SF.SCENARIOS.some((sc) => sc.id === o.scenario)) out.scenario = o.scenario;
+        if (o.target === 0 || (Number.isInteger(o.target) && o.target >= 10 && o.target <= 16)) out.target = o.target;
+      }
+      return out;
+    },
+    // a fresh chart for the lobby; `before` (the options it was dealt for) skips a deal that would not change it
+    deal(room, before, again) {
+      const o = room.opts;
+      if (!again && room.deal && before && ['scenario'].concat(BOARD_KEYS).every((k) => before[k] === o[k])) return;
+      const seed = randomU32();
+      const st = sfGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
+      const preview = SF.E.viewFor(st, -1);
+      // the art variation is drawn apart from the seed, so the picture says nothing about the dice
+      const art = randomU32() % 9973;
+      room.deal = { seed, art, id: randomU32() };
+      room.preview = { layout: preview.layout, grid: preview.grid, hexes: preview.hexes, islands: preview.islands, ports: preview.ports, robber: preview.robber, pirate: preview.pirate, scenario: preview.scenario, players: [], artSeed: art, deal: room.deal.id };
+    },
+    newGame(room, players) {
+      if (!room.deal) this.deal(room, null, true);
+      const st = sfGame(room.opts, room.deal.seed, players);
+      st.artSeed = room.deal.art;
+      room.deal = null;
+      room.preview = null;
+      return st;
+    },
+    choose: (st, p) => SF.Bots.decide(st, p),
+    saveMem: (st, p, turn) => SF.Bots.saveMem({ seed: st.seed, scenario: st.scenario, turn }, p),
+    loadMem: (st, p, m) => SF.Bots.loadMem(st, p, m),
+    advise(st, p) { const h = SF.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
+    migrate: () => false,
+  },
+};
+function sfGame(o, seed, players) {
+  const sc = SF.scenario(o.scenario);
+  return SF.E.newGame({
+    seed, players, scenario: sc.id, target: o.target || sc.target,
+    board: { shuffleTiles: o.shuffleTiles, shuffleNumbers: o.shuffleNumbers, shufflePorts: o.shufflePorts, fair: o.fair },
+  });
+}
+const gameOf = (room) => GAMES[room && room.game] || GAMES.cities;
+const asked = (g) => (g === 'seafarers' ? 'seafarers' : 'cities'); // what a request says it plays (old clients say nothing)
+// a code that belongs to the other game: say which, so the page can send the player there
+function sameGame(room, b) {
+  const G = gameOf(room);
+  need(asked(b.game) === G.id, 'wrong_game', 'Room ' + room.code + ' is a ' + TITLE[G.id] + ' game.', 409, { game: G.id });
+}
 
 const newCode = () => Array.from(crypto.randomBytes(5), (b) => ALPHABET[b % 32]).join('');
 const newToken = () => crypto.randomBytes(16).toString('hex');
@@ -28,17 +124,8 @@ const cleanName = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>&"]
 const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 const isBot = (seat) => seat.kind !== 'human';
 
-function defaultOpts() { return { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 13 }; }
-function cleanOpts(o, base) {
-  const out = Object.assign({}, base);
-  if (o && typeof o === 'object') {
-    for (const k of ['shuffleTiles', 'shuffleNumbers', 'shufflePorts', 'fair']) if (typeof o[k] === 'boolean') out[k] = o[k];
-    if ([10, 13, 16].includes(o.target)) out.target = o.target;
-  }
-  return out;
-}
 const openSeat = (i) => ({ kind: 'open', name: '', color: COLORS[i], level: null, token: null });
-const botSeat = (i, level, color) => ({ kind: 'bot', name: BOT_NAMES[i], color: color || COLORS[i], level: LEVELS.includes(level) ? level : 'medium', token: null });
+const botSeat = (G, i, level, color) => ({ kind: 'bot', name: G.botNames[i], color: color || COLORS[i], level: LEVELS.includes(level) ? level : 'medium', token: null });
 
 function seatOf(room, token) {
   if (typeof token !== 'string' || !token) return -1;
@@ -60,17 +147,19 @@ function nextHost(room) {
 // the engine's player records mirror the seats, so labels and bot levels follow seat changes
 function syncPlayers(room) {
   if (!room.state) return;
+  const G = gameOf(room);
   room.seats.forEach((s, i) => {
     const pl = room.state.players[i];
-    pl.name = s.name || BOT_NAMES[i];
+    pl.name = s.name || G.botNames[i];
     pl.color = s.color;
     pl.bot = isBot(s) ? s.level || 'medium' : null;
   });
 }
 
 function viewOf(room, seat, online) {
-  return {
-    code: room.code, v: room.v, phase: room.phase, host: room.host, you: seat,
+  const G = gameOf(room);
+  const view = {
+    code: room.code, game: G.id, v: room.v, phase: room.phase, host: room.host, you: seat,
     // presence is only looked up when asked for (it costs a read); without it a human seat carries
     // no `online` field and the client keeps what it last knew
     seats: room.seats.map((s, i) => {
@@ -79,8 +168,10 @@ function viewOf(room, seat, online) {
       return o;
     }),
     opts: room.opts,
-    state: room.state ? E.viewFor(room.state, seat) : null,
+    state: room.state ? G.E.viewFor(room.state, seat) : null,
   };
+  if (room.phase === 'lobby' && room.preview) view.preview = room.preview;
+  return view;
 }
 
 // load -> change -> compare-and-set, retried if someone else got in first
@@ -89,7 +180,7 @@ async function mutate(store, code, fn) {
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
     const v = room.v;
-    const migrated = !!(room.state && E.migrate(room.state));
+    const migrated = !!(room.state && gameOf(room).migrate(room.state));
     const out = fn(room) || {};
     if (out.unchanged && !migrated) return { room, out };
     if (out.remove) { await store.del(code); return { room: null, out }; }
@@ -100,7 +191,7 @@ async function mutate(store, code, fn) {
   throw new Fail('conflict', 'The table is busy. Try that again.', 409);
 }
 
-function applyChecked(state, action) {
+function applyChecked(E, state, action) {
   need(action && typeof action === 'object' && typeof action.t === 'string' && JSON.stringify(action).length < 2000, 'bad_request', 'That move could not be read.');
   let r;
   try { r = E.tryApply(state, action); } catch (err) { throw new Fail('bad_request', 'That move could not be applied.'); }
@@ -109,14 +200,15 @@ function applyChecked(state, action) {
 
 // one move for whichever bot-run seat is waiting; its notes for the turn travel with the room
 function botStep(room) {
+  const G = gameOf(room), E = G.E;
   const st = room.state;
   const d = E.decision(st);
   const p = d.player;
   const level = room.seats[p].level || 'medium';
   const turn = st.turn;
-  if (room.mem && room.mem.turn === turn && room.mem.by[p]) BH.Bot.loadMem(st, p, room.mem.by[p]);
+  if (room.mem && room.mem.turn === turn && room.mem.by[p]) G.loadMem(st, p, room.mem.by[p]);
   let a = null;
-  try { a = BH.Bot.choose(st, level); } catch (err) { a = null; }
+  try { a = G.choose(st, p, level); } catch (err) { a = null; }
   let ok = false;
   if (a) { try { ok = E.tryApply(st, a).ok; } catch (err) { ok = false; } }
   if (!ok) {
@@ -126,13 +218,14 @@ function botStep(room) {
     try { r = E.tryApply(st, safe); } catch (err) { /* fall through */ }
     if (!r.ok) E.apply(st, E.randomAction(st, box));
   }
-  const m = BH.Bot.saveMem({ seed: st.seed, turn }, p);
+  const m = G.saveMem(st, p, turn);
   if (!room.mem || room.mem.turn !== turn) room.mem = { turn, by: {} };
   if (m) room.mem.by[p] = m;
 }
-const botWaiting = (room) => room.phase === 'playing' && room.state.phase !== 'over' && isBot(room.seats[E.decision(room.state).player]);
+const botWaiting = (room) => room.phase === 'playing' && room.state.phase !== 'over' && isBot(room.seats[gameOf(room).E.decision(room.state).player]);
 function settle(room) {
   // a bot answers a trade offer at once, so the reply comes back with the offer
+  const E = gameOf(room).E;
   let n = 0;
   while (botWaiting(room) && E.decision(room.state).type === 'trade_response' && n++ < 8) botStep(room);
   if (room.state.phase === 'over') room.phase = 'over';
@@ -171,12 +264,14 @@ const OPS = {
 
   async create(b, store) {
     const token = newToken();
+    const G = GAMES[asked(b.game)];
     for (let attempt = 0; attempt < 6; attempt++) {
       const room = {
-        code: newCode(), v: 0, phase: 'lobby', host: 0,
+        code: newCode(), game: G.id, v: 0, phase: 'lobby', host: 0,
         seats: [{ kind: 'human', name: cleanName(b.name), color: COLORS[0], level: null, token }, openSeat(1), openSeat(2), openSeat(3)],
-        opts: cleanOpts(b.opts, defaultOpts()), state: null, mem: null, created: Date.now(), touched: Date.now(),
+        opts: G.cleanOpts(b.opts, G.defaultOpts()), state: null, mem: null, created: Date.now(), touched: Date.now(),
       };
+      if (G.deal) G.deal(room, null, true);
       if (await store.put(room, null)) {
         await store.beat(room.code, 0);
         return { ok: true, code: room.code, token, seat: 0, view: viewOf(room, 0, await store.online(room.code)) };
@@ -189,6 +284,7 @@ const OPS = {
     const code = cleanCode(b.code);
     const token = newToken();
     const { room, out } = await mutate(store, code, (room) => {
+      sameGame(room, b);
       const i = room.seats.findIndex((s) => s.kind === 'open');
       need(i >= 0, 'full', room.phase === 'lobby' ? 'That room is full.' : 'That game has no open seat. Ask the host to open one.', 409);
       const s = room.seats[i];
@@ -220,7 +316,8 @@ const OPS = {
     }
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
-    if (room.state && E.migrate(room.state)) await store.put(room, room.v);
+    sameGame(room, b);
+    if (room.state && gameOf(room).migrate(room.state)) await store.put(room, room.v);
     const seat = seatOf(room, b.token);
     need(seat >= 0, 'forbidden', 'You are no longer seated in this room.', 403);
     const first = !(Number.isInteger(b.since) && b.since >= 0);
@@ -238,9 +335,10 @@ const OPS = {
       need(Number.isInteger(i) && i >= 0 && i < 4 && i !== me, 'bad_request', 'Pick another seat.');
       need(b.kind === 'open' || b.kind === 'bot', 'bad_request', 'A seat can be opened or given to a bot.');
       const color = room.seats[i].color;
-      if (b.kind === 'bot') room.seats[i] = botSeat(i, b.level, color);
+      const G = gameOf(room);
+      if (b.kind === 'bot') room.seats[i] = botSeat(G, i, b.level, color);
       else if (room.phase === 'lobby') room.seats[i] = Object.assign(openSeat(i), { color });
-      else room.seats[i] = Object.assign(botSeat(i, b.level || room.seats[i].level, color), { kind: 'open' }); // a bot keeps the seat warm until someone joins
+      else room.seats[i] = Object.assign(botSeat(G, i, b.level || room.seats[i].level, color), { kind: 'open' }); // a bot keeps the seat warm until someone joins
       syncPlayers(room);
     });
     return { ok: true, view: viewOf(room, me, await store.online(code)) };
@@ -274,7 +372,9 @@ const OPS = {
       me = mustSit(room, b.token);
       need(me === room.host, 'host_only', 'Only the host can change the game options.', 403);
       need(room.phase === 'lobby', 'bad_request', 'Options are fixed once the game starts.');
-      room.opts = cleanOpts(b.opts, room.opts);
+      const G = gameOf(room), before = room.opts;
+      room.opts = G.cleanOpts(b.opts, room.opts);
+      if (G.deal) G.deal(room, before, b.redeal === true); // a new chart when the options change it, or when asked
     });
     return { ok: true, view: viewOf(room, me, await store.online(code)) };
   },
@@ -286,14 +386,9 @@ const OPS = {
       me = mustSit(room, b.token);
       need(me === room.host, 'host_only', 'Only the host can start the game.', 403);
       need(room.phase === 'lobby', 'bad_request', 'The game has already started.');
-      room.seats.forEach((s, i) => { if (s.kind === 'open') room.seats[i] = botSeat(i, 'medium', s.color); });
-      const o = room.opts;
-      room.state = E.newGame({
-        seed: crypto.randomBytes(4).readUInt32LE(0),
-        players: room.seats.map((s, i) => ({ name: s.name || BOT_NAMES[i], color: s.color, bot: isBot(s) ? s.level || 'medium' : null })),
-        target: o.target,
-        board: { shuffleTiles: o.shuffleTiles, shuffleNumbers: o.shuffleNumbers, shufflePorts: o.shufflePorts, fair: o.fair },
-      });
+      const G = gameOf(room);
+      room.seats.forEach((s, i) => { if (s.kind === 'open') room.seats[i] = botSeat(G, i, 'medium', s.color); });
+      room.state = G.newGame(room, room.seats.map((s, i) => ({ name: s.name || G.botNames[i], color: s.color, bot: isBot(s) ? s.level || 'medium' : null })));
       room.phase = 'playing';
       room.mem = null;
     });
@@ -306,8 +401,9 @@ const OPS = {
     const { room } = await mutate(store, code, (room) => {
       me = mustSit(room, b.token);
       need(room.phase === 'playing' && room.state, 'rule', 'The game is not in progress.');
+      const E = gameOf(room).E;
       need(E.decision(room.state).player === me, 'rule', 'It is not your move.');
-      applyChecked(room.state, b.action);
+      applyChecked(E, room.state, b.action);
       settle(room);
     });
     return { ok: true, view: viewOf(room, me, null) };
@@ -333,11 +429,12 @@ const OPS = {
     const code = cleanCode(b.code);
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
-    if (room.state && E.migrate(room.state)) await store.put(room, room.v);
+    const G = gameOf(room);
+    if (room.state && G.migrate(room.state)) await store.put(room, room.v);
     const me = mustSit(room, b.token);
-    if (room.phase !== 'playing' || E.decision(room.state).player !== me) return { ok: true, hint: null };
+    if (room.phase !== 'playing' || G.E.decision(room.state).player !== me) return { ok: true, hint: null };
     let hint = null;
-    try { hint = BH.Bot.advise(room.state); } catch (err) { hint = null; }
+    try { hint = G.advise(room.state, me); } catch (err) { hint = null; }
     return { ok: true, hint: hint ? { action: hint.action, text: hint.text } : null };
   },
 
@@ -346,7 +443,7 @@ const OPS = {
     await mutate(store, code, (room) => {
       const me = mustSit(room, b.token);
       const color = room.seats[me].color;
-      room.seats[me] = room.phase === 'lobby' ? Object.assign(openSeat(me), { color }) : botSeat(me, 'medium', color);
+      room.seats[me] = room.phase === 'lobby' ? Object.assign(openSeat(me), { color }) : botSeat(gameOf(room), me, 'medium', color);
       if (nextHost(room) < 0) return { remove: true }; // nobody left at the table
       syncPlayers(room);
     });
@@ -365,6 +462,8 @@ const OPS = {
       room.state = null;
       room.mem = null;
       room.seats.forEach((s, i) => { if (s.kind === 'open') room.seats[i] = Object.assign(openSeat(i), { color: s.color }); });
+      const G = gameOf(room);
+      if (G.deal) G.deal(room, null, true);
     });
     return { ok: true, view: viewOf(room, me, await store.online(code)) };
   },
@@ -377,9 +476,9 @@ async function handle(body, store) {
   try {
     return { status: 200, json: await op(b, store) };
   } catch (err) {
-    if (err instanceof Fail || err.reason) return { status: err.status || 400, json: { ok: false, reason: err.reason, error: err.message } };
+    if (err instanceof Fail || err.reason) return { status: err.status || 400, json: Object.assign({ ok: false, reason: err.reason, error: err.message }, err.extra || {}) };
     return { status: 500, json: { ok: false, reason: 'server', error: 'The server hit a problem. Try again.' }, cause: err };
   }
 }
 
-module.exports = { handle, Fail, COLORS, BOT_NAMES, LEVELS };
+module.exports = { handle, Fail, COLORS, BOT_NAMES, LEVELS, GAMES };

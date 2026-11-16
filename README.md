@@ -16,7 +16,8 @@ published game.
 Open `index.html` in a browser: it is the main menu, and shows when a saved game of either is
 waiting. Each game is also a single file you can open directly: `cities.html` for Cities & Knights,
 `seafarers.html` for Saltwind Isles. There is nothing to install. An invite link to an online room
-(`?room=CODE`) on the menu goes straight on to Cities & Knights.
+(`?room=CODE`) on the menu goes straight on to its game: Saltwind Isles invites carry `&game=seafarers`,
+anything else opens Cities & Knights.
 
 Cities & Knights:
 
@@ -52,16 +53,22 @@ Saltwind Isles:
 
 ## Play online
 
-In Cities & Knights on the hosted site, **Play online** creates a room with a five-character code. Friends open the
-site on their own devices, enter the code and take a seat. The host fills the remaining seats
-with bots (easy, medium or hard) or leaves them open, so any mix of people and bots up to four
-works. If someone drops out the host can hand their seat to a bot, or reopen it for a friend.
+Both games have online rooms. On the hosted site, **Play online** creates a room with a
+five-character code. Friends open the invite link, or the game on their own devices and enter the
+code, and take a seat. The host fills the remaining seats with bots (easy, medium or hard) or leaves
+them open, so any mix of people and bots up to four works, and picks the options: in Saltwind Isles
+the scenario too, with the real chart shown in the lobby (Deal again for another). If someone drops
+out the host can hand their seat to a bot, or reopen it for a friend.
+
+A room plays the game it was created in. A code typed into the other game's page sends you on to
+the right page with the code filled in.
 
 How it works:
 
 - The server owns the game. Browsers send one request per move to `POST /api/room` and poll
-  for changes. Each browser receives only what its player may see: rival hands and progress cards
-  arrive as counts, and the dice generator never leaves the server.
+  for changes. Each browser receives only what its player may see: rival hands and progress or
+  development cards arrive as counts, and the dice generator, deck order and the fog of the
+  Sea of Mist never leave the server.
 - Rooms live in a small Redis database (Upstash, reached over HTTPS). Every write is
   compare-and-set on the room's version, so two moves arriving together cannot overwrite each
   other. A room is deleted when the last person leaves, or a day after its last move.
@@ -125,15 +132,18 @@ node test/sf/flows.js 4
 | `src/core/boardgen.js` | Seeded RNG and fair island generation |
 | `src/core/engine.js` | The rules: one JSON state, `E.decision(state)` and `E.apply(state, action)` |
 | `src/ai/bots.js` | Easy, medium and hard bots, and the hint advisor |
-| `server/rooms.js` | Online rooms: create, join, seats, moves, bot turns, per-player views |
+| `server/rooms.js` | Online rooms for both games: create, join, seats, moves, bot turns, per-player views (one adapter per game) |
+| `server/core.js`, `server/sfcore.js` | The two game cores loaded into Node for the room server |
 | `server/store.js` | Room storage: memory for local play, Upstash Redis when deployed |
 | `api/room.js` | The Vercel function that exposes the room server |
 | `server/dev.js` | Local server: the three pages plus the room endpoint in one process |
 | `src/menu/` | The main menu page (`index.html`): a painted card per game and any saved game |
 | `src/sf/core/` | Saltwind Isles rules: hex geometry for any chart, cards, scenarios, chart generation, the engine `SF.E` |
 | `src/sf/ai/bots.js` | Saltwind Isles bots and hint advisor |
-| `src/sf/ui/` | Saltwind Isles artwork (sea, gold, fog, ships, pirate), chart renderer, table, dialogs, rulebook, styles |
+| `src/sf/ui/` | Saltwind Isles artwork (sea, gold, fog, ships, pirate), chart renderer, table, dialogs, rulebook, online play (`net.js`), styles |
 | `test/sf/flows.js` | Whole Saltwind Isles games played through the page by clicks, plus every dialog and card flow (needs Playwright) |
+| `test/sf/rooms.js` | Saltwind Isles room server tests: every scenario, permissions, contention, privacy, wrong-game codes |
+| `test/sf/online.js` | Saltwind Isles in several browsers in one room, plus invites across the two games (needs Playwright) |
 | `src/ui/` | Artwork (procedural SVG), board renderer, dice tray and city improvement board (`table.js`), panels, dialogs, rulebook, styles |
 | `test/rules.js` | Scenario tests for individual rules |
 | `test/fuzz.js` | Random-play fuzzing with invariant checks after every action |
