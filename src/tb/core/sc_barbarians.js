@@ -30,8 +30,9 @@
  *   Two the neutral settlement adds a second attack; a neutral road does not. Per p.19 both attacks come after
  *   the neutral settlement is placed: the settlement's own attack is deferred (step ba_attack, log kind
  *   'attack_for' {p, neutral} before each) until the neutral settlement, or the neutral road that replaces it
- *   when none fits, stands, so a conquest cannot block it. A win is still checked as soon as the settlement
- *   stands. A city's attack is immediate.
+ *   when none fits, stands, so a conquest cannot block it. The attack "must immediately interrupt your turn", so
+ *   the win is not checked while such an attack is queued (holdWin): as with 3-4 players, a winning settlement
+ *   wins only if the points still stand after both attacks. A city's attack is immediate.
  * - Knights stand on and move along sides that touch land (castle and conquered sides included); a move is the
  *   shortest edge-to-edge distance, ignoring every piece. Each knight moves once per turn; 1 wheat raises that
  *   one knight's range to 5 (sent as wheat: true, only listed for distances 4-5). A knight on a castle side
@@ -424,6 +425,8 @@
     canCity: (s, v) => !T(s).verts[v].hexes.some((h) => conquered(s, h)),
     canRoad: (s, e) => !T(s).edges[e].hexes.some((h) => conquered(s, h)),
     buildingActive: (s, v) => T(s).verts[v].hexes.some((h) => E.isLand(s, h) && !conquered(s, h)),
+    // a deferred Catan-for-Two attack interrupts the turn: no win until it has been resolved
+    holdWin: (s) => s.steps.some((x) => x.k === 'ba_attack'),
     onBuild(s, p, piece, where, how, info) {
       // Catan for Two: the settlement's attack waits until the neutral settlement (or the neutral road that
       // stands in for it) is placed; then both attacks are resolved (steps run once no decision is pending)

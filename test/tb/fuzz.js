@@ -136,7 +136,7 @@ function check(state, where, start) {
     if (state.winner !== state.cur) bad('winner is not the player whose turn it is');
     if (E.vp(state, state.winner) < E.target(state, state.winner)) bad('winner below target');
     if (state.pending.length || state.steps.length) bad('pending decisions after the game ended');
-  } else if (state.phase !== 'setup' && E.vp(state, state.cur) >= E.target(state, state.cur)) bad('current player has ' + E.vp(state, state.cur) + ' points and the game has not ended');
+  } else if (state.phase !== 'setup' && !(E.K.mod(state).holdWin && E.K.mod(state).holdWin(state)) && E.vp(state, state.cur) >= E.target(state, state.cur)) bad('current player has ' + E.vp(state, state.cur) + ' points and the game has not ended');
   if (state.steps.length && !state.pending.length) bad('steps left over with nothing to decide: ' + JSON.stringify(state.steps));
   if (state.phase === 'endturn' && !state.pending.length) bad('end of turn with nothing to decide');
   // Largest Army

@@ -105,6 +105,8 @@
  *   buildingActive(state, v)               -> false: the building gives no VP and no harbor (conquered)
  *   vp(state, p, out)                      vpBreakdown -> push {id, label, vp, hidden?} onto out.items
  *   targetFor(state, p)                    -> extra points p needs to win (old boot: 1)
+ *   holdWin(state)                         -> true: do not check for a winner yet (an effect of the last
+ *                                          build that must resolve first is still queued)
  *   pieces(state, p, out)                  E.pieces -> add counts (bridges, knights...)
  *   turnStart(state, p)                    a new turn begins (preroll)
  *   endTurn(state, p)                      the player ended the action phase; push end-of-turn decisions or
@@ -1038,6 +1040,7 @@
   // ---------------------------------------------------------------- engine loop
   function checkWin(state) {
     if (state.phase === 'setup' || state.phase === 'over') return;
+    if (call(state, 'holdWin')) return;
     const vp = E.vp(state, state.cur);
     if (vp >= E.target(state, state.cur)) {
       const pl = state.players[state.cur];

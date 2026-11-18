@@ -527,6 +527,44 @@ test('two players: the settlement\'s attack waits for the neutral settlement, so
   eq(st.log.filter((l) => l.kind === 'attack').length, 6, 'both attacks resolved');
   eq(E.decision(st).type, 'main');
 });
+test('two players: no win until the deferred attacks are resolved (an attack interrupts the turn)', () => {
+  // a coastal corner whose land hexes are all coastal, so the attacks can take its points away
+  const setup = () => {
+    const st = twoBlank();
+    for (const c of st.layout.coastal) {
+      const hx = T(st).hexes[c];
+      const land = (x) => T(st).verts[x].hexes.filter((h) => E.isLand(st, h));
+      if (!land(hx.v[2]).every((h) => st.layout.coastal.includes(h))) continue;
+      const v = readyToSettle(st, c, 0);
+      if (!E.settlementSpots(st, 0).includes(v)) continue;
+      st.target = E.vp(st, 0) + 1;
+      return { st, v, hexes: land(v) };
+    }
+    throw new Error('no all-coastal corner');
+  };
+  const nums = (hexes, st) => hexes.map((h) => st.hexes[h].num);
+  const pairs = (list) => list.map((x) => [Math.max(1, x - 6), Math.min(6, x - 1)]);
+  const others = (skip) => [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].filter((x) => !skip.includes(x));
+  // the attacks conquer the new settlement's hexes: it gives no point, so no win
+  const a = setup();
+  for (const h of a.hexes) { a.st.barbSupply -= 2 - (a.st.hexes[h].barbarians || 0); a.st.hexes[h].barbarians = 2; }
+  const hit = nums(a.hexes, a.st);
+  a.st.diceQueue = pairs(hit.concat(others(hit)).slice(0, 6));
+  E.apply(a.st, { t: 'build_settlement', v: a.v });
+  ok(a.st.phase !== 'over' && /^neutral_/.test(E.decision(a.st).type), 'the win waits for the attacks');
+  E.apply(a.st, E.actions(a.st)[0]);
+  ok(a.hexes.every((h) => a.st.hexes[h].conquered));
+  eq([a.st.phase !== 'over', E.vp(a.st, 0) < E.target(a.st, 0)], [true, true], 'conquered: no win');
+  // harmless attacks: the win comes once both have been resolved
+  const b = setup();
+  const miss = others(nums(b.hexes, b.st));
+  b.st.diceQueue = pairs(miss.slice(0, 6));
+  E.apply(b.st, { t: 'build_settlement', v: b.v });
+  ok(b.st.phase !== 'over', 'held while the attack is queued');
+  E.apply(b.st, E.actions(b.st)[0]);
+  eq([b.st.phase, b.st.winner], ['over', 0]);
+  ok(b.st.log.findIndex((l) => l.kind === 'win') > b.st.log.map((l) => l.kind).lastIndexOf('attack'), 'the win is logged after the attacks');
+});
 test('two players: with no room for a neutral settlement, the neutral road stands in and then the attack comes', () => {
   const st = twoBlank();
   const v = readyToSettle(st, H(st, 1, 0), 0);
