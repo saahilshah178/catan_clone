@@ -59,7 +59,7 @@ function check(state, where) {
 const uniq = Array.from(new Set(levels));
 const mk = (f) => Object.fromEntries(uniq.map((l) => [l, f()]));
 const tot = { wins: mk(() => 0), seats: mk(() => 0), vp: mk(() => 0), ms: mk(() => 0), dec: mk(() => 0), msMax: mk(() => 0),
-  offers: mk(() => 0), offersDone: mk(() => 0), counters: mk(() => 0), accepts: mk(() => 0) };
+  offers: mk(() => 0), offersDone: mk(() => 0), accepts: mk(() => 0) };
 const winsByLevelSeat = mk(() => new Array(N).fill(0));
 const vpSrc = mk(() => ({ settlements: 0, cities: 0, vpCards: 0, army: 0, road: 0 }));
 let illegal = 0, exceptions = 0, invariantFails = 0, stuck = 0, capped = 0, totalActions = 0, finishedTurns = 0, finished = 0;
@@ -123,7 +123,7 @@ for (let g = 0; g < games; g++) {
       const to = a.to === 'all' ? state.players.map((p) => p.id).filter((q) => q !== d.player) : Array.isArray(a.to) ? a.to : [a.to];
       if (to.some((q) => seat[q] === 'human')) humanOffers++;
     }
-    if (a && a.t === 'respond') { if (a.counter) tot.counters[lv]++; else if (a.accept) tot.accepts[lv]++; }
+    if (a && a.t === 'respond' && a.accept) tot.accepts[lv]++;
     const log0 = state.log.length;
     let ok = false;
     if (a) {
@@ -207,7 +207,7 @@ for (const l of uniq) {
   const src = vpSrc[l];
   console.log('          VP from: ' + Object.keys(src).map((k) => k + ' ' + (src[k] / tot.seats[l]).toFixed(2)).join(', ')
     + '   offers/game ' + (tot.offers[l] / tot.seats[l]).toFixed(1) + ' (traded ' + (tot.offersDone[l] / tot.seats[l]).toFixed(1) + ')'
-    + '  accepts ' + (tot.accepts[l] / tot.seats[l]).toFixed(1) + '  counters ' + (tot.counters[l] / tot.seats[l]).toFixed(1));
+    + '  accepts ' + (tot.accepts[l] / tot.seats[l]).toFixed(1));
 }
 if (levels.includes('human')) console.log('most bot offers involving the human seat in one turn: ' + humanOfferMax + ', offers the human answers per round ' + (humanPrompts / Math.max(1, humanRounds)).toFixed(2));
 if (allHints || levels.includes('human')) console.log('hints checked by decision type: ' + JSON.stringify(hintTypes) + '  bad hints ' + badHints);

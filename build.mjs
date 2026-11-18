@@ -7,8 +7,8 @@
 //   dist/artifact.html           — Cities & Knights without the document shell, for hosts that add their own
 //                                  (no server there, so it alone switches online play off)
 //   dist/seafarers-artifact.html — Saltwind Isles without the document shell (online play off, as above)
-//   dist/classic-artifact.html   — Oakhaven without the document shell (it has no online play at all)
-//   dist/explorers-artifact.html — Corsair Reach without the document shell (online play off)
+//   dist/classic-artifact.html   — Oakhaven without the document shell (online play off, as above)
+//   dist/explorers-artifact.html — Corsair Reach without the document shell (online play off, as above)
 //   public/                      — copies of the pages, the only thing a static host (Vercel) serves
 // Usage: node build.mjs
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -117,6 +117,7 @@ const clScripts = [
   'src/classic/ui/board.js',
   'src/classic/ui/rules.js',
   'src/classic/ui/app.js',
+  'src/classic/ui/net.js',
   'src/classic/ui/dialogs.js',
 ];
 const clReady = existsSync(join(root, 'src/classic/ui/page.html')) && existsSync(join(root, 'src/classic/ui/app.js'));
@@ -128,9 +129,10 @@ const clHead = (extraCss) => `<title>Oakhaven</title>
 ${fonts}
 <style>
 ${clCss}${extraCss}</style>`;
-const clBody = (page) => `${page}
+// `flags`: as for the other two, the artifact has no server behind it and hides online play
+const clBody = (flags, page) => `${page}
 <script>
-${clJs}
+${flags}${clJs}
 CL.UI.init();
 </script>`;
 
@@ -171,10 +173,10 @@ const menuJs = bundle(['src/ui/art.js', 'src/sf/ui/art.js', 'src/ep/ui/art.js', 
 const menuCss = read('src/ui/styles.css') + '\n' + read('src/menu/menu.css');
 const menuPage = read('src/menu/page.html');
 // an invite link to an online room (?room=CODE) goes to its game's page before anything draws: Saltwind
-// Isles invites say game=seafarers, Corsair Reach invites game=explorers, anything else is Cities & Knights
-// (whose page sends a code of another game on to the right page once the server has said which it is)
+// Isles invites say game=seafarers, Oakhaven invites game=classic, Corsair Reach invites game=explorers, anything
+// else is Cities & Knights (whose page sends a code of another game on to the right page once the server has said which it is)
 const forward = `<script>
-(function () { var q = location.search; if (/[?&]room=/i.test(q)) location.replace((/[?&]game=seafarers(&|$)/i.test(q) ? 'seafarers.html' : /[?&]game=explorers(&|$)/i.test(q) ? 'explorers.html' : 'cities.html') + q + location.hash); })();
+(function () { var q = location.search; if (/[?&]room=/i.test(q)) location.replace((/[?&]game=seafarers(&|$)/i.test(q) ? 'seafarers.html' : /[?&]game=classic(&|$)/i.test(q) ? 'classic.html' : /[?&]game=explorers(&|$)/i.test(q) ? 'explorers.html' : 'cities.html') + q + location.hash); })();
 </script>`;
 const menuHtml = doc(
   `<title>Catan — choose a game</title>
@@ -206,8 +208,8 @@ if (sfReady) {
   built.push('seafarers.html');
 }
 if (clReady) {
-  out('dist/classic-artifact.html', `${clHead('')}\n${clBody(clPage.replace(/<!--menu-->/g, ''))}\n`);
-  out('classic.html', doc(clHead(MENU_CSS), clBody(clPage.replace(/<!--menu-->/g, MENU_LINK))));
+  out('dist/classic-artifact.html', `${clHead('')}\n${clBody('window.BH_NO_ONLINE = true;\n', clPage.replace(/<!--menu-->/g, ''))}\n`);
+  out('classic.html', doc(clHead(MENU_CSS), clBody('', clPage.replace(/<!--menu-->/g, MENU_LINK))));
   built.push('classic.html');
 }
 if (epReady) {

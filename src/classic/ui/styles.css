@@ -126,14 +126,11 @@
 .deal { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; }
 .deal > div { display: grid; gap: 6px; }
 .deal-arrow { color: var(--ink-2); }
-.counterbox { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
 .replies { display: grid; gap: 6px; }
 .reply { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--line); border-left: 4px solid var(--good); border-radius: 10px; }
-.reply.counter { border-left-color: var(--gold); }
 .reply-who { min-width: 120px; }
 .reply-deal { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1 1 200px; font-size: 13px; }
 .trade-msgs li { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
-.trade-msgs .counter { color: var(--gold); font-weight: 600; }
 .trade-msgs .done { color: var(--good); font-weight: 700; }
 .trade-msgs .yes { color: var(--good); }
 

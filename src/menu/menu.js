@@ -165,8 +165,12 @@
     try { document.getElementById('vig-sf').innerHTML = seaScene(); } catch (err) { console.error(err); }
     try { document.getElementById('vig-ep').innerHTML = explorersScene(); } catch (err) { console.error(err); }
 
+    const clRoom = get('oakhaven.room');
     const cl = get('oakhaven.save');
-    if (live(cl) && cl.game === 'classic') {
+    if (clRoom && clRoom.code) {
+      note('save-cl', 'You have a seat in online room <b>' + esc(clRoom.code) + '</b>. Open the game to rejoin it.', 'room');
+      document.getElementById('go-cl-label').textContent = 'Rejoin room ' + clRoom.code;
+    } else if (live(cl) && cl.game === 'classic') {
       note('save-cl', 'Continue saved game: ' + (cl.phase === 'setup' ? 'setting up' : 'turn ' + (cl.turn || 1)) + ' against ' + rivals(cl) + '.');
       document.getElementById('go-cl-label').textContent = 'Continue Oakhaven';
     }

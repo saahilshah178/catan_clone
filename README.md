@@ -1,6 +1,7 @@
 # Oakhaven, Cities & Knights, Saltwind Isles and Corsair Reach
 
-Four single-player hex-island strategy games for the browser, each against computer rivals.
+Four hex-island strategy games for the browser, each against three computer rivals or, online,
+with friends.
 
 - **Oakhaven**, the classic island game: the base game's rules, complete and exact (the 2020 fifth
   edition), on an original island with original art. Settle, trade and build to 10 points. Made for
@@ -25,8 +26,8 @@ Open `index.html` in a browser: it is the main menu, and shows when a saved game
 waiting. Each game is also a single file you can open directly: `classic.html` for Oakhaven,
 `cities.html` for Cities & Knights, `seafarers.html` for Saltwind Isles, `explorers.html` for Corsair Reach.
 There is nothing to install. An invite link to an online room (`?room=CODE`) on the menu goes straight on
-to its game: Saltwind Isles invites carry `&game=seafarers`, Corsair Reach invites `&game=explorers`,
-anything else opens Cities & Knights.
+to its game: Saltwind Isles invites carry `&game=seafarers`, Oakhaven invites `&game=classic`, Corsair
+Reach invites `&game=explorers`, anything else opens Cities & Knights.
 
 Oakhaven:
 
@@ -41,10 +42,11 @@ Oakhaven:
   face up to you by name), the Longest Road and Largest Army cards, standings with the points
   everyone can see, and the log.
 - Trading: the bank and your harbors at your best rate; offers to one rival or to everyone, with each
-  reply shown (accept, decline or a counter-offer) and a choice when several answer; when a rival
-  offers you a trade you can accept, decline or counter.
+  reply shown (accept or decline) and a choice of whom to trade with when several accept; when a
+  rival offers you a trade you accept or decline. There are no counter-offers: to haggle, the
+  player whose turn it is makes a new offer.
 - Shortcuts: R roll, E end turn, T trade, H hint, D road, B settlement, C city, V buy a development
-  card. The game saves itself after every move. There is no online play for Oakhaven.
+  card. The game saves itself after every move. **Play online** plays it with friends (see below).
 
 Cities & Knights:
 
@@ -126,23 +128,31 @@ Corsair Reach:
 
 ## Play online
 
-Cities & Knights, Saltwind Isles and Corsair Reach have online rooms (Oakhaven does not). On the hosted site, **Play online** creates a room with a
+All four games have online rooms. On the hosted site, **Play online** creates a room with a
 five-character code. Friends open the invite link, or the game on their own devices and enter the
 code, and take a seat. The host fills the remaining seats with bots (easy, medium or hard) or leaves
 them open, so any mix of people and bots up to four works, and picks the options: in Saltwind Isles
-the scenario too, with the real chart shown in the lobby (Deal again for another); in Corsair Reach
-the points to win and the starting island's shuffle, again with the real chart in the lobby. If someone drops
-out the host can hand their seat to a bot, or reopen it for a friend.
+the scenario too, with the real chart shown in the lobby; in Oakhaven the island (terrain and
+harbor shuffles, spiral or random discs, fairness), the points to win and strict turn order, with
+the real island shown in the lobby; in Corsair Reach the points to win and the starting island's
+shuffle, with the real chart shown in the lobby. In each, Deal again deals another. If someone drops out the host
+can hand their seat to a bot, or reopen it for a friend.
 
-A room plays the game it was created in. A code typed into another game's page sends you on to
-the right page with the code filled in.
+A room plays the game it was created in, and its invite link says which (`&game=seafarers`,
+`&game=classic`, `&game=explorers`; Cities & Knights links say nothing). A code typed into another game's page sends
+you on to the right page with the code filled in.
+
+In Oakhaven an offer to everyone is answered seat by seat: each person from their own browser, each
+bot inside the request; the table waits for every answer, and when several accept, the player who
+asked chooses whom to trade with.
 
 How it works:
 
 - The server owns the game. Browsers send one request per move to `POST /api/room` and poll
   for changes. Each browser receives only what its player may see: rival hands and progress or
-  development cards arrive as counts, and the dice generator, deck order, the fog of the
-  Sea of Mist and Corsair Reach's face-down regions and lair tokens never leave the server.
+  development cards arrive as counts (hidden victory point cards too, until the game ends), and
+  the dice generator, deck order, the fog of the Sea of Mist and Corsair Reach's face-down regions
+  and lair tokens never leave the server.
 - Rooms live in a small Redis database (Upstash, reached over HTTPS). Every write is
   compare-and-set on the room's version, so two moves arriving together cannot overwrite each
   other. A room is deleted when the last person leaves, or a day after its last move.
@@ -216,6 +226,14 @@ node test/classic/flows.js 3
 ```
 
 ```bash
+node test/classic/rooms.js 3
+```
+
+```bash
+node test/classic/online.js
+```
+
+```bash
 node test/ep/rules.js && node test/ep/rooms.js
 ```
 
@@ -226,24 +244,26 @@ node test/ep/rules.js && node test/ep/rooms.js
 | `src/core/boardgen.js` | Seeded RNG and fair island generation |
 | `src/core/engine.js` | The rules: one JSON state, `E.decision(state)` and `E.apply(state, action)` |
 | `src/ai/bots.js` | Easy, medium and hard bots, and the hint advisor |
-| `server/rooms.js` | Online rooms for Cities & Knights, Saltwind Isles and Corsair Reach: create, join, seats, moves, bot turns, per-player views (one adapter per game) |
-| `server/core.js`, `server/sfcore.js`, `server/epcore.js` | The three game cores loaded into Node for the room server |
+| `server/rooms.js` | Online rooms for all four games: create, join, seats, moves, bot turns, per-player views (one adapter per game) |
+| `server/core.js`, `server/sfcore.js`, `server/clcore.js`, `server/epcore.js` | The four game cores loaded into Node for the room server |
 | `server/store.js` | Room storage: memory for local play, Upstash Redis when deployed |
 | `api/room.js` | The Vercel function that exposes the room server |
 | `server/dev.js` | Local server: the menu and game pages plus the room endpoint in one process |
 | `src/menu/` | The main menu page (`index.html`): a painted card per game and any saved game |
 | `src/classic/core/` | Oakhaven rules: hex geometry, constants and the 25-card deck (`cards.js`), the island in its sea frame with spiral or random discs (`boardgen.js`), the engine `CL.E` |
 | `src/classic/ai/bots.js` | Oakhaven bots (easy, medium, hard) and the hint advisor |
-| `src/classic/ui/` | Oakhaven artwork (sea frame, number discs, harbors), board renderer, table, dialogs (trading both ways), rulebook with almanac, strategy and odds (`rules.js`), styles |
+| `src/classic/ui/` | Oakhaven artwork (sea frame, number discs, harbors), board renderer, table, dialogs (trading both ways), rulebook with almanac, strategy and odds (`rules.js`), online play (`net.js`), styles |
 | `test/classic/rules.js`, `test/classic/fuzz.js` | Oakhaven rule scenarios and random-play fuzzing |
 | `test/classic/sim.js` | Oakhaven bot-versus-bot tournaments |
-| `test/classic/flows.js` | Whole Oakhaven games played through the page by clicks, plus every dialog: roll-off, building, each development card, robber, discards, bank trades, offers to everyone, counter-offers both ways, game over (needs Playwright) |
+| `test/classic/flows.js` | Whole Oakhaven games played through the page by clicks, plus every dialog: roll-off, building, each development card, robber, discards, bank trades, offers to everyone, choosing among acceptances, a rival's offer to you, game over (needs Playwright) |
+| `test/classic/rooms.js` | Oakhaven room server tests: options and the lobby island, permissions, contention, offers to everyone with people and bots, privacy of every view, wrong-game codes, whole games |
+| `test/classic/online.js` | Oakhaven in several browsers in one room, plus invites and codes across all three games (needs Playwright) |
 | `src/sf/core/` | Saltwind Isles rules: hex geometry for any chart, cards, scenarios, chart generation, the engine `SF.E` |
 | `src/sf/ai/bots.js` | Saltwind Isles bots and hint advisor |
 | `src/sf/ui/` | Saltwind Isles artwork (sea, gold, fog, ships, pirate), chart renderer, table, dialogs, rulebook, online play (`net.js`), styles |
 | `test/sf/flows.js` | Whole Saltwind Isles games played through the page by clicks, plus every dialog and card flow (needs Playwright) |
 | `test/sf/rooms.js` | Saltwind Isles room server tests: every scenario, permissions, contention, privacy, wrong-game codes |
-| `test/sf/online.js` | Saltwind Isles in several browsers in one room, plus invites across the two games (needs Playwright) |
+| `test/sf/online.js` | Saltwind Isles in several browsers in one room, plus invites between it and Cities & Knights (needs Playwright) |
 | `src/ep/SPEC.md` | Corsair Reach design spec: the chart, the rules as decided, the engine API |
 | `src/ep/core/` | Corsair Reach rules: hex geometry, constants and region contents (`cards.js`), the chart and its region bags (`boardgen.js`), the engine `EP.E` |
 | `src/ep/ai/bots.js` | Corsair Reach bots (easy, medium, hard) and the hint advisor |
