@@ -212,7 +212,7 @@ city (1 resource per adjacent hex). Coins as in rivers (no Wealthiest/Poor).
 steal from that road's owner. Coins as in rivers; each player starts with 5 gold. Roads may go on interior paths
 and on barbarian edges, never on X edges; no settlement on a plaza. Wagon upgrade (action phase, costs above).
 End of turn: move your wagon (MP per level; edge cost 2, 1 on your road, 1 + 1 gold to the owner on a rival road,
-+2 if a barbarian is on it; whole edges only; once per turn 1 wheat → +2 MP; entering a plaza ends movement:
++2 if a barbarian is on it; whole edges only; once per wagon move 1 wheat → +2 MP; entering a plaza ends movement:
 deliver if wanted (token to your VP pile + gold = column value), then draw from that hex's stack if empty-handed).
 Drive off: stop on a corner touching a barbarian edge, roll a die; in range → move it to any free edge (no steal);
 once per barbarian per turn. Dev cards: Knight (move a barbarian to a free edge; on a road → steal from its

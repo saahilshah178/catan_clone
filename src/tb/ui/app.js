@@ -766,7 +766,12 @@
     } else if (!mine) {
       title = esc(U.nameOf(d.player)) + ' ' + (BOT_VERB[d.type] || (P.botVerb && P.botVerb[d.type]) || 'is deciding: ' + humanize(d.type).toLowerCase());
       if (st.phase === 'setup') detail = 'Setting up: everyone places a building and a road, then a second pair in reverse order.';
-      else detail = st.cur === me ? 'Waiting on them before your turn continues.' : 'Turn ' + st.turn + '. The log on the right shows every move.';
+      else if (st.cur === me) detail = 'Waiting on them before your turn continues.';
+      else {
+        // what came up this turn, so a phone (dice tray far below) sees it too
+        const tr = (st.diceTurn || []).map((x) => (x.ev ? (TB.EVENTS[x.ev] ? TB.EVENTS[x.ev].name + ' (' + x.num + ')' : String(x.num)) : x.a + ' + ' + x.b + ' = ' + (x.a + x.b)));
+        detail = 'Turn ' + st.turn + '. ' + (tr.length ? (st.variants.events ? 'Event: ' : 'Rolled ') + tr.join(', then ') + '. ' : '') + 'Every move is in the log.';
+      }
       if (nb) { if (nb.title) title = nb.title; if (nb.detail) detail = nb.detail; if (nb.btns) btns = nb.btns; }
     } else if (pb) {
       title = pb.title || ''; detail = pb.detail || ''; btns = pb.btns || '';

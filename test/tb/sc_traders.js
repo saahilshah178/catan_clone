@@ -170,7 +170,7 @@ test('wagon movement costs: 2 plain, 1 own road, 1 + 1 gold to the owner on a ri
   E.apply(st, { t: 'wagon_stop' });
   eq([st.cur, st.players[0].wagon.v], [1, otherEnd(st, c, v.id)]);
 });
-test('wagon: 1 wheat for +2 MP once per turn; a rival road needs gold; only sides at the wagon\'s corner', () => {
+test('wagon: 1 wheat for +2 MP once per move; a rival road needs gold; only sides at the wagon\'s corner', () => {
   const st = blank();
   const v = innerCorner(st);
   const [a, b] = v.edges;
@@ -184,7 +184,7 @@ test('wagon: 1 wheat for +2 MP once per turn; a rival road needs gold; only side
   refuses(st, { t: 'wagon_step', e: far });
   E.apply(st, { t: 'wagon_wheat' });
   eq([E.decision(st).mp, hand(st, 0)], [6, { wheat: 1 }]);
-  refuses(st, { t: 'wagon_wheat' }, 'once per turn');
+  refuses(st, { t: 'wagon_wheat' }, 'once per move');
   ok(!E.actions(st).some((x) => x.t === 'wagon_wheat'));
   E.apply(st, { t: 'wagon_step', e: a });
   eq(E.decision(st).mp, 4);
@@ -232,10 +232,31 @@ test('Swift Journey: a second wagon move this turn (also out of a plaza)', () =>
   E.apply(st, { t: 'play', card: 'swift_journey' });
   wagonAt(st, 0, corner);
   E.apply(st, { t: 'wagon_step', e: q.paths[0] });
-  eq(E.decision(st), { type: 'wagon', player: 0, mp: 4, move: 2, moves: 2, neutralPaid: 0 });
+  eq(E.decision(st), { type: 'wagon', player: 0, mp: 4, move: 2, moves: 2, neutralPaid: 0, wheat: false });
   E.apply(st, { t: 'wagon_step', e: q.paths[1] });
   E.apply(st, { t: 'wagon_stop' });
   eq([st.cur, st.players[0].wagon.v], [1, otherEnd(st, q.paths[1], q.v)]);
+});
+test('wheat: once per wagon move, so a Swift Journey turn may feed the oxen twice (player aid: up to 2x per turn)', () => {
+  const st = blank();
+  const q = quarry(st);
+  const corner = otherEnd(st, q.paths[0], q.v);
+  setHand(st, 0, { wheat: 3 });
+  st.players[0].dev = ['swift_journey'];
+  E.apply(st, { t: 'play', card: 'swift_journey' });
+  wagonAt(st, 0, corner);
+  E.apply(st, { t: 'wagon_wheat' });
+  eq([E.decision(st).mp, E.decision(st).wheat, hand(st, 0)], [6, true, { wheat: 2 }]);
+  refuses(st, { t: 'wagon_wheat' }, 'once per move');
+  E.apply(st, { t: 'wagon_step', e: q.paths[0] });
+  eq([E.decision(st).move, E.decision(st).mp, E.decision(st).wheat], [2, 4, false]);
+  ok(E.actions(st).some((x) => x.t === 'wagon_wheat'), 'the second move may use wheat too');
+  E.apply(st, { t: 'wagon_wheat' });
+  eq([E.decision(st).mp, hand(st, 0)], [6, { wheat: 1 }]);
+  refuses(st, { t: 'wagon_wheat' }, 'max 2 per turn');
+  ok(!E.actions(st).some((x) => x.t === 'wagon_wheat'));
+  E.apply(st, { t: 'wagon_stop' });
+  eq(st.cur, 1);
 });
 test('drive off: a die in the column\'s range moves the barbarian anywhere free (no steal); once per barbarian', () => {
   const st = blank();

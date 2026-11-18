@@ -389,8 +389,8 @@
     const cost = costsFor(c, p).mp[first];
     const where = PLACE[tr.key];
     const goal = tr.load === 'deliver' ? 'deliver your ' + cname(w.cargo) + ' at the ' + where : 'pick up a commodity at the ' + where;
-    // wheat: +2 MP once per turn
-    if (!st.flags.sc.wheat && pl.hand.wheat > 0 && L === 'hard') {
+    // wheat: +2 MP once per wagon move
+    if (!d.wheat && pl.hand.wheat > 0 && L === 'hard') {
       const bk = tr.bk.budgets.slice();
       bk[0] += TB.WAGON_MOVE.wheatBonus;
       const tw = trip(c, p, d, { budgets: bk, now: tr.bk.now });

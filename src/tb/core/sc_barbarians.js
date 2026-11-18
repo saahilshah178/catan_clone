@@ -21,12 +21,17 @@
  *   knights {neutral}  (end of turn)              -> {t:'knight_move', from, to, wheat?: true} | {t:'knights_done'}
  *   token_barbarian {} (Catan for Two token action "Move Robber") -> {t:'move_barbarian', from: hex, to: hex}
  *   The 7 and the Conflict event use the core `steal {options}` decision.
- * Log entries for the UI: kind 'attack' {hex, dice, placed}, 'knight' {p, e | from,to}, 'expel' {hex, prisoners},
+ * Log entries for the UI: kind 'attack' {hex, dice, placed}, 'attack_for' {p, neutral} (Catan for Two: names
+ *   the cause of the attack that follows), 'knight' {p, e | from,to}, 'expel' {hex, prisoners},
  *   'knight_loss' {p, e}, 'barbarian' {from, to}.
  *
  * Judgement calls:
  * - "Each time you place a building": settlements and cities built in the action phase (not setup). In Catan for
- *   Two the neutral settlement adds a second attack; a neutral road does not.
+ *   Two the neutral settlement adds a second attack; a neutral road does not. Per p.19 both attacks come after
+ *   the neutral settlement is placed: the settlement's own attack is deferred (step ba_attack, log kind
+ *   'attack_for' {p, neutral} before each) until the neutral settlement, or the neutral road that replaces it
+ *   when none fits, stands, so a conquest cannot block it. A win is still checked as soon as the settlement
+ *   stands. A city's attack is immediate.
  * - Knights stand on and move along sides that touch land (castle and conquered sides included); a move is the
  *   shortest edge-to-edge distance, ignoring every piece. Each knight moves once per turn; 1 wheat raises that
  *   one knight's range to 5 (sent as wheat: true, only listed for distances 4-5). A knight on a castle side
@@ -47,9 +52,8 @@
  *   the game (state.neutralPrisoners).
  * - Friendly Robber variant: the 7 steal skips players with 2 public points or fewer.
  * - Conflict event: the player with strictly most knights on the board (seats only) steals from a player of
- *   choice; Robber Flees: nothing; Robber Attacks: the 7 above. Tournament (not covered by the rulebook note;
- *   there are no knight cards here) is read the same way: the player(s) with most knights on the board, at
- *   least 1, each take 1 resource of choice.
+ *   choice; Robber Flees: nothing; Robber Attacks: the 7 above. Tournament rewards face-up Knight cards, which
+ *   this scenario does not have (and p.19 does not override it), so it has no effect.
  * - Catan for Two "Move Robber" token action: move one barbarian from a coastal hex to another coastal hex with
  *   fewer than 3 (a third one conquers it). */
 (function (root) {
@@ -420,8 +424,12 @@
     canCity: (s, v) => !T(s).verts[v].hexes.some((h) => conquered(s, h)),
     canRoad: (s, e) => !T(s).edges[e].hexes.some((h) => conquered(s, h)),
     buildingActive: (s, v) => T(s).verts[v].hexes.some((h) => E.isLand(s, h) && !conquered(s, h)),
-    onBuild(s, p, piece, where, how) {
-      if ((how === 'build' && (piece === 'settlement' || piece === 'city')) || (how === 'neutral' && piece === 'settlement')) attack(s);
+    onBuild(s, p, piece, where, how, info) {
+      // Catan for Two: the settlement's attack waits until the neutral settlement (or the neutral road that
+      // stands in for it) is placed; then both attacks are resolved (steps run once no decision is pending)
+      if (how === 'build' && piece === 'settlement' && two(s)) K.step(s, { k: 'ba_attack', p, neutral: false });
+      else if (how === 'neutral' && piece === 'settlement') K.step(s, { k: 'ba_attack', p: info && info.by != null ? info.by : s.cur, neutral: true });
+      else if (how === 'build' && (piece === 'settlement' || piece === 'city')) attack(s);
     },
     seven(s, p) {
       const options = K.orderFrom(s, p).slice(1).filter((q) => victimOk(s, q));
@@ -439,13 +447,7 @@
         s.pending.push({ type: 'steal', player: q, options: K.orderFrom(s, q).slice(1), reason: 'conflict' });
         return true;
       }
-      if (card.ev === 'tournament') {
-        const ks = s.players.map((pl) => knightCount(s, pl.id));
-        const max = Math.max.apply(null, ks);
-        if (max < 1) { K.log(s, 'Nobody has a knight on the board.', { kind: 'info' }); return true; }
-        for (const q of K.orderFrom(s, s.cur)) if (ks[q] === max) s.pending.push({ type: 'event_pick', player: q, ev: card.ev });
-        return true;
-      }
+      if (card.ev === 'tournament') { K.log(s, 'Nobody has Knight cards in this scenario: the tournament has no effect.', { kind: 'info' }); return true; }
       return false;
     },
     tokenRobber(s, p) { s.pending.unshift({ type: 'token_barbarian', player: p }); return true; },
@@ -460,7 +462,13 @@
       if (two(s) && neutralKnightEdge(s) >= 0) s.pending.push({ type: 'knights', player: p, neutral: true });
       K.step(s, { k: 'ba_expel' });
     },
-    steps: { ba_expel: (s) => expel(s) },
+    steps: {
+      ba_expel: (s) => expel(s),
+      ba_attack(s, st) {
+        K.log(s, st.neutral ? 'The neutral settlement sets off a second barbarian attack.' : K.name(s, st.p) + '\'s settlement sets off a barbarian attack.', { kind: 'attack_for', p: st.p, neutral: st.neutral });
+        attack(s);
+      },
+    },
     // exposed for the UI and bots
     attack, expel, knightDests, knightSpots, edgeDist, castleEdges, treasonOptions, tokenOptions,
   };

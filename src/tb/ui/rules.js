@@ -236,7 +236,7 @@
         <tr><td>Your own road</td><td class="num">1</td></tr>
         <tr><td>A rival's road</td><td class="num">1, and 1 gold to its owner</td></tr>
         <tr><td>A path with a barbarian</td><td class="num">+2</td></tr>
-        <tr><td>1 wheat (once a turn)</td><td class="num">+2 points to spend</td></tr>
+        <tr><td>1 wheat (once a move)</td><td class="num">+2 points to spend</td></tr>
       </tbody></table>
       <p><b>Drive-off:</b> stop on a corner beside a barbarian and roll a die. If it lands in your wagon's range the barbarian flees to any free path you choose (no robbing). Once per barbarian per turn.</p>
       <h3>Upgrading the wagon</h3>

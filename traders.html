@@ -991,7 +991,7 @@ select:disabled { opacity: 0.75; }
 }
 
 /* ======================================================================= Traders & Barbarians additions */
-.tb .brand-text p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46ch; }
+.tb .brand-text p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(70ch, 42vw); }
 .tb .tb-discs { transform-box: fill-box; transform-origin: center; }
 .tb .tb-discs.blocked { opacity: 0.45; }
 .tb .tb-discs.pulse { animation: bh-pulse 1.1s ease-out 1; }
@@ -1014,6 +1014,7 @@ select:disabled { opacity: 0.75; }
 .awards.three .award-ic { width: 22px; height: 22px; }
 .awards.three .award strong { display: inline; margin-right: 6px; }
 .awards.three .award small { display: inline; }
+.awards.three .award-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prow.neutral { opacity: 0.85; }
 .prow.neutral .pvp { color: var(--ink-2); }
 .tag.warn { background: var(--warn-soft); border-color: var(--warn); color: var(--ink); }
@@ -1126,6 +1127,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 .toast.tb-rich svg { flex: none; }
 .tbf-trow { display: inline-flex; gap: 3px; flex: none; }
 .tb-art { overflow: visible; }
+/* card pictures are cut to their frame (preserveAspectRatio slice): nothing may spill over the card's name below */
+.tb-art.tb-vignette { overflow: hidden; }
 
 /* fishing */
 .tbf-hold { display: grid; gap: 4px; }
@@ -1282,6 +1285,17 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   72% { transform: translate3d(0, -10px, 0) rotateX(-14deg) rotateY(-16deg) rotateX(calc(var(--rx) + 14deg)) rotateY(calc(var(--ry) - 12deg)); }
   88% { transform: translate3d(0, 0, 0) rotateX(-14deg) rotateY(-16deg) rotateX(calc(var(--rx) - 4deg)) rotateY(calc(var(--ry) + 3deg)); }
   100% { transform: translate3d(0, 0, 0) rotateX(-14deg) rotateY(-16deg) rotateX(var(--rx)) rotateY(var(--ry)); }
+}
+
+/* phones: a decision's title keeps the width of the dialog (its Hint and View board buttons go on a row of their own) */
+@media (max-width: 520px) {
+  .dlg-head h2 { font-size: 18.5px; min-width: 0; }
+  .dlg-head:has(.dlg-tools) { flex-wrap: wrap; row-gap: 6px; }
+  .dlg-head:has(.dlg-tools) h2 { flex: 1 1 100%; }
+  .dlg-tools { margin-left: auto; }
+  /* the rulebook's eleven tabs: one row that scrolls sideways and stays in view while you read */
+  .rules-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; min-height: 46px; position: sticky; top: -1px; z-index: 2; background: var(--panel); margin: 0 -2px; padding: 2px 2px 8px; scrollbar-width: thin; }
+  .rules-tabs button { flex: none; white-space: nowrap; }
 }
 .menu-link { text-decoration: none; color: var(--ink-2); font-weight: 600; }
 .menu-link:hover { color: var(--ink); }
@@ -4938,12 +4952,17 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *   knights {neutral}  (end of turn)              -> {t:'knight_move', from, to, wheat?: true} | {t:'knights_done'}
  *   token_barbarian {} (Catan for Two token action "Move Robber") -> {t:'move_barbarian', from: hex, to: hex}
  *   The 7 and the Conflict event use the core `steal {options}` decision.
- * Log entries for the UI: kind 'attack' {hex, dice, placed}, 'knight' {p, e | from,to}, 'expel' {hex, prisoners},
+ * Log entries for the UI: kind 'attack' {hex, dice, placed}, 'attack_for' {p, neutral} (Catan for Two: names
+ *   the cause of the attack that follows), 'knight' {p, e | from,to}, 'expel' {hex, prisoners},
  *   'knight_loss' {p, e}, 'barbarian' {from, to}.
  *
  * Judgement calls:
  * - "Each time you place a building": settlements and cities built in the action phase (not setup). In Catan for
- *   Two the neutral settlement adds a second attack; a neutral road does not.
+ *   Two the neutral settlement adds a second attack; a neutral road does not. Per p.19 both attacks come after
+ *   the neutral settlement is placed: the settlement's own attack is deferred (step ba_attack, log kind
+ *   'attack_for' {p, neutral} before each) until the neutral settlement, or the neutral road that replaces it
+ *   when none fits, stands, so a conquest cannot block it. A win is still checked as soon as the settlement
+ *   stands. A city's attack is immediate.
  * - Knights stand on and move along sides that touch land (castle and conquered sides included); a move is the
  *   shortest edge-to-edge distance, ignoring every piece. Each knight moves once per turn; 1 wheat raises that
  *   one knight's range to 5 (sent as wheat: true, only listed for distances 4-5). A knight on a castle side
@@ -4964,9 +4983,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *   the game (state.neutralPrisoners).
  * - Friendly Robber variant: the 7 steal skips players with 2 public points or fewer.
  * - Conflict event: the player with strictly most knights on the board (seats only) steals from a player of
- *   choice; Robber Flees: nothing; Robber Attacks: the 7 above. Tournament (not covered by the rulebook note;
- *   there are no knight cards here) is read the same way: the player(s) with most knights on the board, at
- *   least 1, each take 1 resource of choice.
+ *   choice; Robber Flees: nothing; Robber Attacks: the 7 above. Tournament rewards face-up Knight cards, which
+ *   this scenario does not have (and p.19 does not override it), so it has no effect.
  * - Catan for Two "Move Robber" token action: move one barbarian from a coastal hex to another coastal hex with
  *   fewer than 3 (a third one conquers it). */
 (function (root) {
@@ -5337,8 +5355,12 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     canCity: (s, v) => !T(s).verts[v].hexes.some((h) => conquered(s, h)),
     canRoad: (s, e) => !T(s).edges[e].hexes.some((h) => conquered(s, h)),
     buildingActive: (s, v) => T(s).verts[v].hexes.some((h) => E.isLand(s, h) && !conquered(s, h)),
-    onBuild(s, p, piece, where, how) {
-      if ((how === 'build' && (piece === 'settlement' || piece === 'city')) || (how === 'neutral' && piece === 'settlement')) attack(s);
+    onBuild(s, p, piece, where, how, info) {
+      // Catan for Two: the settlement's attack waits until the neutral settlement (or the neutral road that
+      // stands in for it) is placed; then both attacks are resolved (steps run once no decision is pending)
+      if (how === 'build' && piece === 'settlement' && two(s)) K.step(s, { k: 'ba_attack', p, neutral: false });
+      else if (how === 'neutral' && piece === 'settlement') K.step(s, { k: 'ba_attack', p: info && info.by != null ? info.by : s.cur, neutral: true });
+      else if (how === 'build' && (piece === 'settlement' || piece === 'city')) attack(s);
     },
     seven(s, p) {
       const options = K.orderFrom(s, p).slice(1).filter((q) => victimOk(s, q));
@@ -5356,13 +5378,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         s.pending.push({ type: 'steal', player: q, options: K.orderFrom(s, q).slice(1), reason: 'conflict' });
         return true;
       }
-      if (card.ev === 'tournament') {
-        const ks = s.players.map((pl) => knightCount(s, pl.id));
-        const max = Math.max.apply(null, ks);
-        if (max < 1) { K.log(s, 'Nobody has a knight on the board.', { kind: 'info' }); return true; }
-        for (const q of K.orderFrom(s, s.cur)) if (ks[q] === max) s.pending.push({ type: 'event_pick', player: q, ev: card.ev });
-        return true;
-      }
+      if (card.ev === 'tournament') { K.log(s, 'Nobody has Knight cards in this scenario: the tournament has no effect.', { kind: 'info' }); return true; }
       return false;
     },
     tokenRobber(s, p) { s.pending.unshift({ type: 'token_barbarian', player: p }); return true; },
@@ -5377,7 +5393,13 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       if (two(s) && neutralKnightEdge(s) >= 0) s.pending.push({ type: 'knights', player: p, neutral: true });
       K.step(s, { k: 'ba_expel' });
     },
-    steps: { ba_expel: (s) => expel(s) },
+    steps: {
+      ba_expel: (s) => expel(s),
+      ba_attack(s, st) {
+        K.log(s, st.neutral ? 'The neutral settlement sets off a second barbarian attack.' : K.name(s, st.p) + '\'s settlement sets off a barbarian attack.', { kind: 'attack_for', p: st.p, neutral: st.neutral });
+        attack(s);
+      },
+    },
     // exposed for the UI and bots
     attack, expel, knightDests, knightSpots, edgeDist, castleEdges, treasonOptions, tokenOptions,
   };
@@ -6157,21 +6179,21 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  * A 7: discard, then move 1 barbarian to a side without one; on a road, steal 1 random card from its owner.
  * Action phase: upgrade your wagon (costs per TB.WAGON). End of turn: move your wagon (MP per level; a side
  * costs 2, 1 on your own road, 1 + 1 gold to the owner on another player's road, +2 with a barbarian; once per
- * turn 1 wheat = +2 MP), drive off barbarians (one die, range per level), and on entering a plaza deliver
+ * wagon move 1 wheat = +2 MP), drive off barbarians (one die, range per level), and on entering a plaza deliver
  * (1 VP + gold per level) and draw a commodity. Target 13.
  *
  * State: state.barbarians = [edge, edge, edge] (index = barbarian identity), state.stacks {quarry, glassworks,
  * ccastle} (top first; hidden by viewFor), state.commoditySpent (tokens spent in Catan for Two),
  * players[p].wagon = {v, level 1..5, cargo: null|'sand'|'marble'|'glass'|'tools'} (public), players[p].delivered
- * (count, public; 1 VP each). Per turn: flags.sc.swift (Swift Journey played), flags.sc.wheat (wheat bonus used),
- * flags.sc.driven [barbarian indices already tried].
+ * (count, public; 1 VP each). Per turn: flags.sc.swift (Swift Journey played),
+ * flags.sc.driven [barbarian indices already tried]. Per wagon move: the wagon decision's wheat (bonus used).
  *
  * Actions on your turn:
  *   upgrade_wagon {}                                     (main)
  *   commodity_barbarian {from: edge, to: edge}           (preroll/main, Catan for Two only: pay your cargo token)
  * Decisions:
  *   move_barbarian {reason: 'seven'|'knight'|'drive_off', from?}  -> {t:'move_barbarian', from: edge, to: edge}
- *   wagon {mp, move, moves, neutralPaid}  (end of turn)  -> {t:'wagon_step', e} | {t:'wagon_wheat'} |
+ *   wagon {mp, move, moves, neutralPaid, wheat}  (end of turn)  -> {t:'wagon_step', e} | {t:'wagon_wheat'} |
  *                                                           {t:'drive_off', e} | {t:'wagon_stop'}
  *   deliver {hex, key}                                   -> {t:'deliver', yes: bool}
  * Development cards: knight (play {card:'knight'}: then move_barbarian), road_building (core), swift_journey
@@ -6184,6 +6206,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  * - A wagon moves only along sides touching land; X sides carry no roads but may be driven along (cost 2).
  * - Earthquake (event cards): a damaged road costs 2 MP to cross (instead of 1); a rival's damaged road still
  *   earns its owner the 1 gold; a barbarian adds its +2 as usual.
+ * - Wheat: p.23 says 1 wheat speeds the wagon once per turn, but the scenario's player aid says "+2 MP (up to 2x
+ *   per turn)". We allow it once per wagon move: so only a Swift Journey turn (two moves) can use it twice.
  * - Entering a plaza ends that move; with Swift Journey the second move may start from the plaza. Delivering is
  *   optional (deliver {yes:false}); a token is drawn whenever the wagon is empty after the delivery step.
  * - Drive-off: may be tried at any corner touching the barbarian's side (also before the first step); each
@@ -6267,7 +6291,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   }
   function endMove(s, d, key) {
     s.pending.shift();
-    if (d.move < d.moves) s.pending.unshift({ type: 'wagon', player: d.player, mp: mpFor(s, d.player), move: d.move + 1, moves: d.moves, neutralPaid: 0 });
+    if (d.move < d.moves) s.pending.unshift({ type: 'wagon', player: d.player, mp: mpFor(s, d.player), move: d.move + 1, moves: d.moves, neutralPaid: 0, wheat: false });
     if (key) {
       const w = s.players[d.player].wagon;
       if (w.cargo && TB.WANTS[key].includes(w.cargo)) s.pending.unshift({ type: 'deliver', player: d.player, hex: s.layout.commodity[key], key });
@@ -6306,7 +6330,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       list(s, d) {
         const p = d.player;
         const out = wagonSteps(s, d).map((e) => ({ t: 'wagon_step', e }));
-        if (!s.flags.sc.wheat && s.players[p].hand.wheat > 0) out.push({ t: 'wagon_wheat' });
+        if (!d.wheat && s.players[p].hand.wheat > 0) out.push({ t: 'wagon_wheat' });
         for (const e of driveOffs(s, p)) out.push({ t: 'drive_off', e });
         out.push({ t: 'wagon_stop' });
         return out;
@@ -6321,10 +6345,10 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
             endMove(s, d, null);
             return;
           case 'wagon_wheat':
-            K.need(!s.flags.sc.wheat, 'Wheat can speed up your wagon only once per turn.');
+            K.need(!d.wheat, 'Wheat can speed up your wagon only once per move.');
             K.need(pl.hand.wheat > 0, 'You have no wheat.');
             K.pay(s, p, { wheat: 1 });
-            s.flags.sc.wheat = true;
+            d.wheat = true;
             d.mp += MV.wheatBonus;
             K.log(s, K.name(s, p) + ' feeds the oxen 1 wheat: +' + MV.wheatBonus + ' movement points.', { kind: 'wagon_wheat', p });
             return;
@@ -6488,7 +6512,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     },
     endTurn(s, p) {
       if (s.players[p].wagon.v < 0) return;
-      s.pending.push({ type: 'wagon', player: p, mp: mpFor(s, p), move: 1, moves: s.flags.sc.swift ? 2 : 1, neutralPaid: 0 });
+      s.pending.push({ type: 'wagon', player: p, mp: mpFor(s, p), move: 1, moves: s.flags.sc.swift ? 2 : 1, neutralPaid: 0, wheat: false });
     },
     viewFor(s, view) {
       for (const k of KEYS) view.stacks[k] = view.stacks[k].map(() => '?');
@@ -10710,8 +10734,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const cost = costsFor(c, p).mp[first];
     const where = PLACE[tr.key];
     const goal = tr.load === 'deliver' ? 'deliver your ' + cname(w.cargo) + ' at the ' + where : 'pick up a commodity at the ' + where;
-    // wheat: +2 MP once per turn
-    if (!st.flags.sc.wheat && pl.hand.wheat > 0 && L === 'hard') {
+    // wheat: +2 MP once per wagon move
+    if (!d.wheat && pl.hand.wheat > 0 && L === 'hard') {
       const bk = tr.bk.budgets.slice();
       bk[0] += TB.WAGON_MOVE.wheatBonus;
       const tw = trip(c, p, d, { budgets: bk, now: tr.bk.now });
@@ -13018,7 +13042,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         <tr><td>Your own road</td><td class="num">1</td></tr>
         <tr><td>A rival's road</td><td class="num">1, and 1 gold to its owner</td></tr>
         <tr><td>A path with a barbarian</td><td class="num">+2</td></tr>
-        <tr><td>1 wheat (once a turn)</td><td class="num">+2 points to spend</td></tr>
+        <tr><td>1 wheat (once a move)</td><td class="num">+2 points to spend</td></tr>
       </tbody></table>
       <p><b>Drive-off:</b> stop on a corner beside a barbarian and roll a die. If it lands in your wagon's range the barbarian flees to any free path you choose (no robbing). Once per barbarian per turn.</p>
       <h3>Upgrading the wagon</h3>
@@ -13882,7 +13906,12 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     } else if (!mine) {
       title = esc(U.nameOf(d.player)) + ' ' + (BOT_VERB[d.type] || (P.botVerb && P.botVerb[d.type]) || 'is deciding: ' + humanize(d.type).toLowerCase());
       if (st.phase === 'setup') detail = 'Setting up: everyone places a building and a road, then a second pair in reverse order.';
-      else detail = st.cur === me ? 'Waiting on them before your turn continues.' : 'Turn ' + st.turn + '. The log on the right shows every move.';
+      else if (st.cur === me) detail = 'Waiting on them before your turn continues.';
+      else {
+        // what came up this turn, so a phone (dice tray far below) sees it too
+        const tr = (st.diceTurn || []).map((x) => (x.ev ? (TB.EVENTS[x.ev] ? TB.EVENTS[x.ev].name + ' (' + x.num + ')' : String(x.num)) : x.a + ' + ' + x.b + ' = ' + (x.a + x.b)));
+        detail = 'Turn ' + st.turn + '. ' + (tr.length ? (st.variants.events ? 'Event: ' : 'Rolled ') + tr.join(', then ') + '. ' : '') + 'Every move is in the log.';
+      }
       if (nb) { if (nb.title) title = nb.title; if (nb.detail) detail = nb.detail; if (nb.btns) btns = nb.btns; }
     } else if (pb) {
       title = pb.title || ''; detail = pb.detail || ''; btns = pb.btns || '';
@@ -15896,6 +15925,11 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   U.freshModal = function () { ui.modalFresh = true; };
 
   // ------------------------------------------------------------ handlers
+  // on a phone the rulebook's tabs scroll sideways: bring the chosen one to the middle
+  function centreTab() {
+    const on = $('.rules-tabs .on'), bar = $('.rules-tabs');
+    if (on && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+  }
   const closeModal = () => { ui.modal = ui.modal && ui.modal.back ? ui.modal.back : null; U.render(); U.schedule(); };
   function readName() {
     const el = $('#ng-name');
@@ -15924,9 +15958,15 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       clearTimeout(ui.timer);
       U.render();
     },
-    'open-rules'() { ui.modal = { type: 'rules', tab: TB.Rules.tabFor(U.state) }; clearTimeout(ui.timer); U.render(); },
-    'open-rules-first'() { readName(); ui.modal = { type: 'rules', tab: TB.Rules.tabFor({ scenario: U.settings.scenario, variants: U.settings.variants }), back: ui.modal }; U.render(); },
-    'rules-tab'(ds) { ui.modal.tab = ds.tab; U.render(); const b = $('.dlg-body'); if (b) b.scrollTop = 0; },
+    'open-rules'() { ui.modal = { type: 'rules', tab: TB.Rules.tabFor(U.state) }; clearTimeout(ui.timer); U.render(); centreTab(); },
+    'open-rules-first'() { readName(); ui.modal = { type: 'rules', tab: TB.Rules.tabFor({ scenario: U.settings.scenario, variants: U.settings.variants }), back: ui.modal }; U.render(); centreTab(); },
+    'rules-tab'(ds) {
+      ui.modal.tab = ds.tab;
+      U.render();
+      const b = $('.dlg-body');
+      if (b) b.scrollTop = 0;
+      centreTab();
+    },
     'open-trade'() {
       ui.mode = null;
       const tab = ui.trade ? ui.trade.tab : 'bank';
@@ -16253,7 +16293,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       if (en.kind === 'attack' || en.kind === 'conquer' || (en.kind === 'info' && /no barbarians left in the supply/.test(en.text))) {
         if (!group) {
           let by = null;
-          for (let j = from + i - 1; j >= 0 && j >= from + i - 3; j--) if (log[j] && log[j].kind === 'build') { by = log[j]; break; }
+          for (let j = from + i - 1; j >= 0 && j >= from + i - 3; j--) if (log[j] && (log[j].kind === 'build' || log[j].kind === 'attack_for')) { by = log[j]; break; }
           group = { by, rolls: [], conquered: [], note: '' };
         }
         if (en.kind === 'attack') group.rolls.push({ hex: en.hex, a: en.dice.a, b: en.dice.b, placed: en.placed });
@@ -17536,7 +17576,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *   next corner you can reach with its cost (movement points, the gold a rival road costs, the +2 of a
  *   barbarian), the corners too dear for what is left, and a die badge on each barbarian you may try to drive
  *   off (with your level's range);
- * - every scenario decision: the end-of-turn wagon move (corners on the board; +2 MP for wheat once per turn,
+ * - every scenario decision: the end-of-turn wagon move (corners on the board; +2 MP for wheat once per move,
  *   drive-off and Stop on the banner), Swift Journey's second move, the delivery prompt with its value, and
  *   barbarian moves after a 7, a Knight or a successful drive-off (pick the barbarian, then a free side; sides
  *   with a rival's road show who would be robbed); the Catan-for-Two "spend your commodity to move a barbarian";
@@ -17791,7 +17831,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       const w = pl.wagon;
       const steps = stepsInfo(st, d);
       const can = steps.filter((s) => s.ok).length;
-      const wheatWhy = st.flags.sc.wheat ? 'You have already fed the oxen this turn.' : !(pl.hand.wheat > 0) ? 'You have no wheat.' : '';
+      const wheatWhy = d.wheat ? 'You have already fed the oxen this move.' : !(pl.hand.wheat > 0) ? 'You have no wheat.' : '';
       const offs = U.safe(() => m.driveOffs(st, me), []);
       let btns = btn(icon('wheat', 'sm') + ' +' + MV.wheatBonus + ' MP for 1 wheat', 'tbt-wheat', 'small', wheatWhy ? `aria-disabled="true" data-why="${esc(wheatWhy)}"` : '');
       btns += offs.map((e) => btn('Drive off (' + range(w.level) + ')', 'tbt-drive', 'small', `data-e="${e}"`)).join('');

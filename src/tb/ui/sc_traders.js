@@ -6,7 +6,7 @@
  *   next corner you can reach with its cost (movement points, the gold a rival road costs, the +2 of a
  *   barbarian), the corners too dear for what is left, and a die badge on each barbarian you may try to drive
  *   off (with your level's range);
- * - every scenario decision: the end-of-turn wagon move (corners on the board; +2 MP for wheat once per turn,
+ * - every scenario decision: the end-of-turn wagon move (corners on the board; +2 MP for wheat once per move,
  *   drive-off and Stop on the banner), Swift Journey's second move, the delivery prompt with its value, and
  *   barbarian moves after a 7, a Knight or a successful drive-off (pick the barbarian, then a free side; sides
  *   with a rival's road show who would be robbed); the Catan-for-Two "spend your commodity to move a barbarian";
@@ -261,7 +261,7 @@
       const w = pl.wagon;
       const steps = stepsInfo(st, d);
       const can = steps.filter((s) => s.ok).length;
-      const wheatWhy = st.flags.sc.wheat ? 'You have already fed the oxen this turn.' : !(pl.hand.wheat > 0) ? 'You have no wheat.' : '';
+      const wheatWhy = d.wheat ? 'You have already fed the oxen this move.' : !(pl.hand.wheat > 0) ? 'You have no wheat.' : '';
       const offs = U.safe(() => m.driveOffs(st, me), []);
       let btns = btn(icon('wheat', 'sm') + ' +' + MV.wheatBonus + ' MP for 1 wheat', 'tbt-wheat', 'small', wheatWhy ? `aria-disabled="true" data-why="${esc(wheatWhy)}"` : '');
       btns += offs.map((e) => btn('Drive off (' + range(w.level) + ')', 'tbt-drive', 'small', `data-e="${e}"`)).join('');

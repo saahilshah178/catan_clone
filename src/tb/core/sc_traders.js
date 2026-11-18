@@ -7,21 +7,21 @@
  * A 7: discard, then move 1 barbarian to a side without one; on a road, steal 1 random card from its owner.
  * Action phase: upgrade your wagon (costs per TB.WAGON). End of turn: move your wagon (MP per level; a side
  * costs 2, 1 on your own road, 1 + 1 gold to the owner on another player's road, +2 with a barbarian; once per
- * turn 1 wheat = +2 MP), drive off barbarians (one die, range per level), and on entering a plaza deliver
+ * wagon move 1 wheat = +2 MP), drive off barbarians (one die, range per level), and on entering a plaza deliver
  * (1 VP + gold per level) and draw a commodity. Target 13.
  *
  * State: state.barbarians = [edge, edge, edge] (index = barbarian identity), state.stacks {quarry, glassworks,
  * ccastle} (top first; hidden by viewFor), state.commoditySpent (tokens spent in Catan for Two),
  * players[p].wagon = {v, level 1..5, cargo: null|'sand'|'marble'|'glass'|'tools'} (public), players[p].delivered
- * (count, public; 1 VP each). Per turn: flags.sc.swift (Swift Journey played), flags.sc.wheat (wheat bonus used),
- * flags.sc.driven [barbarian indices already tried].
+ * (count, public; 1 VP each). Per turn: flags.sc.swift (Swift Journey played),
+ * flags.sc.driven [barbarian indices already tried]. Per wagon move: the wagon decision's wheat (bonus used).
  *
  * Actions on your turn:
  *   upgrade_wagon {}                                     (main)
  *   commodity_barbarian {from: edge, to: edge}           (preroll/main, Catan for Two only: pay your cargo token)
  * Decisions:
  *   move_barbarian {reason: 'seven'|'knight'|'drive_off', from?}  -> {t:'move_barbarian', from: edge, to: edge}
- *   wagon {mp, move, moves, neutralPaid}  (end of turn)  -> {t:'wagon_step', e} | {t:'wagon_wheat'} |
+ *   wagon {mp, move, moves, neutralPaid, wheat}  (end of turn)  -> {t:'wagon_step', e} | {t:'wagon_wheat'} |
  *                                                           {t:'drive_off', e} | {t:'wagon_stop'}
  *   deliver {hex, key}                                   -> {t:'deliver', yes: bool}
  * Development cards: knight (play {card:'knight'}: then move_barbarian), road_building (core), swift_journey
@@ -34,6 +34,8 @@
  * - A wagon moves only along sides touching land; X sides carry no roads but may be driven along (cost 2).
  * - Earthquake (event cards): a damaged road costs 2 MP to cross (instead of 1); a rival's damaged road still
  *   earns its owner the 1 gold; a barbarian adds its +2 as usual.
+ * - Wheat: p.23 says 1 wheat speeds the wagon once per turn, but the scenario's player aid says "+2 MP (up to 2x
+ *   per turn)". We allow it once per wagon move: so only a Swift Journey turn (two moves) can use it twice.
  * - Entering a plaza ends that move; with Swift Journey the second move may start from the plaza. Delivering is
  *   optional (deliver {yes:false}); a token is drawn whenever the wagon is empty after the delivery step.
  * - Drive-off: may be tried at any corner touching the barbarian's side (also before the first step); each
@@ -117,7 +119,7 @@
   }
   function endMove(s, d, key) {
     s.pending.shift();
-    if (d.move < d.moves) s.pending.unshift({ type: 'wagon', player: d.player, mp: mpFor(s, d.player), move: d.move + 1, moves: d.moves, neutralPaid: 0 });
+    if (d.move < d.moves) s.pending.unshift({ type: 'wagon', player: d.player, mp: mpFor(s, d.player), move: d.move + 1, moves: d.moves, neutralPaid: 0, wheat: false });
     if (key) {
       const w = s.players[d.player].wagon;
       if (w.cargo && TB.WANTS[key].includes(w.cargo)) s.pending.unshift({ type: 'deliver', player: d.player, hex: s.layout.commodity[key], key });
@@ -156,7 +158,7 @@
       list(s, d) {
         const p = d.player;
         const out = wagonSteps(s, d).map((e) => ({ t: 'wagon_step', e }));
-        if (!s.flags.sc.wheat && s.players[p].hand.wheat > 0) out.push({ t: 'wagon_wheat' });
+        if (!d.wheat && s.players[p].hand.wheat > 0) out.push({ t: 'wagon_wheat' });
         for (const e of driveOffs(s, p)) out.push({ t: 'drive_off', e });
         out.push({ t: 'wagon_stop' });
         return out;
@@ -171,10 +173,10 @@
             endMove(s, d, null);
             return;
           case 'wagon_wheat':
-            K.need(!s.flags.sc.wheat, 'Wheat can speed up your wagon only once per turn.');
+            K.need(!d.wheat, 'Wheat can speed up your wagon only once per move.');
             K.need(pl.hand.wheat > 0, 'You have no wheat.');
             K.pay(s, p, { wheat: 1 });
-            s.flags.sc.wheat = true;
+            d.wheat = true;
             d.mp += MV.wheatBonus;
             K.log(s, K.name(s, p) + ' feeds the oxen 1 wheat: +' + MV.wheatBonus + ' movement points.', { kind: 'wagon_wheat', p });
             return;
@@ -338,7 +340,7 @@
     },
     endTurn(s, p) {
       if (s.players[p].wagon.v < 0) return;
-      s.pending.push({ type: 'wagon', player: p, mp: mpFor(s, p), move: 1, moves: s.flags.sc.swift ? 2 : 1, neutralPaid: 0 });
+      s.pending.push({ type: 'wagon', player: p, mp: mpFor(s, p), move: 1, moves: s.flags.sc.swift ? 2 : 1, neutralPaid: 0, wheat: false });
     },
     viewFor(s, view) {
       for (const k of KEYS) view.stacks[k] = view.stacks[k].map(() => '?');

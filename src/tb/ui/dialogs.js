@@ -488,6 +488,11 @@
   U.freshModal = function () { ui.modalFresh = true; };
 
   // ------------------------------------------------------------ handlers
+  // on a phone the rulebook's tabs scroll sideways: bring the chosen one to the middle
+  function centreTab() {
+    const on = $('.rules-tabs .on'), bar = $('.rules-tabs');
+    if (on && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+  }
   const closeModal = () => { ui.modal = ui.modal && ui.modal.back ? ui.modal.back : null; U.render(); U.schedule(); };
   function readName() {
     const el = $('#ng-name');
@@ -516,9 +521,15 @@
       clearTimeout(ui.timer);
       U.render();
     },
-    'open-rules'() { ui.modal = { type: 'rules', tab: TB.Rules.tabFor(U.state) }; clearTimeout(ui.timer); U.render(); },
-    'open-rules-first'() { readName(); ui.modal = { type: 'rules', tab: TB.Rules.tabFor({ scenario: U.settings.scenario, variants: U.settings.variants }), back: ui.modal }; U.render(); },
-    'rules-tab'(ds) { ui.modal.tab = ds.tab; U.render(); const b = $('.dlg-body'); if (b) b.scrollTop = 0; },
+    'open-rules'() { ui.modal = { type: 'rules', tab: TB.Rules.tabFor(U.state) }; clearTimeout(ui.timer); U.render(); centreTab(); },
+    'open-rules-first'() { readName(); ui.modal = { type: 'rules', tab: TB.Rules.tabFor({ scenario: U.settings.scenario, variants: U.settings.variants }), back: ui.modal }; U.render(); centreTab(); },
+    'rules-tab'(ds) {
+      ui.modal.tab = ds.tab;
+      U.render();
+      const b = $('.dlg-body');
+      if (b) b.scrollTop = 0;
+      centreTab();
+    },
     'open-trade'() {
       ui.mode = null;
       const tab = ui.trade ? ui.trade.tab : 'bank';

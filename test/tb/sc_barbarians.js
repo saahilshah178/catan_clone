@@ -413,15 +413,16 @@ test('Conflict: the player with most knights on the board steals from a player o
   E.apply(s2, { t: 'roll' });
   eq(E.decision(s2).type, 'main', 'a tie: nobody steals');
 });
-test('Tournament: the player(s) with most knights on the board take a resource of their choice', () => {
+test('Tournament has no effect: it rewards face-up Knight cards, which this scenario does not have', () => {
   const st = evBlank();
   const es = T(st).hexes[H(st, 0, 0)].e;
   st.knights[es[0]] = 1; st.knights[es[1]] = 3;
+  const hands = st.players.map((p) => E.handSize(st, p.id));
   st.eventDeck.unshift({ num: 5, ev: 'tournament' });
   E.apply(st, { t: 'roll' });
-  eq(E.decision(st), { type: 'event_pick', player: 1, ev: 'tournament' });
-  E.apply(st, { t: 'pick', res: 'ore' });
-  eq(E.decision(st), { type: 'event_pick', player: 3, ev: 'tournament' });
+  eq(E.decision(st).type, 'main');
+  eq(st.players.map((p) => E.handSize(st, p.id)), hands);
+  ok(st.log.some((l) => l.kind === 'info' && /Knight cards/.test(l.text)));
 });
 test('Robber Attacks is the 7 (discard, then steal); Robber Flees does nothing', () => {
   const st = evBlank();
@@ -488,12 +489,58 @@ test('two players: a settlement and its neutral settlement start two attacks', (
   for (const e of T(st).verts[u].edges) if (e !== e1 && E.roadEdgeOk(st, e)) st.roads[e] = 2;
   st.diceQueue = [[1, 2], [2, 2], [2, 3], [3, 3], [4, 4], [4, 5]];
   E.apply(st, { t: 'build_settlement', v });
-  eq(st.barbSupply, 31);
+  eq(st.barbSupply, 34, 'no attack before the neutral settlement is placed (p.19)');
   eq(E.decision(st).type, 'neutral_settlement');
   const a = E.actions(st)[0];
   E.apply(st, a);
   eq(st.barbSupply, 28);
   eq(barbs(st).reduce((x, y) => x + y, 0), 8);
+  eq(st.log.filter((l) => l.kind === 'attack_for').map((l) => [l.p, l.neutral]), [[0, false], [0, true]]);
+});
+test('two players: the settlement\'s attack waits for the neutral settlement, so a conquest cannot block it', () => {
+  const st = twoBlank();
+  const v = readyToSettle(st, H(st, 1, 0), 0);
+  const n0 = st.layout.neutralSpots[0];
+  const e1 = T(st).verts[n0].edges.find((e) => E.roadEdgeOk(st, e));
+  const u = T(st).edges[e1].a === n0 ? T(st).edges[e1].b : T(st).edges[e1].a;
+  st.roads[e1] = 2;
+  for (const e of T(st).verts[u].edges) if (e !== e1 && E.roadEdgeOk(st, e)) st.roads[e] = 2;
+  // a neutral spot on a coastal hex that already holds 2 barbarians; the first roll hits that hex
+  st.buildings[v] = { p: 0, type: 'settlement' };
+  const spots = E.actions(Object.assign(E.clone(st, false), { pending: [{ type: 'neutral_settlement', player: 0 }] })).map((x) => x.v);
+  delete st.buildings[v];
+  let spot = null, c = null;
+  for (const x of spots) { c = T(st).verts[x].hexes.find((h) => st.layout.coastal.includes(h) && st.hexes[h].num && !T(st).verts[v].hexes.includes(h)); if (c != null) { spot = x; break; } }
+  ok(spot != null, 'a coastal neutral spot');
+  st.barbSupply -= 2 - (st.hexes[c].barbarians || 0);
+  st.hexes[c].barbarians = 2;
+  const n = st.hexes[c].num;
+  const rest = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].filter((x) => x !== n).slice(0, 5);
+  st.diceQueue = [n].concat(rest).map((x) => [Math.max(1, x - 6), Math.min(6, x - 1)]);
+  E.apply(st, { t: 'build_settlement', v });
+  eq(st.hexes[c].barbarians, 2, 'not attacked yet');
+  ok(E.actions(st).some((x) => x.t === 'place_building' && x.v === spot), 'the neutral may still settle beside that hex');
+  const nn = E.actions(st).find((x) => x.v === spot).n;
+  E.apply(st, { t: 'place_building', n: nn, v: spot });
+  eq(st.buildings[spot], { p: nn, type: 'settlement' });
+  ok(st.hexes[c].conquered, 'then the first attack conquers it');
+  eq(st.log.filter((l) => l.kind === 'attack').length, 6, 'both attacks resolved');
+  eq(E.decision(st).type, 'main');
+});
+test('two players: with no room for a neutral settlement, the neutral road stands in and then the attack comes', () => {
+  const st = twoBlank();
+  const v = readyToSettle(st, H(st, 1, 0), 0);
+  st.diceQueue = [[1, 2], [2, 2], [2, 3], [3, 3], [4, 4], [4, 5]];
+  E.apply(st, { t: 'build_settlement', v });
+  eq(st.barbSupply, 34);
+  eq(E.decision(st).type, 'neutral_road');
+  E.apply(st, E.actions(st)[0]);
+  eq(st.barbSupply, 31, 'one attack: a neutral road adds none');
+  eq(E.decision(st).type, 'main');
+  // a city still attacks at once
+  setHand(st, 0, { ore: 3, wheat: 2 });
+  E.apply(st, { t: 'build_city', v });
+  eq(st.barbSupply, 28);
 });
 test('two players: the token action "Move Robber" moves a barbarian between coastal hexes', () => {
   const st = twoBlank();

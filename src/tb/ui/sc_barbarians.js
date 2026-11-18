@@ -210,7 +210,7 @@
       if (en.kind === 'attack' || en.kind === 'conquer' || (en.kind === 'info' && /no barbarians left in the supply/.test(en.text))) {
         if (!group) {
           let by = null;
-          for (let j = from + i - 1; j >= 0 && j >= from + i - 3; j--) if (log[j] && log[j].kind === 'build') { by = log[j]; break; }
+          for (let j = from + i - 1; j >= 0 && j >= from + i - 3; j--) if (log[j] && (log[j].kind === 'build' || log[j].kind === 'attack_for')) { by = log[j]; break; }
           group = { by, rolls: [], conquered: [], note: '' };
         }
         if (en.kind === 'attack') group.rolls.push({ hex: en.hex, a: en.dice.a, b: en.dice.b, placed: en.placed });
