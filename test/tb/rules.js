@@ -1,0 +1,1272 @@
+// Traders & Barbarians: scenario tests for the core engine (TB.E) — constants, the six islands, base play
+// identical to the classic engine, the four variants (friendly robber, harbors, event cards, Catan for Two),
+// coins, and the scenario hook API (proved with small test modules registered here).
+// Loads only the core engine (never the scenario modules or bots).  Usage: node test/tb/rules.js
+globalThis.TB_CORE_ONLY = true;
+const TB = require('./load.js');
+require('../../src/classic/core/engine.js'); // CL.E, for the lockstep comparison with the classic game
+const CL = globalThis.CL;
+const BH = globalThis.BH;
+const E = TB.E;
+const K = E.K;
+const { RES } = TB;
+
+let passed = 0, failed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok  ' + name); }
+  catch (err) { failed++; console.log('FAIL  ' + name + '\n      ' + (err.stack || String(err)).split('\n').slice(0, 5).join('\n      ')); }
+}
+const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, key) => { o[key] = v[key]; return o; }, {}) : v));
+const eq = (a, b, msg) => { if (canon(a) !== canon(b)) throw new Error((msg || 'expected') + ': ' + canon(b) + ', got ' + canon(a)); };
+const ok = (c, msg) => { if (!c) throw new Error(msg || 'assertion failed'); };
+const throws = (fn, msg) => { let t = false; try { fn(); } catch (e) { if (!e.rule) throw e; t = true; } if (!t) throw new Error('expected a rule error: ' + (msg || '')); };
+const snap = (st) => JSON.stringify(E.clone(st, false));
+function refuses(st, action, msg) {
+  const before = snap(st);
+  throws(() => E.apply(st, action), msg || JSON.stringify(action));
+  if (snap(st) !== before) throw new Error('refused action changed the state: ' + JSON.stringify(action));
+}
+const count = (arr, x) => arr.filter((y) => y === x).length;
+const sortN = (a) => a.slice().sort((x, y) => x - y);
+
+// ------------------------------------------------------------------ position helpers
+function blank(opts) {
+  const st = E.newGame(Object.assign({ seed: 7, first: 0 }, opts || {}));
+  st.phase = 'main'; st.turn = 10; st.cur = 0; st.dice = { a: 1, b: 2 };
+  st.setup.i = st.setup.order.length; st.setup.stage = 'building';
+  return st;
+}
+const preroll = (st) => { st.phase = 'preroll'; st.dice = null; return st; };
+const T = (st) => E.topo(st);
+const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
+const other = (st, e, v) => (T(st).edges[e].a === v ? T(st).edges[e].b : T(st).edges[e].a);
+function setHand(st, p, cards) {
+  for (const r of RES) { const n = cards[r] || 0; st.bank[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
+}
+const hand = (st, p) => { const o = {}; for (const r of RES) if (st.players[p].hand[r]) o[r] = st.players[p].hand[r]; return o; };
+const dice = (sum) => { const a = Math.min(6, sum - 1); return [a, sum - a]; };
+const roll = (st, sum) => E.apply(st, { t: 'roll', fixed: dice(sum) });
+const landVerts = (st) => T(st).verts.filter((v) => E.vertexOk(st, v.id)).map((v) => v.id);
+const hexOf = (q, r) => T({ grid: TB.GRID, extras: null }).hexAt(q, r);
+function chain(st, len, avoid, startAt) {
+  const topo = T(st);
+  const verts = [], edges = [];
+  const walk = () => {
+    if (edges.length === len) return true;
+    const u = verts[verts.length - 1];
+    for (const e of topo.verts[u].edges) {
+      const w = other(st, e, u);
+      if (verts.includes(w) || (avoid && avoid.has(w)) || st.buildings[w] || st.roads[e] != null || !E.roadEdgeOk(st, e) || topo.edges[e].path) continue;
+      verts.push(w); edges.push(e);
+      if (walk()) return true;
+      verts.pop(); edges.pop();
+    }
+    return false;
+  };
+  const starts = startAt != null ? [startAt] : landVerts(st);
+  for (const s of starts) {
+    if ((avoid && avoid.has(s)) || st.buildings[s]) continue;
+    verts.length = 0; edges.length = 0; verts.push(s);
+    if (walk()) return { verts: verts.slice(), edges: edges.slice() };
+  }
+  throw new Error('no chain of ' + len);
+}
+function lay(st, p, len, avoid, startAt) {
+  const c = chain(st, len, avoid, startAt);
+  for (const e of c.edges) st.roads[e] = p;
+  for (const v of c.verts) avoid.add(v);
+  return c;
+}
+function spread(st, n, avoidV, filter) {
+  const bad = new Set();
+  for (const v of avoidV || []) { bad.add(v); for (const u of T(st).verts[v].adj) bad.add(u); }
+  for (let v = 0; v < st.buildings.length; v++) if (st.buildings[v]) { bad.add(v); for (const u of T(st).verts[v].adj) bad.add(u); }
+  const out = [];
+  for (const v of landVerts(st)) {
+    if (bad.has(v) || (filter && !filter(v))) continue;
+    out.push(v);
+    bad.add(v);
+    for (const u of T(st).verts[v].adj) bad.add(u);
+    if (out.length === n) return out;
+  }
+  throw new Error('no ' + n + ' spread vertices');
+}
+/* give player p `n` points of buildings, away from everything */
+function makeVp(st, p, n, filter) {
+  const need = n - E.vp(st, p);
+  const cities = Math.floor(need / 2), setts = need % 2;
+  const vs = spread(st, cities + setts, [], filter);
+  vs.forEach((v, i) => B(st, v, p, i < cities ? 'city' : 'settlement'));
+  return vs;
+}
+function settle(st) {
+  for (let i = 0; i < 80; i++) {
+    const d = E.decision(st);
+    if (d.type === 'main' || d.type === 'preroll' || d.type === 'over') return;
+    if (d.type === 'discard') E.apply(st, { t: 'discard', cards: E.sampleCards(st.players[d.player].hand, d.count, { rng: 5 }) });
+    else if (d.type === 'forced_give') E.apply(st, { t: 'give', cards: E.sampleCards(st.players[d.player].hand, d.count, { rng: 5 }) });
+    else if (d.type === 'move_robber') {
+      const quiet = E.robberHexes(st).find((h) => h < 0 || T(st).hexes[h].v.every((v) => !st.buildings[v]));
+      E.apply(st, { t: 'move_robber', hex: quiet != null ? quiet : E.robberHexes(st)[0] });
+    } else if (d.type === 'free_road') E.apply(st, { t: 'skip' });
+    else E.apply(st, E.actions(st)[0]);
+  }
+  throw new Error('settle did not finish');
+}
+function runSetup(st, pick) {
+  const who = [];
+  let guard = 0;
+  while (st.phase === 'setup' && guard++ < 100) {
+    const d = E.decision(st);
+    who.push(d.type + ':' + d.player);
+    if (d.type === 'setup_building') {
+      const spots = E.setupSpots(st);
+      E.apply(st, { t: 'place_building', v: spots[(pick ? pick(spots) : 0) % spots.length] });
+    } else E.apply(st, { t: 'place_road', e: E.setupRoadSpots(st)[0] });
+  }
+  return who;
+}
+/* Direct edits to the board are noticed at the next action: this plays a harmless declined offer. */
+function refresh(st) {
+  const p = st.cur, n = st.players.length;
+  st.players[p].hand.wood++; st.bank.wood--;
+  E.apply(st, { t: 'offer_trade', to: (p + 1) % n, give: { wood: 1 }, get: { brick: 1 } });
+  E.apply(st, { t: 'respond', accept: false });
+  st.players[p].hand.wood--; st.bank.wood++;
+  st.flags.offers = 0;
+}
+const hexesWith = (st, num) => st.hexes.map((h, i) => (E.hexNums(h).includes(num) ? i : -1)).filter((i) => i >= 0);
+const land = (st) => st.hexes.map((h, i) => (h.terrain !== 'sea' ? i : -1)).filter((i) => i >= 0);
+/* a vertex of hex h that is free, away from buildings, on land only (not coast) when possible */
+function cornerOf(st, h, avoidCoast) {
+  const topo = T(st);
+  for (const v of topo.hexes[h].v) {
+    if (st.buildings[v] || topo.verts[v].adj.some((u) => st.buildings[u])) continue;
+    if (avoidCoast && topo.verts[v].hexes.some((x) => st.hexes[x].terrain === 'sea')) continue;
+    return v;
+  }
+  return -1;
+}
+
+// ================================================================== components
+console.log('components');
+test('costs, limits, bank, targets and scenario names', () => {
+  eq(TB.COST.road, { wood: 1, brick: 1 });
+  eq(TB.COST.settlement, { wood: 1, brick: 1, wool: 1, wheat: 1 });
+  eq(TB.COST.city, { wheat: 2, ore: 3 });
+  eq(TB.COST.dev, { wool: 1, wheat: 1, ore: 1 });
+  eq(TB.COST.bridge, { brick: 2, wood: 1 });
+  eq(TB.COST.repair, { brick: 1, wood: 1 });
+  eq(TB.LIMITS, { roads: 15, settlements: 5, cities: 4 });
+  eq(TB.SC_LIMITS, { rivers: { bridges: 3 }, barbarians: { knights: 6 }, traders: { wagons: 1 } });
+  eq(TB.BANK_START, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 });
+  eq(TB.TARGETS, { base: 10, fishing: 10, rivers: 10, caravans: 12, barbarians: 12, traders: 13 });
+  eq(TB.SCENARIOS, ['base', 'fishing', 'rivers', 'caravans', 'barbarians', 'traders']);
+  eq(TB.GOLD_SUPPLY, 100);
+  eq([TB.CARAVAN_WAGONS, TB.BARBARIANS.barbarians, TB.BARBARIANS.traders], [22, 36, 3]);
+  eq(TB.TWO.tokensEach * 2 + TB.TWO.tokenSupply, 20);
+});
+test('development decks: classic 25, barbarians 26, traders 25', () => {
+  const base = TB.devDeckList('base');
+  eq(base, CL.devDeckList(), 'base deck is the classic deck in the classic order');
+  const b = TB.devDeckList('barbarians');
+  eq([b.length, count(b, 'capture'), count(b, 'knighthood'), count(b, 'swift_knight'), count(b, 'treason')], [26, 4, 14, 4, 4]);
+  const t = TB.devDeckList('traders');
+  eq([t.length, count(t, 'knight'), count(t, 'road_building'), count(t, 'swift_journey'), count(t, 'victory_point')], [25, 16, 3, 3, 3]);
+  eq(TB.VP_NAMES_TRADERS.length, 3);
+  ok(TB.devInfo('traders', 'knight').text !== TB.devInfo('base', 'knight').text, 'traders knight has its own text');
+});
+test('event deck: 36 number cards following the dice odds, exactly the listed events, plus New Year', () => {
+  const cards = TB.EVENT_CARDS;
+  eq(cards.length, 36);
+  for (let n = 2; n <= 12; n++) eq(cards.filter((c) => c.num === n).length, 6 - Math.abs(7 - n), 'cards numbered ' + n);
+  const evs = (n) => cards.filter((c) => c.num === n).map((c) => c.ev).sort();
+  eq(evs(7), Array(6).fill('robber_attacks'));
+  eq(cards.filter((c) => c.ev === 'beautiful_day').length, 16);
+  eq(evs(2), ['plentiful_year']);
+  eq(evs(3), ['beautiful_day', 'conflict']);
+  eq(evs(4), ['beautiful_day', 'robber_flees', 'robber_flees']);
+  eq(evs(5), ['beautiful_day', 'beautiful_day', 'tournament', 'trade_advantage']);
+  eq(evs(6), ['beautiful_day', 'beautiful_day', 'earthquake', 'epidemic', 'good_neighbors']);
+  eq(evs(8), ['beautiful_day', 'beautiful_day', 'beautiful_day', 'beautiful_day', 'epidemic']);
+  eq(evs(9), ['beautiful_day', 'beautiful_day', 'beautiful_day', 'calm_seas']);
+  eq(evs(10), ['beautiful_day', 'beautiful_day', 'helpful_neighbor']);
+  eq(evs(11), ['beautiful_day', 'helpful_neighbor']);
+  eq(evs(12), ['calm_seas']);
+  for (const c of cards) ok(TB.EVENTS[c.ev], 'event ' + c.ev + ' described');
+  eq(TB.NEW_YEAR.ev, 'new_year');
+});
+test('fish tokens, commodity tokens and the wagon board', () => {
+  const f = TB.fishTokenList();
+  eq([f.length, count(f, 1), count(f, 2), count(f, 3), count(f, 'boot')], [30, 11, 10, 8, 1]);
+  for (const k of ['quarry', 'glassworks', 'ccastle']) eq(TB.stackList(k).length, 12);
+  eq(TB.STACKS, { quarry: { sand: 6, marble: 6 }, glassworks: { glass: 6, tools: 6 }, ccastle: { tools: 6, sand: 6 } });
+  eq(TB.WANTS, { quarry: ['tools'], glassworks: ['sand'], ccastle: ['marble', 'glass'] });
+  eq(TB.WAGON.mp, [4, 5, 6, 7, 7]);
+  eq(TB.WAGON.driveOff, [[], [6], [5, 6], [4, 5, 6], [3, 4, 5, 6]]);
+  eq(TB.WAGON.value, [1, 2, 3, 4, 5]);
+  eq(TB.WAGON.upgrade, [{ wood: 1, wool: 1, ore: 1 }, { wood: 1, wool: 1, ore: 1 }, { wood: 2, wool: 1, ore: 1 }, { wood: 2, wool: 1, ore: 1 }]);
+  eq(TB.WAGON.topVp, 1);
+});
+
+// ================================================================== topology
+console.log('topology');
+test('TB.topo matches the classic topology id for id; plazas are appended after the ordinary pieces', () => {
+  const a = TB.topo(TB.GRID), c = CL.topo(CL.GRID);
+  eq(a.verts.length, c.verts.length);
+  eq(a.edges.map((e) => [e.a, e.b]), c.edges.map((e) => [e.a, e.b]));
+  const h = a.hexAt(2, -2);
+  const t = TB.topo(TB.GRID, { plazas: [{ hex: h, corners: [1, 2, 3, 4] }] });
+  eq(t.verts.length, a.verts.length + 1);
+  eq(t.edges.length, a.edges.length + 4);
+  for (let i = 0; i < a.edges.length; i++) eq([t.edges[i].a, t.edges[i].b], [a.edges[i].a, a.edges[i].b]);
+  const pv = t.verts[t.hexes[h].plaza];
+  eq(pv.plaza, h);
+  ok(Math.abs(pv.x - t.hexes[h].x) < 1e-9 && Math.abs(pv.y - t.hexes[h].y) < 1e-9, 'plaza at the hex centre');
+  eq(pv.adj.slice().sort(), [1, 2, 3, 4].map((k) => t.hexes[h].v[k]).sort());
+  for (const e of t.hexes[h].paths) { ok(t.edges[e].path); eq(t.edges[e].hexes, [h]); }
+  eq(t.hexes[h].e.length, 6, 'hex sides stay the six sides');
+});
+test('edge orientation classes: e0/e3 vertical, e1/e4 and e2/e5 parallel pairs, the same on both hexes of a side', () => {
+  const t = TB.topo(TB.GRID);
+  for (const hx of t.hexes) for (let k = 0; k < 6; k++) eq(t.edges[hx.e[k]].orient, k % 3);
+  for (const e of t.edges) if (e.orient === 0) ok(Math.abs(t.verts[e.a].x - t.verts[e.b].x) < 1e-9, 'vertical');
+});
+
+// ================================================================== boards
+console.log('boards');
+const opts4 = [
+  {}, { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true }, { shuffleTiles: true, shuffleNumbers: true, numberMode: 'random' },
+  { shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', fair: false },
+];
+test('base: exactly the classic island for every option set', () => {
+  for (const seed of [1, 2, 3]) for (const o of opts4) {
+    const a = TB.generateBoard({ rng: seed }, 'base', o), c = CL.generateBoard({ rng: seed }, o);
+    eq(a.hexes, c.hexes); eq(a.ports, c.ports); eq(a.robber, c.robber);
+  }
+});
+test('every scenario: 9 harbors from the classic bag on the classic slots; unshuffled parts do not depend on the seed', () => {
+  for (const sc of TB.SCENARIOS) {
+    const a = E.newGame({ seed: 1, scenario: sc }), b = E.newGame({ seed: 2, scenario: sc });
+    eq(a.ports.map((p) => p.type).sort(), TB.PORT_BAG.slice().sort());
+    eq(a.ports.map((p) => p.edge), CL.boardInfo().portSlots);
+    eq(a.hexes, b.hexes, sc + ' fixed island');
+    eq(a.ports, b.ports);
+    const s = E.newGame({ seed: 3, scenario: sc, board: opts4[1] }), s2 = E.newGame({ seed: 4, scenario: sc, board: opts4[1] });
+    ok(canon(s.hexes) !== canon(s2.hexes) || canon(s.ports) !== canon(s2.ports), sc + ' shuffles');
+  }
+});
+test('fishing: the lake replaces the desert in the inner seven with numbers 2, 3, 11, 12; 18 discs elsewhere; six grounds', () => {
+  for (const o of opts4) for (const seed of [5, 6, 7]) {
+    const st = E.newGame({ seed, scenario: 'fishing', board: o });
+    const L = land(st);
+    eq(L.filter((h) => st.hexes[h].terrain === 'lake').length, 1);
+    ok(!L.some((h) => st.hexes[h].terrain === 'desert'));
+    const lake = st.layout.lake;
+    ok(TB.ringOf(lake) <= 1, 'lake in the inner area');
+    eq(st.hexes[lake].nums, [2, 3, 11, 12]);
+    eq(sortN(L.filter((h) => h !== lake).map((h) => st.hexes[h].num)), sortN(TB.NUMBER_BAG));
+    eq(st.robber, -1);
+    eq(sortN(st.layout.fishGrounds.map((g) => g.num)), [4, 5, 6, 8, 9, 10]);
+    const topo = T(st);
+    for (const g of st.layout.fishGrounds) {
+      eq(g.verts.length, 3);
+      eq(g.verts[1], g.notch);
+      eq(topo.verts[g.notch].hexes.filter((h) => st.hexes[h].terrain !== 'sea').length, 2, 'notch between two land hexes');
+      for (const v of g.verts) ok(topo.verts[v].hexes.includes(g.hex), 'ground vertex touches the ground sea hex');
+      eq(st.hexes[g.hex].terrain, 'sea');
+    }
+  }
+  const lakes = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((s) => E.newGame({ seed: s, scenario: 'fishing', board: { shuffleTiles: true } }).layout.lake));
+  ok(lakes.size > 1, 'shuffled lake moves');
+});
+test('rivers: fixed river tiles, swamps without numbers, the 2 joins the 12, seven bridge sites, robber on a swamp', () => {
+  for (const o of opts4) for (const seed of [5, 6]) {
+    const st = E.newGame({ seed, scenario: 'rivers', board: o });
+    const at = (q, r) => st.hexes[hexOf(q, r)].terrain;
+    eq([at(-1, -1), at(-1, 0), at(-1, 1), at(-1, 2), at(1, -1), at(1, 0), at(1, 1)], ['mountains', 'hills', 'pasture', 'swamp', 'mountains', 'hills', 'swamp']);
+    const rest = land(st).filter((h) => !st.layout.riverHexes.includes(h)).map((h) => st.hexes[h].terrain);
+    eq([count(rest, 'forest'), count(rest, 'pasture'), count(rest, 'fields'), count(rest, 'hills'), count(rest, 'mountains')], [4, 2, 4, 1, 1]);
+    for (const h of st.layout.swamps) eq(st.hexes[h].num, 0);
+    const nums = land(st).map((h) => st.hexes[h].num).filter((n) => n);
+    eq(nums.length, 17);
+    eq(sortN(nums), sortN(TB.NUMBER_BAG.filter((n, i) => i !== 0)));
+    const tw = st.hexes[st.layout.twelve];
+    eq([tw.num, tw.num2, tw.nums], [12, 2, [12, 2]]);
+    eq(hexesWith(st, 2), [st.layout.twelve]);
+    eq(new Set(st.layout.bridgeSites).size, 7);
+    const topo = T(st);
+    const mouths = st.layout.bridgeSites.filter((e) => topo.edges[e].hexes.some((h) => st.hexes[h].terrain === 'sea'));
+    eq(mouths.length, 2);
+    for (const e of mouths) ok(topo.edges[e].hexes.some((h) => st.hexes[h].terrain === 'swamp'));
+    eq(st.robber, st.layout.swamps[0]);
+    for (const h of st.layout.riverHexes) ok(st.layout.riverFlow[h] && st.layout.riverFlow[h].out === 1);
+  }
+});
+test('caravans: the watering hole in the centre, 18 discs around it, three outward start edges, robber off the board', () => {
+  for (const o of opts4) {
+    const st = E.newGame({ seed: 9, scenario: 'caravans', board: o });
+    const c = hexOf(0, 0);
+    eq(st.hexes[c], { terrain: 'watering', num: 0 });
+    eq(sortN(land(st).filter((h) => h !== c).map((h) => st.hexes[h].num)), sortN(TB.NUMBER_BAG));
+    eq(st.robber, -1);
+    const topo = T(st);
+    eq(st.layout.trainStarts.length, 3);
+    for (const s of st.layout.trainStarts) {
+      ok(topo.hexes[c].v.includes(s.v));
+      ok(!topo.hexes[c].e.includes(s.e) && topo.verts[s.v].edges.includes(s.e), 'outward edge');
+    }
+  }
+});
+test('barbarians: printed layout, coastal/inner terrain mixes, barbarians on 12 and 2, castle colours, expel order', () => {
+  const st = E.newGame({ seed: 9, scenario: 'barbarians' });
+  const num = (q, r) => st.hexes[hexOf(q, r)].num;
+  eq([num(0, -2), num(1, -2), num(-1, -1), num(0, -1), num(1, -1), num(2, -1), num(-2, 0), num(-1, 0), num(0, 0), num(1, 0), num(2, 0), num(-2, 1), num(-1, 1), num(0, 1), num(1, 1), num(-1, 2), num(0, 2)],
+    [3, 8, 9, 4, 5, 10, 12, 6, 10, 8, 11, 4, 9, 3, 5, 6, 2]);
+  eq(st.hexes[hexOf(2, -2)].terrain, 'desert');
+  eq(st.hexes[hexOf(-2, 2)].terrain, 'castle');
+  for (const o of opts4) {
+    const s = E.newGame({ seed: 4, scenario: 'barbarians', board: o });
+    const c = s.layout.coastal.map((h) => s.hexes[h].terrain), i = s.layout.inner.map((h) => s.hexes[h].terrain);
+    eq([count(c, 'hills'), count(c, 'forest'), count(c, 'pasture'), count(c, 'fields'), count(c, 'mountains')], [2, 2, 3, 2, 1]);
+    eq([count(i, 'hills'), count(i, 'forest'), count(i, 'pasture'), count(i, 'fields'), count(i, 'mountains')], [1, 1, 1, 2, 2]);
+    eq(sortN(s.layout.coastal.map((h) => s.hexes[h].num)), [2, 3, 4, 5, 6, 8, 9, 10, 11, 12]);
+    eq(sortN(s.layout.inner.map((h) => s.hexes[h].num)), [3, 4, 5, 6, 8, 9, 10]);
+    ok(CL.redsApart(TB.topo(TB.GRID), s.hexes.map((h) => h.num)));
+    eq(s.layout.barbarianStart.map((h) => s.hexes[h].num), [12, 2]);
+    for (const h of s.layout.barbarianStart) eq(s.hexes[h].barbarians, 1);
+    eq(s.robber, -1);
+  }
+  eq(st.layout.coastOrder, [[-2, 1], [-2, 0], [-1, -1], [0, -2], [1, -2], [2, -1], [2, 0], [1, 1], [0, 2], [-1, 2]].map(([q, r]) => hexOf(q, r)));
+  const topo = T(st);
+  eq(st.layout.castleEdges.map((c) => [c.dice, c.colour]), [[[1, 6], 'purple'], [[2, 5], 'green'], [[3, 4], 'brown']]);
+  for (const c of st.layout.castleEdges) for (const e of c.edges) { ok(topo.hexes[st.layout.castle].e.includes(e)); eq(topo.edges[e].orient, c.orient); }
+});
+test('traders: commodity hexes, 16 shuffled tiles, no 2 or 12, plazas with 4 paths, 9 X edges, 3 barbarian edges', () => {
+  for (const o of opts4) {
+    const st = E.newGame({ seed: 3, scenario: 'traders', board: o });
+    eq([st.hexes[hexOf(2, -2)].terrain, st.hexes[hexOf(-2, 0)].terrain, st.hexes[hexOf(0, 2)].terrain], ['quarry', 'ccastle', 'glassworks']);
+    const L = land(st).filter((h) => !TB.TERRAIN[st.hexes[h].terrain].commodity);
+    const ts = L.map((h) => st.hexes[h].terrain);
+    eq([count(ts, 'forest'), count(ts, 'pasture'), count(ts, 'fields'), count(ts, 'hills'), count(ts, 'mountains')], [4, 3, 3, 3, 3]);
+    eq(sortN(L.map((h) => st.hexes[h].num)), sortN(TB.NUMBER_BAG.filter((n) => n !== 2 && n !== 12)));
+    const topo = T(st);
+    eq(st.layout.plazas.length, 3);
+    for (const pz of st.layout.plazas) {
+      eq(pz.corners.length, 4);
+      eq(topo.verts[pz.v].plaza, pz.hex);
+      for (const k of pz.corners) ok(topo.verts[topo.hexes[pz.hex].v[k]].hexes.filter((h) => st.hexes[h].terrain !== 'sea').length > 1, 'path corners touch other land');
+      ok(!E.vertexOk(st, pz.v), 'no building on a plaza');
+    }
+    eq(st.layout.xEdges.length, 9);
+    for (const e of st.layout.xEdges) ok(topo.edges[e].hexes.some((h) => st.hexes[h].terrain === 'sea'));
+    eq(st.layout.barbarianStarts.map((e) => topo.edges[e].hexes.map((h) => TB.GRID[h].q + ',' + TB.GRID[h].r).sort().join(' ')),
+      ['1,-1 1,-2', '-1,0 -2,1', '0,1 1,1']);
+    eq(st.robber, -1);
+  }
+});
+test('two-player neutral spots: bottom corner of (1,-2) and top corner of (-1,2)', () => {
+  const st = E.newGame({ seed: 1 });
+  const topo = T(st);
+  eq(st.layout.neutralSpots, [topo.hexes[hexOf(1, -2)].v[2], topo.hexes[hexOf(-1, 2)].v[5]]);
+});
+
+// ================================================================== the base game is the classic game
+console.log('base game = classic');
+test('lockstep: random games on the base scenario make exactly the same moves and states as the classic engine', () => {
+  const fields = ['buildings', 'roads', 'robber', 'devDeck', 'bank', 'phase', 'cur', 'turn', 'pending', 'rolls', 'largestArmy', 'longestRoad', 'winner', 'rng', 'dice', 'trade', 'setup', 'roadLen'];
+  const pf = ['hand', 'dev', 'devNew', 'vpCards', 'knights', 'played'];
+  const cmp = (a, b, where) => {
+    for (const f of fields) if (canon(a[f]) !== canon(b[f])) throw new Error('field ' + f + ' differs ' + where + ': ' + canon(a[f]).slice(0, 200) + ' vs ' + canon(b[f]).slice(0, 200));
+    a.players.forEach((pl, i) => { for (const f of pf) if (canon(pl[f]) !== canon(b.players[i][f])) throw new Error('player ' + i + ' ' + f + ' differs ' + where); });
+  };
+  for (const g of [0, 1, 2, 3]) {
+    const o = { seed: 500 + g, board: opts4[g], strictPhases: g === 2, players: g === 3 ? [{ name: 'A', color: 'a' }, { name: 'B', color: 'b' }, { name: 'C', color: 'c' }] : undefined };
+    const c = CL.E.newGame(o), t = E.newGame(o);
+    eq(t.game, 'traders');
+    cmp(c, t, 'at start');
+    const b1 = { rng: 77 + g }, b2 = { rng: 77 + g };
+    for (let n = 0; n < 4000 && c.phase !== 'over'; n++) {
+      const a1 = CL.E.randomAction(c, b1), a2 = E.randomAction(t, b2);
+      eq(a2, a1, 'same random action at ' + n);
+      eq(canon(E.actions(t)), canon(CL.E.actions(c)), 'same action list at ' + n);
+      CL.E.apply(c, a1); E.apply(t, a2);
+      cmp(c, t, 'after action ' + n + ' ' + JSON.stringify(a1));
+      if (n % 50 === 0) for (const pl of c.players) eq(E.vpBreakdown(t, pl.id).total, CL.E.vp(c, pl.id));
+    }
+    eq(t.phase, c.phase);
+  }
+});
+
+// ================================================================== new game options
+console.log('new game');
+test('targets: scenario default, +1 with harbors, explicit target wins', () => {
+  for (const sc of TB.SCENARIOS) {
+    eq(E.newGame({ seed: 1, scenario: sc }).target, TB.TARGETS[sc]);
+    eq(E.newGame({ seed: 1, scenario: sc, variants: { harbors: true } }).target, TB.TARGETS[sc] + 1);
+  }
+  eq(E.newGame({ seed: 1, scenario: 'traders', target: 8, variants: { harbors: true } }).target, 8);
+});
+test('state basics: game traders, version 1, scenario and variants recorded, unknown scenario falls back to base', () => {
+  const st = E.newGame({ seed: 1, scenario: 'rivers', variants: { events: 1 } });
+  eq([st.game, st.version, st.scenario], ['traders', 1, 'rivers']);
+  eq(st.variants, { friendlyRobber: false, harbors: false, events: true, two: false });
+  eq(E.newGame({ seed: 1, scenario: 'nowhere' }).scenario, 'base');
+  eq(st.extras, { plazas: [] });
+  eq(E.newGame({ seed: 1, scenario: 'traders' }).extras.plazas.length, 3);
+});
+test('Catan for Two needs exactly two players', () => {
+  let t = false;
+  try { E.newGame({ seed: 1, variants: { two: true }, players: [{ name: 'a' }, { name: 'b' }, { name: 'c' }] }); } catch (e) { t = true; }
+  ok(t);
+  eq(E.newGame({ seed: 1, variants: { two: true } }).players.length, 2);
+});
+test('unregistered scenarios set up and play on their own island with base rules', () => {
+  for (const sc of TB.SCENARIOS) {
+    const st = E.newGame({ seed: 12, scenario: sc });
+    runSetup(st);
+    eq(st.phase, 'preroll');
+    roll(st, 8);
+    eq(st.phase, 'main');
+  }
+});
+
+// ================================================================== friendly robber
+console.log('friendly robber');
+test('the robber may not go next to a player with 2 points or fewer; above 2 it may', () => {
+  const st = blank({ variants: { friendlyRobber: true } });
+  const h = hexesWith(st, 6)[0];
+  const v = cornerOf(st, h);
+  B(st, v, 1);
+  makeVp(st, 1, 2, (x) => !T(st).verts[x].hexes.includes(h));
+  st.pending.push({ type: 'move_robber', player: 0, reason: 'seven' });
+  ok(!E.robberHexes(st).includes(h), 'protected at 2 points');
+  refuses(st, { t: 'move_robber', hex: h });
+  makeVp(st, 1, 3, (x) => !T(st).verts[x].hexes.includes(h));
+  ok(E.robberHexes(st).includes(h), 'allowed at 3 points');
+});
+test('friendly fallback: robber to the desert, steal only from a player above 2 points', () => {
+  const st = blank({ variants: { friendlyRobber: true } });
+  const desert = st.hexes.findIndex((x) => x.terrain === 'desert');
+  const mod = { robberOk: (s, h) => h === desert || h === s.robber }; // every hex but the desert is ruled out ...
+  TB.SC.fr_test = mod;
+  st.scenario = 'fr_test';
+  st.robber = hexesWith(st, 5)[0];
+  // ... and the desert itself is next to a 2-point player, so nothing is valid
+  const topo = T(st);
+  const dv = topo.hexes[desert].v.filter((v) => !st.buildings[v]);
+  B(st, dv[0], 1); // player 1: 1 point
+  B(st, dv[3], 2); makeVp(st, 2, 4, (x) => !topo.verts[x].hexes.includes(desert)); // player 2: 4 points
+  setHand(st, 1, { wood: 2 }); setHand(st, 2, { ore: 2 });
+  eq(E.robberHexes(st), [desert]);
+  st.pending.push({ type: 'move_robber', player: 0, reason: 'seven' });
+  E.apply(st, { t: 'move_robber', hex: desert });
+  eq(st.robber, desert);
+  eq(hand(st, 1), { wood: 2 }, 'the 1-point player is left alone');
+  eq(hand(st, 0), { ore: 1 }, 'the 4-point player is robbed');
+  delete TB.SC.fr_test;
+});
+test('friendly fallback without a desert takes the robber off the board', () => {
+  const st = blank({ scenario: 'caravans', variants: { friendlyRobber: true } });
+  TB.SC.fr_test2 = { robberOk: () => false };
+  st.scenario = 'fr_test2';
+  st.robber = hexesWith(st, 5)[0];
+  eq(E.robberHexes(st), [-1]);
+  st.pending.push({ type: 'move_robber', player: 0, reason: 'seven' });
+  E.apply(st, { t: 'move_robber', hex: -1 });
+  eq(st.robber, -1);
+  delete TB.SC.fr_test2;
+});
+
+// ================================================================== harbors
+console.log('harbors of Catan');
+function portCorners(st) {
+  const topo = T(st);
+  return st.ports.map((p) => [topo.edges[p.edge].a, topo.edges[p.edge].b]);
+}
+test('Strongest Ports: first to 3 points of buildings on harbors (settlement 1, city 2), worth 2 points; 11 to win', () => {
+  const st = blank({ variants: { harbors: true } });
+  eq(st.target, 11);
+  const pc = portCorners(st);
+  B(st, pc[0][0], 1, 'city');
+  refresh(st);
+  eq(st.strongestPorts, null, '2 points is not enough');
+  eq(E.portBuildings(st, 1), { count: 1, vp: 2 });
+  B(st, pc[1][0], 1);
+  refresh(st);
+  eq(st.strongestPorts, 1);
+  eq(E.vpBreakdown(st, 1).ports, 2);
+  eq(E.vp(st, 1), 3 + 2);
+  B(st, pc[2][0], 2, 'city'); B(st, pc[3][0], 2);
+  refresh(st);
+  eq(st.strongestPorts, 1, 'a tie does not take it');
+  B(st, pc[4][0], 2);
+  refresh(st);
+  eq(st.strongestPorts, 2, 'strictly more takes it');
+  eq(E.vpBreakdown(st, 1).ports, 0);
+});
+test('Strongest Ports can win the game on your turn (11 points)', () => {
+  const st = blank({ variants: { harbors: true } });
+  const pc = portCorners(st);
+  B(st, pc[0][0], 0, 'city');
+  makeVp(st, 0, 9, (v) => !pc.some((x) => x.includes(v)));
+  setHand(st, 0, { wood: 1, brick: 1, wool: 1, wheat: 1 });
+  // a settlement on another harbor: 10 points + Strongest Ports = 12
+  const topo = T(st);
+  const v = pc[1].find((x) => !st.buildings[x] && !topo.verts[x].adj.some((u) => st.buildings[u]));
+  const e = topo.verts[v].edges[0];
+  st.roads[e] = 0;
+  E.apply(st, { t: 'build_settlement', v });
+  eq(st.phase, 'over');
+  eq(st.winner, 0);
+});
+
+// ================================================================== event cards
+console.log('event cards');
+const evBlank = (opts) => preroll(blank(Object.assign({ variants: { events: true } }, opts || {})));
+const top = (st, ...cards) => { st.eventDeck = cards.map(([num, ev]) => ({ num, ev })).concat(st.eventDeck); };
+test('the deck: 36 cards shuffled, 5 under the New Year card, the other 31 on top (New Year is the 32nd card)', () => {
+  const st = E.newGame({ seed: 3, variants: { events: true } });
+  eq(st.eventDeck.length, 37);
+  eq(st.eventDeck[31].ev, 'new_year');
+  eq(st.eventDeck.filter((c) => c.ev === 'new_year').length, 1);
+  eq(canon(st.eventDeck.filter((c) => c.ev !== 'new_year').map((c) => c.num + c.ev).sort()), canon(TB.EVENT_CARDS.map((c) => c.num + c.ev).sort()));
+  ok(canon(st.eventDeck) !== canon(E.newGame({ seed: 4, variants: { events: true } }).eventDeck), 'shuffled');
+});
+test('rolling reveals the top card instead of dice; its number produces and is tallied', () => {
+  const st = evBlank();
+  const h = hexesWith(st, 8)[0];
+  B(st, cornerOf(st, h), 1);
+  top(st, [8, 'beautiful_day']);
+  const n = st.eventDeck.length;
+  E.apply(st, { t: 'roll', fixed: [1, 1] }); // fixed dice are ignored with the event deck
+  eq(st.event, { num: 8, ev: 'beautiful_day' });
+  eq(st.eventDeck.length, n - 1);
+  eq(st.rolls[8], 1);
+  eq(st.rolls[2], 0);
+  eq(st.dice, null);
+  ok(hand(st, 1)[TB.TERRAIN[st.hexes[h].terrain].res] >= 1);
+  eq(st.phase, 'main');
+});
+test('New Year: the deck is rebuilt and the next card revealed', () => {
+  const st = evBlank();
+  st.eventDeck = [{ num: 0, ev: 'new_year' }, { num: 5, ev: 'beautiful_day' }];
+  E.apply(st, { t: 'roll' });
+  ok(st.event.ev !== 'new_year');
+  eq(st.eventDeck.length, 36);
+  eq(st.eventDeck[30].ev, 'new_year');
+});
+test('an empty deck is rebuilt too', () => {
+  const st = evBlank();
+  st.eventDeck = [];
+  E.apply(st, { t: 'roll' });
+  ok(st.event && st.event.num >= 2);
+});
+test('Robber Attacks (7): big hands discard, then the robber moves', () => {
+  const st = evBlank();
+  setHand(st, 1, { wood: 8 });
+  top(st, [7, 'robber_attacks']);
+  E.apply(st, { t: 'roll' });
+  eq(E.decision(st).type, 'discard');
+  eq(st.rolls[7], 1);
+  settle(st);
+  ok(st.robber !== st.hexes.findIndex((x) => x.terrain === 'desert'));
+});
+test('Plentiful Year: every player in turn order picks a resource; then the 2 produces', () => {
+  const st = evBlank();
+  st.cur = 1;
+  const h = hexesWith(st, 2)[0];
+  const res = TB.TERRAIN[st.hexes[h].terrain].res;
+  B(st, cornerOf(st, h), 3);
+  top(st, [2, 'plentiful_year']);
+  E.apply(st, { t: 'roll' });
+  const order = [];
+  for (const r of ['wood', 'brick', 'ore', 'wool']) {
+    const d = E.decision(st);
+    eq(d.type, 'event_pick');
+    order.push(d.player);
+    if (d.player === 3) eq(hand(st, 3), {}, 'production waits for the picks');
+    refuses(st, { t: 'pick', res: 'gold' });
+    E.apply(st, { t: 'pick', res: r });
+  }
+  eq(order, [1, 2, 3, 0]);
+  eq(hand(st, 1), { wood: 1 });
+  eq(hand(st, 0), { wool: 1 });
+  eq(hand(st, 3)[res] >= 1 && hand(st, 3).ore >= 1, true);
+});
+test('Calm Seas: only the player(s) with the most buildings on harbors pick; nobody with none', () => {
+  const st = evBlank();
+  const pc = portCorners(st);
+  B(st, pc[0][0], 2); B(st, pc[1][0], 2); B(st, pc[2][0], 1);
+  top(st, [9, 'calm_seas'], [12, 'calm_seas']);
+  E.apply(st, { t: 'roll' });
+  eq(E.decision(st), { type: 'event_pick', player: 2, ev: 'calm_seas' });
+  E.apply(st, { t: 'pick', res: 'ore' });
+  eq(E.decision(st).type, 'main');
+  const s2 = evBlank();
+  top(s2, [12, 'calm_seas']);
+  E.apply(s2, { t: 'roll' });
+  eq(E.decision(s2).type, 'main');
+});
+test('Tournament: the player(s) with the most knights face up pick', () => {
+  const st = evBlank();
+  st.players[1].knights = 2; st.players[3].knights = 2; st.players[0].knights = 1;
+  top(st, [5, 'tournament']);
+  E.apply(st, { t: 'roll' });
+  eq([E.decision(st).player, st.pending.length], [1, 2]);
+  E.apply(st, { t: 'pick', res: 'wood' });
+  E.apply(st, { t: 'pick', res: 'wood' });
+  eq([hand(st, 1), hand(st, 3)], [{ wood: 1 }, { wood: 1 }]);
+});
+test('Conflict: the Largest Army holder steals from a player of their choice; otherwise a sole knight leader; a tie does nothing', () => {
+  const st = evBlank();
+  st.largestArmy = 2; st.players[2].knights = 3; st.players[1].knights = 4;
+  setHand(st, 0, { ore: 1 }); setHand(st, 3, { wool: 2 });
+  top(st, [3, 'conflict']);
+  E.apply(st, { t: 'roll' });
+  const d = E.decision(st);
+  eq([d.type, d.player, d.options], ['steal', 2, [3, 0]]);
+  E.apply(st, { t: 'steal', target: 0 });
+  eq(hand(st, 2), { ore: 1 });
+  const s2 = evBlank();
+  s2.players[3].knights = 2; s2.players[1].knights = 1;
+  setHand(s2, 0, { ore: 1 });
+  top(s2, [3, 'conflict']);
+  E.apply(s2, { t: 'roll' });
+  eq(E.decision(s2).player, 3);
+  const s3 = evBlank();
+  s3.players[3].knights = 2; s3.players[1].knights = 2;
+  setHand(s3, 0, { ore: 1 });
+  top(s3, [3, 'conflict']);
+  E.apply(s3, { t: 'roll' });
+  eq(E.decision(s3).type, 'main');
+});
+test('Trade Advantage: the Longest Road holder steals 1 random card from a player of their choice', () => {
+  const st = evBlank();
+  lay(st, 1, 5, new Set());
+  setHand(st, 3, { brick: 1 });
+  top(st, [5, 'trade_advantage']);
+  E.apply(st, { t: 'roll' });
+  eq(E.decision(st), { type: 'steal', player: 1, options: [3], reason: 'trade_advantage' });
+  E.apply(st, { t: 'steal', target: 3 });
+  eq(hand(st, 1), { brick: 1 });
+  const s2 = evBlank();
+  setHand(s2, 3, { brick: 1 });
+  top(s2, [5, 'trade_advantage']);
+  E.apply(s2, { t: 'roll' });
+  eq(E.decision(s2).type, 'main', 'nobody holds the Longest Road: no effect');
+});
+test('Good Neighbors: everyone gives 1 card of their choice to the player on their left, all at once', () => {
+  const st = evBlank();
+  setHand(st, 0, { wood: 1 }); setHand(st, 1, { brick: 1 }); setHand(st, 2, {}); setHand(st, 3, { ore: 2 });
+  top(st, [6, 'good_neighbors']);
+  E.apply(st, { t: 'roll' });
+  eq(E.decision(st), { type: 'event_give', player: 0, to: 1 });
+  refuses(st, { t: 'give', res: 'ore' }, 'not held');
+  E.apply(st, { t: 'give', res: 'wood' });
+  eq(E.decision(st).player, 1);
+  refuses(st, { t: 'give', res: 'wood' }, 'a card received in the same event cannot be passed on');
+  E.apply(st, { t: 'give', res: 'brick' });
+  eq(E.decision(st).player, 3, 'an empty hand gives nothing');
+  const view = E.viewFor(st, 2);
+  ok(view.gifts.every((g) => g.res === '?'), 'the chosen cards stay secret until handed over');
+  E.apply(st, { t: 'give', res: 'ore' });
+  eq([hand(st, 0), hand(st, 1), hand(st, 2), hand(st, 3)], [{ ore: 1 }, { wood: 1 }, { brick: 1 }, { ore: 1 }]);
+  eq(st.gifts, undefined);
+});
+test('Helpful Neighbor: the leader(s) give 1 card of their choice to a player with fewer points', () => {
+  const st = evBlank();
+  makeVp(st, 2, 3); makeVp(st, 1, 3); makeVp(st, 0, 1);
+  setHand(st, 1, { wool: 1 }); setHand(st, 2, {});
+  top(st, [10, 'helpful_neighbor']);
+  E.apply(st, { t: 'roll' });
+  const d = E.decision(st);
+  eq([d.type, d.player, d.options], ['helpful_give', 1, [0, 3]]);
+  refuses(st, { t: 'give', res: 'wool', to: 2 }, 'not to an equal');
+  E.apply(st, { t: 'give', res: 'wool', to: 3 });
+  eq(hand(st, 3), { wool: 1 });
+  eq(E.decision(st).type, 'main', 'the other leader has no cards');
+});
+test('Earthquake: each player damages one of their own roads; no new roads until repaired; no settling beside it; still counts', () => {
+  const st = evBlank();
+  const avoid = new Set();
+  const c = lay(st, 0, 5, avoid);
+  B(st, c.verts[0], 0);
+  lay(st, 2, 1, avoid);
+  top(st, [6, 'earthquake']);
+  E.apply(st, { t: 'roll' });
+  eq(E.decision(st), { type: 'damage_road', player: 0 });
+  refuses(st, { t: 'damage', e: st.roads.findIndex((r) => r === 2) }, 'not a rival road');
+  E.apply(st, { t: 'damage', e: c.edges[2] });
+  eq(E.decision(st).player, 2, 'players without roads are skipped');
+  E.apply(st, E.actions(st)[0]);
+  eq(E.decision(st).type, 'main');
+  ok(st.damaged[c.edges[2]]);
+  eq(E.roadLength(st, 0), 5, 'damaged roads still count');
+  setHand(st, 0, { wood: 3, brick: 3, wool: 1, wheat: 1 });
+  eq(E.roadSpots(st, 0), []);
+  refuses(st, { t: 'build_road', e: T(st).verts[c.verts[5]].edges.find((e) => st.roads[e] == null && E.roadEdgeOk(st, e)) });
+  const mid = c.verts[3]; // a corner of the damaged road
+  ok(!E.settlementSpots(st, 0).includes(mid));
+  ok(!E.settlementSpots(st, 0).includes(c.verts[2]));
+  ok(E.actions(st).some((a) => a.t === 'repair_road' && a.e === c.edges[2]));
+  refuses(st, { t: 'repair_road', e: c.edges[1] }, 'not damaged');
+  E.apply(st, { t: 'repair_road', e: c.edges[2] });
+  eq(hand(st, 0), { wood: 2, brick: 2, wool: 1, wheat: 1 });
+  ok(!st.damaged[c.edges[2]]);
+  ok(E.roadSpots(st, 0).length > 0);
+  ok(E.settlementSpots(st, 0).includes(mid) || T(st).verts[mid].adj.some((u) => st.buildings[u]));
+});
+test('Epidemic: cities produce only 1 this time', () => {
+  const st = evBlank();
+  const h = hexesWith(st, 8)[0];
+  const res = TB.TERRAIN[st.hexes[h].terrain].res;
+  B(st, cornerOf(st, h), 1, 'city');
+  top(st, [8, 'epidemic'], [8, 'beautiful_day']);
+  E.apply(st, { t: 'roll' });
+  eq(hand(st, 1), { [res]: 1 });
+  E.apply(st, { t: 'end_turn' });
+  E.apply(st, { t: 'roll' });
+  eq(hand(st, 1), { [res]: 3 });
+});
+test('Robber Flees: the robber goes to the desert without stealing; with no desert it leaves the board', () => {
+  const st = evBlank();
+  st.robber = hexesWith(st, 6)[0];
+  setHand(st, 1, { wood: 3 });
+  B(st, T(st).hexes[st.hexes.findIndex((x) => x.terrain === 'desert')].v[0], 1);
+  top(st, [4, 'robber_flees']);
+  E.apply(st, { t: 'roll' });
+  eq(st.robber, st.hexes.findIndex((x) => x.terrain === 'desert'));
+  eq(hand(st, 1), { wood: 3 });
+  const s2 = evBlank({ scenario: 'rivers' });
+  s2.robber = hexesWith(s2, 6)[0];
+  top(s2, [4, 'robber_flees']);
+  E.apply(s2, { t: 'roll' });
+  eq(s2.robber, -1, 'rivers without a module: no desert, off the board');
+});
+test('a scenario module may take over an event (eventEffect hook)', () => {
+  TB.SC.ev_test = { eventEffect(state, card) { if (card.ev !== 'robber_flees') return false; state.fled = true; return true; } };
+  const st = evBlank({ scenario: 'ev_test' });
+  const r = st.robber = hexesWith(st, 6)[0];
+  top(st, [4, 'robber_flees']);
+  E.apply(st, { t: 'roll' });
+  eq([st.robber, st.fled], [r, true]);
+  delete TB.SC.ev_test;
+});
+
+// ================================================================== Catan for Two
+console.log('Catan for Two');
+const twoGame = (o) => E.newGame(Object.assign({ seed: 31, first: 0, variants: { two: true } }, o || {}));
+const twoBlank = (o) => { const st = twoGame(o); st.phase = 'main'; st.turn = 10; st.cur = 0; st.setup.i = st.setup.order.length; return st; };
+test('two seats, two neutral players (ids 2 and 3) with settlements on their spots, 5 trade tokens each, 10 in the supply', () => {
+  const st = twoGame();
+  eq(st.players.length, 2);
+  eq(st.neutrals.map((n) => n.id), [2, 3]);
+  eq(st.layout.neutralSpots.map((v) => st.buildings[v]), [{ p: 2, type: 'settlement' }, { p: 3, type: 'settlement' }]);
+  eq(st.players.map((p) => p.tradeTokens), [5, 5]);
+  eq(st.tokenSupply, 10);
+  eq(E.seats(st), [0, 1, 2, 3]);
+  eq(E.pieces(st, 2), { roads: 15, settlements: 4, cities: 4 });
+  eq(E.vp(st, 3), 1);
+  eq(E.handSize(st, 2), 0);
+  eq(st.roadLen.length, 4);
+  const who = runSetup(st);
+  eq(who.filter((w) => w.startsWith('setup_building')), ['setup_building:0', 'setup_building:1', 'setup_building:1', 'setup_building:0']);
+  for (const v of st.layout.neutralSpots) for (const u of T(st).verts[v].adj) ok(!st.buildings[u], 'distance rule respects neutrals');
+});
+test('trade tokens for settlements: 2 beside the desert, 1 on the coast, in setup too', () => {
+  const st = twoGame();
+  const topo = T(st);
+  const desert = st.hexes.findIndex((x) => x.terrain === 'desert');
+  const coastal = (v) => topo.verts[v].hexes.some((h) => st.hexes[h].terrain === 'sea');
+  const dv = E.setupSpots(st).find((v) => topo.verts[v].hexes.includes(desert) && !coastal(v));
+  E.apply(st, { t: 'place_building', v: dv });
+  eq([st.players[0].tradeTokens, st.tokenSupply], [7, 8]);
+  E.apply(st, { t: 'place_road', e: E.setupRoadSpots(st)[0] });
+  const cv = E.setupSpots(st).find((v) => coastal(v) && !topo.verts[v].hexes.includes(desert));
+  E.apply(st, { t: 'place_building', v: cv });
+  eq([st.players[1].tradeTokens, st.tokenSupply], [6, 7]);
+  const inland = E.setupSpots(st).find((v) => !coastal(v) && !topo.verts[v].hexes.includes(desert));
+  E.apply(st, { t: 'place_road', e: E.setupRoadSpots(st)[0] });
+  E.apply(st, { t: 'place_building', v: inland });
+  eq(st.players[1].tradeTokens, 6);
+});
+test('two production phases per turn with different totals (an equal second roll is rolled again)', () => {
+  const st = twoBlank();
+  preroll(st);
+  const h6 = hexesWith(st, 6)[0], h8 = hexesWith(st, 8)[0];
+  B(st, cornerOf(st, h6), 1); B(st, cornerOf(st, h8), 1);
+  E.apply(st, { t: 'roll', fixed: [[3, 3], [2, 4], [4, 4]] });
+  eq(st.diceTurn, [{ a: 3, b: 3 }, { a: 4, b: 4 }]);
+  eq([st.rolls[6], st.rolls[8]], [1, 1]);
+  eq(E.handSize(st, 1), 2);
+  eq(st.dice, { a: 4, b: 4 });
+});
+test('the second roll waits for a 7 to be resolved; neutrals never produce', () => {
+  const st = twoBlank();
+  preroll(st);
+  setHand(st, 1, { ore: 9 });
+  const nv = st.layout.neutralSpots[0];
+  const nh = T(st).verts[nv].hexes.find((h) => st.hexes[h].num && st.hexes[h].num !== 7);
+  E.apply(st, { t: 'roll', fixed: [[3, 4], dice(st.hexes[nh].num)] });
+  eq(E.decision(st).type, 'discard');
+  eq(st.diceTurn.length, 1);
+  settle(st);
+  eq(st.diceTurn.length, 2);
+  eq(st.rolls[st.hexes[nh].num], 1);
+  ok(st.players.every((p) => p.hand), 'no crash from neutral buildings');
+});
+test('with event cards both productions draw a card, even with the same number', () => {
+  const st = twoBlank({ variants: { two: true, events: true } });
+  preroll(st);
+  top(st, [8, 'beautiful_day'], [8, 'beautiful_day']);
+  E.apply(st, { t: 'roll' });
+  eq(st.diceTurn, [{ num: 8, ev: 'beautiful_day' }, { num: 8, ev: 'beautiful_day' }]);
+  eq(st.rolls[8], 2);
+});
+test('every road you build makes you build a free road for a neutral, joined to that neutral\'s network', () => {
+  const st = twoBlank();
+  const c = chain(st, 1, new Set());
+  B(st, c.verts[0], 0); st.roads[c.edges[0]] = 0;
+  setHand(st, 0, { wood: 1, brick: 1 });
+  const e = E.roadSpots(st, 0)[0];
+  E.apply(st, { t: 'build_road', e });
+  eq(E.decision(st), { type: 'neutral_road', player: 0 });
+  const opts = E.actions(st);
+  ok(opts.length > 0 && opts.every((a) => a.t === 'place_road' && (a.n === 2 || a.n === 3)));
+  for (const a of opts) ok(E.roadConnected(st, a.n, a.e), 'joined to the neutral');
+  refuses(st, { t: 'place_road', n: 2, e: E.roadSpots(st, 0)[0] }, 'not on the neutral network');
+  refuses(st, { t: 'place_road', n: 0, e: opts[0].e }, 'not your own');
+  E.apply(st, opts[0]);
+  eq(st.roads[opts[0].e], opts[0].n);
+  eq(E.decision(st).type, 'main');
+  eq(E.pieces(st, opts[0].n).roads, 14);
+});
+test('every settlement you build makes you build a free neutral settlement, or a neutral road if none fits', () => {
+  const st = twoBlank();
+  const c = chain(st, 2, new Set(st.layout.neutralSpots.flatMap((v) => [v].concat(T(st).verts[v].adj))));
+  B(st, c.verts[0], 0); st.roads[c.edges[0]] = 0; st.roads[c.edges[1]] = 0;
+  setHand(st, 0, { wood: 2, brick: 2, wool: 2, wheat: 2 });
+  E.apply(st, { t: 'build_settlement', v: c.verts[2] });
+  // no neutral has a road yet: no settlement spot, so a neutral road instead
+  eq(E.decision(st).type, 'neutral_road');
+  E.apply(st, E.actions(st)[0]);
+  // give neutral 2 a road towards an open corner, then a settlement is possible
+  const n = 2, nv = st.layout.neutralSpots[0];
+  const topo = T(st);
+  for (const e1 of topo.verts[nv].edges) {
+    if (st.roads[e1] != null || !E.roadEdgeOk(st, e1)) continue;
+    const w = other(st, e1, nv);
+    const e2 = topo.verts[w].edges.find((x) => x !== e1 && st.roads[x] == null && E.roadEdgeOk(st, x) && !st.buildings[other(st, x, w)] && !topo.verts[other(st, x, w)].adj.some((u) => st.buildings[u]));
+    if (e2 == null) continue;
+    st.roads[e1] = n; st.roads[e2] = n;
+    break;
+  }
+  ok(E.settlementSpots(st, n, 'neutral').length > 0);
+  const d2 = c.verts[0];
+  // build a second settlement of our own somewhere legal
+  const c2 = chain(st, 2, new Set(st.buildings.map((b, v) => (b ? v : -1)).filter((v) => v >= 0).flatMap((v) => [v].concat(T(st).verts[v].adj))));
+  B(st, c2.verts[0], 0); st.roads[c2.edges[0]] = 0; st.roads[c2.edges[1]] = 0;
+  ok(d2 >= 0);
+  E.apply(st, { t: 'build_settlement', v: c2.verts[2] });
+  eq(E.decision(st).type, 'neutral_settlement');
+  const a = E.actions(st)[0];
+  E.apply(st, a);
+  eq(st.buildings[a.v], { p: a.n, type: 'settlement' });
+  eq(E.vp(st, a.n), 2);
+});
+test('a neutral can hold the Longest Road', () => {
+  const st = twoBlank();
+  const c = lay(st, 3, 5, new Set());
+  B(st, c.verts[0], 3);
+  refresh(st);
+  eq(st.longestRoad, 3);
+  eq(st.roadLen[3], 5);
+  eq(E.vpBreakdown(st, 3).road, 2);
+});
+test('trade tokens: once per turn, 1 token if your points are not above the rival\'s, else 2', () => {
+  const st = twoBlank();
+  setHand(st, 1, { ore: 3 }); setHand(st, 0, { wood: 2 });
+  eq(E.tokenCost(st, 0), 1);
+  makeVp(st, 0, 2);
+  eq(E.tokenCost(st, 0), 2);
+  ok(E.actions(st).some((a) => a.t === 'spend_tokens' && a.what === 'forced_trade'));
+  E.apply(st, { t: 'spend_tokens', what: 'forced_trade' });
+  eq([st.players[0].tradeTokens, st.tokenSupply], [3, 12]);
+  eq(hand(st, 0), { wood: 2, ore: 2 });
+  eq(E.decision(st), { type: 'forced_give', player: 0, to: 1, count: 2 });
+  refuses(st, { t: 'give', cards: { wood: 1 } });
+  E.apply(st, { t: 'give', cards: { wood: 2 } });
+  eq([hand(st, 0), hand(st, 1)], [{ ore: 2 }, { ore: 1, wood: 2 }]);
+  refuses(st, { t: 'spend_tokens', what: 'move_robber' }, 'once per turn');
+  ok(!E.actions(st).some((a) => a.t === 'spend_tokens'));
+});
+test('Forced Trade against a single card: take it and still give 2 back', () => {
+  const st = twoBlank();
+  setHand(st, 1, { ore: 1 }); setHand(st, 0, { wood: 3 });
+  E.apply(st, { t: 'spend_tokens', what: 'forced_trade' });
+  eq(E.decision(st).count, 2);
+  E.apply(st, { t: 'give', cards: { wood: 2 } });
+  eq([hand(st, 0), hand(st, 1)], [{ wood: 1, ore: 1 }, { wood: 2 }]);
+});
+test('Move Robber with tokens: to the desert, no steal; allowed before rolling', () => {
+  const st = preroll(twoBlank());
+  const desert = st.hexes.findIndex((x) => x.terrain === 'desert');
+  st.robber = hexesWith(st, 6)[0];
+  const h = desert;
+  B(st, cornerOf(st, h), 1);
+  setHand(st, 1, { ore: 2 });
+  E.apply(st, { t: 'spend_tokens', what: 'move_robber' });
+  eq(st.robber, desert);
+  eq(hand(st, 1), { ore: 2 });
+  eq(st.players[0].tradeTokens, 4);
+  eq(E.decision(st).type, 'preroll');
+  const s2 = twoBlank();
+  ok(!E.actions(s2).some((a) => a.t === 'spend_tokens' && a.what === 'move_robber'), 'already on the desert');
+  refuses(s2, { t: 'spend_tokens', what: 'move_robber' });
+});
+test('trading a face-up knight for 2 tokens, once per turn, can cost the Largest Army', () => {
+  const st = twoBlank();
+  st.players[0].knights = 3; st.players[0].played = ['knight', 'knight', 'knight'];
+  st.players[1].knights = 3; st.players[1].played = ['knight', 'knight', 'knight'];
+  st.largestArmy = 0;
+  E.apply(st, { t: 'knight_tokens' });
+  eq([st.players[0].knights, st.players[0].tradeTokens, st.tokenSupply, st.devDiscard], [2, 7, 8, ['knight']]);
+  eq(st.largestArmy, 1, 'the rival now has more');
+  refuses(st, { t: 'knight_tokens' });
+});
+test('views and queries handle the neutrals', () => {
+  const st = twoBlank();
+  const v = E.viewFor(st, 0);
+  eq(v.neutrals.length, 2);
+  eq(E.decision(v).type, 'main');
+  eq(E.publicVp(st, 2), 1);
+  eq(E.robberVictims(st, 0, T(st).verts[st.layout.neutralSpots[0]].hexes[0]), []);
+});
+
+// ================================================================== coins
+console.log('coins');
+TB.SC.coin_test = { gold: true, startGold: 3 };
+test('gold: start gold, resources to 1 gold at your bank rate, 2 gold for a resource at most twice a turn', () => {
+  const st = blank({ scenario: 'coin_test' });
+  eq(st.players.map((p) => p.gold), [3, 3, 3, 3]);
+  setHand(st, 0, { wood: 5 });
+  ok(E.actions(st).some((a) => a.t === 'buy_gold' && a.give === 'wood'));
+  E.apply(st, { t: 'buy_gold', give: 'wood' });
+  eq([hand(st, 0), st.players[0].gold], [{ wood: 1 }, 4]);
+  refuses(st, { t: 'buy_gold', give: 'wood' });
+  E.apply(st, { t: 'gold_for_resource', get: 'ore' });
+  E.apply(st, { t: 'gold_for_resource', get: 'ore' });
+  eq([hand(st, 0), st.players[0].gold], [{ wood: 1, ore: 2 }, 0]);
+  st.players[0].gold = 5;
+  refuses(st, { t: 'gold_for_resource', get: 'ore' }, 'twice per turn');
+  ok(!E.actions(st).some((a) => a.t === 'gold_for_resource'));
+  E.apply(st, { t: 'end_turn' });
+  eq(st.flags.goldBuys, 0);
+  const s2 = blank();
+  refuses(s2, { t: 'gold_for_resource', get: 'ore' }, 'no coins in the base game');
+});
+test('gold in player trades, offers and counters; never in the hand size, never stolen, discarded or monopolised', () => {
+  const st = blank({ scenario: 'coin_test' });
+  setHand(st, 0, { wood: 1 }); setHand(st, 1, { ore: 9 });
+  E.apply(st, { t: 'offer_trade', to: 1, give: { gold: 2 }, get: { ore: 1 } });
+  E.apply(st, { t: 'respond', accept: true });
+  eq([st.players[0].gold, st.players[1].gold, hand(st, 0)], [1, 5, { wood: 1, ore: 1 }]);
+  E.apply(st, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { ore: 1 } });
+  E.apply(st, { t: 'respond', accept: false, counter: { give: { wood: 1 }, get: { gold: 2 } } });
+  E.apply(st, { t: 'choose_trade', pick: 0 });
+  eq([st.players[0].gold, st.players[1].gold], [3, 3]);
+  refuses(st, { t: 'offer_trade', to: 1, give: { gold: 9 }, get: { ore: 1 } }, 'more gold than held');
+  eq(E.handSize(st, 1), 9);
+  st.players[1].gold = 40;
+  eq(E.discardCount(st, 1), 4);
+  const s3 = preroll(blank({ scenario: 'coin_test' }));
+  setHand(s3, 1, { ore: 9 });
+  s3.players[1].gold = 10;
+  roll(s3, 7);
+  refuses(s3, { t: 'discard', cards: { gold: 4 } });
+  E.apply(s3, { t: 'discard', cards: { ore: 4 } });
+  const h = E.robberHexes(s3).find((x) => T(s3).hexes[x].v.every((v) => !s3.buildings[v]));
+  B(s3, cornerOf(s3, h), 1);
+  E.apply(s3, { t: 'move_robber', hex: h });
+  eq([s3.players[1].gold, hand(s3, 0)], [10, { ore: 1 }]);
+  s3.players[0].dev = ['monopoly'];
+  E.apply(s3, { t: 'play', card: 'monopoly', res: 'ore' });
+  eq(s3.players[1].gold, 10);
+  const plain = blank();
+  refuses(plain, { t: 'offer_trade', to: 1, give: { gold: 1 }, get: { ore: 1 } }, 'no gold without coins');
+});
+
+// ================================================================== scenario hooks
+console.log('scenario hooks (test modules)');
+const D = {
+  target: 9,
+  gold: true,
+  init(state) { Object.assign(state, { builds: [], blockedHex: -1, noSettle: -1, noRoad: -1, noRobber: -1, bridges: {}, wagon: -1, bootHolder: -1, secret: 'shh' }); },
+  setupKind: (state, p, round) => (round === 2 ? 'city' : 'settlement'),
+  onBuild(state, p, piece, where, how, info) {
+    state.builds.push([p, piece, where, how]);
+    if (how === 'setup' && info.round === 2 && piece === 'city') K.gainGold(state, p, 2);
+  },
+  hexBlocked: (state, h) => h === state.blockedHex,
+  production(state, sum, gains) { if (state.bonusOre) gains[0].ore += 1; },
+  afterProduce(state, sum) { state.produced = (state.produced || []).concat([sum]); },
+  seven(state, p) {
+    if (!state.sevenMode) return false;
+    state.pending.push({ type: 'dummy_choice', player: p, options: [1, 2] });
+    return true;
+  },
+  robberOk: (state, h) => h !== state.noRobber,
+  reroll: (state, sum) => !!state.no12 && sum === 12,
+  canSettle: (state, v) => v !== state.noSettle,
+  canRoad: (state, e) => e !== state.noRoad,
+  edgePiece: (state, e) => (state.bridges[e] != null ? state.bridges[e] : null),
+  roadWeight: (state, e) => (e === state.wagon ? 1 : 0),
+  roadSig: (state) => JSON.stringify(state.bridges) + state.wagon,
+  cost: (state, p, kind, c) => (kind === 'road' && state.cheapRoads ? { wood: 1 } : c),
+  vp(state, p, out) {
+    if (p === 0 && state.secretPoint) out.items.push({ id: 'secret', label: 'Secret', vp: 1, hidden: true });
+    if (p === 1 && state.openPoint) out.items.push({ id: 'open', label: 'Open', vp: 2 });
+  },
+  targetFor: (state, p) => (p === state.bootHolder ? 1 : 0),
+  pieces(state, p, out) { out.bridges = 3 - Object.values(state.bridges).filter((x) => x === p).length; },
+  viewFor(state, view) { view.secret = '?'; },
+  endTurn(state, p) { if (state.endVote) { state.pending.push({ type: 'dummy_choice', player: (p + 1) % state.players.length, options: [7, 8] }); K.step(state, { k: 'dummy_tally' }); } },
+  turnStart(state, p) { state.started = (state.started || []).concat([p]); },
+  actions: {
+    dummy_dance: {
+      phases: ['preroll', 'main'],
+      apply(state, d, a) { K.need(!state.flags.sc.danced, 'Once per turn.'); state.flags.sc.danced = true; state.dances = (state.dances || 0) + 1; },
+      list: (state) => (state.flags.sc.danced ? [] : [{ t: 'dummy_dance' }]),
+      random: (state) => (state.flags.sc.danced ? null : { t: 'dummy_dance' }),
+    },
+  },
+  decisions: {
+    dummy_choice: {
+      apply(state, d, a) { K.need(a.t === 'choose' && d.options.includes(a.x), 'Pick one of the options.'); state.pending.shift(); state.chosen = (state.chosen || []).concat([a.x]); },
+      list: (state, d) => d.options.map((x) => ({ t: 'choose', x })),
+      auto(state, d) { if (d.options.length === 0) { state.pending.shift(); return true; } return false; },
+    },
+  },
+  steps: { dummy_tally(state) { state.tallied = (state.tallied || 0) + 1; } },
+};
+TB.SC.dummy = D;
+const dBlank = () => blank({ scenario: 'dummy' });
+test('init, target and coins come from the module; the base island is used for an unknown layout', () => {
+  const st = E.newGame({ seed: 4, scenario: 'dummy' });
+  eq([st.scenario, st.target, st.coins, st.secret], ['dummy', 9, true, 'shh']);
+  eq(st.hexes, E.newGame({ seed: 4 }).hexes);
+});
+test('setup: the second placement is a city (1 card per hex), onBuild sees every setup piece and adds gold', () => {
+  const st = E.newGame({ seed: 4, scenario: 'dummy', first: 0 });
+  runSetup(st);
+  const cities = st.buildings.filter((b) => b && b.type === 'city');
+  eq(cities.length, 4);
+  for (const pl of st.players) {
+    eq(pl.gold, 2);
+    ok(E.handSize(st, pl.id) <= 3);
+  }
+  eq(st.builds.filter((b) => b[3] === 'setup').length, 16);
+  eq(st.started, [0]);
+});
+test('hexBlocked, production and afterProduce shape the yield', () => {
+  const st = preroll(dBlank());
+  const h = hexesWith(st, 8)[0];
+  const v = cornerOf(st, h);
+  B(st, v, 1);
+  st.blockedHex = h;
+  st.bonusOre = true;
+  roll(st, 8);
+  eq(hand(st, 1), {});
+  eq(hand(st, 0), { ore: 1 });
+  eq(st.produced, [8]);
+});
+test('seven hook replaces the robber with a custom decision; custom decisions list, refuse and resolve', () => {
+  const st = preroll(dBlank());
+  st.sevenMode = true;
+  setHand(st, 2, { wood: 8 });
+  roll(st, 7);
+  eq(E.decision(st).type, 'discard');
+  E.apply(st, { t: 'discard', cards: { wood: 4 } });
+  eq(E.decision(st), { type: 'dummy_choice', player: 0, options: [1, 2] });
+  eq(E.actions(st), [{ t: 'choose', x: 1 }, { t: 'choose', x: 2 }]);
+  refuses(st, { t: 'choose', x: 3 });
+  E.apply(st, { t: 'choose', x: 2 });
+  eq([st.chosen, E.decision(st).type], [[2], 'main']);
+});
+test('robberOk and reroll', () => {
+  const st = preroll(dBlank());
+  st.noRobber = hexesWith(st, 6)[0];
+  ok(!E.robberHexes(st).includes(st.noRobber));
+  st.no12 = true;
+  E.apply(st, { t: 'roll', fixed: [[6, 6], [6, 6], [2, 3]] });
+  eq([st.rolls[12], st.rolls[5], st.diceTurn], [0, 1, [{ a: 2, b: 3 }]]);
+});
+test('canSettle / canRoad / cost / onBuild for building in the action phase', () => {
+  const st = dBlank();
+  const c = chain(st, 2, new Set());
+  B(st, c.verts[0], 0); st.roads[c.edges[0]] = 0; st.roads[c.edges[1]] = 0;
+  setHand(st, 0, { wood: 2, brick: 1, wool: 1, wheat: 1 });
+  st.noSettle = c.verts[2];
+  ok(!E.settlementSpots(st, 0).includes(c.verts[2]));
+  st.noSettle = -1;
+  const spots = E.roadSpots(st, 0);
+  st.noRoad = spots[0];
+  ok(!E.roadSpots(st, 0).includes(spots[0]));
+  st.cheapRoads = true;
+  ok(E.actions(st).some((a) => a.t === 'build_road'));
+  E.apply(st, { t: 'build_road', e: spots[1] });
+  eq(hand(st, 0), { wood: 1, brick: 1, wool: 1, wheat: 1 }, 'cost hook: a road for 1 wood');
+  eq(st.builds[st.builds.length - 1], [0, 'road', spots[1], 'build']);
+});
+test('edgePiece (bridges) blocks roads, connects networks and counts for Longest Road; roadWeight adds wagon length', () => {
+  const st = dBlank();
+  const c = chain(st, 5, new Set());
+  B(st, c.verts[0], 0);
+  st.roads[c.edges[0]] = 0; st.bridges[c.edges[1]] = 0; st.roads[c.edges[2]] = 0;
+  eq(E.roadOwner(st, c.edges[1]), 0);
+  eq(E.roadLength(st, 0), 3);
+  ok(!E.roadSpots(st, 0).includes(c.edges[1]), 'the bridge edge is taken');
+  ok(E.roadSpots(st, 0).includes(c.edges[3]), 'the bridge connects the road beyond it');
+  eq(E.pieces(st, 0).bridges, 2);
+  st.roads[c.edges[3]] = 0; st.roads[c.edges[4]] = 0;
+  refresh(st);
+  eq(st.longestRoad, 0);
+  st.wagon = c.edges[0];
+  refresh(st);
+  eq(st.roadLen[0], 6);
+});
+test('extra actions on your turn (listed, refused when used up, random generation) and per-turn flags', () => {
+  const st = preroll(dBlank());
+  ok(E.actions(st).some((a) => a.t === 'dummy_dance'));
+  E.apply(st, { t: 'dummy_dance' });
+  refuses(st, { t: 'dummy_dance' });
+  roll(st, 8);
+  ok(!E.actions(st).some((a) => a.t === 'dummy_dance'));
+  E.apply(st, { t: 'end_turn' });
+  ok(E.actions(st).some((a) => a.t === 'dummy_dance'), 'reset next turn');
+  const box = { rng: 1 };
+  let seen = false;
+  for (let i = 0; i < 200 && !seen; i++) seen = E.randomAction(st, box).t === 'dummy_dance';
+  ok(seen, 'randomAction uses the generator');
+});
+test('end of turn: module decisions and steps run before the turn passes', () => {
+  const st = dBlank();
+  st.endVote = true;
+  E.apply(st, { t: 'end_turn' });
+  eq(st.phase, 'endturn');
+  eq(st.cur, 0);
+  eq(E.decision(st), { type: 'dummy_choice', player: 1, options: [7, 8] });
+  E.apply(st, { t: 'choose', x: 8 });
+  eq([st.phase, st.cur, st.tallied, st.started], ['preroll', 1, 1, [1]]);
+});
+test('victory point items (hidden and open), win target modifier and win during the end of the turn', () => {
+  const st = dBlank();
+  st.secretPoint = true; st.openPoint = true;
+  makeVp(st, 0, 7);
+  eq([E.vp(st, 0), E.publicVp(st, 0)], [7, 6], 'the hidden item counts in vp but not in publicVp');
+  eq(E.vpBreakdown(st, 1).items, [{ id: 'open', label: 'Open', vp: 2 }]);
+  eq(E.publicVp(st, 1), 2);
+  st.bootHolder = 0;
+  eq(E.target(st, 0), 10);
+  makeVp(st, 0, 9);
+  refresh(st);
+  eq(st.phase, 'main', '9 points do not win when the boot raises the target to 10');
+  st.bootHolder = -1;
+  E.apply(st, { t: 'end_turn' });
+  eq([st.phase, st.winner, st.cur], ['over', 0, 0], 'the win counts during the end of the turn');
+});
+test('viewFor hook hides module secrets', () => {
+  const st = dBlank();
+  eq(E.viewFor(st, 1).secret, '?');
+  eq(st.secret, 'shh');
+});
+TB.SC.dummy2 = {
+  devDeck: () => ['swift', 'swift', 'swift', 'vpc', 'army'],
+  dev: {
+    swift: { play(state, p) { state.swifts = (state.swifts || 0) + 1; } },
+    vpc: { kind: 'vp' },
+    army: { army: true, play() {} },
+  },
+  devImmediate: true, devReshuffle: true, longestRoad: false, largestArmy: true, robber: false,
+};
+test('a module deck played the moment it is bought, any number per turn, reshuffled when empty', () => {
+  const st = blank({ scenario: 'dummy2' });
+  eq(st.devDeck.length, 5);
+  st.devDeck = ['swift', 'swift', 'vpc', 'army', 'swift'];
+  setHand(st, 0, { wool: 9, wheat: 9, ore: 9 });
+  E.apply(st, { t: 'buy_dev' });
+  E.apply(st, { t: 'buy_dev' });
+  eq([st.swifts, st.devDiscard, st.players[0].dev, st.players[0].devNew], [2, ['swift', 'swift'], [], []]);
+  E.apply(st, { t: 'buy_dev' });
+  eq(st.players[0].vpCards, 1);
+  E.apply(st, { t: 'buy_dev' });
+  eq([st.players[0].knights, st.players[0].played], [1, ['army']]);
+  E.apply(st, { t: 'buy_dev' });
+  eq(st.devDeck.length, 0);
+  ok(E.actions(st).some((a) => a.t === 'buy_dev'), 'the discards can be reshuffled');
+  E.apply(st, { t: 'buy_dev' });
+  eq([st.devDeck.length, st.devDiscard.length, st.swifts], [2, 1, 4]);
+  eq(E.playableCards(st, 0), []);
+});
+test('awards and robber switched off by the module', () => {
+  const st = preroll(blank({ scenario: 'dummy2' }));
+  lay(st, 1, 6, new Set());
+  setHand(st, 1, { ore: 9 });
+  roll(st, 7);
+  settle(st);
+  eq([st.longestRoad, st.robber], [null, st.hexes.findIndex((x) => x.terrain === 'desert')]);
+  eq(st.roadLen[1], 6);
+  eq(E.handSize(st, 1), 5, 'still discards');
+  eq(E.robberHexes(st), []);
+});
+
+// ================================================================== hidden information and API
+console.log('hidden information and queries');
+test('viewFor hides rival hands, dev cards, the dev and event deck order, queued dice', () => {
+  const st = preroll(blank({ variants: { events: true } }));
+  setHand(st, 1, { ore: 2 });
+  st.players[1].dev = ['knight']; st.players[1].vpCards = 1;
+  st.diceQueue = [[1, 2]];
+  const v = E.viewFor(st, 0);
+  ok(!('rng' in v) && !('seed' in v) && !('diceQueue' in v));
+  ok(v.devDeck.every((c) => c === '?') && v.eventDeck.every((c) => c === '?'));
+  eq(v.eventDeck.length, st.eventDeck.length);
+  eq(v.players[1].hand.hidden, 2);
+  eq(v.players[1].dev, ['?', '?']);
+  eq(E.decision(v).type, 'preroll');
+});
+test('E.actions only lists legal actions in every variant; refused actions never change the state', () => {
+  for (const variants of [{}, { friendlyRobber: true, harbors: true, events: true }, { two: true, events: true }]) {
+    const st = E.newGame({ seed: 41, variants });
+    const box = { rng: 9 };
+    for (let n = 0; n < 1500 && st.phase !== 'over'; n++) {
+      if (n % 25 === 0) {
+        for (const a of E.actions(st)) {
+          const r = E.tryApply(E.clone(st, false), a);
+          ok(r.ok, 'listed ' + JSON.stringify(a) + ' refused: ' + r.error);
+        }
+        for (const a of [{ t: 'build_road', e: -1 }, { t: 'bogus' }, { t: 'pick', res: 'x' }, { t: 'give', res: 'gold' }, { t: 'place_road', n: 9, e: 1 }, { t: 'spend_tokens', what: 'x' }, { t: 'repair_road', e: 3 }]) {
+          if (E.tryApply(E.clone(st, false), a).ok) continue;
+          refuses(st, a);
+        }
+      }
+      E.apply(st, E.randomAction(st, box));
+    }
+  }
+});
+test('game state is plain JSON and replays identically from the same seed and actions', () => {
+  const go = () => {
+    const st = E.newGame({ seed: 99, scenario: 'traders', variants: { events: true, harbors: true, friendlyRobber: true } });
+    const box = { rng: 5 };
+    for (let i = 0; i < 600 && st.phase !== 'over'; i++) {
+      E.apply(st, E.randomAction(st, box));
+      if (i === 300) { const c = JSON.parse(JSON.stringify(st)); eq(snap(c), snap(st)); }
+    }
+    return snap(st);
+  };
+  eq(go(), go());
+});
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);
