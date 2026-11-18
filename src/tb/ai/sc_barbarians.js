@@ -19,7 +19,8 @@
  *                  side shared by two coastal hexes counts for both, many knights on one hex count less each)
  * Decisions: knight moves (hard: a greedy plan that brings exactly the knights needed to outnumber the
  *   barbarians on the hex worth most, wheat for a 4-5 side move only when it wins an expulsion, castle knights
- *   always moved; medium: the same without wheat; easy: one knight at a time towards barbarians), Knighthood /
+ *   always moved; medium: one knight at a time, no wheat, less weight on standing well for later turns;
+ *   easy: one knight at a time towards barbarians; medium and easy also feel the attack cost of building less), Knighthood /
  *   Swift Knight placement (the side from which the knight reaches the best spot / the best spot), Capture
  *   (frees my most valuable hex, liberates a conquered one, keeps an odd prisoner count in mind), Treason and
  *   the Catan-for-Two barbarian token (off my hexes, onto rivals' hexes, and onto hexes my knights can clear now).
@@ -274,7 +275,7 @@
     let wheat = c.hand.wheat || 0;
     H.prepare(c);
     const wheatCost = () => Math.max(2, H.copyValue(c, 'wheat', wheat));
-    const allowWheat = L === 'hard' || (L === 'medium' && H.coin(c, 'kw') < 0.5);
+    const allowWheat = L === 'hard';
     const posW = L === 'hard' ? 1 : 0.6;
     const score = () => evalKnights(c, kOwner, bi.barbs, { posW }).total;
     let cur = score();
@@ -299,7 +300,7 @@
         }
       }
       // two knights together onto one hex (to outnumber its barbarians)
-      if (movable.length >= 2) {
+      if (movable.length >= 2 && L === 'hard') {
         for (const h of bi.coastal) {
           const n = bi.barbs[h];
           if (n < 1) continue;
@@ -554,7 +555,7 @@
       }
       if (allCoast) s -= 10 * pr * 0.6;
       // the attack this build sets off
-      s += attackCost(c);
+      s += attackCost(c) * (lvl(c) === 'hard' ? 1 : 0.4);
       return s;
     },
 
@@ -562,7 +563,7 @@
       const bi = info(c);
       let s = 0;
       for (const h of c.T.verts[v].hexes) if (bi.isCoast[h] && H.hexRes(c, h)) s -= risk(c, h, bi.barbs[h]) * rawPips(c, h) * c.pipV;
-      return s + attackCost(c);
+      return s + attackCost(c) * (lvl(c) === 'hard' ? 1 : 0.4);
     },
 
     setupValue(c, v, d) {

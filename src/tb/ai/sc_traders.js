@@ -22,9 +22,10 @@
  *   Knight for the Largest Army race and to move a barbarian off our route onto a rival's route or road
  *   (stealing from the road's owner). 7s, Knights and drive-offs share the barbarian placement scorer.
  * Gold: worth a little more while low (it pays rival roads), a little less when plentiful (2 gold buy a card).
- * Easy: the same route finder without wheat or route roads; upgrades now and then. Medium: the same wagon, but
- * it heads for the nearest stack when empty, feeds wheat / plays Swift Journey only to finish a trip this turn,
- * builds no roads just for the wagon and places barbarians for the steal and its own route only. */
+ * Easy: a stack picked at random (kept for the trip), drive-offs now and then, no wheat or route roads, upgrades
+ * now and then. Medium: roughly the nearest stack, routes planned as if no barbarian stood in the way, drive-offs
+ * only against a barbarian on the very next side, no wheat, Swift Journey only to finish a delivery, a flat price
+ * for every upgrade, no roads just for the wagon, barbarians placed for the steal and its own route only. */
 (function (root) {
   'use strict';
   const TB = root.TB;
@@ -61,6 +62,8 @@
       const x = M().stepCost(st, q, e);
       if (!x) { mp[e] = -1; continue; }
       mp[e] = x.mp; gold[e] = x.gold;
+      // the medium bot does not plan around barbarians (it finds out when it gets there)
+      if (q === c.p && lvl(c) === 'medium' && st.barbarians.includes(e)) mp[e] -= TB.WAGON_MOVE.barbarian;
     }
     return (c.sc.costs[q] = { mp, gold });
   }
@@ -203,11 +206,22 @@
         after += mpDist(c, q, v).dist[to]; n++;
       }
       after = n ? after / n / full : 3;
-      // the beginner and the medium bot just head for the nearest stack
-      const s = r.tt[v] + r.uu[v] / (full + 1) + (opts.noAfter || (q === c.p && lvl(c) !== 'hard') ? 0 : TUNE.after * after);
+      let s = r.tt[v] + r.uu[v] / (full + 1);
+      if (q === c.p && lvl(c) === 'easy') s = 10 * steady(c, k); // the beginner picks a stack and sticks to it
+      else if (q === c.p && lvl(c) === 'medium') s += 1.6 * steady(c, k); // the nearest stack, roughly
+      else if (!opts.noAfter) s += TUNE.after * after;
       if (!best || s < best.s) best = { key: k, v, path: pathTo(c, r, v), t: r.tt[v], u: r.uu[v], turns: turnsOf(r.tt[v]), load: 'pickup', r, bk, s };
     }
     return best;
+  }
+
+  /* A number in [0, 1) that stays the same for the whole trip (per player, delivery count and stack). */
+  function steady(c, k) {
+    const st = c.state;
+    let t = ((c.p + 1) * 73856093) ^ ((st.players[c.p].delivered + 1) * 19349663) ^ ((KEYS.indexOf(k) + 1) * 83492791) ^ ((st.artSeed || 0) * 2654435761);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
   // ------------------------------------------------------------------ valuations
@@ -238,7 +252,8 @@
     let value = 10 * (d1 - d0) + 0.8 * gv * (W.value[l] * d1 - W.value[l - 1] * d0);
     value += 1.2 * (W.driveOff[l].length - W.driveOff[l - 1].length);
     if (l + 1 === W.mp.length) value += 10 * W.topVp + H.winBonus(c, W.topVp);
-    if (lvl(c) === 'medium') value *= 0.9;
+    // the medium bot prices every upgrade the same (and the last one's point)
+    if (lvl(c) === 'medium') value = 6 + (l + 1 === W.mp.length ? 10 * W.topVp + H.winBonus(c, W.topVp) : 0);
     if (lvl(c) === 'hard') value *= TUNE.upg;
     const why = l + 1 === W.mp.length
       ? 'Upgrade your wagon to the last column: a victory point, the most gold per delivery and the best chance to drive off barbarians.'
@@ -353,7 +368,14 @@
     const L = lvl(c);
     // drive off a barbarian beside the wagon: free, and a success moves it where it hurts a rival
     const offs = M().driveOffs(st, p);
-    if (offs.length && (L !== 'easy' || H.coin(c, 'drive' + st.seq) < 0.6)) {
+    let offOk = offs.length > 0 && (L === 'hard' || (L === 'easy' && H.coin(c, 'drive' + st.seq) < 0.4));
+    if (offs.length && L === 'medium') {
+      // only a barbarian on the very next side of the route
+      const t0 = trip(c, p, d);
+      offOk = !!(t0 && t0.path.length && offs.includes(t0.path[0]));
+      if (offOk) offs.splice(0, offs.length, t0.path[0]);
+    }
+    if (offOk) {
       const myW = myRouteWeights(c);
       let e = offs[0];
       for (const x of offs) if ((myW.get(x) || 0) > (myW.get(e) || 0)) e = x;
@@ -368,7 +390,7 @@
     const where = PLACE[tr.key];
     const goal = tr.load === 'deliver' ? 'deliver your ' + cname(w.cargo) + ' at the ' + where : 'pick up a commodity at the ' + where;
     // wheat: +2 MP once per turn
-    if (!st.flags.sc.wheat && pl.hand.wheat > 0 && L !== 'easy') {
+    if (!st.flags.sc.wheat && pl.hand.wheat > 0 && L === 'hard') {
       const bk = tr.bk.budgets.slice();
       bk[0] += TB.WAGON_MOVE.wheatBonus;
       const tw = trip(c, p, d, { budgets: bk, now: tr.bk.now });
@@ -379,7 +401,6 @@
         if (finishNow && tr.load === 'deliver') gain = 6 + (c.myVp + 1 >= c.target ? 1000 : 0);
         else if (finishNow) gain = 3.5;
         else if (saved > 0) gain = 2.5 * saved;
-        if (L === 'medium' && !finishNow) gain = 0;
         H.prepare(c);
         const wcost = H.copyValue(c, 'wheat', pl.hand.wheat);
         if (gain > wcost) {
