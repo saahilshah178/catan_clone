@@ -4,7 +4,8 @@
 //   const play = require('./sc1_ui.js')({ ev, go, has, seq, modeOn, afterSpot });
 //   await play(a, d)   -> undefined when the action is not one of these scenarios' own (the caller handles it)
 module.exports = function makeScUI(h) {
-  const { ev, go, has, seq, modeOn, afterSpot } = h;
+  const { ev, has, seq, modeOn, afterSpot } = h;
+  const go = async (sel) => { await h.go(sel); return true; }; // always a defined result: "handled"
   const OWN = { fish: 1, give_boot: 1, fish_swap: 1, build_bridge: 1, bid: 1, vote: 1, place_wagon: 1 };
 
   // the fish payment picker: make the chosen tokens match `pay` (token values), clicking tokens on and off
@@ -45,7 +46,8 @@ module.exports = function makeScUI(h) {
         const s0 = await seq();
         if (await ev(() => !!(TB.UI.ui.modal && TB.UI.ui.modal.type === 'tbc-ballot'))) await go('.dialog [data-act="close-modal"]');
         await go(`#board [data-e="${a.e}"]`);
-        return afterSpot(a, s0);
+        await afterSpot(a, s0);
+        return true;
       }
     }
     return undefined;

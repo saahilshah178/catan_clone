@@ -162,6 +162,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   // a fresh game fast-forwarded to the human's main phase, with a stocked hand
   const toMain = (opts) => ev((opts) => {
     const U = TB.UI, E = TB.E;
+    document.querySelector('#toast').innerHTML = '';
     U.ui.modal = null;
     Object.assign(U.settings, { speed: 'instant', strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario, variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, opts.variants || {}) });
     U.newGame(opts.seed || 99);

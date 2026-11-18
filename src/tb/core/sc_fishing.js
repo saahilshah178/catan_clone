@@ -121,7 +121,7 @@
     if (!got.length) return;
     const sec = {};
     sec[p] = K.name(state, p) + ' draws ' + K.plural(got.length, 'fish token') + ' (' + got.join(', ') + ' fish)' + (why || '') + '.';
-    K.log(state, K.name(state, p) + ' draws ' + K.plural(got.length, 'fish token') + (why || '') + '.', { kind: 'fish', p, n: got.length, secret: sec });
+    K.log(state, K.name(state, p) + ' draws ' + K.plural(got.length, 'fish token') + (why || '') + '.', { kind: 'fish', p, count: got.length, secret: sec });
   }
   /* Draw for the queued players in order. Stops with a fish_swap decision when someone at 7 tokens may swap. */
   function drawQueue(state, queue) {

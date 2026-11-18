@@ -158,7 +158,7 @@
   E.isNeutral = isNeutral;
 
   function log(state, text, extra) {
-    const entry = Object.assign({ n: state.seq++, turn: state.turn, text }, extra || {});
+    const entry = Object.assign({ turn: state.turn, text }, extra || {}, { n: state.seq++ }); // n last: an extra can never overwrite the sequence number
     if (state.log) state.log.push(entry);
     return entry;
   }
