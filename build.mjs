@@ -1,13 +1,15 @@
 // Bundles the sources into single-file pages:
-//   index.html                   — the main menu: pick Oakhaven, Cities & Knights or Saltwind Isles
+//   index.html                   — the main menu: pick Oakhaven, Cities & Knights, Saltwind Isles or Corsair Reach
 //   classic.html                 — Oakhaven, the classic island game, a complete standalone page
 //   cities.html                  — Cities & Knights, a complete standalone page (open it straight from disk)
 //   seafarers.html               — Saltwind Isles, the seafaring game, also standalone
+//   explorers.html               — Corsair Reach, the explorers & pirates game, also standalone
 //   dist/artifact.html           — Cities & Knights without the document shell, for hosts that add their own
 //                                  (no server there, so it alone switches online play off)
 //   dist/seafarers-artifact.html — Saltwind Isles without the document shell (online play off, as above)
 //   dist/classic-artifact.html   — Oakhaven without the document shell (online play off, as above)
-//   public/                      — copies of the four pages, the only thing a static host (Vercel) serves
+//   dist/explorers-artifact.html — Corsair Reach without the document shell (online play off, as above)
+//   public/                      — copies of the pages, the only thing a static host (Vercel) serves
 // Usage: node build.mjs
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -134,15 +136,47 @@ ${flags}${clJs}
 CL.UI.init();
 </script>`;
 
+// ------------------------------------------------------------ Corsair Reach, the explorers & pirates game
+const epScripts = [
+  'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
+  'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
+  'src/ep/core/topology.js',
+  'src/ep/core/cards.js',
+  'src/ep/core/boardgen.js',
+  'src/ep/core/engine.js',
+  'src/ep/ai/bots.js',
+  'src/ep/ui/art.js',
+  'src/ep/ui/board.js',
+  'src/ep/ui/rules.js',
+  'src/ep/ui/app.js',
+  'src/ep/ui/net.js',
+  'src/ep/ui/dialogs.js',
+];
+const epReady = existsSync(join(root, 'src/ep/ui/page.html')) && existsSync(join(root, 'src/ep/ui/app.js'));
+const epJs = bundle(epScripts);
+const epCss = epReady ? read('src/ui/styles.css') + '\n' + read('src/ep/ui/styles.css') : '';
+const epPage = epReady ? read('src/ep/ui/page.html') : '';
+const epHead = (extraCss) => `<title>Corsair Reach</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+${fonts}
+<style>
+${epCss}${extraCss}</style>`;
+// `flags`: as for the other games, the artifact has no server behind it and hides online play
+const epBody = (flags, page) => `${page}
+<script>
+${flags}${epJs}
+EP.UI.init();
+</script>`;
+
 // ------------------------------------------------------------ the main menu
-const menuJs = bundle(['src/ui/art.js', 'src/sf/ui/art.js', 'src/menu/menu.js']);
+const menuJs = bundle(['src/ui/art.js', 'src/sf/ui/art.js', 'src/ep/ui/art.js', 'src/menu/menu.js']);
 const menuCss = read('src/ui/styles.css') + '\n' + read('src/menu/menu.css');
 const menuPage = read('src/menu/page.html');
 // an invite link to an online room (?room=CODE) goes to its game's page before anything draws: Saltwind
-// Isles invites say game=seafarers, Oakhaven invites game=classic, anything else is Cities & Knights
-// (whose page sends a code of another game on to the right page once the server has said which it is)
+// Isles invites say game=seafarers, Oakhaven invites game=classic, Corsair Reach invites game=explorers, anything
+// else is Cities & Knights (whose page sends a code of another game on to the right page once the server has said which it is)
 const forward = `<script>
-(function () { var q = location.search; if (/[?&]room=/i.test(q)) location.replace((/[?&]game=seafarers(&|$)/i.test(q) ? 'seafarers.html' : /[?&]game=classic(&|$)/i.test(q) ? 'classic.html' : 'cities.html') + q + location.hash); })();
+(function () { var q = location.search; if (/[?&]room=/i.test(q)) location.replace((/[?&]game=seafarers(&|$)/i.test(q) ? 'seafarers.html' : /[?&]game=classic(&|$)/i.test(q) ? 'classic.html' : /[?&]game=explorers(&|$)/i.test(q) ? 'explorers.html' : 'cities.html') + q + location.hash); })();
 </script>`;
 const menuHtml = doc(
   `<title>Catan — choose a game</title>
@@ -178,9 +212,15 @@ if (clReady) {
   out('classic.html', doc(clHead(MENU_CSS), clBody('', clPage.replace(/<!--menu-->/g, MENU_LINK))));
   built.push('classic.html');
 }
+if (epReady) {
+  out('dist/explorers-artifact.html', `${epHead('')}\n${epBody('window.BH_NO_ONLINE = true;\n', epPage.replace(/<!--menu-->/g, ''))}\n`);
+  out('explorers.html', doc(epHead(MENU_CSS), epBody('', epPage.replace(/<!--menu-->/g, MENU_LINK))));
+  built.push('explorers.html');
+}
 out('index.html', menuHtml);
 console.log(
   'built ' + built.join(', ') + ' (also in public/), dist/artifact.html' + (sfReady ? ', dist/seafarers-artifact.html' : '') +
-  (clReady ? ', dist/classic-artifact.html' : '') +
-  ' (' + Math.round(ckJs.length / 1024) + ' KB + ' + Math.round(sfJs.length / 1024) + ' KB + ' + Math.round(clJs.length / 1024) + ' KB of script)'
+  (clReady ? ', dist/classic-artifact.html' : '') + (epReady ? ', dist/explorers-artifact.html' : '') +
+  ' (' + Math.round(ckJs.length / 1024) + ' KB + ' + Math.round(sfJs.length / 1024) + ' KB + ' + Math.round(clJs.length / 1024) + ' KB + ' +
+  Math.round(epJs.length / 1024) + ' KB of script)'
 );

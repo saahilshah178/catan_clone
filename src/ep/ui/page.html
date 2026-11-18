@@ -1,0 +1,59 @@
+<div id="sprite"></div>
+<div class="app ep">
+  <header class="top">
+    <div class="brand">
+      <svg class="crest" viewBox="0 0 40 44" aria-hidden="true">
+        <path d="M20 2L37 11.5V32.5L20 42L3 32.5V11.5Z" fill="var(--accent)"/>
+        <path d="M17 8V28" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round"/>
+        <path d="M18.5 9.5C24 12 26 18 25 23.5H18.5Z" fill="var(--accent-ink)"/>
+        <path d="M15.5 12C12 14.5 10.5 19.5 11 23.5H15.5Z" fill="var(--accent-ink)" opacity=".75"/>
+        <path d="M17 8L12 6.6L17 5Z" fill="var(--accent-ink)"/>
+        <path d="M8 27H30L27 32H11Z" fill="var(--accent-ink)"/>
+        <circle cx="29" cy="13" r="3.2" fill="var(--accent-ink)" opacity=".9"/>
+        <path d="M31.8 12.4c1.8 0 2.2 1.8 1 2.9c0 -1 -.5 -1.5 -1.2 -1.4Z" fill="var(--accent-ink)"/>
+        <path d="M8 36q4-3 8 0t8 0t8 0" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <div class="brand-text"><h1>Corsair Reach</h1><p>Explorers &amp; Pirates</p></div>
+    </div>
+    <nav class="top-actions" aria-label="Game">
+      <!--menu-->
+      <button class="btn" data-act="open-rules">How to play</button>
+      <label class="speed"><span>Rival pace</span>
+        <select id="sel-speed">
+          <option value="relaxed">Relaxed</option>
+          <option value="normal" selected>Normal</option>
+          <option value="fast">Fast</option>
+          <option value="instant">Instant</option>
+        </select>
+      </label>
+      <button class="btn" data-act="open-online" id="btn-online" hidden>Play online</button>
+      <button class="btn" data-act="open-new">New game</button>
+    </nav>
+  </header>
+  <main class="table">
+    <section class="board-col" aria-label="The chart">
+      <div class="banner" id="banner" aria-live="polite"></div>
+      <div class="board-wrap" id="board-wrap">
+        <div class="board-scroll"><svg id="board" role="group" aria-label="The chart of the Reach, with the mission tracks on its frame"></svg></div>
+        <div class="zoom" role="group" aria-label="Zoom the chart">
+          <button class="zbtn" data-act="zoom" data-z="-1" aria-label="Zoom out" title="Zoom out">−</button>
+          <button class="zbtn" data-act="zoom" data-z="1" aria-label="Zoom in" title="Zoom in">+</button>
+        </div>
+      </div>
+    </section>
+    <aside class="side" aria-label="Table status">
+      <section class="panel tray" id="tray" aria-label="Dice tray and supply"></section>
+      <section class="panel" id="standings" aria-label="Players and points"></section>
+      <section class="panel" id="missions" aria-label="Mission tracks"></section>
+      <section class="panel logpanel"><div class="panel-head"><h2>Log</h2></div><ul id="log-list" class="log"></ul></section>
+    </aside>
+    <section class="mine" aria-label="Your holdings">
+      <div class="panel" id="hand" aria-label="Your resource cards and gold"></div>
+      <div class="panel" id="build" aria-label="Build"></div>
+      <div class="panel" id="fleet" aria-label="Your ships, cargo and pieces"></div>
+    </section>
+  </main>
+</div>
+<div id="modal-root"></div>
+<div id="toast" aria-live="polite"></div>
+<div id="netnote" class="netnote" role="status" hidden>Connection lost. Retrying...</div>

@@ -1,0 +1,269 @@
+/* Corsair Reach — additions on top of the shared table styles (src/ui/styles.css). A night-sea and
+   brass palette, so it never looks like the other three games. */
+:root {
+  --deep: #0f2c42;
+  --accent: #b5532a; --accent-ink: #ffffff; --accent-soft: #f6e0d2;
+  --bg: #e5e8e6; --panel: #fbfaf6; --panel-2: #f1efe7; --line: #d3d0c3; --ink: #1d2328; --ink-2: #57606a;
+  --parrot: #2f9a52; --goose: #d0702a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --deep: #0a1f30;
+    --accent: #f08a5d; --accent-ink: #2a0e02; --accent-soft: #43261a;
+    --bg: #0f1418; --panel: #182026; --panel-2: #1e2830; --line: #2e3a44; --ink: #e8ecee; --ink-2: #a1adb6;
+    --parrot: #5fd08a; --goose: #f5a066;
+  }
+}
+:root[data-theme='dark'] {
+  --deep: #0a1f30;
+  --accent: #f08a5d; --accent-ink: #2a0e02; --accent-soft: #43261a;
+  --bg: #0f1418; --panel: #182026; --panel-2: #1e2830; --line: #2e3a44; --ink: #e8ecee; --ink-2: #a1adb6;
+  --parrot: #5fd08a; --goose: #f5a066;
+}
+
+/* ---------- layout: the chart is wide, so it gets the whole left column; holdings sit under it ---------- */
+.ep .table { grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: 'board side' 'mine side'; }
+.ep .mine { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1279px) { .ep .mine { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 980px) {
+  .ep .board-col { display: contents; }
+  .ep .table { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'banner' 'board' 'mine' 'side'; }
+  .ep .banner { grid-area: banner; }
+  .ep .board-wrap { grid-area: board; }
+}
+@media (max-width: 640px) { .ep .mine { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- the chart ---------- */
+.ep .board-wrap { position: relative; background: var(--deep); border-radius: 16px; grid-template-columns: minmax(0, 1fr); }
+.ep #board {
+  --ar: 1.42; --zoom: 1;
+  width: min(100%, max(430px, calc((100vh - 170px) * var(--ar))));
+  aspect-ratio: var(--ar);
+}
+.ep .board-scroll { width: 100%; min-width: 0; display: grid; place-items: center; }
+.ep .board-wrap.zoomed .board-scroll { display: block; place-items: normal; overflow: auto; max-height: calc(100vh - 120px); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.ep .board-wrap.zoomed #board { width: calc(100% * var(--zoom)); max-width: none; }
+/* phones: the chart keeps a readable size and scrolls sideways */
+@media (max-width: 640px) {
+  .ep .board-scroll { display: block; place-items: normal; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .ep #board { width: max(100%, 640px); max-width: none; }
+  .ep .board-wrap.zoomed #board { width: calc(max(100%, 640px) * var(--zoom)); }
+}
+.zoom { position: absolute; right: 8px; bottom: 8px; display: grid; gap: 4px; z-index: 2; }
+.zbtn {
+  width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid rgba(0, 0, 0, 0.45); background: rgba(255, 252, 240, 0.92);
+  color: #14272d; font: 800 19px/1 var(--font-display); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); display: grid; place-items: center;
+}
+.zbtn:hover { background: #fff; }
+
+/* the frame and its printed tracks (fixed inks: the frame looks the same in both themes) */
+.ep-frame-rope { fill: none; stroke: #c9a46a; stroke-width: 3; stroke-dasharray: 7 3; }
+.ep-frame-line { fill: none; stroke: rgba(233, 217, 168, 0.35); stroke-width: 1.2; }
+.ep-chart-edge { fill: none; stroke: rgba(233, 217, 168, 0.75); stroke-width: 3; stroke-linecap: round; }
+.ep-region-under { fill: none; stroke: rgba(10, 20, 26, 0.55); stroke-width: 6; stroke-linecap: round; pointer-events: none; }
+.ep-region { fill: none; stroke-width: 3.2; stroke-dasharray: 9 5; stroke-linecap: round; pointer-events: none; }
+.ep-region.parrot { stroke: #5fd08a; }
+.ep-region.goose { stroke: #f5a066; }
+.ep-track-title { font: 800 21px var(--font-display); fill: #f6ead0; letter-spacing: -0.01em; }
+.ep-track-hint { font: 600 12.5px var(--font-body); fill: rgba(246, 234, 208, 0.7); }
+.ep-track-head svg { color: #f6ead0; }
+.ep-track-lairs .ep-track-head svg { color: #f08a7a; }
+.ep-track-fish .ep-track-head svg { color: #8fd3ee; }
+.ep-track-spice .ep-track-head svg { color: #f2b36a; }
+.ep-space { fill: url(#ep-g-plaque); stroke: #5a3d1c; stroke-width: 1.6; }
+.ep-space.start { fill: #d9e7ec; }
+.ep-space.last { stroke: #b5532a; stroke-width: 2.6; }
+.ep-space-vp { font: 800 19px var(--font-display); fill: #3a2a14; }
+.ep-space-pip { fill: #c99512; stroke: #6b4a00; stroke-width: 0.8; }
+.ep-space-link { stroke: #c9a46a; stroke-width: 3; }
+.ep-tile-vp { font: 800 9.5px var(--font-display); fill: #f6ead0; letter-spacing: 0.04em; }
+.ep-cart-title { font: 800 34px var(--font-display); fill: #f6ead0; letter-spacing: -0.02em; }
+.ep-cart-sub { font: italic 600 14px var(--font-body); fill: rgba(246, 234, 208, 0.72); }
+.ep-cart-pill { fill: rgba(246, 234, 208, 0.12); stroke: rgba(233, 217, 168, 0.55); stroke-width: 1.2; }
+.ep-cart-goal { font: 700 14px var(--font-body); fill: #f6ead0; }
+.ep-cartouche svg { color: #f2c33b; }
+.ep-rose-ring { fill: none; stroke: rgba(233, 217, 168, 0.6); stroke-width: 1.4; }
+.ep-rose-ring.thin { stroke-width: 0.8; stroke-dasharray: 2 3; }
+.ep-rose-a { fill: #f6ead0; }
+.ep-rose-b { fill: #b88d55; }
+.ep-rose-n { font: 800 12px var(--font-display); fill: #f6ead0; }
+
+/* number discs: cream tokens, the red 6s and 8s, a dot for each pip */
+.ep-disc-edge { fill: #5b4426; }
+.ep-disc-bg { fill: #f5ead0; }
+.ep-disc-rim { fill: none; stroke: rgba(91, 68, 38, 0.35); stroke-width: 1; }
+.ep-disc-num { font: 800 16.5px var(--font-display); fill: #23201a; }
+.ep-dot { fill: #23201a; }
+.ep-disc.hot .ep-disc-num { fill: #c3202d; font-size: 19px; }
+.ep-disc.hot .ep-dot { fill: #c3202d; }
+.ep-disc { transform-box: fill-box; transform-origin: center; }
+.ep-disc.pulse { animation: bh-pulse 1.1s ease-out 1; }
+
+/* badges and tokens on the new hexes */
+.ep-badge-t { font: 800 11px var(--font-display); fill: #23201a; }
+.ep-badge-q { font: 800 9px var(--font-display); fill: #23201a; }
+.ep-badge-c { font: 800 6.5px var(--font-display); fill: #7a5200; }
+.ep-coin-n { font: 800 9px var(--font-display); fill: #6b4400; }
+.ep-coin-n.big { font-size: 11px; }
+.ep-slot { fill: rgba(255, 245, 220, 0.18); stroke: rgba(255, 245, 220, 0.85); stroke-width: 1.5; stroke-dasharray: 3 2.4; }
+.ep-anchor { pointer-events: auto; }
+.ep-spot-ring { fill: rgba(255, 255, 255, 0.9); stroke: #1f3b52; stroke-width: 2; }
+.ep-spot svg { color: #1f3b52; }
+.ep-spot.blocked { opacity: 0.35; }
+.ep-quay-tag { fill: rgba(251, 243, 220, 0.94); stroke: #5a3d1c; stroke-width: 1.4; }
+.ep-path { fill: none; stroke: #ffd45a; stroke-width: 5; stroke-dasharray: 2 8; stroke-linecap: round; pointer-events: none; }
+.shipp.done { opacity: 0.86; }
+.shipp.sel .sel-ring { fill: rgba(255, 212, 90, 0.25); stroke: #ffd45a; stroke-width: 2.5; }
+.piece.pirate { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .ep-swell { animation: ep-swell 6s ease-in-out infinite; }
+  .ep-mist { animation: ep-mist 9s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .ep-disc.pulse { animation: none; } }
+@keyframes ep-swell { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(4px, 1.5px); } }
+@keyframes ep-mist { 0%, 100% { transform: translate(-5px, 0); } 50% { transform: translate(6px, 0); } }
+
+/* targets: ship lanes, cost badges on moves, ships to pick */
+.tgt-ship .tgt-line { stroke-dasharray: 2 7; stroke-width: 5.5; }
+.tgt-ship .ghost { opacity: 0.8; }
+.tgt-buoy { fill: rgba(255, 255, 255, 0.42); stroke: #ffffff; stroke-width: 2.4; stroke-dasharray: 4 3; }
+.tgt-ship:hover .tgt-buoy, .tgt-ship:focus-visible .tgt-buoy { fill: rgba(255, 212, 90, 0.6); stroke: #ffd45a; }
+@media (prefers-reduced-motion: no-preference) { .tgt-buoy { animation: bh-breathe 1.4s ease-in-out infinite; } }
+.tgt-badge { fill: #fffdf6; stroke: #0d2a30; stroke-width: 1.6; }
+.tgt-badge.explore { fill: #fff1c2; stroke: #6b4a00; }
+.tgt-e.select .tgt-line { stroke: #ffd45a; stroke-width: 4; stroke-dasharray: 3 5; }
+.tgt-s .tgt-ring { fill: rgba(255, 255, 255, 0.12); stroke: #ffffff; stroke-width: 3; stroke-dasharray: 6 4; }
+.tgt-s:hover .tgt-ring, .tgt-s:focus-visible .tgt-ring { fill: rgba(255, 212, 90, 0.35); stroke: #ffd45a; }
+.tgt-s.danger .tgt-ring { stroke: #ff5468; }
+@media (prefers-reduced-motion: no-preference) { .tgt-s .tgt-ring { animation: bh-breathe 1.4s ease-in-out infinite; } }
+.tgt-h.pirate .tgt-hex { stroke: #1d1f24; fill: rgba(20, 22, 28, 0.18); }
+.tgt-h.pirate:hover .tgt-hex, .tgt-h.pirate:focus-visible .tgt-hex { fill: rgba(20, 22, 28, 0.38); stroke: #ffd45a; }
+.tgt-h.load .tgt-hex { stroke: #ffd45a; }
+
+/* ---------- panels ---------- */
+.ep .hand-chips.ep-hand { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ep .ep-bank { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.vpline { font-size: 12px; color: var(--ink-2); }
+.cost.free { font-size: 11px; font-weight: 700; color: #1a7445; text-transform: uppercase; letter-spacing: 0.06em; }
+.ic-n { display: inline-flex; align-items: center; gap: 1px; font-weight: 700; white-space: nowrap; }
+.chip.gold { --rc: #c99512; }
+/* mission tracks in the side panel */
+.ep-mis { display: grid; gap: 8px; }
+.ep-mis-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.ep-mis-row .ic { color: var(--accent); }
+.ep-mis-bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; }
+.ep-mis-bar span { height: 8px; border-radius: 3px; background: var(--panel-2); border: 1px solid var(--line); }
+.ep-mis-bar span.on { background: var(--pc, var(--accent)); border-color: transparent; }
+/* ships and their cargo */
+.ep-fleet { display: grid; gap: 6px; }
+.ep-shiprow { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.ep-shiprow.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.ep-shiprow .mp { margin-left: auto; font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.ep-pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.ep-piece { display: flex; align-items: center; gap: 5px; font-size: 13px; }
+.ep-piece b { font-family: var(--font-display); font-size: 16px; }
+.ability { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); font-size: 12px; font-weight: 700; }
+
+/* ---------- new game ---------- */
+.ep-preview { aspect-ratio: auto; height: auto; background: var(--deep); }
+@media (max-width: 640px) { .menu-link { padding: 4px 9px; } }
+
+/* ---------- banner: the phase bar and the selected ship ---------- */
+.phase-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 12.5px; color: var(--ink-2); padding: 0 4px; }
+.phase-who { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ink); }
+.phase-who .turn-dot { width: 11px; height: 11px; border-width: 1.5px; }
+.phasebar { list-style: none; margin: 0; padding: 0; display: flex; gap: 0; counter-reset: ph; }
+.phasebar li {
+  position: relative; padding: 3px 12px 3px 16px; background: var(--panel-2); border: 1px solid var(--line); font-weight: 600;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%, 8px 50%); margin-right: -4px;
+}
+.phasebar li:first-child { padding-left: 11px; border-radius: 7px 0 0 7px; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%); }
+.phasebar li.done { color: var(--ink-2); opacity: 0.75; }
+.phasebar li.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.rolloff { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; font-size: 12.5px; color: var(--ink-2); }
+.rolloff .ic { color: var(--accent); }
+.shipbar {
+  display: grid; gap: 6px; padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
+  border-left: 5px solid var(--pc);
+}
+.sb-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.sb-who > .ic { color: var(--pc); }
+.sb-who strong { font-family: var(--font-display); font-size: 15px; }
+.sb-mp { font-family: var(--font-display); font-weight: 800; font-size: 15px; padding: 0 8px; border-radius: 99px; background: var(--accent-soft); }
+.sb-who .btn { margin-left: auto; }
+.sb-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sb-cargo { display: inline-flex; gap: 2px; align-items: center; }
+.cg { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); }
+.cg .ic { width: 15px; height: 15px; }
+.cg-fish .ic { color: #2c87ad; }
+.cg-spice .ic { color: #c0632a; }
+.cg-crew .ic, .cg-settler .ic { color: var(--ink); }
+.seg { display: inline-flex; gap: 0; }
+.seg .btn { border-radius: 0; }
+.seg .btn:first-child { border-radius: 9px 0 0 9px; }
+.seg .btn:last-child { border-radius: 0 9px 9px 0; margin-left: -1px; }
+
+/* ---------- side panels ---------- */
+.ep .tray .hist { margin-top: 12px; }
+.prod { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+.prod li { display: flex; align-items: center; gap: 6px; }
+.prod .pdot { width: 9px; height: 9px; border-radius: 50%; background: var(--pc); border: 1px solid var(--ink); flex: none; }
+.pr-name { min-width: 64px; font-weight: 600; }
+.pr-got { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
+.ic-n.comp small { font-size: 10.5px; color: var(--ink-2); margin-left: 3px; font-weight: 600; }
+.ep-mis { gap: 10px; }
+.ep-mis-track { display: grid; gap: 3px; }
+.ep-mis-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.ep-mis-head .ic { color: var(--accent); }
+.ep-mis-head .tag { margin-left: auto; }
+.ep-mis-row { grid-template-columns: auto minmax(0, 1fr) 40px; gap: 6px; }
+.ep-mis-row .pdot { width: 9px; height: 9px; border-radius: 50%; background: var(--pc); border: 1px solid var(--ink); }
+.ep-mis-vp { font-size: 12px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.ep .prow-tags .tag .ic { width: 12px; height: 12px; vertical-align: -2px; }
+
+/* ---------- your holdings ---------- */
+.ep .hand-chips.ep-hand .chip.gold { border-top-color: #c99512; }
+.ep-shiprow { width: 100%; text-align: left; color: var(--ink); font: inherit; flex-wrap: wrap; }
+.ep-shiprow[aria-disabled='true'] { cursor: default; }
+.ep-shiprow .ship-ic .ic { width: 20px; height: 20px; }
+.ep-shiprow .mp small { font-size: 11px; color: var(--ink-2); }
+.ep-harbors { display: grid; gap: 4px; }
+.ep-harborrow { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.ep-piece.none { opacity: 0.45; }
+#fleet .dlg-label { margin-top: 10px; margin-bottom: 4px; }
+.keys { margin-top: 8px; font-size: 11.5px; }
+.ep .build-top .ic { color: var(--ink); }
+
+/* ---------- dialogs ---------- */
+.tsec { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.tsec:first-of-type { border-top: 0; padding-top: 0; }
+.tsec h3 { font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.tsec h3 .ic { color: var(--accent); }
+.trow { display: flex; justify-content: flex-end; }
+.report { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.report li { display: flex; gap: 8px; align-items: flex-start; padding: 5px 8px; border-radius: 8px; background: var(--panel-2); }
+.report li .ic { color: var(--accent); margin-top: 2px; }
+.report li.hero { background: var(--gold-soft); font-weight: 700; }
+.choice > span { flex: 1; }
+.ep-ng .ng-preview { position: sticky; top: 0; }
+@media (max-width: 680px) {
+  .ep-ng .ng-preview { position: static; }
+}
+@media (max-width: 640px) {
+  .phasebar li { padding: 2px 9px 2px 13px; font-size: 11.5px; }
+  .ep .hand-chips.ep-hand { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .keys { display: none; }
+}
+.ep .ep-pieces { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+@media (max-width: 640px) {
+  #toast { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  #toast .toast { font-size: 12.5px; padding: 7px 10px; }
+  #toast .toast:nth-last-child(n+3) { display: none; }
+}
+/* the cargo waiting on a harbor's quay is drawn over the water: clicks go through it to the sea lanes */
+.ep-quay { pointer-events: none; }
+/* while a dialog is open only the newest toast shows, at the top, so the dialog's buttons stay clear */
+body:has(.scrim) #toast { top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; }
+body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
+/* while you are choosing a spot, the pieces drawn over the targets (a harbor's flag, a ship's sail) let clicks through */
+.ep #board.targeting .piece { pointer-events: none; }

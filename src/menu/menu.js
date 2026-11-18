@@ -1,4 +1,4 @@
-/* Main menu: paints a little scene for each of the three games and says whether a saved game is waiting. */
+/* Main menu: paints a little scene for each of the four games and says whether a saved game is waiting. */
 (function (root) {
   'use strict';
   const BH = root.BH;
@@ -97,6 +97,57 @@
     return s + `</g>`;
   }
 
+  // Corsair Reach: the edge of the unknown — a gold field held by a pirate lair with crews ashore, a spice
+  // farm, a fish shoal with a haul, the misty parrot waters beyond, a ship carrying crews and a pirate ship
+  function explorersScene() {
+    const A = (root.EP && root.EP.Art) || null;
+    if (!A) return '';
+    const C = Art.COLORS;
+    const land = { '0,-2': 'forest', '0,-1': 'gold', '-1,-2': 'fields', '0,1': 'spice' };
+    const fog = { '0,2': 1, '-1,1': 1, '-1,2': 1, '1,1': 1, '1,2': 1, '-2,1': 1, '-2,2': 1, '2,1': 1, '2,2': 1, '-2,0': 1, '2,0': 1 };
+    const fish = '1,-1';
+    const all = cells();
+    const key = (h) => h.r + ',' + h.c;
+    let s = A.defs() + `<rect x="-400" y="-300" width="800" height="600" fill="#0f2c42"/><g transform="scale(.72)">`;
+    all.forEach((h, i) => {
+      const k = key(h);
+      if (land[k]) return;
+      s += at(h.x, h.y, A.tile(fog[k] ? 'parrot' : k === fish ? 'fish' : 'sea', 700 + i * 13));
+    });
+    // the parrot waters' green outline
+    const isFog = (x, y) => all.some((o) => fog[key(o)] && Math.hypot(o.x - x, o.y - y) < 2);
+    let d = '';
+    for (const h of all) {
+      if (!fog[key(h)]) continue;
+      for (let k = 0; k < 6; k++) {
+        const a1 = ((60 * k - 30) * Math.PI) / 180, a2 = ((60 * k + 30) * Math.PI) / 180;
+        const mx = h.x + Math.cos((a1 + a2) / 2) * W, my = h.y + Math.sin((a1 + a2) / 2) * W;
+        if (isFog(mx, my)) continue;
+        d += `M${Math.round(h.x + Math.cos(a1) * S)} ${Math.round(h.y + Math.sin(a1) * S)}L${Math.round(h.x + Math.cos(a2) * S)} ${Math.round(h.y + Math.sin(a2) * S)}`;
+      }
+    }
+    const landHexes = all.filter((h) => land[key(h)]);
+    for (const h of landHexes) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 8)}" class="foam"/>`);
+    for (const h of landHexes) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 3)}" class="shore"/>`);
+    landHexes.forEach((h, i) => { s += at(h.x, h.y, A.tile(land[key(h)], 60 + i * 17)); });
+    if (d) s += `<path d="${d}" class="ep-region-under"/><path d="${d}" class="ep-region parrot"/>`;
+    const byKey = (k) => all.find((h) => key(h) === k);
+    const g = byKey('0,-1'), sp = byKey('0,1'), fi = byKey(fish), fl = byKey('-1,-2'), pir = byKey('1,0');
+    s += at(g.x, g.y - 6, `<g transform="scale(1.15)">${A.lairToken()}</g>`);
+    s += at(g.x - 23, g.y + 27, `<g transform="scale(1.4)">${A.crew(C.crimson)}</g>`) + at(g.x, g.y + 33, `<g transform="scale(1.4)">${A.crew(C.azure)}</g>`);
+    s += at(g.x + 23, g.y + 27, `<circle r="8.5" class="ep-slot"/>`);
+    s += at(sp.x, sp.y, A.spiceBadge('pirate', 5));
+    for (let i = 0; i < 3; i++) s += at(sp.x + (i - 1) * 15, sp.y + 2, `<g transform="scale(1.15)">${A.spiceSack()}</g>`);
+    s += at(sp.x, sp.y + 31, `<g transform="scale(1.4)">${A.crew(C.ivory)}</g>`);
+    s += at(fl.x, fl.y, A.disc(8));
+    s += at(fi.x, fi.y, A.shoalBadge(2) + `<g transform="translate(0,6) scale(1.45)">${A.fishHaul()}</g>`);
+    // a harbor on the gold field's shore, a ship with crews heading east, the pirate out on the water
+    s += at(g.x, g.y - S, `<g transform="scale(1.4)">${A.harbor(C.crimson)}</g>`);
+    s += at(g.x + W / 2, g.y + 2, `<g transform="scale(1.5)">${A.ship(C.crimson, { cargo: ['crew', 'crew'] })}</g>`);
+    s += at(pir.x, pir.y + 8, `<g transform="scale(1.5)">${A.pirate(C.onyx)}</g>`);
+    return s + `</g>`;
+  }
+
   function note(id, html, cls) {
     const el = document.getElementById(id);
     if (!el || !html) return;
@@ -112,6 +163,7 @@
     try { document.getElementById('vig-cl').innerHTML = classicScene(); } catch (err) { console.error(err); }
     try { document.getElementById('vig-ck').innerHTML = citiesScene(); } catch (err) { console.error(err); }
     try { document.getElementById('vig-sf').innerHTML = seaScene(); } catch (err) { console.error(err); }
+    try { document.getElementById('vig-ep').innerHTML = explorersScene(); } catch (err) { console.error(err); }
 
     const clRoom = get('oakhaven.room');
     const cl = get('oakhaven.save');
@@ -140,6 +192,15 @@
       const where = SCENARIOS[sf.scenario] || 'Saltwind Isles';
       note('save-sf', 'Continue saved game: ' + esc(where) + ', ' + (sf.phase === 'setup' ? 'setting up' : 'turn ' + (sf.turn || 1)) + ' against ' + rivals(sf) + '.');
       document.getElementById('go-sf-label').textContent = 'Continue Saltwind Isles';
+    }
+    const epRoom = get('corsair.room');
+    const ep = get('corsair.save');
+    if (epRoom && epRoom.code) {
+      note('save-ep', 'You have a seat in online room <b>' + esc(epRoom.code) + '</b>. Open the game to rejoin it.', 'room');
+      document.getElementById('go-ep-label').textContent = 'Rejoin room ' + epRoom.code;
+    } else if (live(ep) && ep.game === 'explorers') {
+      note('save-ep', 'Continue saved game: ' + (ep.phase === 'setup' ? 'setting up' : 'turn ' + (ep.turn || 1)) + ' against ' + rivals(ep) + '.');
+      document.getElementById('go-ep-label').textContent = 'Continue Corsair Reach';
     }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

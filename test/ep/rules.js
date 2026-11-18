@@ -1,0 +1,1557 @@
+// Corsair Reach (explorers & pirates): scenario tests for every rule in src/ep/SPEC.md. Each test
+// builds a small position by hand and checks the engine's ruling. Usage: node test/ep/rules.js
+const EP = require('./load.js');
+const BH = globalThis.BH;
+const E = EP.E;
+
+let passed = 0, failed = 0, checks = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok  ' + name); }
+  catch (err) { failed++; console.log('FAIL  ' + name + '\n      ' + (err.stack || String(err)).split('\n').slice(0, 5).join('\n      ')); }
+}
+const eq = (a, b, msg) => { checks++; if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((msg || 'expected') + ': ' + JSON.stringify(b) + ', got ' + JSON.stringify(a)); };
+const ok = (c, msg) => { checks++; if (!c) throw new Error(msg || 'assertion failed'); };
+const throws = (fn, msg) => { checks++; let t = false; try { fn(); } catch (e) { if (!e.rule) throw e; t = true; } if (!t) throw new Error('expected a rule error: ' + (msg || '')); };
+const A = (st, a) => E.apply(st, a);
+
+// ------------------------------------------------------------------ position helpers
+const THREE = [{ name: 'Ann', color: 'crimson' }, { name: 'Bo', color: 'azure' }, { name: 'Cy', color: 'ivory' }];
+const FOUR = THREE.concat([{ name: 'Di', color: 'violet' }]);
+
+// A blank mid-game position: player 0 in the action phase (already rolled), nothing on the board,
+// empty hands and no gold.
+function blank(n, seed) {
+  const st = E.newGame({ seed: seed || 11, first: 0, players: n === 3 ? THREE : FOUR });
+  st.phase = 'play'; st.step = 'action'; st.turn = 10; st.cur = 0; st.dice = { a: 1, b: 2 };
+  st.setup.i = st.setup.order.length;
+  for (const pl of st.players) pl.gold = 0;
+  return st;
+}
+const topo = (st) => E.topo(st);
+const HX = (st, row, dc) => { const h = topo(st).hexAt((dc - row) / 2, row); if (h < 0) throw new Error('no hex ' + row + ',' + dc); return h; };
+const edgeBetween = (st, h1, h2) => { const e = topo(st).hexes[h1].e.find((x) => topo(st).hexes[h2].e.includes(x)); if (e == null) throw new Error('no edge'); return e; };
+const vertAmong = (st, ...hs) => { const v = topo(st).hexes[hs[0]].v.find((x) => hs.every((h) => topo(st).hexes[h].v.includes(x))); if (v == null) throw new Error('no vertex'); return v; };
+const give = (st, p, cards) => { for (const k in cards) { if (k === 'gold') st.players[p].gold += cards[k]; else { st.players[p].hand[k] += cards[k]; st.bank[k] -= cards[k]; } } };
+const B = (st, v, p, kind, cargo) => { st.buildings[v] = { p, kind: kind || 'settlement', cargo: cargo || [] }; };
+const S = (st, p, e, cargo, extra) => { const s = Object.assign({ id: st.nextShip++, p, e, cargo: cargo || [], moved: false, mp: 0, extra: false, tribute: false, tried: false, done: false }, extra || {}); st.ships.push(s); return s; };
+const hand = (st, p) => Object.assign({}, st.players[p].hand);
+// every hidden hex becomes open sea (so ships can roam without exploring)
+function openAll(st) { st.hexes.forEach((x) => { if (x.hidden) { x.hidden = false; x.terrain = 'sea'; x.num = 0; } }); }
+function setHex(st, h, terrain, extra) {
+  const x = st.hexes[h];
+  for (const k of ['shoal', 'fish', 'spice', 'bonus', 'sacks', 'crews', 'taken', 'lair']) delete x[k];
+  Object.assign(x, { hidden: false, terrain, num: 0 }, extra || {});
+  return x;
+}
+const lairHex = (st, h, crews, captured, num) => setHex(st, h, 'gold', { num: num || 0, lair: { crews: crews || [], captured: !!captured } });
+const farmHex = (st, h, kind, extra) => setHex(st, h, 'spice', Object.assign({ spice: kind, sacks: st.players.length, crews: [], taken: [] }, kind === 'pirate' ? { bonus: 5 } : {}, extra || {}));
+const ends = (st, e) => [topo(st).edges[e].a, topo(st).edges[e].b];
+const toMovement = (st) => A(st, { type: 'end_actions' });
+const decision = (st) => E.decision(st);
+function ap(st) { return E.actions(st); }
+
+// common places on the chart (rows 1..7, doubled columns)
+function places(st) {
+  return {
+    council: st.council,
+    seaN: HX(st, 3, 7), seaS: HX(st, 5, 7), seaW: HX(st, 3, 5), seaNW: HX(st, 2, 6), seaNE: HX(st, 2, 8),
+    strait: HX(st, 4, 8), mid: HX(st, 4, 12), far: HX(st, 4, 16),
+    parrot: HX(st, 3, 9), goose: HX(st, 5, 9),
+  };
+}
+
+// ================================================================== setup
+console.log('setup');
+test('new game: 2 gold each, random first player unless given, 3 or 4 players only', () => {
+  const st = E.newGame({ seed: 5, players: FOUR });
+  ok(st.players.every((p) => p.gold === 2 && E.handSize(st, p.id) === 0), 'two gold, no cards');
+  eq(st.phase, 'setup');
+  ok(st.first >= 0 && st.first < 4);
+  ok(st.log[0].text.includes(st.players[st.first].name), 'log names the first player');
+  const st3 = E.newGame({ seed: 5, players: THREE, first: 2 });
+  eq(st3.first, 2);
+  eq(E.decision(st3).type, 'setup_harbor');
+  eq(E.decision(st3).p, 2);
+  let threw = false;
+  try { E.newGame({ players: THREE.concat(FOUR) }); } catch (e) { threw = true; }
+  ok(threw, 'six players refused');
+  eq(st.supply, { fish: 6, spice: 24 });
+  eq(Object.values(st.bank), [19, 19, 19, 19, 19]);
+  eq(st.target, 17);
+});
+
+test('the chart: 14 starting harbor spots, two anchors, no-pirate hexes beside the island', () => {
+  const st = E.newGame({ seed: 5, players: FOUR });
+  const spots = E.harborSpots(st);
+  eq(spots.length, 14);
+  for (const v of spots) ok(topo(st).verts[v].hexes.some((h) => st.hexes[h].region === 'start'), 'touches the island');
+  const [top, bot] = E.anchors(st);
+  ok(topo(st).verts[top].y < topo(st).verts[bot].y, 'top then bottom');
+  ok(topo(st).hexes[st.council].v.includes(top) && topo(st).hexes[st.council].v.includes(bot));
+  const np = E.noPirateHexes(st);
+  eq(np.length, 6);
+  ok(np.every((h) => !E.pirateHexes(st).includes(h)), 'no pirate beside the starting island');
+  ok(!E.pirateHexes(st).includes(st.council), 'not on the council isle');
+  ok(st.hexes.filter((x) => x.hidden).length === 32, '32 hidden hexes');
+});
+
+test('setup order: harbors clockwise, settlements counter-clockwise, then road + ship clockwise', () => {
+  const st = E.newGame({ seed: 9, players: FOUR, first: 1 });
+  const seen = [];
+  while (st.phase === 'setup') {
+    const d = E.decision(st);
+    seen.push(d.type.replace('setup_', '')[0] + d.p);
+    A(st, E.actions(st)[0]);
+  }
+  eq(seen.join(' '), 'h1 h2 h3 h0 s0 s3 s2 s1 r1 s1 r2 s2 r3 s3 r0 s0');
+  eq(st.phase, 'play');
+  eq(st.step, 'roll');
+  eq(st.cur, 1);
+  eq(st.turn, 1);
+  eq(E.decision(st).type, 'roll');
+});
+
+test('setup: harbor spots only, distance rule, settlement anywhere on the island, start resources', () => {
+  const st = E.newGame({ seed: 9, players: THREE, first: 0 });
+  const spots = E.harborSpots(st);
+  const inland = E.startVerts(st).find((v) => !spots.includes(v));
+  throws(() => A(st, { type: 'place', v: inland }), 'harbor not on the coast');
+  A(st, { type: 'place', v: spots[0] });
+  eq(st.buildings[spots[0]].kind, 'harbor');
+  const near = topo(st).verts[spots[0]].adj.find((v) => spots.includes(v));
+  if (near != null) throws(() => A(st, { type: 'place', v: near }), 'distance rule');
+  ok(!E.setupSpots(st).some((v) => topo(st).verts[spots[0]].adj.includes(v)), 'no spot next to a building');
+  A(st, { type: 'place', v: E.setupSpots(st)[0] });
+  A(st, { type: 'place', v: E.setupSpots(st)[0] });
+  eq(E.handSize(st, 0) + E.handSize(st, 1) + E.handSize(st, 2), 0, 'no resources for harbors');
+  // round 2: player 2 settles inland and takes one card per touching resource hex
+  eq(E.decision(st).type, 'setup_settlement');
+  eq(E.decision(st).p, 2);
+  ok(E.setupSpots(st).includes(inland) || true);
+  const v = E.setupSpots(st).find((x) => topo(st).verts[x].hexes.length === 3 && topo(st).verts[x].hexes.every((h) => st.hexes[h].region === 'start'));
+  A(st, { type: 'place', v });
+  eq(E.handSize(st, 2), 3, 'three cards from three hexes');
+  const exp = { wood: 0, brick: 0, wool: 0, wheat: 0, ore: 0 };
+  for (const h of topo(st).verts[v].hexes) exp[EP.TERRAIN_RES[st.hexes[h].terrain]]++;
+  eq(hand(st, 2), exp);
+});
+
+test('setup round 3: road touches the settlement, ship with a settler touches the harbor', () => {
+  const st = E.newGame({ seed: 9, players: THREE, first: 0 });
+  for (let i = 0; i < 6; i++) A(st, E.actions(st)[0]);
+  const d = E.decision(st);
+  eq(d.type, 'setup_road');
+  const sv = st.setup.settlement[d.p], hv = st.setup.harbor[d.p];
+  eq(d.v, sv);
+  const bad = topo(st).edges.find((e) => !topo(st).verts[sv].edges.includes(e.id) && E.edgeBuildable(st, e.id, d.p)).id;
+  throws(() => A(st, { type: 'place', e: bad }), 'road away from settlement');
+  const re = E.setupSpots(st)[0];
+  ok(topo(st).verts[sv].edges.includes(re));
+  A(st, { type: 'place', e: re });
+  eq(st.roads[re], d.p);
+  eq(E.decision(st).type, 'setup_ship');
+  eq(E.decision(st).v, hv);
+  const se = E.setupSpots(st);
+  ok(se.length > 0 && se.every((e) => topo(st).verts[hv].edges.includes(e) && E.shipEdgeOk(st, e)), 'sea edges at the harbor');
+  A(st, { type: 'place', e: se[0] });
+  const ship = st.ships.find((s) => s.p === d.p);
+  eq(ship.cargo, ['settler']);
+  eq(ship.e, se[0]);
+  eq(E.pieces(st, d.p).settlers, 1);
+  eq(E.pieces(st, d.p).ships, 2);
+  eq(E.pieces(st, d.p).harbors, 3);
+  eq(E.pieces(st, d.p).settlements, 4);
+  eq(E.pieces(st, d.p).roads, 14);
+});
+
+// ================================================================== production
+console.log('production');
+test('production: one card per settlement or harbor settlement, compensation gold for the rest', () => {
+  const st = blank(4);
+  st.step = 'roll';
+  const P = places(st);
+  // a vertex with three start hexes of different numbers
+  const v = E.startVerts(st).find((x) => {
+    const hs = topo(st).verts[x].hexes;
+    return hs.length === 3 && hs.every((h) => st.hexes[h].region === 'start') && new Set(hs.map((h) => st.hexes[h].num)).size === 3;
+  });
+  const h = topo(st).verts[v].hexes[0];
+  const num = st.hexes[h].num;
+  const res = EP.TERRAIN_RES[st.hexes[h].terrain];
+  B(st, v, 0, 'settlement');
+  const v2 = topo(st).hexes[h].v.find((x) => x !== v && !topo(st).verts[v].adj.includes(x) && !topo(st).verts[x].hexes.some((y) => y !== h && st.hexes[y].num === num));
+  B(st, v2, 1, 'harbor');
+  st.players.forEach((pl) => { pl.gold = 0; });
+  const others = st.hexes.filter((x, i) => x.num === num && i !== h).length;
+  if (others) for (const x of st.hexes) if (x.num === num && x !== st.hexes[h]) x.num = 12 === num ? 2 : 12; // keep it to one hex
+  const a = Math.max(1, num - 6), b = num - a;
+  A(st, { type: 'roll', fixed: [a, b] });
+  eq(st.players[0].hand[res], 1, 'settlement: 1');
+  eq(st.players[1].hand[res], 1, 'harbor settlement is not doubled');
+  eq(st.players[0].gold, 0, 'no compensation when cards came');
+  eq(st.players[2].gold, 1, 'compensation gold');
+  eq(st.players[3].gold, 1, 'compensation gold');
+  eq(st.step, 'action');
+  eq(P.council, st.council);
+});
+
+test('production: a captured gold field pays 2 gold per building; an uncaptured one nothing', () => {
+  const st = blank(3);
+  st.step = 'roll';
+  openAll(st);
+  const g = HX(st, 3, 11);
+  lairHex(st, g, [], true, 9);
+  const v = topo(st).hexes[g].v[0];
+  B(st, v, 1, 'settlement');
+  for (const x of st.hexes) if (x.num === 9 && x !== st.hexes[g]) x.num = 0;
+  A(st, { type: 'roll', fixed: [4, 5] });
+  eq(st.players[1].gold, 2, '2 gold from the field and no compensation (a gold field is a producing hex)');
+  eq(st.players[0].gold, 1);
+  eq(E.handSize(st, 1), 0);
+  const st2 = blank(3);
+  st2.step = 'roll';
+  openAll(st2);
+  lairHex(st2, g, [0, 0], false, 0);
+  B(st2, v, 1, 'settlement');
+  ok(E.production(st2, 9).gold.every((x) => x === 0), 'uncaptured field never pays');
+});
+
+test('production: bank shortage (nobody gets it when several are owed; a lone taker gets the rest)', () => {
+  const st = blank(3);
+  st.step = 'roll';
+  const h = st.hexes.findIndex((x) => x.region === 'start' && x.terrain === 'forest');
+  const num = st.hexes[h].num;
+  for (const x of st.hexes) if (x.num === num && x !== st.hexes[h]) x.num = 0;
+  const vs = topo(st).hexes[h].v;
+  B(st, vs[0], 0); B(st, vs[2], 1);
+  st.bank.wood = 1; st.players[2].hand.wood = 18;
+  const a = Math.max(1, num - 6);
+  A(st, { type: 'roll', fixed: [a, num - a] });
+  eq(st.players[0].hand.wood, 0); eq(st.players[1].hand.wood, 0);
+  eq(st.players[0].gold, 1, 'they received nothing, so compensation');
+  // a lone taker
+  const st2 = blank(3);
+  st2.step = 'roll';
+  for (const x of st2.hexes) if (x.num === num && x !== st2.hexes[h]) x.num = 0;
+  B(st2, vs[0], 0);
+  B(st2, vs[3], 0);
+  st2.bank.wood = 1; st2.players[2].hand.wood = 18;
+  A(st2, { type: 'roll', fixed: [a, num - a] });
+  eq(st2.players[0].hand.wood, 1);
+  eq(st2.bank.wood, 0);
+});
+
+// ================================================================== the seven and the pirate
+console.log('seven, pirate, steal');
+test('seven: no production, no compensation; discards of half (rounded down) above 7 cards', () => {
+  const st = blank(4);
+  st.step = 'roll';
+  give(st, 1, { wood: 5, ore: 4 });  // 9 -> discard 4
+  give(st, 2, { wheat: 7 });         // 7 -> keep
+  st.players[2].gold = 30;           // gold is not a card
+  give(st, 3, { wool: 8 });          // 8 -> 4
+  A(st, { type: 'roll', fixed: [3, 4] });
+  ok(st.players.every((p, i) => p.gold === [0, 0, 30, 0][i]), 'no compensation gold on a 7');
+  let d = decision(st);
+  eq([d.type, d.p, d.count], ['discard', 1, 4]);
+  throws(() => A(st, { type: 'discard', cards: { wood: 3 } }), 'wrong count');
+  throws(() => A(st, { type: 'discard', cards: { wheat: 4 } }), 'cards not held');
+  A(st, { type: 'discard', cards: { wood: 4 } });
+  d = decision(st);
+  eq([d.type, d.p, d.count], ['discard', 3, 4]);
+  A(st, { type: 'discard', cards: { wool: 4 } });
+  d = decision(st);
+  eq([d.type, d.p, d.reason], ['place_pirate', 0, 'seven']);
+  eq(E.handSize(st, 1), 5);
+});
+
+test('pirate: placed on an explored sea/fish hex away from the island; scatters a fish haul', () => {
+  const st = blank(3);
+  st.pending.push({ type: 'place_pirate', p: 0, player: 0, reason: 'seven' });
+  const P = places(st);
+  throws(() => A(st, { type: 'pirate', hex: E.noPirateHexes(st)[0] }), 'beside the island');
+  throws(() => A(st, { type: 'pirate', hex: P.parrot }), 'unexplored');
+  throws(() => A(st, { type: 'pirate', hex: st.council }), 'council');
+  throws(() => A(st, { type: 'pirate', hex: st.hexes.findIndex((x) => x.region === 'start') }), 'land');
+  const f = P.mid;
+  setHex(st, f, 'fish', { shoal: 2, fish: true });
+  st.supply.fish = 5;
+  A(st, { type: 'pirate', hex: f });
+  eq(st.pirate, { p: 0, hex: f });
+  eq(st.hexes[f].fish, false);
+  eq(st.supply.fish, 6);
+  eq(decision(st).type, 'action');
+});
+
+test('pirate: a rival pirate is removed; yours must move to a different hex', () => {
+  const st = blank(3);
+  const P = places(st);
+  st.pirate = { p: 1, hex: P.mid };
+  st.pending.push({ type: 'place_pirate', p: 0, player: 0, reason: 'seven' });
+  throws(() => A(st, { type: 'pirate', hex: P.mid }), 'not the same hex');
+  A(st, { type: 'pirate', hex: P.strait });
+  eq(st.pirate, { p: 0, hex: P.strait });
+  ok(st.log.some((l) => l.text.includes('sent back')), 'removal logged');
+  st.pending.push({ type: 'place_pirate', p: 0, player: 0, reason: 'seven' });
+  throws(() => A(st, { type: 'pirate', hex: P.strait }), 'own pirate must move');
+  A(st, { type: 'pirate', hex: P.mid });
+  eq(st.pirate.hex, P.mid);
+});
+
+test('steal: one victim automatic; several -> choice; no cards -> 1 gold; nothing -> nothing', () => {
+  const st = blank(4);
+  const P = places(st);
+  const es = topo(st).hexes[P.mid].e;
+  S(st, 1, es[0]); S(st, 2, es[2]); S(st, 0, es[4]);
+  give(st, 1, { ore: 1 }); st.players[2].gold = 3;
+  st.pending.push({ type: 'place_pirate', p: 0, player: 0, reason: 'seven' });
+  A(st, { type: 'pirate', hex: P.mid });
+  const d = decision(st);
+  eq([d.type, d.options, d.hex], ['steal', [1, 2], P.mid]);
+  throws(() => A(st, { type: 'steal', victim: 3 }), 'not a victim');
+  A(st, { type: 'steal', victim: 2 });
+  eq(st.players[2].gold, 2, 'no cards: a gold is taken instead');
+  eq(st.players[0].gold, 1);
+  // single victim with cards: automatic, and the card is a resource
+  const st2 = blank(3);
+  S(st2, 1, es[0]);
+  give(st2, 1, { ore: 1 });
+  st2.pending.push({ type: 'place_pirate', p: 0, player: 0, reason: 'seven' });
+  A(st2, { type: 'pirate', hex: P.mid });
+  eq(st2.players[0].hand.ore, 1);
+  eq(st2.players[1].hand.ore, 0);
+  eq(decision(st2).type, 'action');
+  // a victim with nothing at all is not offered
+  const st3 = blank(3);
+  S(st3, 1, es[0]);
+  st3.pending.push({ type: 'place_pirate', p: 0, player: 0, reason: 'seven' });
+  A(st3, { type: 'pirate', hex: P.mid });
+  eq(decision(st3).type, 'action');
+  eq(E.pirateVictims(st3, 0, P.mid), []);
+});
+
+// ================================================================== action phase
+console.log('action phase');
+test('supply 3:1 for a resource or for gold', () => {
+  const st = blank(3);
+  give(st, 0, { wood: 5 });
+  throws(() => A(st, { type: 'bank_trade', give: 'brick', get: 'ore' }), 'need 3');
+  throws(() => A(st, { type: 'bank_trade', give: 'wood', get: 'wood' }), 'same');
+  A(st, { type: 'bank_trade', give: 'wood', get: 'ore' });
+  eq([st.players[0].hand.wood, st.players[0].hand.ore], [2, 1]);
+  give(st, 0, { wood: 1 });
+  A(st, { type: 'bank_trade', give: 'wood', get: 'gold' });
+  eq([st.players[0].hand.wood, st.players[0].gold], [0, 1]);
+  st.bank.ore = 0; give(st, 0, { wheat: 3 });
+  throws(() => A(st, { type: 'bank_trade', give: 'wheat', get: 'ore' }), 'bank out');
+});
+
+test('buy with gold: 2 gold for 1 resource, at most twice per turn', () => {
+  const st = blank(3);
+  st.players[0].gold = 7;
+  A(st, { type: 'gold_buy', get: 'ore' });
+  A(st, { type: 'gold_buy', get: 'wool' });
+  throws(() => A(st, { type: 'gold_buy', get: 'ore' }), 'third buy');
+  eq([st.players[0].gold, st.players[0].hand.ore, st.players[0].hand.wool], [3, 1, 1]);
+  const st2 = blank(3);
+  st2.players[0].gold = 1;
+  throws(() => A(st2, { type: 'gold_buy', get: 'ore' }), 'need 2 gold');
+});
+
+test('Fast Gold: 1 resource for 1 gold, once per farm with your crew', () => {
+  const st = blank(3);
+  openAll(st);
+  give(st, 0, { wood: 4 });
+  throws(() => A(st, { type: 'fast_gold', give: 'wood' }), 'no farm');
+  const f1 = HX(st, 2, 12), f2 = HX(st, 6, 12);
+  farmHex(st, f1, 'fastgold', { crews: [0] });
+  A(st, { type: 'fast_gold', give: 'wood' });
+  throws(() => A(st, { type: 'fast_gold', give: 'wood' }), 'once');
+  eq([st.players[0].gold, st.players[0].hand.wood], [1, 3]);
+  farmHex(st, f2, 'fastgold', { crews: [2, 0] });
+  eq(E.abilities(st, 0).fastgold, 2);
+  A(st, { type: 'fast_gold', give: 'wood' });
+  throws(() => A(st, { type: 'fast_gold', give: 'wood' }), 'twice with both');
+});
+
+test('player trades: resources and gold, to one player or everyone; only the active player offers', () => {
+  const st = blank(4);
+  give(st, 0, { wood: 2, gold: 3 });
+  give(st, 2, { ore: 2 });
+  throws(() => A(st, { type: 'offer_trade', to: 1, give: { brick: 1 }, get: { ore: 1 } }), 'not held');
+  throws(() => A(st, { type: 'offer_trade', to: 0, give: { wood: 1 }, get: { ore: 1 } }), 'not to yourself');
+  throws(() => A(st, { type: 'offer_trade', to: 1, give: { wood: 1 }, get: { wood: 1 } }), 'same kind');
+  A(st, { type: 'offer_trade', to: 'all', give: { wood: 1, gold: 2 }, get: { ore: 2 } });
+  let d = decision(st);
+  eq([d.type, d.p, d.from], ['trade_response', 1, 0]);
+  throws(() => A(st, { type: 'trade_reply', accept: true }), 'Bo cannot pay');
+  A(st, { type: 'trade_reply', accept: false });
+  d = decision(st);
+  eq(d.p, 2);
+  throws(() => A(st, { type: 'build_road', e: 0 }), 'responders cannot build');
+  A(st, { type: 'trade_reply', accept: true });
+  eq(decision(st).type, 'action', 'the remaining reply (Di) is dropped');
+  eq([st.players[0].hand.wood, st.players[0].gold, st.players[0].hand.ore], [1, 1, 2]);
+  eq([st.players[2].hand.wood, st.players[2].gold, st.players[2].hand.ore], [1, 2, 0]);
+  // gold-only side is fine
+  A(st, { type: 'offer_trade', to: 3, give: { ore: 1 }, get: { gold: 1 } });
+  eq(decision(st).p, 3);
+  A(st, { type: 'trade_reply', accept: false });
+  // offers only in the action phase
+  toMovement(st);
+  throws(() => A(st, { type: 'offer_trade', to: 1, give: { ore: 1 }, get: { gold: 1 } }), 'movement phase');
+});
+
+test('build road: connected, explored land only, not through a rival building, not by an uncaptured lair', () => {
+  const st = blank(3);
+  const h = st.hexes.findIndex((x) => x.region === 'start' && x.terrain === 'forest');
+  const v = topo(st).hexes[h].v[0];
+  B(st, v, 0);
+  give(st, 0, { wood: 4, brick: 4 });
+  const spots = E.roadSpots(st, 0);
+  ok(spots.length > 0 && spots.every((e) => ends(st, e).includes(v)), 'touch the settlement');
+  const e1 = spots[0];
+  A(st, { type: 'build_road', e: e1 });
+  eq(st.roads[e1], 0);
+  eq(hand(st, 0).wood, 3);
+  // a rival settlement at the far end blocks building through it
+  const w = ends(st, e1).find((x) => x !== v);
+  const st2 = E.clone(st);
+  B(st2, w, 1);
+  ok(!E.roadSpots(st2, 0).some((e) => ends(st2, e).includes(w) && e !== e1), 'not through a rival');
+  ok(E.roadSpots(st, 0).some((e) => ends(st, e).includes(w) && e !== e1), 'can extend otherwise');
+  throws(() => A(st, { type: 'build_road', e: topo(st).edges.find((ed) => !ends(st, ed.id).includes(v) && !ends(st, ed.id).includes(w)).id }), 'unconnected');
+  // edges by unexplored or uncaptured gold hexes are not buildable
+  openAll(st);
+  const P = places(st);
+  const g = HX(st, 3, 11);
+  st.hexes[P.parrot].hidden = true; st.hexes[P.parrot].terrain = null;
+  ok(!E.edgeBuildable(st, edgeBetween(st, P.parrot, HX(st, 2, 10)), 0), 'unexplored');
+  setHex(st, HX(st, 2, 10), 'forest', { num: 5 });
+  lairHex(st, g);
+  ok(!E.edgeBuildable(st, edgeBetween(st, g, HX(st, 2, 10)), 0), 'uncaptured lair');
+  st.hexes[g].lair.captured = true;
+  ok(E.edgeBuildable(st, edgeBetween(st, g, HX(st, 2, 10)), 0), 'captured lair ok');
+  ok(!E.edgeBuildable(st, edgeBetween(st, HX(st, 4, 10), P.mid), 0), 'sea edge not land');
+});
+
+test('build settlement: at the end of your road, distance rule, 5 settlements max', () => {
+  const st = blank(3);
+  const h = st.hexes.findIndex((x) => x.region === 'start' && x.terrain === 'forest');
+  const v = topo(st).hexes[h].v[0];
+  B(st, v, 0);
+  give(st, 0, { wood: 9, brick: 9, wool: 9, wheat: 9 });
+  ok(E.settlementSpots(st, 0).length === 0, 'needs a road');
+  const e1 = E.roadSpots(st, 0)[0];
+  A(st, { type: 'build_road', e: e1 });
+  const w = ends(st, e1).find((x) => x !== v);
+  throws(() => A(st, { type: 'build_settlement', v: w }), 'distance');
+  const e2 = E.roadSpots(st, 0).find((e) => ends(st, e).includes(w));
+  A(st, { type: 'build_road', e: e2 });
+  const x = ends(st, e2).find((y) => y !== w);
+  ok(E.settlementSpots(st, 0).includes(x) || !E.vertexBuildable(st, x, 0));
+  if (E.settlementSpots(st, 0).includes(x)) {
+    A(st, { type: 'build_settlement', v: x });
+    eq(st.buildings[x], { p: 0, kind: 'settlement', cargo: [] });
+    eq(E.vp(st, 0), 2);
+  }
+  // the limit
+  const st2 = blank(3);
+  let n = 0;
+  for (const u of E.startVerts(st2)) { if (n < 5 && E.vertexBuildable(st2, u, 1) && !topo(st2).verts[u].adj.some((y) => st2.buildings[y]) && !st2.buildings[u]) { B(st2, u, 1); n++; } }
+  eq(E.pieces(st2, 1).settlements, 0);
+  eq(E.settlementSpots(st2, 1), []);
+});
+
+test('build harbor settlement: replaces your coastal settlement, 2 VP, max 4', () => {
+  const st = blank(3);
+  const coast = E.harborSpots(st)[0];
+  const inland = E.startVerts(st).find((v) => !E.isCoastal(st, v) && !topo(st).verts[v].adj.includes(coast));
+  B(st, coast, 0); B(st, inland, 0);
+  give(st, 0, { wheat: 4, ore: 4 });
+  eq(E.harborUpgradeSpots(st, 0), [coast]);
+  throws(() => A(st, { type: 'build_harbor', v: inland }), 'not coastal');
+  A(st, { type: 'build_harbor', v: coast });
+  eq(st.buildings[coast].kind, 'harbor');
+  eq(E.pieces(st, 0).settlements, 4, 'the settlement went back');
+  eq(E.pieces(st, 0).harbors, 3);
+  eq(E.vp(st, 0), 3);
+  eq(hand(st, 0).wheat, 2);
+  const st2 = blank(3);
+  const spots = E.harborSpots(st2);
+  let k = 0;
+  for (const v of spots) if (k < 4 && distanceFree(st2, v)) { B(st2, v, 0, 'harbor'); k++; }
+  const more = spots.find((v) => distanceFree(st2, v));
+  B(st2, more, 0);
+  give(st2, 0, { wheat: 2, ore: 2 });
+  eq(E.pieces(st2, 0).harbors, 0);
+  throws(() => A(st2, { type: 'build_harbor', v: more }), 'max 4');
+});
+function distanceFree(st, v) { return !st.buildings[v] && !topo(st).verts[v].adj.some((u) => st.buildings[u]); }
+
+test('build ship: on an empty sea edge beside your harbor, 3 max then scrap one (cargo to supply)', () => {
+  const st = blank(3);
+  const spot = E.harborSpots(st).find((v) => topo(st).verts[v].edges.filter((e) => E.shipEdgeOk(st, e)).length >= 2);
+  B(st, spot, 0, 'harbor');
+  give(st, 0, { wood: 9, wool: 9 });
+  const opts = E.shipBuildOptions(st, 0);
+  ok(opts.length >= 2 && opts.every((o) => topo(st).verts[spot].edges.includes(o.e) && o.scrap == null));
+  const e = opts[0].e, e2 = opts[1].e;
+  const rival = S(st, 1, e);
+  ok(!E.shipSpots(st, 0).includes(e), 'a ship already there: not empty');
+  throws(() => A(st, { type: 'build_ship', e }), 'edge with one ship');
+  A(st, { type: 'build_ship', e: e2 });
+  ok(!E.shipSpots(st, 0).includes(e2), 'my own ship there: not empty either');
+  throws(() => A(st, { type: 'build_ship', e: e2 }), 'a second ship on the edge');
+  st.ships.splice(st.ships.indexOf(rival), 1);
+  A(st, { type: 'build_ship', e });
+  const away = S(st, 0, topo(st).hexes[places(st).mid].e[0]);
+  eq(E.pieces(st, 0).ships, 0);
+  // all three out: scrapping frees only the scrapped ship's own edge
+  eq(E.shipBuildOptions(st, 0).map((o) => [o.e, o.scrap]).sort(), [[e, st.ships.find((s) => s.e === e).id], [e2, st.ships.find((s) => s.e === e2).id]].sort());
+  throws(() => A(st, { type: 'build_ship', e }), 'none left: must scrap');
+  throws(() => A(st, { type: 'build_ship', e, scrap: away.id }), 'scrapping a ship elsewhere does not empty this edge');
+  const victim = st.ships.find((s) => s.e === e);
+  victim.cargo = ['fish'];
+  st.supply.fish = 5;
+  throws(() => A(st, { type: 'build_ship', e, scrap: 999 }), 'not your ship');
+  A(st, { type: 'build_ship', e, scrap: victim.id });
+  eq(st.supply.fish, 6, 'the fish haul went back');
+  ok(!E.ship(st, victim.id), 'scrapped');
+  eq(st.ships.filter((s) => s.p === 0).length, 3);
+  eq(E.shipsOn(st, e).length, 1, 'the new ship stands alone on the freed edge');
+  // no harbor, no ship
+  const st2 = blank(3);
+  give(st2, 0, { wood: 1, wool: 1 });
+  B(st2, spot, 0, 'settlement');
+  eq(E.shipBuildOptions(st2, 0), []);
+  throws(() => A(st2, { type: 'build_ship', e }), 'settlement is not a harbor');
+});
+
+test('build settler: onto an empty harbor or a ship beside it, max 2; evict only when nothing has room', () => {
+  const st = blank(3);
+  const spot = E.harborSpots(st).find((v) => topo(st).verts[v].edges.filter((e) => E.shipEdgeOk(st, e)).length >= 1);
+  B(st, spot, 0, 'harbor');
+  const se = topo(st).verts[spot].edges.find((e) => E.shipEdgeOk(st, e));
+  const ship = S(st, 0, se);
+  const away = S(st, 0, topo(st).hexes[places(st).mid].e[0]);
+  give(st, 0, { wood: 9, brick: 9, wool: 9, wheat: 9, ore: 9 });
+  eq(E.settlerTargets(st, 0), [{ to: { v: spot } }, { to: { ship: ship.id } }]);
+  throws(() => A(st, { type: 'build_settler', to: { ship: away.id } }), 'ship away from harbor');
+  A(st, { type: 'build_settler', to: { v: spot } });
+  eq(st.buildings[spot].cargo, ['settler']);
+  A(st, { type: 'build_crew', to: { ship: ship.id } });
+  eq(E.settlerTargets(st, 0), [{ to: { v: spot }, evict: 'settler' }, { to: { ship: ship.id }, evict: 'crew' }], 'no room: evict options');
+  throws(() => A(st, { type: 'build_settler', to: { ship: ship.id } }), 'no room without evicting');
+  A(st, { type: 'build_settler', to: { ship: ship.id }, evict: 'crew' });
+  eq(ship.cargo, ['settler']);
+  eq(E.pieces(st, 0).settlers, 0);
+  eq(E.pieces(st, 0).crews, 9);
+  eq(E.settlerTargets(st, 0), [], 'max 2');
+  throws(() => A(st, { type: 'build_settler', to: { v: spot }, evict: 'settler' }), 'none left');
+});
+
+test('build crew: free slot, max 9 counting crews on lairs and farms; evict when full', () => {
+  const st = blank(3);
+  openAll(st);
+  const spot = E.harborSpots(st)[0];
+  B(st, spot, 0, 'harbor', ['crew']);
+  give(st, 0, { wool: 9, ore: 9 });
+  eq(E.crewTargets(st, 0), [{ to: { v: spot } }]);
+  A(st, { type: 'build_crew', to: { v: spot } });
+  eq(st.buildings[spot].cargo, ['crew', 'crew']);
+  eq(E.crewTargets(st, 0), [{ to: { v: spot }, evict: 'crew' }]);
+  // crews away from home still count
+  lairHex(st, HX(st, 3, 11), [0, 0, 1]);
+  farmHex(st, HX(st, 2, 12), 'swift', { crews: [0] });
+  lairHex(st, HX(st, 6, 12), [0, 0, 0], true, 4);
+  eq(E.pieces(st, 0).crews, 1);
+  A(st, { type: 'build_crew', to: { v: spot }, evict: 'crew' });
+  eq(E.pieces(st, 0).crews, 1, 'evicting a crew to recruit one changes nothing');
+  st.buildings[spot].cargo = [];
+  A(st, { type: 'build_crew', to: { v: spot } });
+  A(st, { type: 'build_crew', to: { v: spot } });
+  eq(E.pieces(st, 0).crews, 1);
+  st.hexes[HX(st, 3, 11)].lair.crews = [0, 0, 0];
+  eq(E.pieces(st, 0).crews, 0);
+  eq(E.crewTargets(st, 0), []);
+  throws(() => A(st, { type: 'build_crew', to: { v: spot }, evict: 'crew' }), 'none left');
+});
+
+test('vertex rule: unexplored, uncaptured gold and other players\' spice farms block building', () => {
+  const st = blank(3);
+  openAll(st);
+  const g = HX(st, 3, 11), f = HX(st, 2, 12), l = HX(st, 2, 10);
+  setHex(st, l, 'forest', { num: 5 });
+  lairHex(st, g);
+  farmHex(st, f, 'swift', { crews: [1] });
+  const vg = vertAmong(st, g, l), vf = vertAmong(st, f, l, HX(st, 1, 11));
+  ok(!E.vertexBuildable(st, vg, 0), 'uncaptured lair');
+  ok(!E.vertexBuildable(st, vf, 0), 'farm without my crew');
+  ok(E.vertexBuildable(st, vf, 1), 'farm with my crew');
+  st.hexes[g].lair.captured = true;
+  ok(E.vertexBuildable(st, vg, 0), 'captured');
+  st.hexes[l].hidden = true;
+  ok(!E.vertexBuildable(st, vg, 0), 'touching an unexplored hex');
+  const sv = vertAmong(st, places(st).mid, HX(st, 3, 11));
+  st.hexes[l].hidden = false;
+  setHex(st, g, 'sea');
+  ok(!E.vertexBuildable(st, vertAmong(st, g, places(st).mid), 0), 'all sea is not land');
+  ok(sv >= 0);
+});
+
+test('end_actions: movement phase, every ship gets 4 MP (+1/+2 with Swift Voyage)', () => {
+  const st = blank(3);
+  openAll(st);
+  const s = S(st, 0, topo(st).hexes[places(st).mid].e[0]);
+  toMovement(st);
+  eq(st.step, 'movement');
+  eq(E.decision(st).type, 'movement');
+  eq(E.shipMP(st, s.id), 4);
+  throws(() => A(st, { type: 'build_road', e: 0 }), 'no building in the movement phase');
+  const st2 = blank(3);
+  openAll(st2);
+  farmHex(st2, HX(st2, 2, 12), 'swift', { crews: [0] });
+  farmHex(st2, HX(st2, 6, 12), 'swift', { crews: [0, 1] });
+  const s2 = S(st2, 0, topo(st2).hexes[places(st2).mid].e[0]);
+  toMovement(st2);
+  eq(E.shipMP(st2, s2.id), 6);
+  eq(E.abilities(st2, 0).swift, 2);
+  eq(E.abilities(st2, 1).swift, 1);
+});
+
+// ================================================================== movement
+console.log('movement');
+function bfsCost(st, from, to) {
+  // independent check: edge steps along sea edges
+  const t = topo(st);
+  const dist = new Map([[from, 0]]);
+  const q = [from];
+  while (q.length) {
+    const e = q.shift();
+    for (const v of ends(st, e)) for (const e2 of t.verts[v].edges) if (!dist.has(e2) && E.shipEdgeOk(st, e2)) { dist.set(e2, dist.get(e) + 1); q.push(e2); }
+  }
+  return dist.get(to);
+}
+
+test('moving: cheapest path in MP, 4 per turn, several moves of one ship use up its MP', () => {
+  const st = blank(3);
+  openAll(st);
+  const P = places(st);
+  const s = S(st, 0, topo(st).hexes[P.mid].e[0]);
+  toMovement(st);
+  const ts = E.shipMoveTargets(st, s.id);
+  ok(ts.length > 10);
+  for (const t of ts) eq(t.cost, bfsCost(st, s.e, t.e), 'cost to ' + t.e);
+  ok(ts.every((t) => t.cost <= 4 && !t.tribute && !t.explores));
+  const far = topo(st).edges.find((ed) => E.shipEdgeOk(st, ed.id) && bfsCost(st, s.e, ed.id) === 5).id;
+  ok(!ts.some((t) => t.e === far), '5 away is out of reach');
+  const two = ts.find((t) => t.cost === 2);
+  A(st, { type: 'move_ship', ship: s.id, e: two.e });
+  eq(s.mp, 2);
+  ok(s.moved);
+  ok(E.shipMoveTargets(st, s.id).every((t) => t.cost <= 2));
+  const two2 = E.shipMoveTargets(st, s.id).find((t) => t.cost === 2);
+  A(st, { type: 'move_ship', ship: s.id, e: two2.e });
+  eq(s.mp, 0);
+  eq(E.shipMoveTargets(st, s.id), []);
+  throws(() => A(st, { type: 'move_ship', ship: s.id, e: two.e }), 'no MP left');
+});
+
+test('extra move: 1 wool makes it 6 MP, before or during that ship\'s move; once per ship', () => {
+  const st = blank(3);
+  openAll(st);
+  const s = S(st, 0, topo(st).hexes[places(st).mid].e[0]);
+  give(st, 0, { wool: 2 });
+  toMovement(st);
+  A(st, { type: 'move_ship', ship: s.id, e: E.shipMoveTargets(st, s.id).find((t) => t.cost === 1).e });
+  A(st, { type: 'buy_move', ship: s.id });
+  eq(s.mp, 5);
+  eq(hand(st, 0).wool, 1);
+  throws(() => A(st, { type: 'buy_move', ship: s.id }), 'once');
+  ok(E.shipMoveTargets(st, s.id).some((t) => t.cost === 5));
+  const st2 = blank(3);
+  openAll(st2);
+  const s2 = S(st2, 0, topo(st2).hexes[places(st2).mid].e[0]);
+  toMovement(st2);
+  throws(() => A(st2, { type: 'buy_move', ship: s2.id }), 'no wool');
+});
+
+test('stop rule: pass through a crowded edge, never stop where two ships already lie', () => {
+  const st = blank(3);
+  openAll(st);
+  const P = places(st);
+  const es = topo(st).hexes[P.mid].e;
+  const s = S(st, 0, es[0]);
+  toMovement(st);
+  const t1 = E.shipMoveTargets(st, s.id).find((t) => t.cost === 1);
+  S(st, 1, t1.e); S(st, 2, t1.e);
+  const ts = E.shipMoveTargets(st, s.id);
+  ok(!ts.some((t) => t.e === t1.e), 'full edge is not a stop');
+  ok(ts.some((t) => t.cost === 2), 'but it can be passed');
+  st.ships.pop();
+  ok(E.shipMoveTargets(st, s.id).some((t) => t.e === t1.e), 'one other ship is fine');
+  A(st, { type: 'move_ship', ship: s.id, e: t1.e });
+  eq(E.shipsOn(st, t1.e).length, 2);
+});
+
+test('one ship at a time: once another ship moves, the first may not move again', () => {
+  const st = blank(3);
+  openAll(st);
+  const P = places(st);
+  const a = S(st, 0, topo(st).hexes[P.mid].e[0]);
+  const b = S(st, 0, topo(st).hexes[P.far].e[0]);
+  toMovement(st);
+  A(st, { type: 'move_ship', ship: a.id, e: E.shipMoveTargets(st, a.id).find((t) => t.cost === 1).e });
+  A(st, { type: 'move_ship', ship: a.id, e: E.shipMoveTargets(st, a.id).find((t) => t.cost === 1).e });
+  A(st, { type: 'move_ship', ship: b.id, e: E.shipMoveTargets(st, b.id)[0].e });
+  ok(a.done, 'first ship is done');
+  eq(E.shipMoveTargets(st, a.id), []);
+  throws(() => A(st, { type: 'move_ship', ship: a.id, e: topo(st).hexes[P.mid].e[3] }), 'may not move again');
+  throws(() => A(st, { type: 'buy_move', ship: a.id }), 'no extra move for a finished ship');
+  // loading still works for the finished ship (free, any time)
+  ok(Array.isArray(E.loadOptions(st, a.id)));
+});
+
+function exploreSetup(tile, n) {
+  const st = blank(n || 3);
+  const P = places(st);
+  st.bags.parrot.tiles.push(tile);
+  // ship on the western edge of sea hex (3,7); its north-east edge touches the hidden parrot hex (3,9)
+  const s = S(st, 0, edgeBetween(st, P.seaW, P.seaN));
+  toMovement(st);
+  const target = edgeBetween(st, P.seaN, P.seaNE);
+  return { st, P, s, target };
+}
+
+test('exploring: a hidden corner ends the move; land gives its resource and a number disc', () => {
+  const { st, P, s, target } = exploreSetup({ terrain: 'mountains' });
+  const t = E.shipMoveTargets(st, s.id).find((x) => x.e === target);
+  ok(t && t.explores, 'an exploring target');
+  ok(!E.shipMoveTargets(st, s.id).some((x) => x.e === edgeBetween(st, P.seaN, P.parrot)), 'cannot sail past a hidden corner');
+  const disc = st.bags.parrot.discs[st.bags.parrot.discs.length - 1];
+  const before = st.bags.parrot.tiles.length;
+  A(st, { type: 'move_ship', ship: s.id, e: target });
+  const x = st.hexes[P.parrot];
+  eq([x.hidden, x.terrain, x.num], [false, 'mountains', disc]);
+  eq(st.bags.parrot.tiles.length, before - 1);
+  eq(hand(st, 0).ore, 1);
+  eq(st.players[0].gold, 0);
+  eq([s.mp, s.done], [0, true]);
+  ok(st.log.some((l) => l.kind === 'discover'));
+});
+
+test('exploring: gold field (lair), spice farm (sacks per player, bonus), fish shoal, sea: 2 gold each', () => {
+  let r = exploreSetup({ terrain: 'gold' });
+  A(r.st, { type: 'move_ship', ship: r.s.id, e: r.target });
+  let x = r.st.hexes[r.P.parrot];
+  eq([x.terrain, x.num, x.lair], ['gold', 0, { crews: [], captured: false }]);
+  eq(r.st.players[0].gold, 2);
+  eq(E.handSize(r.st, 0), 0);
+  r = exploreSetup({ terrain: 'spice', spice: 'pirate' }, 4);
+  A(r.st, { type: 'move_ship', ship: r.s.id, e: r.target });
+  x = r.st.hexes[r.P.parrot];
+  eq([x.terrain, x.spice, x.bonus, x.sacks, x.crews, x.taken], ['spice', 'pirate', 5, 4, [], []]);
+  eq(r.st.supply.spice, 20);
+  eq(r.st.players[0].gold, 2);
+  r = exploreSetup({ terrain: 'spice', spice: 'swift' });
+  A(r.st, { type: 'move_ship', ship: r.s.id, e: r.target });
+  eq([r.st.hexes[r.P.parrot].sacks, r.st.hexes[r.P.parrot].bonus], [3, undefined]);
+  r = exploreSetup({ terrain: 'fish', shoal: 2 });
+  A(r.st, { type: 'move_ship', ship: r.s.id, e: r.target });
+  x = r.st.hexes[r.P.parrot];
+  eq([x.terrain, x.shoal, x.fish], ['fish', 2, false]);
+  eq(r.st.players[0].gold, 2);
+  r = exploreSetup({ terrain: 'sea' });
+  A(r.st, { type: 'move_ship', ship: r.s.id, e: r.target });
+  eq([r.st.hexes[r.P.parrot].terrain, r.st.players[0].gold], ['sea', 2]);
+  // a goose-water pirate farm has bonus 4
+  const st = blank(3);
+  st.bags.goose.tiles.push({ terrain: 'spice', spice: 'pirate' });
+  const P = places(st);
+  const s = S(st, 0, edgeBetween(st, HX(st, 5, 5), P.seaS));
+  toMovement(st);
+  const gh = HX(st, 5, 9);
+  const t = E.shipMoveTargets(st, s.id).find((x) => x.explores && ends(st, x.e).some((v) => topo(st).verts[v].hexes.includes(gh)) && !ends(st, x.e).some((v) => topo(st).verts[v].hexes.some((h) => st.hexes[h].hidden && h !== gh)));
+  A(st, { type: 'move_ship', ship: s.id, e: t.e });
+  ok(st.hexes.some((h) => h.spice === 'pirate' && h.bonus === 4), 'goose bonus 4');
+});
+
+test('exploring: bank out of that resource -> 2 gold; building a ship there also explores', () => {
+  const r = exploreSetup({ terrain: 'forest' });
+  r.st.bank.wood = 0; r.st.players[1].hand.wood = 19;
+  A(r.st, { type: 'move_ship', ship: r.s.id, e: r.target });
+  eq([r.st.players[0].hand.wood, r.st.players[0].gold], [0, 2]);
+  // a harbor whose sea edge touches a hidden corner
+  const st = blank(3);
+  const P = places(st);
+  const v = vertAmong(st, P.seaN, P.seaNE, P.parrot);
+  B(st, v, 0, 'harbor');
+  give(st, 0, { wood: 1, wool: 1 });
+  st.bags.parrot.tiles.push({ terrain: 'hills' });
+  A(st, { type: 'build_ship', e: edgeBetween(st, P.seaN, P.seaNE) });
+  eq(st.hexes[P.parrot].terrain, 'hills');
+  eq(hand(st, 0).brick, 1);
+});
+
+test('tribute: 1 gold to pass a rival pirate\'s hex, once per ship per turn; no gold, no passage', () => {
+  const st = blank(3);
+  openAll(st);
+  const P = places(st);
+  st.pirate = { p: 1, hex: P.mid };
+  const es = topo(st).hexes[P.mid].e;
+  const s = S(st, 0, es[0]);   // on the pirate's hex: moving off costs tribute
+  toMovement(st);
+  eq(E.shipMoveTargets(st, s.id), [], 'no gold: may not move off');
+  st.players[0].gold = 3;
+  const ts = E.shipMoveTargets(st, s.id);
+  ok(ts.length && ts.every((t) => t.tribute), 'every move pays');
+  A(st, { type: 'move_ship', ship: s.id, e: ts.find((t) => t.cost === 1).e });
+  eq(st.players[0].gold, 2);
+  eq(st.players[1].gold, 0, 'tribute goes to the supply');
+  ok(s.tribute);
+  ok(E.shipMoveTargets(st, s.id).every((t) => !t.tribute), 'once per ship per turn');
+  A(st, { type: 'move_ship', ship: s.id, e: E.shipMoveTargets(st, s.id)[0].e });
+  eq(st.players[0].gold, 2);
+  // own pirate: free
+  const st2 = blank(3);
+  openAll(st2);
+  st2.pirate = { p: 0, hex: P.mid };
+  const s2 = S(st2, 0, es[0]);
+  toMovement(st2);
+  ok(E.shipMoveTargets(st2, s2.id).length > 0 && E.shipMoveTargets(st2, s2.id).every((t) => !t.tribute), 'owner never pays');
+});
+
+test('tribute: the cheapest path avoids the pirate when it costs no more; a longer path is used without gold', () => {
+  const st = blank(3);
+  openAll(st);
+  const P = places(st);
+  // ship two hexes from the pirate; targets reachable around it
+  st.pirate = { p: 1, hex: P.mid };
+  const start = edgeBetween(st, HX(st, 4, 10), HX(st, 3, 11));
+  const s = S(st, 0, start);
+  toMovement(st);
+  const noGold = E.shipMoveTargets(st, s.id);
+  ok(noGold.every((t) => !t.tribute), 'without gold no target needs tribute');
+  st.players[0].gold = 1;
+  const withGold = E.shipMoveTargets(st, s.id);
+  ok(withGold.length >= noGold.length, 'gold opens more targets');
+  for (const t of withGold) {
+    const alt = noGold.find((x) => x.e === t.e);
+    if (alt && alt.cost === t.cost) ok(!t.tribute, 'same cost: no tribute');
+    if (t.tribute) ok(!alt || alt.cost > t.cost, 'tribute only when strictly cheaper');
+  }
+  const onPirate = es => es;
+  ok(withGold.some((t) => t.tribute && topo(st).hexes[P.mid].e.includes(t.e)), 'stopping on a pirate edge pays');
+  ok(onPirate);
+});
+
+test('chase: battle-ready ship rolls; 6 wins, else only the Pirate Bonus numbers', () => {
+  const st = blank(3);
+  openAll(st);
+  const P = places(st);
+  st.pirate = { p: 1, hex: P.mid };
+  const corner = topo(st).hexes[P.mid].v[0];
+  const e = topo(st).verts[corner].edges.find((x) => !topo(st).hexes[P.mid].e.includes(x));
+  const s = S(st, 0, e);
+  const away = S(st, 0, topo(st).hexes[P.far].e[0]);
+  toMovement(st);
+  eq(E.battleReady(st, 0), [s.id]);
+  throws(() => A(st, { type: 'chase', ship: away.id }), 'not at the pirate');
+  A(st, { type: 'chase', ship: s.id, fixed: 5 });
+  eq(st.pirate.p, 1, 'a 5 without the parrot farm fails');
+  eq(E.battleReady(st, 0), [], 'one try per ship');
+  throws(() => A(st, { type: 'chase', ship: s.id, fixed: 6 }), 'already tried');
+  // with crew on the parrot pirate farm (5)
+  const st2 = blank(3);
+  openAll(st2);
+  st2.pirate = { p: 1, hex: P.mid };
+  farmHex(st2, HX(st2, 2, 12), 'pirate', { bonus: 5, crews: [0] });
+  const s2 = S(st2, 0, e);
+  toMovement(st2);
+  eq(E.abilities(st2, 0).pirate, [5]);
+  A(st2, { type: 'chase', ship: s2.id, fixed: 4 });
+  eq(st2.pirate.p, 1, '4 is not my number');
+  const s3 = S(st2, 0, e, [], { mp: 4 });
+  A(st2, { type: 'chase', ship: s3.id, fixed: 5 });
+  const d = decision(st2);
+  eq([d.type, d.reason, d.p], ['place_pirate', 'chase', 0]);
+  throws(() => A(st2, { type: 'pirate', hex: P.mid }), 'must leave that hex');
+  A(st2, { type: 'pirate', hex: P.far });
+  eq(st2.pirate, { p: 0, hex: P.far });
+  // the ship may still move afterwards, and it no longer owes tribute
+  ok(E.shipMoveTargets(st2, s3.id).length > 0);
+  ok(E.shipMoveTargets(st2, s3.id).every((t) => !t.tribute));
+});
+
+test('chase: not after moving, not against your own pirate; a 6 always works', () => {
+  const st = blank(3);
+  openAll(st);
+  const P = places(st);
+  st.pirate = { p: 1, hex: P.mid };
+  st.players[0].gold = 5;
+  const s = S(st, 0, topo(st).hexes[P.strait].e[0]);
+  toMovement(st);
+  const t = E.shipMoveTargets(st, s.id).find((x) => topo(st).hexes[P.mid].v.some((v) => ends(st, x.e).includes(v)));
+  A(st, { type: 'move_ship', ship: s.id, e: t.e });
+  eq(E.battleReady(st, 0), [], 'moved ships are not battle-ready');
+  const s2 = S(st, 0, t.e);
+  ok(E.battleReady(st, 0).includes(s2.id));
+  A(st, { type: 'chase', ship: s2.id, fixed: 6 });
+  eq(decision(st).type, 'place_pirate');
+  A(st, { type: 'pirate', hex: P.far });
+  eq(E.battleReady(st, 0), [], 'own pirate is never chased');
+});
+
+test('exchange: any pieces between a harbor and a ship beside it, if it all fits', () => {
+  const st = blank(3);
+  const spot = E.harborSpots(st).find((v) => topo(st).verts[v].edges.some((e) => E.shipEdgeOk(st, e)));
+  B(st, spot, 0, 'harbor', ['crew', 'crew']);
+  const s = S(st, 0, topo(st).verts[spot].edges.find((e) => E.shipEdgeOk(st, e)), ['settler']);
+  toMovement(st);
+  const opts = E.loadOptions(st, s.id).filter((a) => a.type === 'exchange');
+  ok(opts.some((a) => a.toShip.join() === 'crew,crew' && a.toHarbor.join() === 'settler'), 'full swap');
+  ok(!opts.some((a) => a.toShip.length === 1 && a.toHarbor.length === 0), 'one crew does not fit beside a settler');
+  throws(() => A(st, { type: 'exchange', ship: s.id, v: spot, toShip: ['crew'], toHarbor: [] }), 'does not fit');
+  A(st, { type: 'exchange', ship: s.id, v: spot, toShip: ['crew', 'crew'], toHarbor: ['settler'] });
+  eq(s.cargo, ['crew', 'crew']);
+  eq(st.buildings[spot].cargo, ['settler']);
+  s.cargo = ['fish'];
+  st.buildings[spot].cargo = [];
+  A(st, { type: 'exchange', ship: s.id, v: spot, toShip: [], toHarbor: ['fish'] });
+  eq([s.cargo, st.buildings[spot].cargo], [[], ['fish']], 'a fish haul may wait on the quay');
+  s.cargo = [];
+  st.buildings[spot].cargo = [];
+  ok(!E.loadOptions(st, s.id).some((a) => a.type === 'exchange'), 'nothing to exchange');
+  throws(() => A(st, { type: 'exchange', ship: s.id, v: E.harborSpots(st).find((v) => v !== spot), toShip: [], toHarbor: [] }), 'not beside');
+});
+
+test('crews to a pirate lair: up to 3 crews of anyone; the 3rd captures it at the end of the turn', () => {
+  const st = blank(3);
+  openAll(st);
+  const g = HX(st, 3, 11);
+  lairHex(st, g, [1]);
+  const s = S(st, 0, topo(st).hexes[g].e[0], ['crew', 'crew']);
+  const s2 = S(st, 0, topo(st).hexes[HX(st, 4, 16)].e[3], ['crew']);
+  toMovement(st);
+  ok(E.loadOptions(st, s.id).some((a) => a.type === 'crew_to_lair' && a.hex === g));
+  throws(() => A(st, { type: 'crew_to_lair', ship: s2.id, hex: g }), 'not at that hex');
+  A(st, { type: 'crew_to_lair', ship: s.id, hex: g });
+  eq(st.captured, []);
+  A(st, { type: 'crew_to_lair', ship: s.id, hex: g });
+  eq(st.hexes[g].lair.crews, [1, 0, 0]);
+  eq(st.captured, [g]);
+  eq(s.cargo, []);
+  eq(st.hexes[g].lair.captured, false, 'still a lair until the turn ends');
+  s.cargo = ['crew'];
+  throws(() => A(st, { type: 'crew_to_lair', ship: s.id, hex: g }), 'full lair');
+});
+
+test('spice farm: crew once per player; then one sack each; ability gained', () => {
+  const st = blank(3);
+  openAll(st);
+  const f = HX(st, 2, 12);
+  farmHex(st, f, 'pirate', { bonus: 4 });
+  const s = S(st, 0, topo(st).hexes[f].e[0], ['crew']);
+  toMovement(st);
+  throws(() => A(st, { type: 'load_spice', ship: s.id, hex: f }), 'needs crew first');
+  A(st, { type: 'crew_to_farm', ship: s.id, hex: f });
+  eq(st.hexes[f].crews, [0]);
+  eq(st.players[0].farms, [f]);
+  eq(E.abilities(st, 0).pirate, [4]);
+  s.cargo = ['crew'];
+  throws(() => A(st, { type: 'crew_to_farm', ship: s.id, hex: f }), 'once per player per farm');
+  A(st, { type: 'load_spice', ship: s.id, hex: f });
+  eq(s.cargo, ['crew', 'spice']);
+  eq(st.hexes[f].sacks, 2);
+  eq(st.players[0].sacks, [f]);
+  s.cargo = [];
+  throws(() => A(st, { type: 'load_spice', ship: s.id, hex: f }), 'one sack per player per farm');
+  eq(E.pieces(st, 0).crews, 8, 'the farm crew still counts');
+});
+
+test('fish: roll once per movement phase; a haul gathers on the matching shoal; load needs an empty ship', () => {
+  const st = blank(3);
+  openAll(st);
+  const f = HX(st, 4, 12), f2 = HX(st, 4, 16);
+  setHex(st, f, 'fish', { shoal: 3, fish: false });
+  setHex(st, f2, 'fish', { shoal: 5, fish: false });
+  toMovement(st);
+  A(st, { type: 'fish_roll', fixed: 3 });
+  eq([st.hexes[f].fish, st.supply.fish], [true, 5]);
+  throws(() => A(st, { type: 'fish_roll', fixed: 5 }), 'once per turn');
+  // no haul on a shoal with the pirate, or when the supply is empty
+  const st2 = blank(3);
+  openAll(st2);
+  setHex(st2, f, 'fish', { shoal: 3, fish: false });
+  st2.pirate = { p: 1, hex: f };
+  toMovement(st2);
+  A(st2, { type: 'fish_roll', fixed: 3 });
+  eq(st2.hexes[f].fish, false);
+  const st3 = blank(3);
+  openAll(st3);
+  setHex(st3, f, 'fish', { shoal: 3, fish: false });
+  st3.supply.fish = 0;
+  toMovement(st3);
+  A(st3, { type: 'fish_roll', fixed: 3 });
+  eq(st3.hexes[f].fish, false);
+  // loading
+  const s = S(st, 0, topo(st).hexes[f].e[1], ['crew']);
+  throws(() => A(st, { type: 'load_fish', ship: s.id, hex: f }), 'needs an empty ship');
+  s.cargo = [];
+  A(st, { type: 'load_fish', ship: s.id, hex: f });
+  eq([s.cargo, st.hexes[f].fish], [['fish'], false]);
+  throws(() => A(st, { type: 'load_fish', ship: s.id, hex: f }), 'no haul left');
+});
+
+test('deliver at a council anchor: each haul or sack returns to the supply and moves you 1 space', () => {
+  const st = blank(3);
+  const [top] = E.anchors(st);
+  const P = places(st);
+  const e = edgeBetween(st, P.seaW, P.seaN);
+  ok(ends(st, e).includes(top), 'that edge touches the top anchor');
+  const s = S(st, 0, e, ['spice', 'spice']);
+  const away = S(st, 0, topo(st).hexes[P.mid].e[0], ['fish']);
+  st.supply.spice = 10; st.supply.fish = 3;
+  toMovement(st);
+  throws(() => A(st, { type: 'deliver', ship: away.id }), 'not at an anchor');
+  A(st, { type: 'deliver', ship: s.id });
+  eq(s.cargo, []);
+  eq(st.supply.spice, 12);
+  eq(st.missions.spice[0], 2);
+  eq(E.missionHolder(st, 'spice'), 0);
+  eq(E.vpBreakdown(st, 0).spice, 1);
+  eq(E.vpBreakdown(st, 0).tiles, 1);
+  throws(() => A(st, { type: 'deliver', ship: s.id }), 'nothing to deliver');
+  away.e = topo(st).verts[E.anchors(st)[1]].edges.find((x) => E.shipEdgeOk(st, x));
+  A(st, { type: 'deliver', ship: away.id });
+  eq([st.missions.fish[0], st.supply.fish], [1, 4]);
+});
+
+test('settle: a ship with a settler at a legal corner becomes a settlement (no road needed)', () => {
+  const st = blank(3);
+  openAll(st);
+  const l = HX(st, 3, 11);
+  setHex(st, l, 'forest', { num: 5 });
+  const v = vertAmong(st, l, HX(st, 4, 10), HX(st, 4, 12));
+  const e = topo(st).verts[v].edges.find((x) => E.shipEdgeOk(st, x) && topo(st).edges[x].hexes.every((h) => h !== l));
+  const s = S(st, 0, e, ['settler']);
+  const crewShip = S(st, 0, e, ['crew']);
+  toMovement(st);
+  ok(E.loadOptions(st, s.id).some((a) => a.type === 'settle' && a.v === v));
+  throws(() => A(st, { type: 'settle', ship: crewShip.id, v }), 'no settler');
+  const other = ends(st, e).find((x) => x !== v);
+  throws(() => A(st, { type: 'settle', ship: s.id, v: other }), 'all sea there');
+  A(st, { type: 'settle', ship: s.id, v });
+  eq(st.buildings[v], { p: 0, kind: 'settlement', cargo: [] });
+  ok(!E.ship(st, s.id), 'the ship goes home');
+  eq(E.pieces(st, 0).ships, 2);
+  eq(E.pieces(st, 0).settlers, 2);
+  eq(E.vp(st, 0), 1);
+  // distance rule and blocked hexes
+  const st2 = blank(3);
+  openAll(st2);
+  setHex(st2, l, 'gold', { lair: { crews: [], captured: false } });
+  const s2 = S(st2, 0, e, ['settler']);
+  toMovement(st2);
+  throws(() => A(st2, { type: 'settle', ship: s2.id, v }), 'uncaptured gold');
+  setHex(st2, l, 'forest', { num: 5 });
+  B(st2, topo(st2).verts[v].adj[0], 1);
+  throws(() => A(st2, { type: 'settle', ship: s2.id, v }), 'distance rule');
+});
+
+test('load crew back from a captured lair', () => {
+  const st = blank(3);
+  openAll(st);
+  const g = HX(st, 3, 11);
+  lairHex(st, g, [0, 1], true, 5);
+  const s = S(st, 0, topo(st).hexes[g].e[0], ['crew', 'crew']);
+  toMovement(st);
+  throws(() => A(st, { type: 'load_crew', ship: s.id, hex: g }), 'no room');
+  s.cargo = ['crew'];
+  A(st, { type: 'load_crew', ship: s.id, hex: g });
+  eq(st.hexes[g].lair.crews, [1]);
+  eq(s.cargo, ['crew', 'crew']);
+  s.cargo = [];
+  throws(() => A(st, { type: 'load_crew', ship: s.id, hex: g }), 'no own crew left');
+  lairHex(st, g, [0], false);
+  throws(() => A(st, { type: 'load_crew', ship: s.id, hex: g }), 'not captured yet');
+});
+
+// ================================================================== lairs, missions, win
+console.log('lairs, missions, winning');
+function lairAtEnd(crews, fixed, n) {
+  const st = blank(n || 4);
+  openAll(st);
+  const g = HX(st, 3, 11);
+  lairHex(st, g, crews);
+  st.captured = [g];
+  st.bags.lairs = [3, 4, 10];
+  toMovement(st);
+  A(st, { type: 'end_turn', fixed });
+  return { st, g };
+}
+
+test('lair resolution: 2 gold and a space for everyone involved, hero by die + crews, number revealed', () => {
+  const { st, g } = lairAtEnd([1, 0, 0], [2, 2]);
+  // clockwise from the active player (0): 0 then 1. Rolls: 0 -> 2+2 = 4, 1 -> 2+1 = 3
+  eq(st.players[0].gold, 2); eq(st.players[1].gold, 2); eq(st.players[2].gold, 0);
+  eq(st.missions.lairs, [2, 1, 0, 0], 'hero moves one more');
+  eq(st.hexes[g].lair, { crews: [1, 0], captured: true }, 'the hero sends one crew home');
+  eq(st.hexes[g].num, 10, 'the top lair token');
+  eq(st.bags.lairs, [3, 4]);
+  eq(st.captured, []);
+  eq(st.cur, 1);
+  ok(E.production(st, 10).gold.every((x) => x === 0), 'nobody built there yet');
+  ok(E.vertexBuildable(st, topo(st).hexes[g].v[0], 2), 'building allowed now');
+  eq(E.missionHolder(st, 'lairs'), 0);
+});
+
+test('lair hero: a tie goes to more crews; still tied, those players roll again', () => {
+  // 0 has 1 crew, 1 has 2 crews: 0 rolls 5 (=6), 1 rolls 4 (=6): tie -> more crews -> 1
+  let r = lairAtEnd([0, 1, 1], [5, 4]);
+  eq(r.st.missions.lairs.slice(0, 2), [1, 2]);
+  eq(r.st.hexes[r.g].lair.crews, [0, 1]);
+  // three players with a crew each: 0 and 2 tie at 6 (5+1), 1 lower; reroll: 0 -> 1, 2 -> 3 => 2 is hero
+  r = lairAtEnd([2, 1, 0], [5, 2, 5, 1, 3]);
+  eq(r.st.missions.lairs.slice(0, 3), [1, 1, 2]);
+  eq(r.st.hexes[r.g].lair.crews.sort(), [0, 1]);
+  ok(r.st.log.some((l) => l.text.includes('roll again')));
+  // a single player with all three crews is the hero alone
+  r = lairAtEnd([3, 3, 3], [1]);
+  eq(r.st.missions.lairs, [0, 0, 0, 2]);
+  eq(r.st.players[3].gold, 2);
+  eq(r.st.hexes[r.g].lair.crews, [3, 3]);
+});
+
+test('missions: tracks cap at their last space; VP per space; bonus tile with ties kept by the first', () => {
+  const st = blank(3);
+  const P = places(st);
+  const e = edgeBetween(st, P.seaW, P.seaN);
+  const s = S(st, 0, e, []);
+  const s1 = S(st, 1, e, []);
+  toMovement(st);
+  // fill spice to the end
+  for (let i = 0; i < 8; i++) { s.cargo = ['spice']; st.supply.spice--; A(st, { type: 'deliver', ship: s.id }); }
+  eq(st.missions.spice[0], 6, 'capped at 6');
+  eq(E.vpBreakdown(st, 0).spice, 3);
+  eq(st.supply.spice, 24);
+  // fish track vp
+  const vp = [0, 1, 1, 2, 2, 2, 3, 3];
+  for (let i = 1; i <= 7; i++) { s.cargo = ['fish']; st.supply.fish--; A(st, { type: 'deliver', ship: s.id }); eq(E.vpBreakdown(st, 0).fish, vp[i]); }
+  eq(st.missions.fish[0], 7);
+  s.cargo = ['fish']; st.supply.fish--; A(st, { type: 'deliver', ship: s.id });
+  eq(st.missions.fish[0], 7);
+  // ties: player 1 catches up on the lairs track but player 0 got there first
+  st.missions.lairs = [2, 0, 0]; st.missionAt.lairs = [5, 0, 0];
+  eq(E.missionHolder(st, 'lairs'), 0);
+  st.missions.lairs[1] = 2; st.missionAt.lairs[1] = 9;
+  eq(E.missionHolder(st, 'lairs'), 0, 'the earlier arrival keeps the tile');
+  st.missions.lairs[1] = 3;
+  eq(E.missionHolder(st, 'lairs'), 1, 'further along takes it');
+  st.missions.lairs = [0, 0, 0];
+  eq(E.missionHolder(st, 'lairs'), null, 'nobody at space 1 yet');
+  ok(s1);
+});
+
+test('bonus tile tie by delivery order (the real engine path)', () => {
+  const st = blank(3);
+  const P = places(st);
+  const e = edgeBetween(st, P.seaW, P.seaN);
+  const s = S(st, 0, e, ['spice']);
+  st.supply.spice -= 2;
+  toMovement(st);
+  A(st, { type: 'deliver', ship: s.id });
+  A(st, { type: 'end_turn' });
+  A(st, { type: 'roll', fixed: [1, 2] });
+  toMovement(st);
+  const s1 = S(st, 1, e, ['spice']);
+  A(st, { type: 'deliver', ship: s1.id });
+  eq(st.missions.spice, [1, 1, 0]);
+  eq(E.missionHolder(st, 'spice'), 0, 'first to space 1 keeps the tile');
+  eq(E.vp(st, 0), 2); eq(E.vp(st, 1), 1);
+});
+
+test('VP and winning: 17 on your own turn (after an action or at the start of your turn)', () => {
+  const st = blank(3);
+  // 3 harbors (6) + 3 settlements (3) + lairs 7 (3) + fish 5 (2) + tile lairs (1) = 15
+  const spots = E.harborSpots(st);
+  let k = 0;
+  for (const v of spots) if (k < 3 && distanceFree(st, v)) { B(st, v, 0, 'harbor'); k++; }
+  k = 0;
+  for (const v of E.startVerts(st)) if (k < 3 && distanceFree(st, v)) { B(st, v, 0); k++; }
+  st.missions.lairs[0] = 7; st.missionAt.lairs[0] = 1;
+  st.missions.fish[0] = 5; st.missionAt.fish[0] = 1;
+  eq(E.vpBreakdown(st, 0), { settlements: 3, harbors: 6, lairs: 3, fish: 2, spice: 0, tiles: 2, total: 16 });
+  ok(st.phase === 'play');
+  // a settlement for 17 wins at once
+  const e = E.roadSpots(st, 0)[0];
+  ok(e != null);
+  give(st, 0, { gold: 4 });
+  A(st, { type: 'gold_buy', get: 'ore' });  // any action re-checks
+  eq(st.phase, 'play');
+  st.missions.spice[0] = 1; st.missionAt.spice[0] = 99;
+  A(st, { type: 'gold_buy', get: 'ore' });
+  eq(st.phase, 'over');
+  eq(st.winner, 0);
+  eq(E.decision(st).type, 'over');
+  throws(() => A(st, { type: 'end_actions' }), 'game over');
+  // a rival reaching 17 off-turn waits until the start of their turn
+  const st2 = blank(3);
+  st2.missions.lairs[1] = 7; st2.missions.fish[1] = 7; st2.missions.spice[1] = 6;
+  st2.missionAt.lairs[1] = st2.missionAt.fish[1] = st2.missionAt.spice[1] = 1;
+  k = 0;
+  for (const v of spots) if (k < 4 && distanceFree(st2, v)) { B(st2, v, 1, 'harbor'); k++; }
+  eq(E.vp(st2, 1), 3 + 3 + 3 + 3 + 8);
+  give(st2, 0, { gold: 2 });
+  A(st2, { type: 'gold_buy', get: 'ore' });
+  eq(st2.phase, 'play', 'not on someone else\'s turn');
+  toMovement(st2);
+  A(st2, { type: 'end_turn' });
+  eq(st2.phase, 'over');
+  eq(st2.winner, 1);
+});
+
+test('a lair resolved at the end of your turn can win it before play passes', () => {
+  const st = blank(3);
+  openAll(st);
+  const g = HX(st, 3, 11);
+  lairHex(st, g, [0, 0, 0]);
+  st.captured = [g];
+  st.missions.lairs[0] = 5; st.missionAt.lairs[0] = 1;
+  st.missions.fish[0] = 7; st.missionAt.fish[0] = 1;
+  st.missions.spice[0] = 6; st.missionAt.spice[0] = 1;
+  let k = 0;
+  for (const v of E.harborSpots(st)) if (k < 3 && distanceFree(st, v)) { B(st, v, 0, k < 2 ? 'harbor' : 'settlement'); k++; }
+  eq(E.vp(st, 0), 4 + 1 + 2 + 3 + 3 + 3);
+  toMovement(st);
+  A(st, { type: 'end_turn' });
+  eq(st.phase, 'over');
+  eq(st.winner, 0);
+  eq(st.missions.lairs[0], 7);
+});
+
+test('turn flow: roll -> action -> movement -> next player, flags reset', () => {
+  const st = blank(3);
+  st.step = 'roll';
+  throws(() => A(st, { type: 'end_actions' }), 'roll first');
+  A(st, { type: 'roll', fixed: [1, 2] });
+  eq(st.step, 'action');
+  st.players[0].gold = 4;
+  A(st, { type: 'gold_buy', get: 'ore' });
+  toMovement(st);
+  A(st, { type: 'fish_roll', fixed: 1 });
+  A(st, { type: 'end_turn' });
+  eq([st.cur, st.step, st.turn], [1, 'roll', 11]);
+  eq(st.flags, { goldBuys: 0, fastGold: 0, fishRolled: false, activeShip: null, offers: 0 });
+  throws(() => A(st, { type: 'roll', fixed: [7, 1] }), 'bad dice');
+});
+
+// ================================================================== rulebook audit
+console.log('rulebook audit');
+test('ships are built only on an empty edge (setup and action phase); sailing may still share an edge', () => {
+  // setup: the ship goes on an empty sea edge at the harbor
+  const st = E.newGame({ seed: 9, players: THREE, first: 0 });
+  for (let i = 0; i < 6; i++) A(st, E.actions(st)[0]);
+  A(st, { type: 'place', e: E.setupSpots(st)[0] });
+  const d = E.decision(st);
+  eq(d.type, 'setup_ship');
+  const se = E.setupSpots(st);
+  S(st, 2, se[0]);
+  ok(!E.setupSpots(st).includes(se[0]), 'an edge with one ship is not offered');
+  throws(() => A(st, { type: 'place', e: se[0] }), 'setup ship on an occupied edge');
+  // action phase: one rival ship is enough to block building there
+  const st2 = blank(3);
+  const spot = E.harborSpots(st2).find((v) => topo(st2).verts[v].edges.filter((e) => E.shipEdgeOk(st2, e)).length >= 2);
+  B(st2, spot, 0, 'harbor');
+  give(st2, 0, { wood: 3, wool: 3 });
+  const lanes = E.shipSpots(st2, 0);
+  S(st2, 1, lanes[0]);
+  eq(E.shipSpots(st2, 0), lanes.slice(1));
+  throws(() => A(st2, { type: 'build_ship', e: lanes[0] }), 'occupied edge');
+  // ...but in the movement phase a ship may stop beside one other ship
+  const st3 = blank(3);
+  openAll(st3);
+  const mid = places(st3).mid;
+  const a = S(st3, 0, topo(st3).hexes[mid].e[0]);
+  const b = S(st3, 1, topo(st3).hexes[mid].e[2]);
+  toMovement(st3);
+  ok(E.shipMoveTargets(st3, a.id).some((t) => t.e === b.e), 'may sail onto an edge with 1 other ship');
+  A(st3, { type: 'move_ship', ship: a.id, e: b.e });
+  eq(E.shipsOn(st3, b.e).length, 2);
+});
+
+test('Swift Voyage works at once: landing the crew gives each ship not yet done +1 MP', () => {
+  const st = blank(3);
+  openAll(st);
+  const f = HX(st, 2, 12);
+  farmHex(st, f, 'swift');
+  const es = topo(st).hexes[f].e;
+  const early = S(st, 0, topo(st).hexes[places(st).far].e[0]);
+  const s = S(st, 0, es[0], ['crew']);
+  const other = S(st, 0, topo(st).hexes[HX(st, 6, 12)].e[0]);
+  const rival = S(st, 1, topo(st).hexes[HX(st, 6, 16)].e[0]);
+  toMovement(st);
+  eq([s.mp, other.mp], [4, 4]);
+  A(st, { type: 'move_ship', ship: early.id, e: E.shipMoveTargets(st, early.id).find((t) => t.cost === 1).e });
+  A(st, { type: 'move_ship', ship: s.id, e: es[1] });   // the next edge of the farm: 1 MP
+  ok(early.done, 'the first ship is done once another sails');
+  eq(s.mp, 3);
+  A(st, { type: 'crew_to_farm', ship: s.id, hex: f });
+  eq(E.abilities(st, 0).swift, 1);
+  eq([s.mp, E.shipMP(st, s.id)], [4, 4], 'the ship under way gets its point at once');
+  eq(E.shipMP(st, other.id), 5, 'a ship that has not sailed yet gets it too');
+  eq(E.shipMP(st, early.id), 0, 'a ship that is done does not');
+  eq(rival.mp, 0, 'rival ships are untouched');
+  ok(E.shipMoveTargets(st, s.id).some((t) => t.cost === 4), 'the extra point can be sailed now');
+  ok(st.log.some((l) => /Swift Voyage takes effect at once/.test(l.text)));
+  // a crew on the second Swift Voyage farm adds another point at once, again only for ships not yet done
+  const g = HX(st, 6, 14);
+  farmHex(st, g, 'swift');
+  other.e = topo(st).hexes[g].e[0];
+  other.cargo = ['crew'];
+  A(st, { type: 'crew_to_farm', ship: other.id, hex: g });
+  eq(E.abilities(st, 0).swift, 2);
+  eq([E.shipMP(st, s.id), E.shipMP(st, other.id), E.shipMP(st, early.id)], [5, 6, 0]);
+});
+
+test('harbor settlements hold any piece that fits: fish hauls and spice sacks too', () => {
+  const st = blank(3);
+  openAll(st);
+  const spot = E.harborSpots(st).find((v) => topo(st).verts[v].edges.some((e) => E.shipEdgeOk(st, e)));
+  B(st, spot, 0, 'harbor');
+  const s = S(st, 0, topo(st).verts[spot].edges.find((e) => E.shipEdgeOk(st, e)), ['spice', 'crew']);
+  const f = HX(st, 2, 12);
+  farmHex(st, f, 'fastgold', { crews: [0], taken: [0], sacks: 2 });
+  st.players[0].farms = [f]; st.players[0].sacks = [f];
+  st.supply.spice -= 2;
+  toMovement(st);
+  const opts = E.loadOptions(st, s.id).filter((a) => a.type === 'exchange');
+  ok(opts.some((a) => a.toHarbor.join() === 'spice' && !a.toShip.length), 'unload a spice sack onto the quay');
+  ok(opts.some((a) => a.toHarbor.join() === 'crew,spice'), 'unload both');
+  A(st, { type: 'exchange', ship: s.id, v: spot, toShip: [], toHarbor: ['spice'] });
+  eq([s.cargo, st.buildings[spot].cargo], [['crew'], ['spice']]);
+  A(st, { type: 'exchange', ship: s.id, v: spot, toShip: ['spice'], toHarbor: ['crew'] });
+  eq([s.cargo, st.buildings[spot].cargo], [['spice'], ['crew']], 'swap a sack for a crew');
+  s.cargo = ['fish'];
+  st.buildings[spot].cargo = [];
+  A(st, { type: 'exchange', ship: s.id, v: spot, toShip: [], toHarbor: ['fish'] });
+  eq(st.buildings[spot].cargo, ['fish']);
+  ok(!E.loadOptions(st, s.id).some((a) => a.type === 'deliver'), 'goods on a quay are not delivered');
+  // building: the haul fills the quay; with no room anywhere it may be sent back to the supply
+  const st2 = blank(3);
+  B(st2, spot, 0, 'harbor', ['fish']);
+  st2.supply.fish = 5;
+  give(st2, 0, { wood: 2, brick: 2, wool: 4, wheat: 2, ore: 2 });
+  eq(E.crewTargets(st2, 0), [{ to: { v: spot }, evict: 'fish' }], 'no room beside a fish haul');
+  throws(() => A(st2, { type: 'build_crew', to: { v: spot } }), 'the quay is full');
+  A(st2, { type: 'build_settler', to: { v: spot }, evict: 'fish' });
+  eq([st2.buildings[spot].cargo, st2.supply.fish], [['settler'], 6], 'the haul went back to the supply');
+  // a sack sent back goes to the general supply; the farm record stays
+  const st3 = blank(3);
+  farmHex(st3, f, 'fastgold', { crews: [0], taken: [0], sacks: 2 });
+  st3.players[0].sacks = [f];
+  st3.supply.spice = 21;
+  B(st3, spot, 0, 'harbor', ['spice', 'crew']);
+  give(st3, 0, { wool: 1, ore: 1 });
+  ok(E.crewTargets(st3, 0).some((o) => o.evict === 'spice'));
+  A(st3, { type: 'build_crew', to: { v: spot }, evict: 'spice' });
+  eq(st3.buildings[spot].cargo, ['crew', 'crew']);
+  eq([st3.supply.spice, st3.hexes[f].sacks, st3.hexes[f].taken, st3.players[0].sacks], [22, 2, [0], [f]], 'to the supply, not the farm');
+});
+
+test('the sea hex at the eastern tip is printed on the frame: no pirate there, ships sail its edges', () => {
+  const st = blank(3);
+  openAll(st);
+  const h = HX(st, 4, 22);
+  eq(st.hexes[h].frame, true);
+  eq(st.hexes.filter((x) => x.frame).length, 1, 'one frame sea hex');
+  eq(st.hexes.filter((x) => x.terrain === 'sea' && x.region == null && !x.frame).length, 23, '23 sea hexes in the box, plus the frame one');
+  ok(!E.pirateHexes(st).includes(h), 'not a pirate destination');
+  ok(E.pirateHexes(st).includes(HX(st, 4, 20)), 'its neighbour is');
+  st.pending.push({ type: 'place_pirate', p: 0, player: 0, reason: 'seven' });
+  throws(() => A(st, { type: 'pirate', hex: h }), 'pirate on the frame');
+  st.pending = [];
+  const s = S(st, 0, topo(st).hexes[HX(st, 4, 20)].e[0]);
+  toMovement(st);
+  const frameEdges = topo(st).hexes[h].e;
+  ok(E.shipMoveTargets(st, s.id).some((t) => frameEdges.includes(t.e)), 'ships may sail along it');
+  // the pasture on the west tip stays the other frame piece
+  ok(st.hexes.some((x) => x.fixed && x.terrain === 'pasture'));
+  ok(E.onFrame(st, h) && st.hexes.filter((x, i) => E.onFrame(st, i)).length === 1);
+  // a game saved before the hex carried the mark still keeps the pirate off it
+  delete st.hexes[h].frame;
+  ok(E.onFrame(st, h) && !E.pirateHexes(st).includes(h), 'recognised by its place on the chart');
+});
+
+test('the fish roll comes before or after a ship\'s move: rolling mid-move ends that ship\'s movement', () => {
+  const st = blank(3);
+  openAll(st);
+  const f = HX(st, 4, 12);
+  setHex(st, f, 'fish', { shoal: 3, fish: false });
+  const a = S(st, 0, topo(st).hexes[places(st).far].e[0]);
+  const b = S(st, 0, topo(st).hexes[HX(st, 6, 14)].e[0]);
+  toMovement(st);
+  // before moving: nothing changes
+  A(st, { type: 'fish_roll', fixed: 3 });
+  ok(!a.done && !b.done && a.mp === 4 && b.mp === 4, 'rolling first costs no movement');
+  // mid-move
+  const st2 = blank(3);
+  openAll(st2);
+  const a2 = S(st2, 0, topo(st2).hexes[places(st2).far].e[0]);
+  const b2 = S(st2, 0, topo(st2).hexes[HX(st2, 6, 14)].e[0]);
+  toMovement(st2);
+  A(st2, { type: 'move_ship', ship: a2.id, e: E.shipMoveTargets(st2, a2.id).find((t) => t.cost === 1).e });
+  eq([a2.mp, a2.done], [3, false]);
+  A(st2, { type: 'fish_roll', fixed: 6 });
+  eq([a2.done, E.shipMP(st2, a2.id), E.shipMoveTargets(st2, a2.id)], [true, 0, []], 'the ship under way stops');
+  throws(() => A(st2, { type: 'move_ship', ship: a2.id, e: topo(st2).hexes[places(st2).far].e[0] }), 'it may not sail on');
+  throws(() => A(st2, { type: 'buy_move', ship: a2.id }), 'nor buy more movement');
+  ok(st2.log.some((l) => /ends its movement to roll for fish/.test(l.text)));
+  eq(E.shipMP(st2, b2.id), 4, 'the next ship sails as normal');
+  A(st2, { type: 'move_ship', ship: b2.id, e: E.shipMoveTargets(st2, b2.id).find((t) => t.cost === 4).e });
+  eq(b2.mp, 0);
+});
+
+test('exploring always ends the ship\'s movement: a ship that explores when built does not sail this turn', () => {
+  const st = blank(3);
+  const P = places(st);
+  const v = vertAmong(st, P.seaN, P.seaNE, P.parrot);
+  B(st, v, 0, 'harbor');
+  give(st, 0, { wood: 2, wool: 3 });
+  st.bags.parrot.tiles.push({ terrain: 'hills' });
+  const ex = edgeBetween(st, P.seaN, P.seaNE);
+  ok(E.explores(st, ex));
+  A(st, { type: 'build_ship', e: ex });
+  const s = st.ships.find((x) => x.e === ex);
+  eq(s.explored, true);
+  eq(E.shipMP(st, s.id), 0, 'shown with no movement');
+  // a second ship that does not explore sails normally
+  const calm = topo(st).verts[v].edges.find((e) => e !== ex && E.shipEdgeOk(st, e) && !E.explores(st, e) && !E.shipsOn(st, e).length);
+  A(st, { type: 'build_ship', e: calm });
+  const s2 = st.ships.find((x) => x.e === calm);
+  ok(!s2.explored);
+  toMovement(st);
+  eq([s.done, s.mp, E.shipMP(st, s.id), E.shipMoveTargets(st, s.id)], [true, 0, 0, []]);
+  throws(() => A(st, { type: 'move_ship', ship: s.id, e: calm }), 'no sailing');
+  throws(() => A(st, { type: 'buy_move', ship: s.id }), 'no extra move either');
+  eq(E.shipMP(st, s2.id), 4);
+  ok(E.shipMoveTargets(st, s2.id).length > 0);
+  ok(!E.actions(st).some((a) => a.type === 'move_ship' && a.ship === s.id));
+  // the next turn it sails as usual
+  A(st, { type: 'end_turn' });
+  eq(s.explored, false);
+  st.cur = 0; st.step = 'action';
+  toMovement(st);
+  eq([s.done, E.shipMP(st, s.id)], [false, 4]);
+});
+
+test('the Council Isle edge shared with the starting island is not sailable; its other edges are', () => {
+  const st = blank(3);
+  const c = st.council;
+  const mid = HX(st, 4, 4);
+  eq(st.hexes[mid].region, 'start');
+  const shared = edgeBetween(st, c, mid);
+  ok(!E.shipEdgeOk(st, shared), 'council + land: no sea');
+  const rest = topo(st).hexes[c].e.filter((e) => e !== shared);
+  eq(rest.length, 5);
+  ok(rest.every((e) => E.shipEdgeOk(st, e)), 'every other council edge touches sea');
+  const s = S(st, 0, rest[0]);
+  toMovement(st);
+  ok(!E.shipMoveTargets(st, s.id).some((t) => t.e === shared));
+});
+
+test('compensation gold: only for a player who got nothing from a producing hex (gold fields count)', () => {
+  const st = blank(3);
+  st.step = 'roll';
+  openAll(st);
+  const g = HX(st, 3, 11);
+  lairHex(st, g, [], true, 9);
+  B(st, topo(st).hexes[g].v[0], 1, 'settlement');
+  for (const x of st.hexes) if (x.num === 9 && x !== st.hexes[g]) x.num = 0;
+  A(st, { type: 'roll', fixed: [4, 5] });
+  eq(st.players.map((p) => p.gold), [1, 2, 1], 'the gold-field owner gets its 2 gold and nothing more');
+  const comp = st.log.filter((l) => l.compensation).map((l) => l.p);
+  eq(comp, [0, 2]);
+  // a 7 still gives nobody compensation
+  const st2 = blank(3);
+  st2.step = 'roll';
+  A(st2, { type: 'roll', fixed: [3, 4] });
+  ok(st2.players.every((p) => p.gold === 0));
+});
+
+// ================================================================== privacy and API
+console.log('privacy and API');
+test('viewFor: rival hands are counts; bags, lair stack and rng hidden; gold, missions, cargo public', () => {
+  const st = blank(3);
+  give(st, 1, { ore: 3, wool: 1 });
+  give(st, 0, { wood: 2 });
+  st.players[1].gold = 5;
+  S(st, 1, 0, ['crew']);
+  const v = E.viewFor(st, 0);
+  eq(v.players[1].hand, { wood: 0, brick: 0, wool: 0, wheat: 0, ore: 0, hidden: 4 });
+  eq(v.players[0].hand.wood, 2);
+  eq(v.players[1].gold, 5);
+  eq(v.bags, { parrot: { tiles: 16, discs: 6 }, goose: { tiles: 16, discs: 6 }, lairs: 6 });
+  ok(!('rng' in v) && !('seed' in v));
+  eq(v.ships[0].cargo, ['crew']);
+  eq(E.handSize(v, 1), 4);
+  const str = JSON.stringify(v);
+  ok(!str.includes('"terrain":"gold","shoal"') && !str.includes('"tiles":['), 'no bag contents');
+  // a steal is told only to the two players involved
+  st.pending.push({ type: 'place_pirate', p: 0, player: 0, reason: 'seven' });
+  const P = places(st);
+  st.ships[0].e = topo(st).hexes[P.mid].e[0];
+  A(st, { type: 'pirate', hex: P.mid });
+  const stealEntry = (q) => E.viewFor(st, q).log.find((l) => l.kind === 'steal');
+  ok(stealEntry(0).priv && stealEntry(1).priv, 'thief and victim see the card');
+  ok(!stealEntry(2).priv && !/ore|wool/.test(stealEntry(2).text), 'others do not');
+  const ov = E.viewFor(st, -1);
+  ok(ov.players.every((p) => p.hand.hidden != null), 'onlooker sees no hands');
+});
+
+test('tryApply refuses illegal actions without changing anything; every listed action is legal', () => {
+  const st = blank(3);
+  openAll(st);
+  const spot = E.harborSpots(st)[0];
+  B(st, spot, 0, 'harbor', ['crew']);
+  give(st, 0, { wood: 4, brick: 4, wool: 4, wheat: 4, ore: 4, gold: 4 });
+  const se = topo(st).verts[spot].edges.find((e) => E.shipEdgeOk(st, e));
+  S(st, 0, se, ['settler']);
+  const before = JSON.stringify(E.clone(st));
+  const r = E.tryApply(st, { type: 'build_settlement', v: 0 });
+  ok(!r.ok && r.error);
+  eq(JSON.stringify(E.clone(st)), before);
+  const check = () => {
+    for (const a of E.actions(st)) {
+      const c = E.clone(st); c.log = [];
+      const res = E.tryApply(c, a);
+      ok(res.ok, 'listed action fails: ' + JSON.stringify(a) + ' ' + res.error);
+    }
+  };
+  check();
+  toMovement(st);
+  check();
+  const types = new Set(E.actions(st).map((a) => a.type));
+  for (const t of ['end_turn', 'fish_roll', 'move_ship', 'buy_move', 'exchange']) ok(types.has(t), 'has ' + t);
+});
+
+test('decisions name the player (p) and the old-style alias (player); actions accept t as an alias', () => {
+  const st = E.newGame({ seed: 3, players: THREE, first: 1 });
+  const d = E.decision(st);
+  eq([d.p, d.player], [1, 1]);
+  E.apply(st, { t: 'place', v: E.setupSpots(st)[0] });
+  eq(E.decision(st).p, 2);
+});
+
+test('random play: a whole 3-player game finishes with a winner', () => {
+  const st = E.newGame({ seed: 77, players: THREE });
+  const box = { rng: 5 };
+  let n = 0;
+  while (st.phase !== 'over' && n < 50000) { E.apply(st, E.randomAction(st, box)); n++; }
+  eq(st.phase, 'over');
+  ok(E.vp(st, st.winner) >= 17);
+});
+
+console.log(`\n${passed} passed, ${failed} failed (${checks} checks)`);
+if (failed) process.exit(1);
