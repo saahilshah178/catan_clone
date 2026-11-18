@@ -1,11 +1,13 @@
 // Bundles the sources into single-file pages:
-//   index.html                   — the main menu: pick Cities & Knights or Saltwind Isles
+//   index.html                   — the main menu: pick Oakhaven, Cities & Knights or Saltwind Isles
+//   classic.html                 — Oakhaven, the classic island game, a complete standalone page
 //   cities.html                  — Cities & Knights, a complete standalone page (open it straight from disk)
 //   seafarers.html               — Saltwind Isles, the seafaring game, also standalone
 //   dist/artifact.html           — Cities & Knights without the document shell, for hosts that add their own
 //                                  (no server there, so it alone switches online play off)
 //   dist/seafarers-artifact.html — Saltwind Isles without the document shell (online play off, as above)
-//   public/                      — copies of the three pages, the only thing a static host (Vercel) serves
+//   dist/classic-artifact.html   — Oakhaven without the document shell (it has no online play at all)
+//   public/                      — copies of the four pages, the only thing a static host (Vercel) serves
 // Usage: node build.mjs
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -100,6 +102,36 @@ ${flags}${sfJs}
 SF.UI.init();
 </script>`;
 
+// ------------------------------------------------------------ Oakhaven, the classic island game
+const clScripts = [
+  'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
+  'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
+  'src/classic/core/topology.js',
+  'src/classic/core/cards.js',
+  'src/classic/core/boardgen.js',
+  'src/classic/core/engine.js',
+  'src/classic/ai/bots.js',
+  'src/classic/ui/art.js',
+  'src/classic/ui/board.js',
+  'src/classic/ui/rules.js',
+  'src/classic/ui/app.js',
+  'src/classic/ui/dialogs.js',
+];
+const clReady = existsSync(join(root, 'src/classic/ui/page.html')) && existsSync(join(root, 'src/classic/ui/app.js'));
+const clJs = bundle(clScripts);
+const clCss = clReady ? read('src/ui/styles.css') + '\n' + read('src/classic/ui/styles.css') : '';
+const clPage = clReady ? read('src/classic/ui/page.html') : '';
+const clHead = (extraCss) => `<title>Oakhaven</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+${fonts}
+<style>
+${clCss}${extraCss}</style>`;
+const clBody = (page) => `${page}
+<script>
+${clJs}
+CL.UI.init();
+</script>`;
+
 // ------------------------------------------------------------ the main menu
 const menuJs = bundle(['src/ui/art.js', 'src/sf/ui/art.js', 'src/menu/menu.js']);
 const menuCss = read('src/ui/styles.css') + '\n' + read('src/menu/menu.css');
@@ -139,8 +171,14 @@ if (sfReady) {
   out('seafarers.html', doc(sfHead(MENU_CSS), sfBody('', sfPage.replace(/<!--menu-->/g, MENU_LINK))));
   built.push('seafarers.html');
 }
+if (clReady) {
+  out('dist/classic-artifact.html', `${clHead('')}\n${clBody(clPage.replace(/<!--menu-->/g, ''))}\n`);
+  out('classic.html', doc(clHead(MENU_CSS), clBody(clPage.replace(/<!--menu-->/g, MENU_LINK))));
+  built.push('classic.html');
+}
 out('index.html', menuHtml);
 console.log(
   'built ' + built.join(', ') + ' (also in public/), dist/artifact.html' + (sfReady ? ', dist/seafarers-artifact.html' : '') +
-  ' (' + Math.round(ckJs.length / 1024) + ' KB + ' + Math.round(sfJs.length / 1024) + ' KB of script)'
+  (clReady ? ', dist/classic-artifact.html' : '') +
+  ' (' + Math.round(ckJs.length / 1024) + ' KB + ' + Math.round(sfJs.length / 1024) + ' KB + ' + Math.round(clJs.length / 1024) + ' KB of script)'
 );

@@ -1,10 +1,27 @@
-/* Saltwind Isles — additions on top of the shared table styles (src/ui/styles.css). */
-:root { --deep: #17506f; }
+/* Oakhaven — additions on top of the shared table styles (src/ui/styles.css). A warmer, oak-and-meadow
+   palette than the other two games, so the three never look alike. */
+:root {
+  --deep: #1d5a73;
+  --accent: #2f6b3a; --accent-ink: #ffffff; --accent-soft: #dcebd6;
+  --bg: #e9e6da; --panel: #fbf9f2; --panel-2: #f1ede0; --line: #d6cfbb; --ink: #23261d; --ink-2: #5d6152;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --deep: #123f52;
+    --accent: #79c47f; --accent-ink: #0b1f0d; --accent-soft: #1f3a22;
+    --bg: #14160f; --panel: #1d2017; --panel-2: #24281d; --line: #343a2b; --ink: #ecead9; --ink-2: #a9ad97;
+  }
+}
+:root[data-theme='dark'] {
+  --deep: #123f52;
+  --accent: #79c47f; --accent-ink: #0b1f0d; --accent-soft: #1f3a22;
+  --bg: #14160f; --panel: #1d2017; --panel-2: #24281d; --line: #343a2b; --ink: #ecead9; --ink-2: #a9ad97;
+}
 
-/* ---------- the chart ---------- */
+/* ---------- the board ---------- */
 .board-wrap { position: relative; background: var(--deep); }
 .cl #board {
-  --ar: 1.42; --zoom: 1;
+  --ar: 1.1; --zoom: 1;
   width: min(100%, max(430px, calc((100vh - 190px) * var(--ar))));
   aspect-ratio: var(--ar);
 }
@@ -18,45 +35,68 @@
 }
 .zbtn:hover { background: #fff; }
 .cl-ocean { fill: var(--deep); }
-.cl-fog-q { font: 800 26px var(--font-display); fill: #33505f; }
+.cl-rim { fill: url(#cl-g-rim); }
+.cl-rim-in { fill: #3b2814; }
+.cl-water { fill: #4aa2b7; }
 @media (prefers-reduced-motion: no-preference) {
   .cl-swell { animation: cl-swell 6s ease-in-out infinite; }
-  .cl-mist { animation: cl-mist 9s ease-in-out infinite; }
 }
 @keyframes cl-swell { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(4px, 1.5px); } }
-@keyframes cl-mist { 0%, 100% { transform: translate(-5px, 0); } 50% { transform: translate(6px, 0); } }
-.piece.pirate { pointer-events: none; }
-.shipp.sel .sel-ring { fill: rgba(255, 212, 90, 0.25); }
-.cl .ghost-badge.bonus { fill: #ffd45a; stroke: #5a3d00; }
+.port-sign.any { fill: #fffaf0; }
+.port svg { overflow: visible; }
 
-/* island bonus flags */
-.cl-bonus { pointer-events: auto; }
-.cl-bonus-pole { stroke: #3a2a14; stroke-width: 2.2; stroke-linecap: round; }
-.cl-bonus-flag { fill: #ffd45a; stroke: #5a3d00; stroke-width: 1.4; stroke-linejoin: round; }
-.cl-bonus-text { font: 800 9.5px var(--font-display); fill: #2a1c00; }
+/* number discs: cream tokens, the red 6s and 8s, a dot for each pip */
+.cl-disc-edge { fill: #5b4426; }
+.cl-disc-bg { fill: #f5ead0; }
+.cl-disc-rim { fill: none; stroke: rgba(91, 68, 38, 0.35); stroke-width: 1; }
+.cl-disc-num { font: 800 16.5px var(--font-display); fill: #23201a; }
+.cl-dot { fill: #23201a; }
+.cl-disc.hot .cl-disc-num { fill: #c3202d; font-size: 19px; }
+.cl-disc.hot .cl-dot { fill: #c3202d; }
+.cl-disc.blocked { opacity: 0.45; }
+.cl-disc { transform-box: fill-box; transform-origin: center; }
+.cl-disc.pulse { animation: bh-pulse 1.1s ease-out 1; }
+@media (prefers-reduced-motion: reduce) { .cl-disc.pulse { animation: none; } }
+.cl-letter circle { fill: #2f6b3a; stroke: #fff; stroke-width: 1.4; }
+.cl-letter text { font: 800 9.5px var(--font-display); fill: #fff; }
+.preview-board .cl-letter { transform: translate(-15px, -15px) scale(1.5); }
 
-/* ship targets: a sea lane with a ghost hull */
-.tgt-ship .tgt-line { stroke-dasharray: 2 7; stroke-width: 5.5; }
-.tgt-e.tgt-ship.ghosted .tgt-line { stroke: #ffffff; stroke-width: 5; opacity: 0.95; }
-.tgt-ship .ghost { opacity: 0.8; }
-.tgt-buoy { fill: rgba(255, 255, 255, 0.42); stroke: #ffffff; stroke-width: 2.4; stroke-dasharray: 4 3; }
-.tgt-ship:hover .tgt-buoy, .tgt-ship:focus-visible .tgt-buoy { fill: rgba(255, 212, 90, 0.6); stroke: #ffd45a; }
-@media (prefers-reduced-motion: no-preference) { .tgt-buoy { animation: bh-breathe 1.4s ease-in-out infinite; } }
-.tgt-e.select .tgt-line { stroke: #ffd45a; stroke-width: 4; stroke-dasharray: 3 5; }
-.tgt-e.select .tgt-dot { fill: rgba(255, 212, 90, 0.28); stroke: #ffd45a; stroke-width: 2.5; }
-.tgt-h.pirate .tgt-hex { stroke: #1d1f24; fill: rgba(20, 22, 28, 0.18); }
-.tgt-h.pirate:hover .tgt-hex, .tgt-h.pirate:focus-visible .tgt-hex { fill: rgba(20, 22, 28, 0.38); stroke: #ffd45a; }
+/* ---------- banner ---------- */
+.rolloff { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; font-size: 12.5px; color: var(--ink-2); }
+.rolloff .ic { color: var(--accent); }
 
 /* ---------- panels ---------- */
 .cl .hand-chips.cl-hand { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.cl .cl-bank { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.cl .tray .hist { margin-top: 12px; }
+.cl .cl-bank { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 4px; padding-top: 0; border-top: 0; font-size: 12.5px; }
+.cl-banklabel { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11px; }
 .vpline { font-size: 12px; color: var(--ink-2); }
-.seg { display: inline-flex; gap: 0; }
-.seg .btn { border-radius: 0; }
-.seg .btn:first-child { border-radius: 9px 0 0 9px; }
-.seg .btn:last-child { border-radius: 0 9px 9px 0; margin-left: -1px; }
-.cost.free { font-size: 11px; font-weight: 700; color: #1a7445; text-transform: uppercase; letter-spacing: 0.06em; }
+.tag.good { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+.tag .ic { width: 12px; height: 12px; vertical-align: -2px; }
+.ic-n { display: inline-flex; align-items: center; gap: 1px; font-weight: 700; white-space: nowrap; }
+
+/* the dice histogram against the odds */
+.cl-hist .hcol { position: relative; width: 100%; height: 36px; display: flex; align-items: flex-end; }
+.cl-hist .hfill { width: 100%; }
+.cl-hist .hexp { position: absolute; left: -1px; right: -1px; height: 0; border-top: 2px solid var(--warn); opacity: 0.8; }
+.cl-hist .hbar.hot .hnum { color: #c3202d; font-weight: 800; }
+.cl-hist .hodds { font-size: 7px; line-height: 1; letter-spacing: -0.5px; color: var(--ink-2); min-height: 8px; }
+.cl-hist .hbar.hot .hodds { color: #c3202d; }
+
+/* Longest Road / Largest Army */
+.awards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.award {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px; align-items: center; padding: 6px 8px; border-radius: 10px;
+  border: 1px dashed var(--line); background: var(--panel-2); line-height: 1.2; min-width: 0;
+}
+.award.held { border: 1.5px solid var(--gold); background: var(--gold-soft); box-shadow: inset 4px 0 0 var(--pc); }
+.award-ic { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); color: var(--ink-2); }
+.award.held .award-ic { color: var(--gold); border-color: var(--gold); }
+.award-txt { min-width: 0; }
+.award strong { display: block; font-family: var(--font-display); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.award-pts { font-weight: 800; color: var(--gold); }
+.award small { display: block; color: var(--ink-2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.build-pts { font-size: 10.5px; font-weight: 700; color: var(--ink-2); }
+.played { margin-top: 8px; font-size: 12px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 
 /* development cards: little printed cards with a play button */
 .devs { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
@@ -65,11 +105,9 @@
   background: linear-gradient(170deg, #fffaf0, #f1e9d6); color: #2a2418; border: 1px solid #a99c7c; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 .dv-head { display: flex; align-items: center; gap: 5px; margin: 0 -8px; padding: 4px 8px; background: #3c5a8a; color: #fff; }
-.dv-knight .dv-head { background: #8a2b3a; }
-.dv-victory_point .dv-head { background: #8f6200; }
-.dv-road_building .dv-head { background: #2d6a45; }
-.dv-year_of_plenty .dv-head { background: #2a7f86; }
-.dv-monopoly .dv-head { background: #5a3d8a; }
+.dv-knight .dv-head { background: #6a3b8a; }
+.dv-victory_point .dv-head { background: #9a6a00; }
+.dv-road_building .dv-head, .dv-year_of_plenty .dv-head, .dv-monopoly .dv-head { background: #2d6a45; }
 .dv-head strong { font-family: var(--font-display); font-size: 13px; }
 .dv-head b { margin-left: auto; font-family: var(--font-display); }
 .dv-head .ic { color: #fff; }
@@ -78,36 +116,73 @@
 .dv .btn { justify-self: start; }
 .dv .btn:not(.primary) { background: #fffdf6; color: #1c2b31; border-color: #b9a77f; }
 .dv.playable { box-shadow: 0 0 0 3px var(--accent), 0 3px 6px rgba(0, 0, 0, 0.25); }
+.dv.unplayable { opacity: 0.85; }
 .dv-why { font-style: italic; }
+.dv-victory_point { background: linear-gradient(170deg, #fff7df, #f3e3b5); }
+
+/* ---------- trading ---------- */
+.offer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.offer-grid > div { display: grid; gap: 6px; align-content: start; }
+.deal { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.deal > div { display: grid; gap: 6px; }
+.deal-arrow { color: var(--ink-2); }
+.counterbox { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
+.replies { display: grid; gap: 6px; }
+.reply { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--line); border-left: 4px solid var(--good); border-radius: 10px; }
+.reply.counter { border-left-color: var(--gold); }
+.reply-who { min-width: 120px; }
+.reply-deal { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1 1 200px; font-size: 13px; }
+.trade-msgs li { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.trade-msgs .counter { color: var(--gold); font-weight: 600; }
+.trade-msgs .done { color: var(--good); font-weight: 700; }
+.trade-msgs .yes { color: var(--good); }
 
 /* ---------- new game ---------- */
-.cl-ng .choices { gap: 6px; }
-.choice.scen { display: grid; gap: 2px; }
-.choice.scen strong { font-family: var(--font-display); font-size: 15px; }
-.choice.scen .scen-meta { font-size: 11.5px; font-weight: 700; color: var(--accent); }
-.choice.scen .muted { font-size: 12.5px; }
-.choice.scen.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); }
+.cl-ng .choices.nmodes { gap: 6px; margin: 4px 0; }
+.choice.nmode { display: grid; gap: 2px; text-align: left; }
+.choice.nmode strong { font-family: var(--font-display); font-size: 14.5px; }
+.choice.nmode .muted { font-size: 12.5px; }
+.choice.nmode.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); }
+.field.inline { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.field.inline > span { font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--ink); font-weight: 600; }
+.f-island, .f-late { gap: 8px; }
 .cl-preview { aspect-ratio: auto; height: auto; background: var(--deep); }
 .scen-now { font-size: 13px; color: var(--ink-2); }
-.scen-now strong { color: var(--ink); }
 .cl-ng .ng-preview { position: sticky; top: 0; }
-/* narrow: the preview sits right under the scenario list, before the finer options */
 @media (max-width: 680px) {
   .cl-ng .ng-form { display: contents; }
   .cl-ng { gap: 12px; }
   .cl-ng .ng-preview { position: static; order: 2; }
-  .cl-ng .f-scen { order: 1; }
+  .cl-ng .f-island { order: 1; }
   .cl-ng .f-late { order: 3; }
+  .offer-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* ---------- final scores ---------- */
+.vpreveal { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+/* ---------- the rulebook ---------- */
+.rules .lede { font-size: 15.5px; }
+.rules ol.rsteps { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.rules ol.rsteps ul { margin-top: 4px; }
+.alma { margin: 0; display: grid; gap: 4px; }
+.alma dt { font-family: var(--font-display); font-weight: 700; font-size: 15px; margin-top: 8px; color: var(--accent); }
+.alma dd { margin: 0; }
+.rt.odds td, .rt.odds th { white-space: nowrap; }
+.rt .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rt tr.hot td { color: #c3202d; }
+.rt tr.seven td { background: var(--warn-soft); }
+.pipdots { letter-spacing: 1px; font-size: 10px; }
+
+#build .btn.primary { background: #2f6b3a; border-color: #24522c; color: #fff; }
 @media (max-width: 980px) {
   .cl .table { grid-template-areas: 'banner' 'board' 'mine' 'side'; }
 }
 @media (max-width: 640px) {
   .cl .hand-chips.cl-hand { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .cl .hand-chips.cl-hand .chip span { display: block; font-size: 9.5px; }
-  .cl .hand-chips.cl-hand .chip { grid-template-areas: 'ic' 'l'; }
   .devs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cl #board { width: 100%; }
   .menu-link { padding: 4px 9px; }
+  .deal { grid-template-columns: minmax(0, 1fr); }
+  .deal-arrow { display: none; }
 }

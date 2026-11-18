@@ -4,13 +4,12 @@
     <div class="brand">
       <svg class="crest" viewBox="0 0 40 44" aria-hidden="true">
         <path d="M20 2L37 11.5V32.5L20 42L3 32.5V11.5Z" fill="var(--accent)"/>
-        <path d="M20.5 9V29" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round"/>
-        <path d="M22 10.5C27.5 13 29 20 28 25.5H22Z" fill="var(--accent-ink)"/>
-        <path d="M19 13C15 15.5 13.5 21 13.8 25.5H19Z" fill="var(--accent-ink)" opacity=".8"/>
-        <path d="M10 28H31L28 33H13Z" fill="var(--accent-ink)"/>
-        <path d="M8 36q4-3 8 0t8 0t8 0" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+        <path d="M20 31v-7.5" stroke="var(--accent-ink)" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M20 8.5c3 0 4.8 1.9 5 4c2.6.2 4.4 2.3 4.1 4.8c1.4 1.6 1.1 4.5-1.1 5.6c-.9 2.2-3.4 2.7-5.2 1.7c-1.1 1.1-4.3 1.1-5.4 0c-1.8 1-4.3.5-5.2-1.7c-2.2-1.1-2.5-4-1.1-5.6c-.3-2.5 1.5-4.6 4.1-4.8c.2-2.1 2-4 5-4Z" fill="var(--accent-ink)"/>
+        <circle cx="16.5" cy="17" r="1.3" fill="var(--accent)"/><circle cx="23.5" cy="19.5" r="1.3" fill="var(--accent)"/><circle cx="19.5" cy="13.5" r="1.1" fill="var(--accent)"/>
+        <path d="M9 34.5q5.5-3.2 11 0t11 0" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round" opacity=".75"/>
       </svg>
-      <div class="brand-text"><h1>Saltwind Isles</h1><p>Ships &amp; Shoals</p></div>
+      <div class="brand-text"><h1>Oakhaven</h1><p>The classic island game</p></div>
     </div>
     <nav class="top-actions" aria-label="Game">
       <!--menu-->
@@ -23,16 +22,15 @@
           <option value="instant">Instant</option>
         </select>
       </label>
-      <button class="btn" data-act="open-online" id="btn-online" hidden>Play online</button>
       <button class="btn" data-act="open-new">New game</button>
     </nav>
   </header>
   <main class="table">
-    <section class="board-col" aria-label="The isles">
+    <section class="board-col" aria-label="The island">
       <div class="banner" id="banner" aria-live="polite"></div>
       <div class="board-wrap" id="board-wrap">
-        <div class="board-scroll"><svg id="board" role="group" aria-label="The chart of the isles"></svg></div>
-        <div class="zoom" role="group" aria-label="Zoom the chart">
+        <div class="board-scroll"><svg id="board" role="group" aria-label="The island of Oakhaven in its sea frame"></svg></div>
+        <div class="zoom" role="group" aria-label="Zoom the board">
           <button class="zbtn" data-act="zoom" data-z="-1" aria-label="Zoom out" title="Zoom out">−</button>
           <button class="zbtn" data-act="zoom" data-z="1" aria-label="Zoom in" title="Zoom in">+</button>
         </div>
@@ -52,4 +50,3 @@
 </div>
 <div id="modal-root"></div>
 <div id="toast" aria-live="polite"></div>
-<div id="netnote" class="netnote" role="status" hidden>Connection lost. Retrying...</div>
