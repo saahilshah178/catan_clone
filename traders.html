@@ -3088,6 +3088,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *   buildingActive(state, v)               -> false: the building gives no VP and no harbor (conquered)
  *   vp(state, p, out)                      vpBreakdown -> push {id, label, vp, hidden?} onto out.items
  *   targetFor(state, p)                    -> extra points p needs to win (old boot: 1)
+ *   holdWin(state)                         -> true: do not check for a winner yet (an effect of the last
+ *                                          build that must resolve first is still queued)
  *   pieces(state, p, out)                  E.pieces -> add counts (bridges, knights...)
  *   turnStart(state, p)                    a new turn begins (preroll)
  *   endTurn(state, p)                      the player ended the action phase; push end-of-turn decisions or
@@ -4021,6 +4023,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   // ---------------------------------------------------------------- engine loop
   function checkWin(state) {
     if (state.phase === 'setup' || state.phase === 'over') return;
+    if (call(state, 'holdWin')) return;
     const vp = E.vp(state, state.cur);
     if (vp >= E.target(state, state.cur)) {
       const pl = state.players[state.cur];
@@ -4961,8 +4964,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *   Two the neutral settlement adds a second attack; a neutral road does not. Per p.19 both attacks come after
  *   the neutral settlement is placed: the settlement's own attack is deferred (step ba_attack, log kind
  *   'attack_for' {p, neutral} before each) until the neutral settlement, or the neutral road that replaces it
- *   when none fits, stands, so a conquest cannot block it. A win is still checked as soon as the settlement
- *   stands. A city's attack is immediate.
+ *   when none fits, stands, so a conquest cannot block it. The attack "must immediately interrupt your turn", so
+ *   the win is not checked while such an attack is queued (holdWin): as with 3-4 players, a winning settlement
+ *   wins only if the points still stand after both attacks. A city's attack is immediate.
  * - Knights stand on and move along sides that touch land (castle and conquered sides included); a move is the
  *   shortest edge-to-edge distance, ignoring every piece. Each knight moves once per turn; 1 wheat raises that
  *   one knight's range to 5 (sent as wheat: true, only listed for distances 4-5). A knight on a castle side
@@ -5355,6 +5359,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     canCity: (s, v) => !T(s).verts[v].hexes.some((h) => conquered(s, h)),
     canRoad: (s, e) => !T(s).edges[e].hexes.some((h) => conquered(s, h)),
     buildingActive: (s, v) => T(s).verts[v].hexes.some((h) => E.isLand(s, h) && !conquered(s, h)),
+    // a deferred Catan-for-Two attack interrupts the turn: no win until it has been resolved
+    holdWin: (s) => s.steps.some((x) => x.k === 'ba_attack'),
     onBuild(s, p, piece, where, how, info) {
       // Catan for Two: the settlement's attack waits until the neutral settlement (or the neutral road that
       // stands in for it) is placed; then both attacks are resolved (steps run once no decision is pending)
