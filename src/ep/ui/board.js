@@ -72,7 +72,7 @@
         fish: { x: X1 - 44 - trackW('fish'), y: ty, w: trackW('fish') },
         spice: { x: X0 + 44, y: by, w: trackW('spice') },
       },
-      cartouche: { x: X1 - 44 - 470, y: by, w: 470, h: TRACK.title + TRACK.sh },
+      cartouche: { x: X1 - 96 - 400, y: by, w: 400, h: TRACK.title + TRACK.sh },
     };
     const pad = 4;
     L.box = { x: f(X0 - pad), y: f(Y0 - pad), w: f(X1 - X0 + pad * 2), h: f(Y1 - Y0 + pad * 2) };
@@ -243,7 +243,7 @@
   // the title cartouche printed on the bottom band: name, compass rose and the winning score
   function cartouche(at) {
     const target = EP.TARGET || 17;
-    const cx = at.x + at.w - 52, cy = at.y + at.h / 2 - 8;
+    const cx = at.x + 38, cy = at.y + at.h / 2 - 4;
     let rose = `<g transform="translate(${f(cx)},${f(cy)})" class="ep-rose">` +
       `<circle r="34" class="ep-rose-ring"/><circle r="27" class="ep-rose-ring thin"/>`;
     for (let k = 0; k < 8; k++) {
@@ -253,10 +253,11 @@
       rose += `<path d="M0 0L${f(lx)} ${f(ly)}L${f(x)} ${f(y)}Z" class="ep-rose-a"/><path d="M0 0L${f(rx)} ${f(ry)}L${f(x)} ${f(y)}Z" class="ep-rose-b"/>`;
     }
     rose += `<text y="-38" text-anchor="middle" class="ep-rose-n">N</text></g>`;
+    const tx = at.x + 96;
     return `<g class="ep-cartouche">` +
-      `<text x="${f(at.x)}" y="${f(at.y + 26)}" class="ep-cart-title">Corsair Reach</text>` +
-      `<text x="${f(at.x + 2)}" y="${f(at.y + 50)}" class="ep-cart-sub">Chart of the Reach and its unknown waters</text>` +
-      `<g transform="translate(${f(at.x)},${f(at.y + 68)})">` +
+      `<text x="${f(tx)}" y="${f(at.y + 26)}" class="ep-cart-title">Corsair Reach</text>` +
+      `<text x="${f(tx + 2)}" y="${f(at.y + 50)}" class="ep-cart-sub">Chart of the Reach and its unknown waters</text>` +
+      `<g transform="translate(${f(tx)},${f(at.y + 68)})">` +
       `<rect width="214" height="30" rx="15" class="ep-cart-pill"/>` + Art.iconInline('star', 8, 5, 20) +
       `<text x="34" y="20.5" class="ep-cart-goal">First to ${target} points wins</text></g>` +
       rose + `</g>`;
