@@ -615,6 +615,7 @@
 
   // ---------------------------------------------------------------- dice
   function rollDice(state, fixed) {
+    if (fixed) need(Array.isArray(fixed) && fixed.length === 2 && fixed.every((x) => Number.isInteger(x) && x >= 1 && x <= 6), 'Dice show whole numbers from 1 to 6.');
     const a = fixed ? fixed[0] : 1 + BH.randInt(state, 6);
     const b = fixed ? fixed[1] : 1 + BH.randInt(state, 6);
     const sum = a + b;

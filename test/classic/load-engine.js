@@ -1,0 +1,8 @@
+// Loads ONLY the Oakhaven (classic island game) rules engine, no bots or UI, and returns the CL namespace.
+const path = require('path');
+const files = [
+  'core/boardgen.js', // shared: BH.rand, BH.randInt, BH.shuffle, BH.PIPS
+  'classic/core/topology.js', 'classic/core/cards.js', 'classic/core/boardgen.js', 'classic/core/engine.js',
+];
+for (const f of files) require(path.join(__dirname, '..', '..', 'src', f));
+module.exports = globalThis.CL;
