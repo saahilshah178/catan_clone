@@ -416,9 +416,10 @@ p.small, .muted.small { font-size: 12px; }
 .tbc-start, .tbc-head, .tbc-end, .tbc-vp, .tbc-rl, .tbc-ballot-mk, .tbc-ghost { pointer-events: none; }
 .tbc-vp-n, .tbc-rl-n, .tbc-vote-n { font: 800 10px var(--font-display); }
 .tbc-vp-n { fill: #4d3404; }
-.tbc-ghost { opacity: 0.55; }
-.tgt-e.tbc-spot .tgt-line { stroke: rgba(255, 212, 90, 0.95); }
-.tgt-e.tbc-spot .tgt-dot { fill: rgba(255, 212, 90, 0.25); stroke: #ffd45a; stroke-width: 2; }
+.tbc-ghost { opacity: 0.75; }
+.tgt-e.tbc-spot .tgt-line { stroke: rgba(255, 226, 130, 0.42); stroke-width: 18; }
+.tgt-e.tbc-spot:hover .tgt-line, .tgt-e.tbc-spot:focus-visible .tgt-line { stroke: rgba(255, 212, 90, 0.75); }
+.tgt-e.tbc-spot .tgt-dot { fill: none; stroke: #ffd45a; stroke-width: 2.5; }
 .tbc-coming { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 9px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); margin-bottom: 8px; font-size: 13px; }
 .tbc-coming.mine, .tbc-coming.live { border: 1.5px solid var(--gold); background: var(--gold-soft); }
 .tbc-supply { display: flex; align-items: center; gap: 8px; font-size: 13px; }
@@ -456,3 +457,4 @@ p.small, .muted.small { font-size: 12px; }
   .tbr-tiles { grid-template-columns: minmax(0, 1fr); }
   .tbc-total { margin-left: 0; }
 }
+.tbr-tiles + .dlg-label, .tbr-race + .dlg-label, .tbf-aid + .tbf-bootbox { margin-top: 10px; }

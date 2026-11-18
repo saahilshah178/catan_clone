@@ -4,7 +4,8 @@
 //   const play = require('./sc2_ui.js')({ ev, go, has, seq });
 //   await play(a, d)   -> undefined when the action is not one of these scenarios' own (the caller handles it)
 module.exports = function makeSc2UI(h) {
-  const { ev, go } = h;
+  const { ev } = h;
+  const go = async (sel) => { await h.go(sel); return true; }; // always a defined result: "handled"
   const BA = { place_knight: 1, capture: 1, treason_move: 1, knight_move: 1, knights_done: 1, move_barbarian: 1 };
   const TR = { upgrade_wagon: 1, commodity_barbarian: 1, wagon_step: 1, wagon_wheat: 1, drive_off: 1, wagon_stop: 1, deliver: 1, move_barbarian: 1 };
   const scBtn = async (pred) => {

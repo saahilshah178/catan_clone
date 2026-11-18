@@ -268,7 +268,7 @@
       btns += btn(can ? 'Stop here' : 'Done', 'tbt-stop', 'primary');
       const title = (d.moves > 1 ? (d.move === 1 ? 'Swift Journey: first wagon move' : 'Swift Journey: second wagon move') : 'Move your wagon') + ' · ' + d.mp + ' MP left';
       const cargo = w.cargo ? `Carrying ${comIcon(w.cargo, 16)}<b>${esc(CN(w.cargo).toLowerCase())}</b> for the ${wantedAt(w.cargo).map((k) => PLACE[k]).join(' or ')} (+1 VP, +${W.value[w.level - 1]} gold). ` : 'Empty: a plaza loads a commodity. ';
-      const how = can ? `<span title="Own road ${MV.own}, open path ${MV.plain}, a rival road ${MV.rival} + 1 gold to its owner, a barbarian +${MV.barbarian}">Click a corner; the number is what it costs (own road ${MV.own}, path ${MV.plain}, rival road ${MV.rival} + 1 gold, barbarian +${MV.barbarian}). A plaza ends the move.</span>` : 'No corner is in reach with the points left.';
+      const how = can ? `<span title="Costs: own road ${MV.own}, open path ${MV.plain}, a rival's road ${MV.rival} + 1 gold to its owner, a barbarian +${MV.barbarian}">Click a glowing corner: its number is the MP it costs (a rival's road also costs 1 gold). A plaza ends the move.</span>` : 'No corner is in reach with the points left.';
       const drive = offs.length ? ' A barbarian is beside you: try to drive it off.' : '';
       return { title, detail: cargo + how + drive, btns };
     }
@@ -386,6 +386,13 @@
   };
 
   if (doc) {
+    // another scenario on the table: drop this one's show card at once
+    const board = doc.getElementById('board');
+    if (board && root.MutationObserver) {
+      new root.MutationObserver(() => {
+        if (U.state && U.state.scenario !== 'traders' && (show.cur || show.q.length)) { show.q = []; show.cur = null; clearTimeout(show.timer); drawShow(); }
+      }).observe(board, { childList: true });
+    }
     doc.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Escape' || !U.state || U.state.scenario !== 'traders') return;
       if (show.cur) nextShow();

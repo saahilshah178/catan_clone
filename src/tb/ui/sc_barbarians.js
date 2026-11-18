@@ -140,7 +140,8 @@
       (b.die ? `<p class="tbb-loss">${dieSVG(b.die, 20)} ${lossHex(b.orient, 22)}<span>Loss die <b>${b.die}</b>: the <b style="color:${L.fill}">${L.colour}</b> sides. ${loss}.</span></p>` : '') + `</div>`;
   }
   function battleHTML(st, list) {
-    return `<div class="tbx-head">${knightIcon(st.cur, 30)}<div><strong>${list.length > 1 ? list.length + ' battles on the coast' : 'Battle on the coast'}</strong><span>The knights drive off the barbarians, clockwise from the castle.</span></div></div>` +
+    const who = list.some((b) => b.prisoners.some((x) => x.p === U.me)) ? U.me : (list[0].prisoners[0] || { p: st.cur }).p;
+    return `<div class="tbx-head">${knightIcon(who, 30)}<div><strong>${list.length > 1 ? list.length + ' battles on the coast' : 'Battle on the coast'}</strong><span>The knights drive off the barbarians, clockwise from the castle.</span></div></div>` +
       list.map((b) => battleRows(st, b)).join('');
   }
   function devHTML(en) {
@@ -300,7 +301,7 @@
         top += `<circle cx="${ctx.ex(S.sel)}" cy="${ctx.ey(S.sel)}" r="21" class="tbb-selring"/>`;
         for (const x of destsOf(st, d, S.sel)) {
           const ex = +ctx.ex(x.to), ey = +ctx.ey(x.to);
-          top += `<g class="tbb-dist${x.wheat ? ' wheat' : ''}" transform="translate(${f(ex)},${f(ey)})"><circle r="${x.wheat ? 10.5 : 9}"/><text y="4" text-anchor="middle">${x.dist}</text>` +
+          top += `<g class="tbb-dist${x.wheat ? ' wheat' : ''}" transform="translate(${f(ex)},${f(ey)})"><circle r="${x.wheat ? 8.5 : 9.5}"/><text y="4" text-anchor="middle">${x.dist}</text>` +
             (x.wheat ? `<g transform="translate(5 -15)">${Art.iconInline('wheat', -6, -6, 12)}</g>` : '') + `</g>`;
         }
       }
@@ -413,9 +414,9 @@
         const wheat = wheatOk(st, d.player);
         const who = d.neutral ? 'the neutral knight' : 'your knights';
         let detail = S.sel == null
-          ? 'Click one of ' + who + ' (glowing), then a side to ride to. Each knight moves once, up to ' + TB.KNIGHT_MOVE + ' sides' + (wheat ? ', or up to ' + TB.KNIGHT_MOVE_WHEAT + ' for 1 wheat (gold numbers)' : ' (with wheat in hand, up to ' + TB.KNIGHT_MOVE_WHEAT + ')') + '. Knights cannot stop on the castle or on another knight.'
-          : 'Click a side: the number is how far it is' + (wheat ? '; gold ones (4-5 sides) cost 1 wheat' : '') + '. Or pick another knight.';
-        detail += ' Then the knights fight: a coastal hex where knights outnumber the barbarians is freed.';
+          ? 'Click one of ' + who + ' (glowing), then a side. Each moves once, up to ' + TB.KNIGHT_MOVE + ' sides' + (wheat ? ' (' + TB.KNIGHT_MOVE_WHEAT + ' for 1 wheat)' : '') + ', never onto the castle or another knight.'
+          : 'Click a side: the number is how far it is' + (wheat ? '; gold ones cost 1 wheat' : '') + '. Or pick another knight.';
+        detail += ' Then battles: knights must outnumber the barbarians on a hex.';
         if (must.length) detail = `<b class="tbb-bad">${plural(must.length, 'knight')} on the castle must ride out first.</b> ` + detail;
         const done = must.length ? btn('Done', 'tbb-done', 'primary', `aria-disabled="true" data-why="${esc('A knight on a castle side must move before you finish.')}"`) : btn(mv.length ? 'Done moving' : 'Done', 'tbb-done', 'primary');
         return { title: (d.neutral ? 'Move the neutral knight' : 'Move your knights') + (mv.length ? '' : ': none can move'), detail, btns: (S.sel != null ? btn('Back', 'tbb-back', 'small') : '') + done };
@@ -473,7 +474,7 @@
       for (let i = 0; i < Math.min(n, 3); i++) barbs += barbIcon(18);
       rows += `<li class="${win ? 'win' : ''}${hs.conquered ? ' conq' : ''}${S.hl === h ? ' on' : ''}" data-act="tbb-hl" data-h="${h}" title="Show it on the board">` +
         `<span class="tbb-cn">${esc(hexName(h))} ${state}</span><span class="tbb-cb">${barbs || '<span class="muted">·</span>'}</span>` +
-        `<span class="tbb-ck">${dots || '<span class="muted">no knights</span>'}</span>` +
+        `<span class="tbb-ck">${dots || '<span class="muted" title="No knights on its sides">–</span>'}</span>` +
         `<span class="tbb-cv${hs.conquered && !win ? ' bad' : ''}">${win ? 'battle won' : hs.conquered ? 'conquered' : n && kn.length ? 'need ' + (n + 1 - kn.length) + ' more' : ''}</span></li>`;
     }
     html += `<p class="dlg-label tbb-h">Coast watch</p><p class="muted small">Clockwise from the castle, the order of the battles. Knights must outnumber the barbarians on a hex. ${st.barbSupply} barbarians left in the supply.</p><ul class="tbb-coast">${rows}</ul>`;
@@ -511,6 +512,13 @@
   };
 
   if (doc) {
+    // another scenario on the table: drop this one's show card at once
+    const board = doc.getElementById('board');
+    if (board && root.MutationObserver) {
+      new root.MutationObserver(() => {
+        if (U.state && U.state.scenario !== 'barbarians' && (show.cur || show.q.length)) { show.q = []; show.cur = null; clearTimeout(show.timer); drawShow(); }
+      }).observe(board, { childList: true });
+    }
     doc.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Escape' || !U.state || U.state.scenario !== 'barbarians') return;
       if (show.cur) nextShow(true);
@@ -610,8 +618,9 @@
   .tbx-card { font-size: 12px; padding: 7px 28px 7px 8px; max-height: 46vh; }
   .tbb-reveal { grid-template-columns: minmax(0, 1fr); }
   .tbb-cardart { justify-self: start; }
-  .tbb-coast li { grid-template-columns: minmax(0, 1fr) auto; }
-  .tbb-ck, .tbb-cv { justify-self: start; }
+  .tbb-coast li { gap: 4px; padding: 3px 5px; }
+  .tbx-head span { display: none; }
+  .tbx-card { max-height: 42vh; }
 }
 `;
     if (!doc.getElementById('tbx-style-barbarians')) {
