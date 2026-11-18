@@ -186,7 +186,7 @@
       `<rect x="${f(F.x + 3)}" y="${f(F.y + 3)}" width="${f(F.w - 6)}" height="${f(F.h - 6)}" rx="23" class="ep-frame-rope"/>` +
       `<rect x="${f(F.x + 10)}" y="${f(F.y + 10)}" width="${f(F.w - 20)}" height="${f(F.h - 20)}" rx="18" class="ep-frame-line"/></g>`;
     for (const m of MISSION_ORDER) s += track(state, m, L.tracks[m], colors);
-    s += cartouche(L.cartouche);
+    s += cartouche(L.cartouche, state.target);
     return s;
   }
 
@@ -241,8 +241,8 @@
   }
 
   // the title cartouche printed on the bottom band: name, compass rose and the winning score
-  function cartouche(at) {
-    const target = EP.TARGET || 17;
+  function cartouche(at, goal) {
+    const target = goal || EP.TARGET || 17;
     const cx = at.x + 38, cy = at.y + at.h / 2 - 4;
     let rose = `<g transform="translate(${f(cx)},${f(cy)})" class="ep-rose">` +
       `<circle r="34" class="ep-rose-ring"/><circle r="27" class="ep-rose-ring thin"/>`;

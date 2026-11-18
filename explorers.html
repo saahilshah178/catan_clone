@@ -3712,7 +3712,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     hard: {
       id: 'hard',
       noise: 0, pick: 1,
-      pipV: 1.4, cardV: 2.2, disc: 0.8, smooth: 8, exploreV: 5, plan: 1, idle: 0,
+      pipV: 1.4, cardV: 2.2, disc: 0.8, smooth: 6, exploreV: 7, plan: 1, idle: 0,
       offers: 1, accept: 1, tradeMargin: 0.3, refuseGap: 3, deepPirate: true, buyMove: true,
       bankOk: true, goldSave: 3, chase: 1, settleAccept: 0.85, coastSetup: 3, setupNoise: 0,
       ship2: 11, ship3: 10, crewFarm: 9, crewLair: 9, settlerF: 0.9, port: 5,
@@ -5759,7 +5759,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       `<rect x="${f(F.x + 3)}" y="${f(F.y + 3)}" width="${f(F.w - 6)}" height="${f(F.h - 6)}" rx="23" class="ep-frame-rope"/>` +
       `<rect x="${f(F.x + 10)}" y="${f(F.y + 10)}" width="${f(F.w - 20)}" height="${f(F.h - 20)}" rx="18" class="ep-frame-line"/></g>`;
     for (const m of MISSION_ORDER) s += track(state, m, L.tracks[m], colors);
-    s += cartouche(L.cartouche);
+    s += cartouche(L.cartouche, state.target);
     return s;
   }
 
@@ -5814,8 +5814,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   }
 
   // the title cartouche printed on the bottom band: name, compass rose and the winning score
-  function cartouche(at) {
-    const target = EP.TARGET || 17;
+  function cartouche(at, goal) {
+    const target = goal || EP.TARGET || 17;
     const cx = at.x + 38, cy = at.y + at.h / 2 - 4;
     let rose = `<g transform="translate(${f(cx)},${f(cy)})" class="ep-rose">` +
       `<circle r="34" class="ep-rose-ring"/><circle r="27" class="ep-rose-ring thin"/>`;
@@ -8143,15 +8143,18 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     }).join('') + `</ul>`;
   }
 
-  // the chart the server dealt for these options (drawn once per deal)
+  // the chart the server dealt for these options (drawn once per deal and points to win)
   const chartCache = { id: null, svg: '', vb: '0 0 100 70' };
   function chartHTML(v) {
     const pv = v.preview;
     if (!pv || !pv.hexes) return '';
-    if (chartCache.id !== pv.deal) {
+    // the points to win are printed on the chart, and may change without a new deal
+    const id = pv.deal + ':' + v.opts.target;
+    if (chartCache.id !== id) {
       let svg = '', vb = '0 0 100 70';
-      try { vb = Board.viewBox(pv).str; svg = Board.render(pv, {}); } catch (err) { console.error(err); svg = ''; }
-      Object.assign(chartCache, { id: pv.deal, svg, vb });
+      const chart = Object.assign({}, pv, { target: v.opts.target || pv.target });
+      try { vb = Board.viewBox(chart).str; svg = Board.render(chart, {}); } catch (err) { console.error(err); svg = ''; }
+      Object.assign(chartCache, { id, svg, vb });
     }
     const host = v.host === v.you;
     return `<div class="ng-preview lobby-chart"><svg viewBox="${chartCache.vb}" class="preview-board ep-preview" id="lobby-chart" role="img" aria-label="The chart this game will be played on">${chartCache.svg}</svg>` +

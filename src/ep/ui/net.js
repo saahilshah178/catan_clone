@@ -405,15 +405,18 @@
     }).join('') + `</ul>`;
   }
 
-  // the chart the server dealt for these options (drawn once per deal)
+  // the chart the server dealt for these options (drawn once per deal and points to win)
   const chartCache = { id: null, svg: '', vb: '0 0 100 70' };
   function chartHTML(v) {
     const pv = v.preview;
     if (!pv || !pv.hexes) return '';
-    if (chartCache.id !== pv.deal) {
+    // the points to win are printed on the chart, and may change without a new deal
+    const id = pv.deal + ':' + v.opts.target;
+    if (chartCache.id !== id) {
       let svg = '', vb = '0 0 100 70';
-      try { vb = Board.viewBox(pv).str; svg = Board.render(pv, {}); } catch (err) { console.error(err); svg = ''; }
-      Object.assign(chartCache, { id: pv.deal, svg, vb });
+      const chart = Object.assign({}, pv, { target: v.opts.target || pv.target });
+      try { vb = Board.viewBox(chart).str; svg = Board.render(chart, {}); } catch (err) { console.error(err); svg = ''; }
+      Object.assign(chartCache, { id, svg, vb });
     }
     const host = v.host === v.you;
     return `<div class="ng-preview lobby-chart"><svg viewBox="${chartCache.vb}" class="preview-board ep-preview" id="lobby-chart" role="img" aria-label="The chart this game will be played on">${chartCache.svg}</svg>` +

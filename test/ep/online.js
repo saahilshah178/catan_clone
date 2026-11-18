@@ -40,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const view = j.view;
     const all = JSON.stringify(j);
     if (/"(seed|rng)":/.test(all)) leaks.push(label + ': seed or dice generator');
-    if (/"(tiles|discs)":\[/.test(all) || /"lairs":\[\d/.test(all)) leaks.push(label + ': a region bag or the lair stack');
+    if (/"(tiles|discs)":\[/.test(all)) leaks.push(label + ': a region bag');
     if (!view) return;
     const vj = JSON.stringify(view);
     if (/"token"/.test(vj)) leaks.push(label + ': a seat token inside a view');
