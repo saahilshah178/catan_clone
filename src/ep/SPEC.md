@@ -212,3 +212,32 @@ Actions (`type` plus fields): `place {v}` / `place {e}` (setup), `roll {fixed?}`
 `deliver {ship}`, `settle {ship, v}`, `end_turn`.
 
 Log entries `{n, turn, text, kind?}` in plain English, like SF.
+
+## Engine decisions (as implemented in `engine.js`)
+
+Small points the rules above leave open, settled in the engine:
+
+- **Pirate destination**: always a hex other than the one the pirate ship (anyone's) stands on when it is
+  activated, so `pirateHexes(state)` needs no player. A chased pirate can't be replaced on its own hex.
+- **Steal victims**: only opponents with a ship on the hex who have a resource card or gold are offered;
+  one such victim is robbed at once, several give a `steal` decision.
+- **Harbor cargo**: harbor settlements take only settlers and crews (fish hauls and spice sacks stay aboard).
+- **Evicting** (`build_settler`/`build_crew` with `evict: piece`): offered only when no harbor settlement or
+  eligible ship has room for the new piece; `evict` names one piece kind in the target, and after removing
+  one of those the new piece must fit. `settlerTargets`/`crewTargets` return `[{to, evict?}]`, ready to merge
+  into the action. Evicted fish/spice go to the supply.
+- **Ship building**: `shipBuildOptions(state,p)` → `[{e}]`, or `[{e, scrap}]` when all 3 ships are out;
+  `shipSpots` is the set of those edges. Exploring when a ship is built or placed reveals hexes but does not
+  cost the ship its movement in the coming movement phase.
+- **Movement points**: set when the movement phase starts (`end_actions`): 4 + Swift Voyage; `buy_move` adds 2.
+  A ship that explores, or that was moved before another ship moved, is `done`. Loading is allowed for any of
+  your ships, done or not. Paths never continue from an exploring edge. If the cheapest path needs tribute and
+  you have no gold, a longer tribute-free path is used when one exists.
+- **Player trades**: an offer `to: 'all'` asks the opponents one at a time, clockwise; the first to accept
+  trades and the rest are not asked. At most 24 offers per turn.
+- **Starting resources** are paid as the round-2 settlement is placed (same result as paying after round 3).
+- **Decisions** carry the player as `p` and also as `player` (the other games' name). Actions may use `t` for
+  `type`. Buildings are `{p, kind, cargo}` for settlements too (always `[]`). Ships have unique `id`s
+  (`state.nextShip`); `state.arrivals` orders mission-track arrivals for the bonus-tile tie rule.
+- **Test dice**: `roll {fixed:[a,b]}`, `chase {fixed:n}`, `fish_roll {fixed:n}` and `end_turn {fixed:[...]}`
+  (lair hero dice, in order) take fixed dice for tests; an online server must strip `fixed`.

@@ -1,0 +1,186 @@
+// Corsair Reach random-play fuzz test: whole games of random legal actions (3 and 4 players),
+// checking invariants after every action. Usage: node test/ep/fuzz.js [games] [maxTurns]
+const EP = require('./load.js');
+const BH = globalThis.BH;
+const E = EP.E;
+
+const games = parseInt(process.argv[2] || '100', 10);
+const maxTurns = parseInt(process.argv[3] || '600', 10);
+const PIECES = ['roads', 'settlements', 'harbors', 'ships', 'settlers', 'crews'];
+
+function check(state, where, deep) {
+  const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
+  const topo = E.topo(state);
+  // resources: bank + hands = 19 of each, 95 in all
+  let total = 0;
+  for (const r of EP.RES) {
+    let n = state.bank[r];
+    if (state.bank[r] < 0) bad('negative bank ' + r);
+    for (const p of state.players) {
+      if (p.hand[r] < 0) bad('negative hand ' + r);
+      n += p.hand[r];
+    }
+    if (n !== EP.BANK_START[r]) bad('card count drift for ' + r + ': ' + n);
+    total += n;
+  }
+  if (total !== 95) bad('95 cards');
+  for (const p of state.players) if (!(p.gold >= 0) || !Number.isInteger(p.gold)) bad('gold ' + p.gold);
+  // pieces counted independently
+  const used = state.players.map(() => ({ roads: 0, settlements: 0, harbors: 0, ships: 0, settlers: 0, crews: 0 }));
+  let fish = state.supply.fish, spice = state.supply.spice;
+  const count = (p, cargo) => { for (const c of cargo) { if (c === 'settler') used[p].settlers++; if (c === 'crew') used[p].crews++; if (c === 'fish') fish++; if (c === 'spice') spice++; } };
+  state.roads.forEach((r, e) => {
+    if (r == null) return;
+    used[r].roads++;
+    if (!E.edgeBuildable(state, e, r)) bad('road on unbuildable edge ' + e);
+  });
+  state.buildings.forEach((b, v) => {
+    if (!b) return;
+    if (b.kind === 'harbor') {
+      used[b.p].harbors++;
+      if (EP.E.cargoUsed(b.cargo) > EP.HARBOR_SLOTS) bad('harbor overfull');
+      if (b.cargo.some((c) => c !== 'settler' && c !== 'crew')) bad('harbor holds ' + b.cargo);
+      count(b.p, b.cargo);
+    } else {
+      used[b.p].settlements++;
+      if (b.cargo && b.cargo.length) bad('cargo on a plain settlement');
+    }
+    for (const u of topo.verts[v].adj) if (state.buildings[u]) bad('distance rule broken at ' + v);
+    if (!E.vertexBuildable(state, v, b.p)) bad('building on an unbuildable vertex ' + v);
+  });
+  const perEdge = {};
+  const ids = new Set();
+  for (const s of state.ships) {
+    if (ids.has(s.id)) bad('duplicate ship id');
+    ids.add(s.id);
+    used[s.p].ships++;
+    perEdge[s.e] = (perEdge[s.e] || 0) + 1;
+    if (perEdge[s.e] > EP.EDGE_SHIPS) bad('three ships on edge ' + s.e);
+    if (!E.shipEdgeOk(state, s.e)) bad('ship off the sea at ' + s.e);
+    if (EP.E.cargoUsed(s.cargo) > EP.SHIP_SLOTS) bad('ship overfull ' + s.cargo);
+    if (s.mp < 0) bad('negative MP');
+    count(s.p, s.cargo);
+  }
+  const regionsHidden = { parrot: 0, goose: 0 };
+  state.hexes.forEach((x, h) => {
+    if (x.hidden) { regionsHidden[x.region]++; if (x.terrain || x.num) bad('hidden hex carries information'); return; }
+    if (x.lair) {
+      if (x.lair.crews.length > EP.LAIR_CREWS) bad('lair overfull');
+      for (const q of x.lair.crews) used[q].crews++;
+      if (!x.lair.captured && x.lair.crews.length === EP.LAIR_CREWS && !state.captured.includes(h)) bad('full lair not captured');
+      if (x.lair.captured !== !!x.num) bad('lair number before capture');
+    }
+    if (x.terrain === 'spice') {
+      if (new Set(x.crews).size !== x.crews.length) bad('two crews of one player on a farm');
+      for (const q of x.crews) used[q].crews++;
+      spice += x.sacks;
+      if (x.sacks + x.taken.length !== state.players.length) bad('farm sacks drift');
+    }
+    if (x.terrain === 'fish' && x.fish) {
+      fish++;
+      if (state.pirate && state.pirate.hex === h) bad('fish under the pirate');
+    }
+    if (EP.TERRAIN_RES[x.terrain] && !x.num) bad('land without a number at ' + h);
+  });
+  if (fish !== EP.FISH_HAULS) bad('fish hauls drift: ' + fish);
+  if (spice !== EP.SPICE_SACKS) bad('spice sacks drift: ' + spice);
+  for (const id of ['parrot', 'goose']) {
+    if (state.bags[id].tiles.length !== regionsHidden[id]) bad('bag/hidden mismatch in ' + id);
+  }
+  for (const pl of state.players) {
+    const pc = E.pieces(state, pl.id);
+    for (const k of PIECES) {
+      if (used[pl.id][k] > EP.LIMITS[k]) bad(pl.name + ' has too many ' + k);
+      if (pc[k] !== EP.LIMITS[k] - used[pl.id][k]) bad('pieces() disagrees for ' + k);
+    }
+    if (pl.farms.length !== new Set(pl.farms).size) bad('farm list');
+    for (const h of pl.farms) if (!state.hexes[h].crews.includes(pl.id)) bad('farm without crew');
+  }
+  // VP recomputed independently
+  for (const pl of state.players) {
+    let vp = 0;
+    for (const b of state.buildings) if (b && b.p === pl.id) vp += b.kind === 'harbor' ? 2 : 1;
+    for (const m of EP.MISSION_IDS) {
+      const pos = state.missions[m][pl.id];
+      if (pos < 0 || pos >= EP.MISSIONS[m].vp.length) bad('track out of range');
+      vp += EP.MISSIONS[m].vp[pos];
+      const best = Math.max.apply(null, state.missions[m]);
+      const holder = E.missionHolder(state, m);
+      if (best < 1 ? holder != null : state.missions[m][holder] !== best) bad('bonus tile holder for ' + m);
+      if (holder === pl.id) vp += 1;
+    }
+    if (vp !== E.vp(state, pl.id)) bad('vp mismatch for ' + pl.id);
+    if (state.phase === 'play' && pl.id === state.cur && vp >= state.target) bad('current player should have won');
+  }
+  if (state.pirate) {
+    if (!E.isSea(state, state.pirate.hex) || E.noPirateHexes(state).includes(state.pirate.hex)) bad('pirate on an illegal hex');
+  }
+  if (state.phase === 'over' && E.vp(state, state.winner) < state.target) bad('winner below target');
+  if (deep) {
+    for (let q = -1; q < state.players.length; q++) {
+      const v = E.viewFor(state, q);
+      if ('rng' in v || 'seed' in v) bad('view leaks the generator');
+      if (typeof v.bags.parrot.tiles !== 'number' || typeof v.bags.lairs !== 'number') bad('view leaks the bags');
+      v.players.forEach((pl, i) => {
+        if (i === q) { if (pl.hand.hidden != null) bad('own hand hidden'); return; }
+        if (EP.RES.some((r) => pl.hand[r])) bad('view leaks a rival hand');
+        if (pl.hand.hidden !== E.handSize(state, i)) bad('hidden count wrong');
+      });
+      for (const l of v.log) if (l.secret) bad('secret log text in a view');
+      const s = JSON.stringify(v);
+      if (/"tiles":\[/.test(s) || /"discs":\[/.test(s)) bad('bag contents in a view');
+    }
+  }
+}
+
+let finished = 0, totalActions = 0, totalTurns = 0, explored = 0, lairs = 0;
+const wins = { 3: [0, 0], 4: [0, 0] };
+const types = {};
+const t0 = Date.now();
+for (let g = 0; g < games; g++) {
+  const n = g % 3 === 0 ? 3 : 4;
+  const players = [];
+  for (let i = 0; i < n; i++) players.push({ name: 'P' + i, color: 'c' + i, bot: 'random' });
+  const shuffle = g % 4 !== 0;
+  const state = E.newGame({ seed: 9000 + g, players, board: { shuffleTiles: shuffle, shuffleNumbers: g % 2 === 0, fair: true } });
+  const box = { rng: 333 + g };
+  let k = 0;
+  let last = null;
+  try {
+    check(state, 'start', true);
+    while (state.phase !== 'over' && state.turn <= maxTurns) {
+      const d = E.decision(state);
+      const a = E.randomAction(state, box);
+      if (!a) throw new Error('no legal action for ' + JSON.stringify(d));
+      // illegal probes must be refused without changing anything
+      if (BH.rand(box) < 0.02) {
+        const before = JSON.stringify(E.clone(state));
+        const probe = [{ type: 'build_ship', e: BH.randInt(box, state.roads.length) }, { type: 'move_ship', ship: 1, e: BH.randInt(box, state.roads.length) },
+          { type: 'deliver', ship: 2 }, { type: 'build_settlement', v: BH.randInt(box, state.buildings.length) }, { type: 'end_turn' }, { type: 'roll' }][BH.randInt(box, 6)];
+        const r = E.tryApply(E.clone(state), probe);
+        if (!r.ok && JSON.stringify(E.clone(state)) !== before) throw new Error('probe changed state');
+      }
+      last = a;
+      types[a.type] = (types[a.type] || 0) + 1;
+      E.apply(state, a);
+      k++;
+      check(state, 'game ' + g + ' action ' + k + ' ' + JSON.stringify(a), k % 25 === 0);
+    }
+    check(state, 'end', true);
+  } catch (err) {
+    console.error('FAILED game', g, 'seed', state.seed, 'after', k, 'actions; last action', JSON.stringify(last));
+    console.error('decision', JSON.stringify(E.decision(state)));
+    console.error(err.stack);
+    process.exit(1);
+  }
+  totalActions += k;
+  totalTurns += state.turn;
+  explored += state.hexes.filter((x) => x.region && x.region !== 'start' && !x.hidden).length;
+  lairs += state.hexes.filter((x) => x.lair && x.lair.captured).length;
+  wins[n][1]++;
+  if (state.phase === 'over') { finished++; wins[n][0]++; }
+}
+console.log(`${games} games, ${totalActions} actions, ${finished} finished with a winner (3p ${wins[3][0]}/${wins[3][1]}, 4p ${wins[4][0]}/${wins[4][1]}), `
+  + `avg ${(totalTurns / games).toFixed(0)} turns, avg ${(explored / games).toFixed(1)} hexes explored, ${(lairs / games).toFixed(1)} lairs captured, ${Date.now() - t0} ms`);
+console.log(Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join('  '));
+if (finished < games) { console.error('some games did not finish within ' + maxTurns + ' turns'); process.exit(1); }
