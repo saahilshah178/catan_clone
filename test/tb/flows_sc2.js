@@ -138,6 +138,7 @@ const SHOTS = process.env.SHOTS || '';
       for (const k of ['wool', 'wheat', 'ore']) if (me.hand[k] < 1) me.hand[k] = 1;
       TB.UI.render();
     }, card);
+    await page.waitForSelector('[data-act="buy-dev"]:not([aria-disabled])', { timeout: 5000 }).catch(() => null);
     await go('[data-act="buy-dev"]');
     return ev(() => ({ reveal: (document.querySelector('#tbb-show .tbb-reveal strong') || {}).textContent || '', art: !!document.querySelector('#tbb-show .tbb-cardart svg'), banner: (document.querySelector('#banner strong') || {}).textContent, mini: !!document.querySelector('#banner .tbb-mini svg'), d: TB.E.decision(TB.UI.state) }));
   };
