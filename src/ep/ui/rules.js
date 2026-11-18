@@ -1,0 +1,281 @@
+/* Corsair Reach — the in-game rulebook, strategy primer and almanac.
+ * EP.Rules.TABS: [{id, name}]; EP.Rules.html(tabId) -> HTML for that page (the app shows it in a dialog,
+ * the same way Saltwind Isles shows SF.Rules). Every rule here follows src/ep/SPEC.md. */
+(function (root) {
+  'use strict';
+  const EP = root.EP;
+  const Art = EP.Art;
+  const R = (EP.Rules = {});
+  const icon = Art.icon;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const cost = (c) => {
+    let s = '';
+    for (const k of EP.RES) for (let i = 0; i < (c[k] || 0); i++) s += icon(k, 'sm');
+    return `<span class="cost">${s}</span>`;
+  };
+  const L = () => EP.LIMITS;
+  const C = () => EP.COST;
+  const T = () => EP.TARGET || 17;
+  const vpList = (m) => EP.MISSIONS[m].vp.slice(1).join(', ');
+  const count = (list) => {
+    const n = {};
+    for (const t of list) n[t] = (n[t] || 0) + 1;
+    return n;
+  };
+  const TNAME = {
+    hills: ['hills', 'hills'], forest: ['forest', 'forests'], pasture: ['pasture', 'pastures'], fields: ['fields', 'fields'],
+    mountains: ['mountains', 'mountains'], sea: ['open sea', 'open sea'], gold: ['gold field', 'gold fields'],
+    fish: ['fish shoal', 'fish shoals'], spice: ['spice farm', 'spice farms'],
+  };
+  const regionList = (id) => {
+    const n = count(EP.REGIONS[id].tiles);
+    return Object.keys(n).map((t) => n[t] + ' ' + (TNAME[t] ? TNAME[t][n[t] > 1 ? 1 : 0] : t)).join(', ');
+  };
+
+  R.TABS = [
+    { id: 'basics', name: 'The game' },
+    { id: 'setup', name: 'Setting up' },
+    { id: 'turn', name: 'Your turn' },
+    { id: 'sea', name: 'Ships and the sea' },
+    { id: 'missions', name: 'Missions' },
+    { id: 'farms', name: 'Spice farms' },
+    { id: 'strategy', name: 'Strategy' },
+    { id: 'almanac', name: 'Almanac' },
+  ];
+
+  const PAGES = {
+    basics: () => `
+      <h3>The goal</h3>
+      <p>Explore the unknown waters east of your island, fish for the Council, bring it spices and drive the pirates out of their lairs. The first player to have <b>${T()} victory points during their own turn</b> wins. Points come from:</p>
+      <table class="rt"><tbody>
+        <tr><td>${icon('settlement', 'sm')} Settlement</td><td>1 point each</td></tr>
+        <tr><td>${icon('harbor', 'sm')} Harbor settlement</td><td>2 points each</td></tr>
+        <tr><td>${icon('lair', 'sm')} Pirate Lairs track</td><td>up to 3 points, by the space your marker stands on</td></tr>
+        <tr><td>${icon('fish', 'sm')} Fish for the Council track</td><td>up to 3 points</td></tr>
+        <tr><td>${icon('spice', 'sm')} Spices for the Council track</td><td>up to 3 points</td></tr>
+        <tr><td>${icon('star', 'sm')} Bonus tiles</td><td>1 point each: Greatest Pirate Scourge, Best Fisher and Greatest Spice Merchant go to whoever is furthest along each track</td></tr>
+      </tbody></table>
+      <p>Everything is public: there are no hidden cards that score. There are no cities, no development cards and no robber in this game.</p>
+      <h3>The chart</h3>
+      <p>The chart is seven rows of hexes inside a sea frame. In the west lies the <b>starting island</b>, 15 land hexes with their number discs (the pasture at its western tip is printed on the frame and always carries a 6). Just east of it is the <b>Council Isle</b>, where fish and spices are delivered at its two anchors, on its top and bottom corners. Beyond a strait of open sea lie two unexplored regions: <b>Parrot waters</b> in the north-east (green outline) and <b>Goose waters</b> in the south-east (orange outline), separated by a channel of open sea. Their hexes are face down until a ship discovers them.</p>
+      <p>The three mission tracks are printed on the frame, each with its bonus tile beside the last space.</p>
+      <table class="rt"><thead><tr><th>Hex</th><th>What it does</th></tr></thead><tbody>
+        <tr><td>Forest, hills, pasture, fields, mountains</td><td>${icon('wood', 'sm')}${icon('brick', 'sm')}${icon('wool', 'sm')}${icon('wheat', 'sm')}${icon('ore', 'sm')} 1 card per settlement or harbor settlement beside it when its number is rolled (harbor settlements are not doubled)</td></tr>
+        <tr><td>Gold field</td><td>${icon('lair', 'sm')} holds a pirate lair when discovered. Once 3 crews capture it, it gets a number and pays ${icon('gold', 'sm')} 2 gold per building beside it</td></tr>
+        <tr><td>Spice farm</td><td>${icon('spice', 'sm')} holds spice sacks for the Council, and gives a special ability to every player who lands a crew there</td></tr>
+        <tr><td>Fish shoal</td><td>${icon('fish', 'sm')} sea with a die number: a fish haul appears on it when the fish roll matches</td></tr>
+        <tr><td>Open sea</td><td>ships sail along its edges; the pirate ship anchors on it</td></tr>
+        <tr><td>Council Isle</td><td>${icon('council', 'sm')} neither land nor sea: no buildings, no production. Deliveries only, at its anchors</td></tr>
+      </tbody></table>
+      <h3>Components</h3>
+      <table class="rt"><tbody>
+        <tr><td>Starting island</td><td>14 land hexes (2 hills, 4 forests, 3 pastures, 2 fields, 3 mountains) plus the frame pasture, and their 15 number discs</td></tr>
+        <tr><td>Open sea</td><td>24 sea hexes and the Council Isle</td></tr>
+        <tr><td>Parrot waters</td><td>16 face-down hexes: ${esc(regionList('parrot'))}; number discs ${EP.REGIONS.parrot.discs.join(', ')}; shoals ${EP.REGIONS.parrot.shoals.join(', ')}</td></tr>
+        <tr><td>Goose waters</td><td>16 face-down hexes: ${esc(regionList('goose'))}; number discs ${EP.REGIONS.goose.discs.join(', ')}; shoals ${EP.REGIONS.goose.shoals.join(', ')}</td></tr>
+        <tr><td>Pirate lairs</td><td>${EP.LAIR_NUMBERS.length} lair tokens, each hiding a number for its gold field</td></tr>
+        <tr><td>Supply</td><td>19 cards of each resource, ${EP.FISH_HAULS} fish hauls, ${EP.SPICE_SACKS} spice sacks, gold coins (worth 1 and 3; the gold never runs out), 3 bonus tiles, 2 dice</td></tr>
+        <tr><td>Each player</td><td>${L().roads} roads, ${L().settlements} settlements, ${L().harbors} harbor settlements, ${L().ships} ships, ${L().settlers} settlers, ${L().crews} crews, 1 pirate ship and 3 mission markers</td></tr>
+      </tbody></table>
+      <p><b>Gold</b> is money, not a resource card: it never counts towards your hand size, it can't be stolen while you hold resource cards, and it is never discarded.</p>`,
+
+    setup: () => `
+      <h3>Before the first turn</h3>
+      <ol>
+        <li>Everyone takes <b>${EP.START_GOLD} gold</b>. The seating order is random; the log says who starts.</li>
+        <li><b>Round 1</b>, in turn order: place a <b>harbor settlement</b> on a <b>starting harbor spot</b>. These are the corners of the starting island that touch the strait: its east coast (the west coast touches only the frame). The chart marks them with little anchors while you set up.</li>
+        <li><b>Round 2</b>, in reverse order (the last player first): place a <b>settlement</b> on any corner of the starting island.</li>
+        <li><b>Round 3</b>, in turn order: place a <b>road</b> touching that settlement, then a <b>ship carrying a settler</b> on a sea edge touching your harbor settlement.</li>
+        <li>Everyone takes 1 resource card for each hex touching their settlement (the harbor settlement pays nothing now).</li>
+        <li>The first player starts the game.</li>
+      </ol>
+      <p><b>Distance rule:</b> no settlement or harbor settlement may stand on a corner next to another building, whoever owns it. It applies in setup and all game long.</p>`,
+
+    turn: () => `
+      <p>Each turn has three phases, in this order: <b>production</b>, <b>action</b>, <b>movement</b>.</p>
+      <h3>1. Production</h3>
+      <p>Roll both dice.</p>
+      <ul>
+        <li>Every hex with that number produces: 1 resource card for each settlement <i>or</i> harbor settlement beside it. A captured gold field pays 2 gold for each building beside it instead.</li>
+        <li>The bank holds 19 of each resource. If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; they take what is left.</li>
+        <li><b>Gold for the unlucky:</b> then every player who received no resource cards from this roll takes 1 gold. (Gold from a gold field is not a resource card, so it doesn't stop this.)</li>
+      </ul>
+      <h3>A roll of 7</h3>
+      <ul>
+        <li>Nothing is produced, and nobody takes the 1 gold.</li>
+        <li>Everyone with more than 7 resource cards discards half of them, rounded down. Gold is never discarded.</li>
+        <li>Then you <b>activate your pirate ship</b>. If another player's pirate ship is on the chart, it goes back to its owner. Place your pirate ship on any explored sea or fish hex that is not next to the starting island and is not the hex where the pirate ship stood. If it lands on a shoal with a fish haul, the haul goes back to the supply.</li>
+        <li>Steal 1 random resource card from an opponent with a ship on an edge of that hex (you choose if there are several). If they have no resource cards, take 1 gold from them instead. Players with neither can't be chosen.</li>
+        <li>Only one pirate ship is ever on the chart, and its owner never pays it tribute.</li>
+      </ul>
+      <h3>2. Action</h3>
+      <p>In any order and as often as you can pay (unless a limit is given):</p>
+      <ul>
+        <li><b>Trade with players.</b> Offer any mix of resource cards and gold to one opponent or to everyone; they may accept or decline. An offer to everyone goes round the table clockwise, and the first player to accept makes the trade. Only the active player trades: opponents never trade with each other.</li>
+        <li><b>Trade with the supply, 3:1.</b> Give 3 cards of one resource, take 1 card of another resource <i>or</i> 1 gold.</li>
+        <li><b>Buy with gold.</b> Pay 2 gold for 1 resource card of your choice, at most <b>twice</b> per turn.</li>
+        <li><b>Fast Gold</b> (only with your crew on a Fast Gold spice farm): trade 1 resource card for 1 gold, once per turn (twice with crews on both Fast Gold farms).</li>
+        <li><b>Build</b> (see below).</li>
+      </ul>
+      <p>When you are done, end the action phase and go on to movement. You can't go back.</p>
+      <h3>Building</h3>
+      <table class="rt"><thead><tr><th>Piece</th><th>Cost</th><th>Where</th></tr></thead><tbody>
+        <tr><td>${icon('road', 'sm')} Road</td><td>${cost(C().road)}</td><td>On an edge of explored land touching your road, settlement or harbor settlement, not through an opponent's building. ${L().roads} pieces.</td></tr>
+        <tr><td>${icon('settlement', 'sm')} Settlement</td><td>${cost(C().settlement)}</td><td>At the end of your road, keeping the distance rule. 1 point. ${L().settlements} pieces.</td></tr>
+        <tr><td>${icon('harbor', 'sm')} Harbor settlement</td><td>${cost(C().harbor)}</td><td>Replaces one of your <b>coastal</b> settlements (one touching explored sea or a fish shoal); the settlement goes back to your supply. 2 points. ${L().harbors} pieces. Its quay holds a settler or up to 2 crews.</td></tr>
+        <tr><td>${icon('ship', 'sm')} Ship</td><td>${cost(C().ship)}</td><td>On a sea edge touching one of your harbor settlements, where at most 1 ship already lies. ${L().ships} pieces: with none left, you may scrap one of your ships on the chart (it and its cargo go back to the supply) and build the new one. Building a ship never costs tribute.</td></tr>
+        <tr><td>${icon('settler', 'sm')} Settler</td><td>${cost(C().settler)}</td><td>Onto an empty harbor settlement of yours, or onto an empty ship of yours touching one of your harbor settlements. ${L().settlers} pieces.</td></tr>
+        <tr><td>${icon('crew', 'sm')} Crew</td><td>${cost(C().crew)}</td><td>Onto a free slot of one of your harbor settlements, or of one of your ships touching one of your harbor settlements. ${L().crews} pieces; crews on lairs and farms still count against the ${L().crews} until they come back.</td></tr>
+      </tbody></table>
+      <p><b>Holds.</b> A ship has room for <b>1 large piece</b> (a settler or a fish haul) <b>or 2 small pieces</b> (crews, spice sacks). A harbor settlement holds the same, but only settlers and crews are ever put there. If there is no room anywhere for a new settler or crew, you may first send one piece in such a place back to your supply.</p>
+      <p><b>Where you can't build.</b> A road or settlement needs every hex at its edge or corner explored, at least one of them land, and none of them a gold field whose lair is not yet captured or a spice farm without your crew on it. Edges and corners on the border of unexplored waters stay empty until it is explored.</p>
+      <h3>3. Movement</h3>
+      <p>Sail your ships, explore, load and unload, chase the pirate and roll for fish: see <b>Ships and the sea</b>. Then end your turn. Lairs captured during your turn are resolved (see <b>Missions</b>), and play passes to the left.</p>
+      <h3>Winning</h3>
+      <p>You win the moment you have ${T()} or more points during your own turn: this is checked after everything you do, and at the start of your turn. Points reached on someone else's turn count once your turn comes round.</p>`,
+
+    sea: () => `
+      <h3>Movement points</h3>
+      <p>In the movement phase each of your ships has <b>${EP.SHIP_MP} movement points</b>. Pay ${cost(C().extra_move)} for a ship, before or while it moves, and it has <b>${EP.SHIP_MP_PAID}</b> this turn. Each Swift Voyage farm with your crew on it adds 1 more to every ship (+2 with both).</p>
+      <h3>Sailing</h3>
+      <ul>
+        <li>A ship moves from edge to edge; each step to a neighbouring edge costs 1 point. It may only use edges that touch at least one explored sea hex or fish shoal (the edges at the rim of the chart count, and every edge of the Council Isle touches sea).</li>
+        <li>Ships may sail past any number of ships, but may only <b>stop</b> on an edge holding at most 1 other ship: two ships share an edge side by side.</li>
+        <li>Move one ship at a time. Once you start moving a different ship, the earlier ones may not move again this turn.</li>
+      </ul>
+      <h3>Exploring</h3>
+      <p>Whenever one of your ships reaches an edge with an end on a corner of an unexplored hex, <b>every</b> unexplored hex at its two ends is turned over at once, and that ship's movement ends for this turn. A ship built or placed on such an edge explores too, but may still sail in the movement phase. For each hex you discover:</p>
+      <ul>
+        <li>You take 1 matching resource card, or <b>2 gold</b> if it produces no resource (gold field, spice farm, fish shoal, open sea) or the bank has run out of that resource.</li>
+        <li>A land hex takes the next number disc from its region's stack.</li>
+        <li>A gold field gets a face-down <b>pirate lair</b>: nothing may be built there until it is captured.</li>
+        <li>A spice farm gets 1 spice sack for each player in the game.</li>
+        <li>A fish shoal shows its die number; a haul only arrives with a fish roll.</li>
+      </ul>
+      <h3>Tribute</h3>
+      <p>Another player's pirate ship demands tribute: whenever one of your ships moves onto, off or along any edge of the hex where it lies, that ship pays <b>1 gold</b> to the supply, once per ship per turn. Without the gold, that move is not allowed. You never pay tribute to your own pirate ship.</p>
+      <h3>Chasing the pirate</h3>
+      <p>A <b>battle-ready</b> ship (it has not moved and has not tried yet this turn, and one of its ends is on a corner of the pirate's hex) may attack an opponent's pirate ship: roll 1 die. A <b>6</b> chases it away, and so does the number of each Pirate Bonus farm where you have a crew (5 in Parrot waters, 4 in Goose waters). If you succeed, activate your pirate ship as on a 7: theirs goes home, yours is placed on another legal hex, and you steal. The ship may still move afterwards (paying tribute as usual if the pirate stayed).</p>
+      <h3>Loading and unloading</h3>
+      <p>Free, at any time in your movement phase, even halfway through a ship's move:</p>
+      <ul>
+        <li><b>Harbor ↔ ship:</b> swap settlers and crews between one of your harbor settlements and your ship on an edge touching it, any way that fits both holds. Fish hauls and spice sacks stay aboard until they are delivered.</li>
+        <li><b>Crew → pirate lair:</b> land a crew on an uncaptured lair at an end of the ship's edge, until the lair holds 3 crews in all (anyone's).</li>
+        <li><b>Crew → spice farm:</b> land one crew on a spice farm, once per player per farm. It stays for the rest of the game: you gain the farm's ability, and you may now build roads and settlements touching it.</li>
+        <li><b>Spice sack ← spice farm:</b> load 1 sack from a farm where your crew stands, once per farm.</li>
+        <li><b>Fish haul ← fish shoal:</b> load a haul lying on a shoal at an end of the ship's edge (a large piece).</li>
+        <li><b>Crews ← captured lair:</b> take your own crews back on board from a captured lair.</li>
+        <li><b>Deliver:</b> when one end of the ship's edge is an anchor of the Council Isle, unload fish hauls and spice sacks. Each goes back to the supply and moves your marker 1 space on its track.</li>
+        <li><b>Settle:</b> a ship carrying a settler, with an end on a corner where a settlement could stand (explored land, the distance rule; no road needed), founds a settlement there. The ship and the settler go back to your supply.</li>
+      </ul>
+      <h3>The fish roll</h3>
+      <p>Once per movement phase, before or after moving a ship, you may roll 1 die. If an explored shoal shows that number, has no fish haul and no pirate, and the supply still has a haul, a fish haul is placed there.</p>`,
+
+    missions: () => `
+      <p>Three tracks run round the frame. Every marker starts on the anchor space before space 1. Moving past the last space keeps you on it. The number by your space is what that track is worth to you; a 1 VP bonus tile sits beside the last space of each.</p>
+      <div class="rule-track" style="--tc:#8a2b3a">${icon('lair', '')}<div><strong>Pirate Lairs</strong> <span class="muted">7 spaces: ${vpList('lairs')} points · bonus tile: Greatest Pirate Scourge</span>
+        <p>Every gold field you discover holds a lair. Ferry crews to it: when the <b>third</b> crew lands (any mix of players), the lair is captured. At the end of that turn, going clockwise from the active player, each player with a crew there takes <b>2 gold</b> and moves <b>1 space</b>. Then each of them rolls 1 die and adds their number of crews there: the highest is the <b>hero of the battle</b> (a tie goes to whoever has more crews there; if still tied, they roll again). The hero moves 1 more space and sends 1 of their crews there back to their supply. The lair token is turned over: the gold field gets its number, produces from now on, and may be built on. Crews left on a captured lair can be taken back aboard by their owner's ships.</p></div></div>
+      <div class="rule-track" style="--tc:#1d4e63">${icon('fish', '')}<div><strong>Fish for the Council</strong> <span class="muted">7 spaces: ${vpList('fish')} points · bonus tile: Best Fisher</span>
+        <p>Roll for fish in your movement phase to fill the shoals, load a haul onto a ship beside its shoal (it fills the whole hold), and sail it to an anchor of the Council Isle. Each haul delivered moves you 1 space.</p></div></div>
+      <div class="rule-track" style="--tc:#7a3b1c">${icon('spice', '')}<div><strong>Spices for the Council</strong> <span class="muted">6 spaces: ${vpList('spice')} points · bonus tile: Greatest Spice Merchant</span>
+        <p>Land a crew on a spice farm, then load the one sack that farm gives you, and deliver it at an anchor of the Council Isle. Each sack delivered moves you 1 space. A ship carries 2 sacks, or a sack and a crew.</p></div></div>
+      <h3>Bonus tiles</h3>
+      <p>Each track's bonus tile, worth 1 point, belongs to the player furthest along it (at least on space 1). On a tie, whoever reached that space first keeps it. It moves at once when someone pulls ahead.</p>
+      <h3>Adding it up</h3>
+      <p>Points = settlements × 1 + harbor settlements × 2 + your three track values + bonus tiles. Everything is on the table for everyone to see. First to ${T()} on their own turn wins.</p>`,
+
+    farms: () => {
+      let s = `<p>Each region holds three spice farms, one of each kind. Land a crew on a farm (once per player per farm) and you gain its ability for the rest of the game, along with one spice sack to load and the right to build roads and settlements touching the farm. Having crews on <b>both</b> farms of a kind (one in each region) doubles the ability.</p>`;
+      const ic = { swift: 'swift', pirate: 'pirate', fastgold: 'fastgold' };
+      const tc = { swift: '#2a7f86', pirate: '#3a3d44', fastgold: '#8f6200' };
+      for (const id of ['swift', 'pirate', 'fastgold']) {
+        const S = EP.SPICE[id];
+        s += `<div class="rule-track" style="--tc:${tc[id]}">${icon(ic[id], '')}<div><strong>${esc(S.name)}</strong><p>${esc(S.text)}</p></div></div>`;
+      }
+      s += `<p class="muted">The Pirate Bonus farm in Parrot waters shows a 5; the one in Goose waters shows a 4. A Swift Voyage bonus counts for every ship, every turn, on top of the extra wool move.</p>`;
+      return s;
+    },
+
+    strategy: () => `
+      <h3>Opening</h3>
+      <ul>
+        <li><b>Your harbor settlement is your port of departure.</b> Every ship, settler and crew you build starts there, so pick a starting harbor spot on good numbers (it produces like a settlement) and close to where you want to sail: the north end faces Parrot waters, the south end Goose waters.</li>
+        <li><b>Your inland settlement is your income.</b> It pays your starting cards. Wool, wheat and ore matter more than in the base game: crews cost wool and ore, settlers need wheat, harbor settlements wheat and ore.</li>
+      </ul>
+      <h3>Exploring</h3>
+      <ul>
+        <li><b>Exploring pays.</b> Every hex you turn over earns you a card or 2 gold, and an edge can turn over two or three hexes at once. A ship parked at the edge of the unknown is a cheap way to make money while you wait.</li>
+        <li><b>Settle what you find.</b> Your opening ship already carries a settler. Land it on a good corner of new land (no road needed): a settlement for the price of the settler you already paid for.</li>
+        <li><b>Spend the extra wool.</b> Six movement points instead of four often means reaching the next coast this turn instead of next.</li>
+      </ul>
+      <h3>The missions</h3>
+      <ul>
+        <li><b>Spread across tracks.</b> The first steps on each track are worth the most per delivery: the first space is a whole point. Being first on a track also earns its bonus tile.</li>
+        <li><b>Spice farms come first.</b> A crew on a farm is permanent: it gives an ability, a sack to deliver, and building rights there. Swift Voyage early speeds up everything else you do.</li>
+        <li><b>Lairs are shared.</b> Two of your crews plus one rival's still captures a lair, and everyone with a crew gets 2 gold and a step; the hero roll favours whoever brought more crews. A captured gold field is a fine spot for a settlement.</li>
+        <li><b>Fish need patience.</b> Roll for fish every turn (it is free), and keep an eye on shoals near your ships and near the Council Isle.</li>
+      </ul>
+      <h3>Pirates and gold</h3>
+      <ul>
+        <li>Park your pirate across a rival's route to the Council Isle: every one of their ships that passes pays you nothing, but costs them gold, and a stuck rival is a slow rival.</li>
+        <li>Keep a little gold for tribute and for buying the card you are missing (2 gold each, twice a turn). Gold is never lost on a 7.</li>
+        <li>A Pirate Bonus farm turns the pirate chase from a long shot (1 in 6) into a fair bet (2 or 3 in 6).</li>
+      </ul>
+      <h3>Building up</h3>
+      <ul>
+        <li>Harbor settlements are worth 2 points and are the only places you can build ships and load from. Upgrade coastal settlements that face where you sail.</li>
+        <li>Keep 7 resource cards or fewer at the end of your turn when you can; gold is safe.</li>
+      </ul>`,
+
+    almanac: () => {
+      const row = (n, c, note) => `<tr><td>${n}</td><td>${c}</td><td>${note}</td></tr>`;
+      let s = `<h3>Costs and limits</h3><table class="rt"><thead><tr><th>Piece</th><th>Cost</th><th>Each player has</th></tr></thead><tbody>` +
+        row(icon('road', 'sm') + ' Road', cost(C().road), L().roads) +
+        row(icon('settlement', 'sm') + ' Settlement', cost(C().settlement), L().settlements + ' (1 point each)') +
+        row(icon('harbor', 'sm') + ' Harbor settlement', cost(C().harbor), L().harbors + ' (2 points each)') +
+        row(icon('ship', 'sm') + ' Ship', cost(C().ship), L().ships) +
+        row(icon('settler', 'sm') + ' Settler', cost(C().settler), L().settlers) +
+        row(icon('crew', 'sm') + ' Crew', cost(C().crew), L().crews) +
+        row(icon('move', 'sm') + ' Extra movement', cost(C().extra_move), 'one ship sails ' + EP.SHIP_MP_PAID + ' instead of ' + EP.SHIP_MP) +
+        `</tbody></table>
+        <h3>Trades</h3><table class="rt"><tbody>
+          <tr><td>Supply</td><td>3 cards of one resource → 1 card of another, or 1 gold</td></tr>
+          <tr><td>Gold</td><td>2 gold → 1 card of your choice, twice per turn</td></tr>
+          <tr><td>Fast Gold</td><td>1 card → 1 gold, once per turn per Fast Gold farm with your crew</td></tr>
+          <tr><td>Players</td><td>anything for anything, cards and gold, only with the active player</td></tr>
+        </tbody></table>
+        <h3>Gold</h3><table class="rt"><tbody>
+          <tr><td>Start</td><td>${EP.START_GOLD} gold each</td></tr>
+          <tr><td>No resource cards from a roll (not a 7)</td><td>+1 gold</td></tr>
+          <tr><td>Captured gold field rolls</td><td>+2 gold per building beside it</td></tr>
+          <tr><td>Discovering a hex with no resource, or when the bank is out</td><td>+2 gold</td></tr>
+          <tr><td>Capturing a lair (each player with a crew there)</td><td>+2 gold</td></tr>
+          <tr><td>Tribute to another player's pirate</td><td>−1 gold per ship per turn</td></tr>
+        </tbody></table>
+        <h3>Holds and ships</h3><table class="rt"><tbody>
+          <tr><td>Ship</td><td>1 large piece (settler, fish haul) or 2 small (crews, spice sacks)</td></tr>
+          <tr><td>Harbor settlement</td><td>1 settler or 2 crews</td></tr>
+          <tr><td>Ships on one edge</td><td>at most 2</td></tr>
+          <tr><td>Movement</td><td>${EP.SHIP_MP} points, ${EP.SHIP_MP_PAID} with 1 wool, +1 per Swift Voyage farm</td></tr>
+          <tr><td>Crews to capture a lair</td><td>${EP.LAIR_CREWS}</td></tr>
+        </tbody></table>
+        <h3>Tracks</h3><table class="rt"><thead><tr><th>Track</th><th>Points by space</th><th>Bonus tile</th></tr></thead><tbody>`;
+      for (const m of EP.MISSION_IDS) s += `<tr><td>${esc(EP.MISSIONS[m].name)}</td><td>${vpList(m)}</td><td>${esc(EP.MISSIONS[m].tile)} (1 point)</td></tr>`;
+      s += `</tbody></table>
+        <h3>The unknown waters</h3><table class="rt"><thead><tr><th>Region</th><th>Hexes</th><th>Discs</th><th>Shoals</th><th>Pirate Bonus</th></tr></thead><tbody>`;
+      for (const id of ['parrot', 'goose']) {
+        const G = EP.REGIONS[id];
+        s += `<tr><td>${esc(G.name)}</td><td>${esc(regionList(id))}</td><td>${G.discs.join(', ')}</td><td>${G.shoals.join(', ')}</td><td>${G.pirateBonus}</td></tr>`;
+      }
+      s += `</tbody></table>
+        <h3>Pieces in the supply</h3><table class="rt"><tbody>
+          <tr><td>Fish hauls</td><td>${EP.FISH_HAULS}</td></tr>
+          <tr><td>Spice sacks</td><td>${EP.SPICE_SACKS} (1 per player on each farm when it is discovered)</td></tr>
+          <tr><td>Resource cards</td><td>19 of each</td></tr>
+        </tbody></table>`;
+      return s;
+    },
+  };
+
+  R.html = (tab) => (PAGES[tab] || PAGES.basics)();
+})(typeof globalThis !== 'undefined' ? globalThis : window);

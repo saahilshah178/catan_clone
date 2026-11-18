@@ -1,6 +1,6 @@
-/* The main menu: two games side by side, each a big card with a little painted scene. */
+/* The main menu: four games side by side, each a big card with a little painted scene. */
 .menu {
-  max-width: 1080px; margin: 0 auto; min-height: 100vh; min-height: 100dvh;
+  max-width: 1320px; margin: 0 auto; min-height: 100vh; min-height: 100dvh;
   padding-block: max(28px, env(safe-area-inset-top, 0px)) 32px;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -10,7 +10,8 @@
 .menu-top .crest { width: 46px; height: 51px; }
 .menu-top h1 { font-size: clamp(26px, 4vw, 36px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.05; }
 .menu-top p { color: var(--ink-2); font-size: 15px; margin-top: 4px; max-width: 60ch; }
-.games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.games { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1180px) and (min-width: 901px) { .games { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
   .games { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   /* one game per row: picture beside the words while there is room for both */
@@ -51,3 +52,19 @@
 .vig .cl-disc-bg { fill: #f5ead0; stroke: #5b4426; stroke-width: 2; }
 .vig .cl-disc-num { font: 800 17px var(--font-display); fill: #23201a; }
 .vig .cl-disc-num.hot { fill: #c3202d; font-size: 19px; }
+.ep-swell, .ep-mist { transform-box: fill-box; }
+@media (prefers-reduced-motion: no-preference) {
+  .ep-swell { animation: sf-swell 6s ease-in-out infinite; }
+}
+.vig .ep-disc-edge { fill: #5b4426; }
+.vig .ep-disc-bg { fill: #f5ead0; }
+.vig .ep-disc-rim { fill: none; stroke: rgba(91, 68, 38, 0.35); stroke-width: 1; }
+.vig .ep-disc-num { font: 800 16.5px var(--font-display); fill: #23201a; }
+.vig .ep-dot { fill: #23201a; }
+.vig .ep-badge-t { font: 800 11px var(--font-display); fill: #23201a; }
+.vig .ep-badge-q { font: 800 9px var(--font-display); fill: #23201a; }
+.vig .ep-badge-c { font: 800 6.5px var(--font-display); fill: #7a5200; }
+.vig .ep-region { fill: none; stroke-width: 3.2; stroke-dasharray: 9 5; stroke-linecap: round; }
+.vig .ep-region-under { fill: none; stroke: rgba(10, 20, 26, 0.55); stroke-width: 6; stroke-linecap: round; }
+.vig .ep-region.parrot { stroke: #5fd08a; }
+.vig .ep-slot { fill: rgba(255, 245, 220, 0.18); stroke: rgba(255, 245, 220, 0.85); stroke-width: 1.5; stroke-dasharray: 3 2.4; }
