@@ -25,9 +25,7 @@
   const RES = TB.RES;
   const lc = (k) => (TB.LABEL[k] || k).toLowerCase();
   const mod = () => TB.SC.fishing;
-  const TUNE = (root.process && root.process.env && root.process.env.TBTUNE) || ''; // TEMP
-  const off = (c, k) => c.L.id === 'hard' && TUNE.includes(k); // TEMP
-  const TOKEN_CARD = TUNE.includes('fw5') ? 0.5 : TUNE.includes('fw9') ? 0.9 : TUNE.includes('fw12') ? 1.2 : 0.7; // a fish token is worth about this many resource cards
+  const TOKEN_CARD = 0.8; // a fish token is worth about this many resource cards (hard; medium 0.55)
   const sum = (a) => a.reduce((s, x) => s + x, 0);
   const pname = (st, q) => (st.players[q] ? st.players[q].name : 'a neutral player');
 
@@ -186,7 +184,7 @@
     }
 
     // a development card
-    if (total >= 7 && st.devDeck.length > 0 && !off(c, 'nodev')) {
+    if (total >= 7 && st.devDeck.length > 0) {
       const g = c.goals.find((x) => x.kind === 'dev');
       const pf = payFor(c, 'dev', fish);
       if (g && pf) {
@@ -202,12 +200,12 @@
       if (pf && spots.includes(c.roadGoal.a.e)) {
         const viaCards = H.holds(c, c.roadGoal.cost) ? 1.6 : 0;
         out.push({ a: { t: 'fish', what: 'road', e: c.roadGoal.a.e, pay: pf.pay }, score: c.roadGoal.value + 0.6 - pf.paid * fpt - viaCards,
-          why: 'Spend ' + fishWords(pf.paid) + ' on a free road: ' + (c.roadGoal.why || 'it heads for your next site.').replace(/^./, (x) => x.toLowerCase()) });
+          why: 'Spend ' + fishWords(pf.paid) + ' on a free road: ' + (/Longest Road/.test(c.roadGoal.why || '') ? 'it lengthens your road towards the Longest Road.' : 'it heads for your next settlement site.') });
       }
     }
 
     // steal from the leader when the tokens pile up
-    if (total >= 3 && (fish.length >= TB.FISH_MAX - 1 || total >= 12) && !off(c, 'nosteal')) {
+    if (total >= 3 && (fish.length >= TB.FISH_MAX - 1 || total >= 12)) {
       const pf = payFor(c, 'steal', fish);
       if (pf) {
         let bq = -1, bs = -Infinity;
@@ -222,7 +220,7 @@
     }
 
     // the robber on my hexes
-    const rr = off(c, 'norob') ? null : removeRobber(c);
+    const rr = removeRobber(c);
     if (rr) out.push(rr);
 
     // tokens at the cap: turn fish into a useful card rather than waste the next catch

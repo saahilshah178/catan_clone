@@ -79,12 +79,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     return null;
   }
+  async function waitSel(who, sel) {
+    try { await who.page.waitForSelector(sel, { timeout: 10000 }); } catch (e) {
+      if (SHOTS) await who.page.screenshot({ path: path.join(SHOTS, 'fail-' + who.label + '.png') });
+      throw new Error('no ' + sel + ' on ' + who.label + ': ' + JSON.stringify(await who.page.evaluate(() => ({ url: location.href, on: TB.UI.net.on, busy: TB.UI.ui.busy, modal: TB.UI.ui.modal, title: (document.querySelector('#dlg-title') || {}).textContent, err: (document.querySelector('#on-err') || {}).textContent, toast: document.querySelector('#toast').textContent }))));
+    }
+  }
+  // out of the room through its dialog, whatever is on screen (a decision dialog is first set aside)
+  async function leaveRoom(who) {
+    for (let i = 0; i < 4 && (await who.page.evaluate(() => TB.UI.net.on)); i++) {
+      await idle(who);
+      if (await has(who, '[data-act="peek"]')) await click(who, '[data-act="peek"]');
+      else if ((await who.page.evaluate(() => !!document.querySelector('.scrim[data-locked="1"]') && !document.querySelector('[data-act="room-leave"]'))) && (await snap(who)).mine) { await move(who); continue; }
+      if (!(await has(who, '.dialog [data-act="room-leave"]'))) await click(who, '#btn-online');
+      await click(who, '.dialog [data-act="room-leave"]');
+      await click(who, '[data-act="confirm-yes"]');
+      await until(who, () => !TB.UI.net.on, null, 4000);
+    }
+    await until(who, () => !document.querySelector('.dialog'), null, 1500);
+  }
   async function openOnline(who, name) {
     if (!(await has(who, '#on-name'))) {
       if (await has(who, '.dlg-actions [data-act="open-online"]')) await click(who, '.dlg-actions [data-act="open-online"]');
       else await click(who, '#btn-online');
     }
-    await who.page.waitForSelector('#on-name');
+    try { await who.page.waitForSelector('#on-name', { timeout: 8000 }); } catch (e) {
+      throw new Error('no Play online dialog on ' + who.label + ': ' + JSON.stringify(await who.page.evaluate(() => ({ url: location.href, on: TB.UI.net.on, modal: TB.UI.ui.modal, title: (document.querySelector('#dlg-title') || {}).textContent, btn: document.querySelector('#btn-online').outerHTML }))));
+    }
     if (name) await who.page.fill('#on-name', name);
   }
 
@@ -170,7 +191,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const welcome = await H.page.evaluate(() => /Welcome/.test(document.querySelector('#dlg-title').textContent) && !!document.querySelector('.dlg-actions [data-act="open-online"]') && !document.querySelector('#btn-online').hidden);
   await openOnline(H, 'Hana');
   await click(H, '[data-act="on-create"]');
-  await H.page.waitForSelector('#room-code');
+  await waitSel(H, '#room-code');
   const code = (await text(H, '#room-code')).trim();
   const lobby0 = await H.page.evaluate(() => ({
     game: TB.UI.net.view.game, seats: TB.UI.net.view.seats.length, scens: document.querySelectorAll('[data-act="tbn-scen"]').length,
@@ -191,7 +212,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     /\/traders\.html/.test(via.url) && via.code === code && via.title === 'Play online', JSON.stringify(via));
   await G.page.fill('#on-name', 'Bram');
   await click(G, '[data-act="on-join"]');
-  await G.page.waitForSelector('#room-code');
+  await waitSel(G, '#room-code');
   const seesBoth = (await until(H, () => /Bram/.test(document.querySelector('.seats').textContent))) && /Hana/.test(await text(G, '.seats'));
   note('the lobby on both pages shows both names, live; the address loses its query', seesBoth && !/room=/.test(G.page.url()));
   await G.page.fill('#lb-name', 'Bramble');
@@ -216,7 +237,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('host picks Merchant Trains, then the base game with event cards and 9 points; the guest sees each, read-only, with the new island',
     toCaravans && optsSeen && islC.deal !== isl0.deal && islH.deal === islG.deal && islH.len === islG.len && !(await has(G, '[data-act="lobby-start"]')) && !(await has(G, '[data-act="lobby-redeal"]')), JSON.stringify([islC, islH, islG]));
   const deal0 = islH.deal;
-  const clicked = await click(H, '[data-act="lobby-redeal"]');
+  const clicked = await click(H, '[data-act="lobby-redeal"]', 5000);
   const dealt = (await until(H, (old) => TB.UI.net.view.preview.deal !== old, deal0)) && (await until(G, (old) => TB.UI.net.view.preview.deal !== old, deal0));
   const [dH, dG] = [await islandOf(H), await islandOf(G)];
   note('"Deal again" deals a new island for everyone', clicked && dealt && dH.deal === dG.deal, JSON.stringify([clicked, dealt, deal0, dH, dG]));
@@ -257,14 +278,48 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     !!both && pH.me === 0 && pG.me === 1 && privOk(pH) && privOk(pG) && total(handH) === pH.mineSum && total(handG) === pG.mineSum, JSON.stringify([pH, pG]));
   note('the table at 390x844 has no horizontal overflow', (await overflow(G)) === 0, 'overflow ' + (await overflow(G)));
 
+  // a trade between the two people: the asker is told they wait, the other gets the offer, accepting swaps the cards
+  let trade = null;
+  const tryTrade = async (A) => {
+    if (trade) return false;
+    const B = A === H ? G : H;
+    const a = await snap(A);
+    if (!a.mine || a.type !== 'main' || a.dialog || a.busy) return false;
+    const [ha, hb, b] = [await hand(A), await hand(B), await snap(B)];
+    const kinds = Object.keys(ha);
+    const x = kinds.find((k) => ha[k] > 0 && kinds.some((y) => y !== k && hb[y] > 0));
+    if (!x) return false;
+    const y = kinds.find((k) => k !== x && hb[k] > 0);
+    const names = await A.page.evaluate(() => TB.UI.state.players.map((p) => p.name));
+    trade = { from: A.label, give: x, get: y };
+    await click(A, '#build [data-act="open-trade"]');
+    await click(A, '[data-act="trade-tab"][data-tab="rivals"]');
+    await click(A, `[data-act="tr-give-add"][data-k="${x}"]`);
+    await click(A, `[data-act="tr-want-add"][data-k="${y}"]`);
+    await click(A, `[data-act="tr-ask"][data-p="${b.me}"]`);
+    trade.waiting = (await until(A, () => !!document.querySelector('.dialog .waitline'))) && (await text(A, '.dialog .waitline')) === 'Waiting for ' + names[b.me] + ' to answer...';
+    trade.offered = (await until(B, () => !!document.querySelector('.dialog [data-act="respond"][data-ok="1"]:not([disabled])'))) && (await text(B, '#dlg-title')) === names[a.me] + ' offers you a trade';
+    await shot(A, 'tb-online-trade-waiting-' + A.label);
+    await shot(B, 'tb-online-trade-offer-' + B.label);
+    await click(B, '.dialog [data-act="respond"][data-ok="1"]');
+    trade.told = await until(A, () => !!document.querySelector('.trade-msgs li.done') && !document.querySelector('.dialog .waitline'));
+    await idle(B);
+    await settled([H, G]);
+    const [ha2, hb2] = [await hand(A), await hand(B)];
+    trade.hands = ha2[x] === ha[x] - 1 && ha2[y] === ha[y] + 1 && hb2[x] === hb[x] + 1 && hb2[y] === hb[y] - 1;
+    await click(A, '.dlg-actions [data-act="close-modal"]');
+    return true;
+  };
   await H.page.selectOption('#sel-speed', 'instant'); // the host paces the bots: several moves per tick from here
   const ticks0 = (H.ops.tick || 0) + (G.ops.tick || 0), hints0 = (H.ops.hint || 0) + (G.ops.hint || 0);
-  r = await play([H, G], (s) => s.turn >= TURNS);
+  r = await play([H, G], (s) => s.turn >= TURNS && !!trade, tryTrade);
   note('both people play ' + TURNS + ' turns (event cards) through Hint and "Do it" while the bots move on ticks', r.ok, r.ok ? 'reached turn ' + r.turn : r.why);
   both = await settled([H, G]);
   note('no page errors, and both pages end on the same room version and position', !errors.length && !!both && both[0].v === both[1].v && (await pub(H)) === (await pub(G)), both ? 'version ' + both[0].v : 'never settled');
   note('hints and bot moves come from the server, and every request says it plays traders',
     (H.ops.hint || 0) + (G.ops.hint || 0) > hints0 && (H.ops.tick || 0) + (G.ops.tick || 0) > ticks0 && !H.ops.untagged && !G.ops.untagged, JSON.stringify([H.ops, G.ops]));
+  note('trade between two people: the asker sees whom they wait for, the other gets the offer dialog', !!trade && trade.waiting && trade.offered, trade && JSON.stringify(trade));
+  note('trade between two people: accepting moves one card each way and the asker is told', !!trade && trade.told && trade.hands);
   pH = await priv(H); pG = await priv(G);
   note('privacy holds after the turns too', privOk(pH) && privOk(pG), JSON.stringify([pH, pG]));
   const masked = await H.page.evaluate(() => {
@@ -379,7 +434,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // ============================================================ room 2: Catan for Two, the Traders & Barbarians scenario
   await openOnline(H, 'Hana');
   await click(H, '[data-act="on-create"]');
-  await H.page.waitForSelector('#room-code');
+  await waitSel(H, '#room-code');
   const code2 = (await text(H, '#room-code')).trim();
   await click(H, '[data-act="tbn-scen"][data-s="traders"]');
   await until(H, () => TB.UI.net.view.opts.scenario === 'traders');
@@ -389,7 +444,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await openOnline(G, 'Bram');
   await G.page.fill('#on-code', code2);
   await click(G, '[data-act="on-join"]');
-  await G.page.waitForSelector('#room-code');
+  await waitSel(G, '#room-code');
   const g2 = await G.page.evaluate(() => ({ you: TB.UI.me, seat: TB.UI.net.seat, view: TB.UI.net.view.you, n: TB.UI.net.view.seats.length }));
   const T3 = await sit('third', PHONE);
   await openOnline(T3, 'Tess');
@@ -411,17 +466,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('the two-player table at 390x844 has no horizontal overflow', (await overflow(G)) === 0, 'overflow ' + (await overflow(G)));
   await shot(H, 'tb-online-two-traders-host-desktop');
   await shot(G, 'tb-online-two-traders-guest-phone-dark');
-  for (const who of [H, G]) {
-    await click(who, '#btn-online');
-    await click(who, '.dialog [data-act="room-leave"]');
-    await click(who, '[data-act="confirm-yes"]');
-    await until(who, () => !TB.UI.net.on);
-  }
+  for (const who of [H, G]) await leaveRoom(who);
 
   // ============================================================ room 3: Merchant Trains, one person and three bots
   await openOnline(G, 'Bram');
   await click(G, '[data-act="on-create"]');
-  await G.page.waitForSelector('#room-code');
+  await waitSel(G, '#room-code');
   await click(G, '[data-act="tbn-scen"][data-s="caravans"]');
   await until(G, () => TB.UI.net.view.preview.scenario === 'caravans');
   await G.page.selectOption('#sel-speed', 'instant').catch(() => {});
@@ -430,7 +480,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const on3 = await onBoard(G);
   r = on3 ? await play([G], (s) => s.turn >= 6) : { ok: false, why: 'never on the board' };
   const p3 = await priv(G);
-  note('Merchant Trains with three bots: the plug-in draws the trains and the game moves on', on3 && r.ok && p3.scenario === 'caravans' && privOk(p3) && !errors.length && (await G.page.evaluate(() => document.querySelectorAll('#board .tbc-train, #board [class*="train"]').length > 0)), r.why || 'turn ' + r.turn);
+  note('Merchant Trains with three bots: the plug-in draws the trains and the game moves on', on3 && r.ok && p3.scenario === 'caravans' && privOk(p3) && !errors.length && (await G.page.evaluate(() => document.querySelectorAll('#board .tbc-start, #board .tbc-head, #board .tbc-end').length > 0)), r.why || 'turn ' + r.turn);
   await shot(G, 'tb-online-caravans-phone-dark');
   // a reload resumes here too, and the menu card says so
   await G.page.goto(origin + '/');
@@ -438,10 +488,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await G.page.goto(base);
   const resumed = await until(G, () => window.TB && TB.UI.net.on && TB.UI.net.view && TB.UI.net.view.state && TB.UI.state.scenario === 'caravans', null, 10000);
   note('the main menu offers "Rejoin room", and opening the page resumes the seat', menuRejoin && resumed);
-  await click(G, '#btn-online');
-  await click(G, '.dialog [data-act="room-leave"]');
-  await click(G, '[data-act="confirm-yes"]');
-  await until(G, () => !TB.UI.net.on);
+  await leaveRoom(G);
 
   // ============================================================ the wrong game's page
   const cities = await handle({ op: 'create', name: 'Kit' }, store);

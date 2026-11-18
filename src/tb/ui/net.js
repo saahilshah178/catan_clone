@@ -489,10 +489,23 @@
   // the island the server dealt for these options (drawn once per deal). The preview carries the board
   // and the pieces already on it; the seats give the colours (Catan for Two's neutrals follow the seats).
   const islandCache = { id: null, svg: '', vb: '0 0 100 70' };
+  // A local game for the same options gives the scenario's own pieces at their starting places (wagons,
+  // commodity stacks...) for the plug-ins to draw; the server's deal is laid over it. Marked over, so no
+  // plug-in takes the picture for a move to make.
   function previewState(v) {
-    const pv = v.preview;
-    const players = v.seats.map((s, i) => ({ id: i, name: s.name || 'Seat ' + (i + 1), color: s.color, bot: s.kind === 'human' ? null : s.level || 'medium', hand: E().emptyHand(), dev: [], devNew: [], vpCards: 0 }));
-    return Object.assign({ buildings: [], roads: [], neutrals: [], variants: {}, phase: 'setup', log: [] }, pv, { players });
+    const pv = v.preview, o = v.opts;
+    const players = v.seats.map((s, i) => ({ name: s.name || 'Seat ' + (i + 1), color: s.color, bot: s.kind === 'human' ? null : s.level || 'medium' }));
+    let st = null;
+    try {
+      st = E().newGame({
+        seed: (pv.deal >>> 0) || 1, players, scenario: pv.scenario, variants: Object.assign({}, pv.variants),
+        board: { shuffleTiles: o.shuffleTiles, shuffleNumbers: o.shuffleNumbers, numberMode: o.numberMode, shufflePorts: o.shufflePorts, fair: o.fair },
+      });
+    } catch (err) {
+      st = { players: players.map((p, i) => Object.assign({ id: i, hand: E().emptyHand(), dev: [], devNew: [], vpCards: 0 }, p)), buildings: [], roads: [], neutrals: [], variants: {}, log: [] };
+    }
+    for (const k of Object.keys(pv)) if (k !== 'players' && k !== 'deal') st[k] = pv[k];
+    return Object.assign(st, { phase: 'over', winner: null, pending: [], log: [] });
   }
   function islandHTML(v) {
     const pv = v.preview;

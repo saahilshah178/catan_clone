@@ -585,6 +585,9 @@
     // the development card is offered through goals() (with its own explanation)
     devValue() { return 0; },
 
+    // gold comes in from fallen knights and lost prisoner rolls: spend it (2 gold buy a card) rather than hoard it
+    goldValue(c) { return c.gold >= 6 ? 0.8 : c.gold >= 4 ? 1.0 : 1.2; },
+
     goals(c) {
       const st = c.state;
       if (!st.devDeck.length && !st.devDiscard.length) return [];

@@ -296,7 +296,10 @@
       body += `<p class="muted">Each player you ask says yes, no, or makes a counter-offer. If several say yes, or anyone counters, you choose.${st.coins ? ' Gold may be part of a deal.' : ''}</p>`;
       actions = btn('Done', 'close-modal');
     }
-    if (!open) body = `<p class="warnline">Trading is over for this turn.</p>` + body;
+    // online another person may still be answering your offer: say so rather than that trading is over
+    const dw = E_.decision(st), waiting = dw.type === 'trade_response' && dw.from === me && dw.player !== me ? dw.player : null;
+    if (waiting != null) body += `<p class="waitline" role="status">Waiting for ${esc(U.nameOf(waiting))} to answer...</p>`; // beside the offer buttons
+    else if (!open) body = `<p class="warnline">Trading is over for this turn.</p>` + body;
     return { title: 'Trade', body, actions, cls: 'wide' };
   }
 

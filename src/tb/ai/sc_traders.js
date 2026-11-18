@@ -22,8 +22,9 @@
  *   Knight for the Largest Army race and to move a barbarian off our route onto a rival's route or road
  *   (stealing from the road's owner). 7s, Knights and drive-offs share the barbarian placement scorer.
  * Gold: worth a little more while low (it pays rival roads), a little less when plentiful (2 gold buy a card).
- * Easy: the same route finder without wheat or route roads; upgrades now and then. Medium: everything but the
- * finer timing (wheat only to finish a trip, Swift Journey only to finish a delivery). */
+ * Easy: the same route finder without wheat or route roads; upgrades now and then. Medium: the same wagon, but
+ * it heads for the nearest stack when empty, feeds wheat / plays Swift Journey only to finish a trip this turn,
+ * builds no roads just for the wagon and places barbarians for the steal and its own route only. */
 (function (root) {
   'use strict';
   const TB = root.TB;
@@ -37,7 +38,7 @@
   const cname = (k) => (TB.COMMODITY_LABEL[k] || k).toLowerCase();
   const M = () => TB.SC.traders;
   const INF = 1e9;
-  const TUNE = { upg: 1, road: 1, rl: 0.9, dev: 1, after: 0.8, rivw: 0.5, myw: 1 };
+  const TUNE = { upg: 1, road: 1, rl: 0.9, dev: 1.8, after: 0.8, rivw: 0.5, myw: 1 };
   // where each commodity goes
   const DEST = {};
   for (const k of KEYS) for (const c of TB.WANTS[k]) DEST[c] = k;
@@ -227,11 +228,6 @@
     // the current trip is under way: count it from where the wagon stands
     return left / roundsPerDelivery(c, level, extraOwn);
   }
-  /* Points of one delivery for me right now (VP, gold at this level, near the end the win). */
-  function deliveryPoints(c, level) {
-    return 10 + 0.8 * H.goldValue(c) * W.value[level - 1];
-  }
-
   function upgradeGoal(c) {
     const st = c.state, pl = c.pl, w = pl.wagon;
     if (!w || w.level >= W.mp.length) return null;
@@ -469,7 +465,7 @@
           return b ? { a: b.a, why: b.why } : null;
         }
         case 'free_road': {
-          if (L === 'easy') return null;
+          if (L !== 'hard') return null;
           const rr = routeRoads(c, 'free');
           if (!rr.length) return null;
           H.prepare(c);
@@ -496,11 +492,11 @@
       const out = [];
       const g = upgradeGoal(c);
       if (g && g.value > 0) out.push(g);
-      if (lvl(c) !== 'easy' && c.pieces.roads > 0) {
+      if (lvl(c) === 'hard' && c.pieces.roads > 0) {
         const rr = routeRoads(c);
         if (rr.length) {
           const best = rr[0];
-          out.push({ key: 'wagonroad', kind: 'road', cost: E.cost(c.state, c.p, 'road'), value: best.value * (lvl(c) === 'hard' ? TUNE.road : 0.8), a: { t: 'build_road', e: best.e }, why: best.why });
+          out.push({ key: 'wagonroad', kind: 'road', cost: E.cost(c.state, c.p, 'road'), value: best.value * TUNE.road, a: { t: 'build_road', e: best.e }, why: best.why });
         }
       }
       if (c.state.devDeck.length) {
