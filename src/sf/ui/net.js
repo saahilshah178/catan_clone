@@ -18,7 +18,7 @@
   const HOLD = 15;                     // seconds the server may hold a poll open
   const STALL = 4000;                  // a bot left waiting this long gets a nudge from anyone
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-  const PAGES = { cities: 'cities.html' }; // where a room of the other game is played
+  const PAGES = { cities: 'cities.html', traders: 'traders.html' }; // where a room of another game is played
   const NOT_SET_UP = 'Online play is not set up on this server yet.';
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);

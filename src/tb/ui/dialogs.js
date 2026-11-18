@@ -397,7 +397,8 @@
     const body =
       `<p>${w === U.me ? 'The island is yours.' : esc(U.nameOf(w)) + ' reached ' + E_.target(st, w) + ' points first, on their own turn.'} The game took ${st.turn} turns. Every hidden victory point card is now turned face up.</p>` +
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Awards</th><th class="num">Scenario</th><th class="num">VP cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-    return { title: w === U.me ? 'You win' : esc(U.nameOf(w)) + ' wins', body, actions: btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary'), locked: true, cls: 'wide' };
+    const room = U.net.on && TB.Net && TB.Net.overExtra ? TB.Net.overExtra() : null; // online: back to the lobby, or leave
+    return { title: w === U.me ? 'You win' : esc(U.nameOf(w)) + ' wins', body: body + (room ? room.note : ''), actions: room ? room.actions : btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary'), locked: true, cls: 'wide' };
   }
 
   function confirmModal(m) {
@@ -424,8 +425,9 @@
     const Net = TB.Net;
     const gate = U.net.on && Net && Net.gateModal ? Net.gateModal() : null; // online: rejoining or in the lobby
     let m = null;
-    if (gate) m = gate;
-    else if (M && M.type === 'confirm') m = confirmModal(M);
+    if (M && M.type === 'confirm') m = confirmModal(M);
+    else if (M && M.type === 'rules' && gate) m = rulesModal(M); // the rulebook may be read from the lobby
+    else if (gate !== null) m = gate || null; // false: the first moment of a rejoin, nothing to show yet
     else if (M && M.type === 'new') m = newModal(M);
     else if (M && M.type === 'online' && Net && Net.onlineModal) m = Net.onlineModal(M);
     else if (st.phase === 'over' && !ui.overSeen) m = overModal();
@@ -495,6 +497,12 @@
     peek() { ui.peek = true; U.render(); },
     unpeek() { ui.peek = false; U.render(); },
     'open-new'() {
+      if (U.net.on && TB.Net && TB.Net.leave) {
+        // a solo game starts only once the room is left
+        const live = U.net.view && U.net.view.state && U.net.view.state.phase !== 'over';
+        U.confirm({ title: 'Leave the room first?', yes: 'Leave room', no: 'Stay', text: 'You are in room ' + U.net.code + '. To start a solo game you leave the room' + (live ? ', and a bot takes over your seat.' : '.'), run: () => TB.Net.leave(() => ACT['open-new']()) });
+        return;
+      }
       ui.modal = { type: 'new', seed: Math.floor(Math.random() * 4294967296) };
       clearTimeout(ui.timer);
       U.render();

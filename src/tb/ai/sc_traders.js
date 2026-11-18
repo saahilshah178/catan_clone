@@ -37,7 +37,7 @@
   const cname = (k) => (TB.COMMODITY_LABEL[k] || k).toLowerCase();
   const M = () => TB.SC.traders;
   const INF = 1e9;
-  const TUNE = { upg: 1, road: 1, rl: 0.9, dev: 1 };
+  const TUNE = { upg: 1, road: 1, rl: 0.9, dev: 1, after: 0.8, rivw: 0.5, myw: 1 };
   // where each commodity goes
   const DEST = {};
   for (const k of KEYS) for (const c of TB.WANTS[k]) DEST[c] = k;
@@ -203,7 +203,7 @@
       }
       after = n ? after / n / full : 3;
       // the beginner and the medium bot just head for the nearest stack
-      const s = r.tt[v] + r.uu[v] / (full + 1) + (opts.noAfter || (q === c.p && lvl(c) !== 'hard') ? 0 : 0.8 * after);
+      const s = r.tt[v] + r.uu[v] / (full + 1) + (opts.noAfter || (q === c.p && lvl(c) !== 'hard') ? 0 : TUNE.after * after);
       if (!best || s < best.s) best = { key: k, v, path: pathTo(c, r, v), t: r.tt[v], u: r.uu[v], turns: turnsOf(r.tt[v]), load: 'pickup', r, bk, s };
     }
     return best;
@@ -302,7 +302,7 @@
     for (const q of c.rivals) {
       const tr = trip(c, q, null, { budgets: [mpOf(st.players[q].wagon.level)], now: 1, noAfter: true });
       if (!tr) continue;
-      const wq = (tr.load === 'deliver' ? 1.6 : 0.8) * (0.6 + 0.4 * c.threat[q]);
+      const wq = TUNE.rivw * (tr.load === 'deliver' ? 1.2 : 0.7) * (0.5 + 0.3 * c.threat[q]);
       tr.path.forEach((e, i) => { m.set(e, (m.get(e) || 0) + wq * (i < 4 ? 1 : 0.5)); });
     }
     return (c.sc.rivalW = m);
@@ -311,7 +311,7 @@
     if (c.sc.myW) return c.sc.myW;
     const m = new Map();
     const tr = trip(c, c.p, null);
-    if (tr) tr.path.forEach((e, i) => { m.set(e, (m.get(e) || 0) + (i < 5 ? 2.2 : 1.1)); });
+    if (tr) tr.path.forEach((e, i) => { m.set(e, (m.get(e) || 0) + TUNE.myw * (i < 5 ? 1.2 : 0.6)); });
     return (c.sc.myW = m);
   }
   function stealWorth(c, q) {
