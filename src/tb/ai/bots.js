@@ -1554,11 +1554,13 @@
     let best = null;
     const deep = { type: d.type, depth: 3, left: 60 };
     const visits = visitsOf(c);
+    let minVisit = 10;
+    for (const a of cands) { const key = spotKey(a); if (key) minVisit = Math.min(minVisit, visits[d.type + key] || 0); }
     cands.forEach((a, i) => {
       let s = lookahead(c, a, PASSIVE.test(a.t) ? null : deep);
       if (PASSIVE.test(a.t)) s -= 0.3;
       const key = spotKey(a);
-      if (key) s -= 0.15 * Math.min(10, visits[d.type + key] || 0);
+      if (key) s -= 0.15 * (Math.min(10, visits[d.type + key] || 0) - minVisit);
       s += 0.05 * hash01(seedOf(st), st.seq, i + 11);
       if (!best || s > best.s) best = { a, s };
     });
