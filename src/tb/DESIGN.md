@@ -255,3 +255,27 @@ list, random?, auto?}}`, `steps {k: fn}`. Handlers must validate (K.need) before
 must leave the state untouched. Every module action must be listed by `list` and every module decision must have a
 `list` (or `random`) so bots and the fuzz test can always answer. Development cards removed from play for good go
 to `state.devAside` (the fuzz test counts deck + hands + played + devDiscard + devAside).
+
+## 8. The table (src/tb/ui) and scenario UI plug-ins (as built)
+
+`traders.html` = `src/ui/styles.css` + `src/tb/ui/styles.css`, and the scripts of §7 followed by `src/tb/ai/bots.js`,
+`src/tb/ai/sc_*.js`, `src/classic/ui/art.js`, `src/tb/ui/{art,board,rules,app,net?,dialogs}.js`, then `src/tb/ui/sc_*.js`
+(any present, name order; build.mjs picks them up). `TB.Board.render(state, view)` draws every island from
+`state.layout` plus the scenario pieces in the module state (bridges, trains/wagons, knights, barbarians on hexes or
+edges, players' wagons). A plug-in registers
+```
+TB.UI.scenarios[id] = {
+  claims: [types],                           action/decision types it handles (kept out of the generic chooser)
+  layers(ctx, state) -> {tiles, marks, edges, pieces, top, hide: ['knights'|'barbarians'|'wagons'|'trains'|
+                         'bridges'|'robber'|'grounds'|'bridgeSites'|'xEdges']}
+  panels(state, me, d) -> [{id, title, html, note?}]        panels under the hand
+  actions(state, me, d) -> [{label, act? | run?, why?, primary?, icon?, banner?}]   buttons in the build panel
+  decisions: {type(d, state, me) -> {title, body, actions, cls?, peekable?} | null} dialogs for its decisions
+  targets(state, d, me, ui) -> {verts, edges, hexes, onV, onE, onH} | null           board click targets
+  banner(state, d, me) -> {title, detail, btns} | null
+  standings(state, p) -> html,  ACT: {name(ds, el, ev)}       (data-act handlers for its own html)
+}
+```
+Until a type is claimed, the generic chooser plays it: decisions with no dialog list `E.actions` as described buttons
+(or board targets when actions carry v / e / hex, two clicks for {from, to} spots, see `TB.UI.SPOT_KIND`), and main /
+preroll actions with no control appear under "Island actions". `test/tb/flows.js` plays every scenario this way.

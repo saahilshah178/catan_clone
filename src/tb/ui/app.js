@@ -346,7 +346,7 @@
       if (en.kind === 'event') {
         if (en.num) ui.pulse = en.num;
         ui.rollAnim = true;
-        if (en.p !== me && en.ev && en.ev !== 'beautiful_day' && TB.EVENTS[en.ev]) U.toast(TB.EVENTS[en.ev].name + (en.num ? ' (' + en.num + ')' : '') + ': ' + TB.EVENTS[en.ev].text, '');
+        if (en.p !== me && en.ev && en.ev !== 'beautiful_day' && TB.EVENTS[en.ev]) U.toast(U.nameOf(en.p) + ' reveals ' + TB.EVENTS[en.ev].name + (en.num ? ' (' + en.num + ')' : '') + '.', '');
       }
       const own = en.secret && en.secret[me];
       if (own && en.kind === 'steal') U.toast(own, en.p === me ? 'good' : 'warn');
@@ -874,7 +874,8 @@
     }
     const E_ = TB.EVENTS[card.ev] || { name: card.ev, text: '' };
     const turns = (st.diceTurn || []).filter((x) => x.ev);
-    const extra = turns.length > 1 ? `<p class="ev-second">This turn: ${turns.map((x) => (TB.EVENTS[x.ev] ? TB.EVENTS[x.ev].name : x.ev) + ' (' + x.num + ')').join(', then ')}</p>` : '';
+    const ny = (st.log || []).slice(-40).some((en) => en.ev === 'new_year' && en.turn === st.turn);
+    const extra = (ny ? `<p class="ev-second">New Year came up first: the event deck was shuffled and rebuilt.</p>` : '') + (turns.length > 1 ? `<p class="ev-second">This turn: ${turns.map((x) => (TB.EVENTS[x.ev] ? TB.EVENTS[x.ev].name : x.ev) + ' (' + x.num + ')').join(', then ')}</p>` : '');
     return `<div class="evcard${rolling ? ' rolling' : ''}${card.num === 7 ? ' seven' : ''}"><div class="ev-art">${Art.eventArt(card.ev, 240, 120)}<span class="ev-num${card.num === 6 || card.num === 8 ? ' hot' : ''}">${card.num}</span></div>` +
       `<div class="ev-body"><b>${esc(E_.name)}</b><p class="ev-text">${esc(E_.text)}</p>${extra}</div></div>`;
   }
@@ -994,6 +995,9 @@
         (U.awardOn('longestRoad') ? `<span title="Longest unbroken road">${icon('road', 'sm')}${(st.roadLen && st.roadLen[p.id]) || 0}</span>` : '') +
         (st.coins ? `<span title="Gold coins">${icon('gold', 'sm')}${p.gold || 0}</span>` : '') +
         (st.variants.two && p.tradeTokens != null ? `<span title="Trade tokens">${icon('handshake', 'sm')}${p.tradeTokens}</span>` : '') +
+        (Array.isArray(p.fish) ? `<span title="Fish tokens${p.boot ? ', and the old boot (needs 1 more point)' : ''}">${icon('fish', 'sm')}${p.fish.length}${p.boot ? icon('boot', 'sm') : ''}</span>` : '') +
+        (p.prisoners != null ? `<span title="Prisoners (2 are worth 1 point)">${icon('prisoner', 'sm')}${p.prisoners}</span>` : '') +
+        (p.wagon ? `<span title="Wagon level ${p.wagon.level || 1}${p.wagon.cargo ? ', carrying ' + p.wagon.cargo : ''}; ${p.delivered || 0} delivered">${icon('wagon', 'sm')}${p.wagon.level || 1}${p.wagon.cargo ? icon(p.wagon.cargo, 'sm') : ''}</span>` : '') +
         `</div>` +
         (parts.length ? `<div class="vpline">${parts.join(' · ')}</div>` : '') + (extra || '') +
         (tags.length ? `<div class="prow-tags">${tags.join('')}</div>` : '') +

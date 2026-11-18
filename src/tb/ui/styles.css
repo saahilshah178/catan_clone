@@ -305,3 +305,5 @@ p.small, .muted.small { font-size: 12px; }
 @media (max-width: 640px) {
   .tb .brand-text p { max-width: 30ch; }
 }
+/* while you choose a spot, pieces standing on paths (barbarians, knights, wagons) never swallow the click */
+#board.targeting .piece, #board.targeting .tb-shield, #board.targeting .tb-ground, #board.targeting .tb-x, #board.targeting .tb-bsite { pointer-events: none; }
