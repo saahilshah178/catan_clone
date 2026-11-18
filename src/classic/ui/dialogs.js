@@ -5,7 +5,7 @@
   const Art = CL.Art, Board = CL.Board, U = CL.UI;
   const E = () => CL.E;
   const RES = CL.RES, LABEL = CL.LABEL;
-  const ui = U.ui, esc = U.esc, icon = Art.icon, btn = U.btn, ACT = U.ACT, low = U.low, plural = U.plural;
+  const ui = U.ui, net = U.net, esc = U.esc, icon = Art.icon, btn = U.btn, ACT = U.ACT, low = U.low, plural = U.plural;
   const $ = (s) => document.querySelector(s);
   const sum = (o) => RES.reduce((n, k) => n + ((o && o[k]) || 0), 0);
   const clean = (o) => { const r = {}; for (const k of RES) if (o && o[k] > 0) r[k] = o[k]; return r; };
@@ -73,15 +73,13 @@
         };
       case 'trade_response': return responseModal(d);
       case 'trade_choose': {
-        const rows = d.options.map((o, i) => {
-          const verb = o.counter ? 'counters' : 'accepts';
-          return `<div class="reply ${o.counter ? 'counter' : 'yes'}"><div class="reply-who">${U.pname(o.player)} <span class="muted">${verb}</span></div>` +
-            `<div class="reply-deal"><span>You give ${inline(o.give)}</span><span>You get ${inline(o.get)}</span></div>` +
-            btn('Trade with ' + esc(st.players[o.player].name), 'choose-trade', 'small primary', `data-i="${i}"`) + `</div>`;
-        }).join('');
+        const rows = d.options.map((o, i) =>
+          `<div class="reply yes"><div class="reply-who">${U.pname(o.player)} <span class="muted">accepts</span></div>` +
+          `<div class="reply-deal"><span>You give ${inline(o.give)}</span><span>You get ${inline(o.get)}</span></div>` +
+          btn('Trade with ' + esc(st.players[o.player].name), 'choose-trade', 'small primary', `data-i="${i}"`) + `</div>`).join('');
         return {
           title: 'Answers to your offer', peekable: true,
-          body: `<p>Your offer was ${inline(st.trade ? st.trade.give : {})} for ${inline(st.trade ? st.trade.get : {})}. Pick one answer to trade, or call it off. A counter-offer is their proposal: you decide.</p><div class="replies">${rows}</div>` +
+          body: `<p>Your offer was ${inline(st.trade ? st.trade.give : {})} for ${inline(st.trade ? st.trade.get : {})}. More than one player accepts: pick whom to trade with, or call it off.</p><div class="replies">${rows}</div>` +
             repliesHTML(true),
           actions: btn('Call it off', 'choose-trade', '', 'data-i="-1"'),
         };
@@ -90,26 +88,18 @@
     return null;
   }
 
-  // a rival's offer to you: accept, decline, or counter with cards of your own choosing
+  // a rival's offer to you: accept or decline (to haggle, they make a new offer)
   function responseModal(d) {
     const st = U.state, me = U.me, pl = st.players[me];
     const can = Object.keys(d.get).every((k) => pl.hand[k] >= d.get[k]);
     const many = d.to && d.to.length > 1;
     const from = st.players[d.from].name;
-    if (!ui.counter || ui.counter.offer !== d.offer) ui.counter = { offer: d.offer, open: false, give: {}, get: {} };
-    const c = ui.counter;
-    let body = `<div class="deal"><div><p class="dlg-label">${esc(from)} gives you</p>${cardsLine(d.give)}</div><div class="deal-arrow">${icon('swap')}</div>` +
+    const body = `<div class="deal"><div><p class="dlg-label">${esc(from)} gives you</p>${cardsLine(d.give)}</div><div class="deal-arrow">${icon('swap')}</div>` +
       `<div><p class="dlg-label">and wants from you</p>${cardsLine(d.get)}</div></div>` +
-      (can ? '' : `<p class="warnline">You do not hold what they are asking for, but you can counter.</p>`) +
-      `<p class="muted">${many ? 'They asked everyone at the table. If more than one player says yes, ' + esc(from) + ' chooses. ' : ''}${esc(from)} has ${U.visibleVP(st, d.from)} points showing and ${plural(U.handSize(st, d.from), 'card')} in hand. You hold ${plural(U.handSize(st, me), 'card')}.</p>`;
-    let actions = btn('Decline', 'respond', '', 'data-ok="0"') + btn('Counter-offer…', 'counter-open', c.open ? 'on' : '') + btn('Accept', 'respond', 'primary', 'data-ok="1"' + (can ? '' : ' disabled'));
-    if (c.open) {
-      body += `<div class="counterbox"><p><b>Your counter-offer.</b> Change what you give and what you ask for; ${esc(from)} then accepts or turns it down.</p>` +
-        offerEditor({ give: c.give, get: c.get }, pl.hand, 'co') + `</div>`;
-      const ok = sum(c.give) > 0 && sum(c.get) > 0;
-      actions = btn('Decline', 'respond', '', 'data-ok="0"') + btn('Back', 'counter-open') + btn('Send counter-offer', 'counter-send', 'primary', ok ? '' : 'disabled');
-    }
-    return { title: esc(from) + ' offers you a trade', peekable: true, body, actions, cls: c.open ? 'wide' : '' };
+      (can ? '' : `<p class="warnline">You do not hold what they are asking for, so you can only decline.</p>`) +
+      `<p class="muted">${many ? 'They asked everyone at the table. If more than one player accepts, ' + esc(from) + ' chooses whom to trade with. ' : ''}${esc(from)} has ${U.visibleVP(st, d.from)} points showing and ${plural(U.handSize(st, d.from), 'card')} in hand. You hold ${plural(U.handSize(st, me), 'card')}.</p>`;
+    const actions = btn('Decline', 'respond', '', 'data-ok="0"') + btn('Accept', 'respond', 'primary', 'data-ok="1"' + (can ? '' : ' disabled'));
+    return { title: esc(from) + ' offers you a trade', peekable: true, body, actions };
   }
 
   // ------------------------------------------------------------ development cards
@@ -151,10 +141,18 @@
   };
 
   // ------------------------------------------------------------ trading
-  const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, sent: null });
+  // `sent` marks the latest offer (the log position it went out at); `told` once its outcome is shown.
+  // Offers are answered in their own time: a bot at once, a person (online) when they get to it.
+  const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, sent: null, told: false });
+  // the player your offer is with right now, or -1 (the asked answer one at a time, in seat order)
+  function offerOut() {
+    const d = E().decision(U.state);
+    return d.type === 'trade_response' && d.from === U.me ? d.player : -1;
+  }
+  const waitLine = (q) => (q >= 0 ? `<span class="dlg-note waitline" role="status">Waiting for ${esc(U.state.players[q].name)} to answer...</span>` : '');
 
-  /* What has happened to your latest offer, read back from the log: who declined, accepted or
-   * countered, and how it ended. */
+  /* What has happened to your latest offer, read back from the log: who declined or accepted, and
+   * how it ended. */
   function repliesFor(t) {
     const st = U.state, me = U.me;
     if (!t || !t.sent) return [];
@@ -166,7 +164,6 @@
       if (!started || en.kind !== 'trade' || en.p !== me || en.bank) continue;
       const who = en.q != null ? U.pname(en.q) : '';
       if (en.reply === 'accept') out.push({ cls: 'yes', text: who + ' would take it.' });
-      else if (en.reply === 'counter') out.push({ cls: 'counter', text: who + ' counters: you give ' + inline(en.give) + ', you get ' + inline(en.get) + '.' });
       else if (en.accepted && en.q != null) out.push({ cls: 'done', text: 'Traded with ' + who + ': you gave ' + inline(en.give) + ' and got ' + inline(en.get) + '.' });
       else if (!en.accepted && en.q != null) out.push({ cls: 'no', text: who + ' declines.' });
       else if (/calls the trade off/.test(en.text)) out.push({ cls: 'no', text: 'You called the trade off.' });
@@ -189,6 +186,7 @@
       `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Other players</button></div>`;
     let actions = '';
     const open = U.safe(() => E_.canTrade(st, me), false);
+    const out = offerOut(); // an offer is still being answered: nothing else until it is settled
     if (t.tab === 'bank') {
       const ratio = t.give ? E_.tradeRatio(st, me, t.give) : 0;
       body += `<p class="dlg-label">You give (your rate for each)</p><div class="chips">` + RES.map((k) => {
@@ -199,32 +197,44 @@
       const ports = Object.keys(U.safe(() => E_.ports(st, me), {}) || {});
       const list = ports.length ? ports.map((p) => (p === 'any' ? '3:1 on anything' : '2:1 ' + low(p))).join(', ') : 'none yet';
       body += `<p class="muted">The bank always swaps 4 cards of one kind for 1 of your choice. A settlement or city on a harbor improves that: a 3:1 harbor for any kind, a 2:1 harbor for its own resource. Your harbors: ${list}.</p>`;
-      const ready = t.give && t.get && h[t.give] >= ratio && open;
-      actions = btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
+      const ready = t.give && t.get && h[t.give] >= ratio && open && out < 0;
+      actions = waitLine(out) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : out >= 0 ? 'An offer is out' : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
     } else {
       const g = sum(t.og), w = sum(t.ow);
-      body += offerEditor({ give: t.og, get: t.ow }, h, 'tr', !open);
-      const ok = g > 0 && w > 0 && open;
+      body += offerEditor({ give: t.og, get: t.ow }, h, 'tr', !open || out >= 0);
+      const ok = g > 0 && w > 0 && open && out < 0;
       body += `<div class="askrow">` + st.players.filter((p) => p.id !== me).map((p) =>
         btn('Offer to ' + esc(p.name) + ` <span class="muted">${plural(U.handSize(st, p.id), 'card')}</span>`, 'tr-ask', 'small', `data-p="${p.id}"` + (ok ? '' : ' disabled'))).join('') +
         btn('Offer to everyone', 'tr-ask', 'small primary', 'data-p="all"' + (ok ? '' : ' disabled')) + `</div>`;
       body += repliesHTML(false);
-      body += `<p class="muted">Each player you ask says yes, no, or makes a counter-offer. If several say yes, or anyone counters, you choose. Rivals judge an offer by what they need and by how close you are to winning.</p>`;
-      actions = btn('Done', 'close-modal');
+      body += `<p class="muted">Each player you ask accepts or declines. If several accept, you choose whom to trade with. To haggle, make a new offer. Rivals judge an offer by what they need and by how close you are to winning.</p>`;
+      actions = waitLine(out) + btn('Done', 'close-modal');
     }
-    if (!open) body = `<p class="warnline">Trading is over for this turn.</p>` + body;
+    if (!open && out < 0) body = `<p class="warnline">Trading is over for this turn.</p>` + body;
     return { title: 'Trade', body, actions, cls: 'wide' };
   }
 
+  // an offer made outside the trade dialog (the hint's "Do it") goes the same way
   U.offerTrade = function (a) {
     const t = ui.trade || (ui.trade = newTrade());
-    t.sent = { n: U.state.seq };
-    U.act({ t: 'offer_trade', to: a.to, give: clean(a.give || {}), get: clean(a.get || {}) }).then((ok) => {
-      if (!ok) return;
-      const r = repliesFor(t);
-      const last = r[r.length - 1];
-      if (last && !(ui.modal && ui.modal.type === 'trade')) U.toast(last.text.replace(/<[^>]+>/g, ''), last.cls === 'done' ? 'good' : '');
-    });
+    if (offerOut() >= 0) return;
+    Object.assign(t, { sent: { n: U.state.seq }, told: false });
+    U.act({ t: 'offer_trade', to: a.to, give: clean(a.give || {}), get: clean(a.get || {}) }).then((ok) => { if (!ok) t.sent = null; });
+  };
+  // runs on every change of the table: once your latest offer is settled, say how it ended (the
+  // dialog lists it; with the dialog closed a toast does) and start the next offer afresh if cards moved
+  U.afterChange = function () {
+    const t = ui.trade;
+    if (!t || !t.sent || t.told || offerOut() >= 0) return;
+    const d = E().decision(U.state);
+    if (d.type === 'trade_choose' && d.player === U.me) return; // the choice is on screen
+    const list = repliesFor(t);
+    if (!list.length) return; // the offer has not gone out yet
+    t.told = true;
+    const last = list[list.length - 1];
+    if (last.cls === 'done') { t.og = {}; t.ow = {}; }
+    if (ui.modal && ui.modal.type === 'trade') { ui.keepScroll = true; if (t.tab === 'rivals') ui.scrollEnd = true; }
+    else U.toast(last.text.replace(/<[^>]+>/g, ''), last.cls === 'done' ? 'good' : '');
   };
 
   // ------------------------------------------------------------ new game
@@ -271,9 +281,10 @@
       `<p class="scen-now">${mode === 'spiral' ? 'The letters show the order the discs were laid in.' : 'Discs dealt at random.'} The player who rolls highest places first.</p>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Settle the island, gather wood, brick, wool, wheat and ore, and trade your way to ${s.target || 10} victory points before your three rivals. New to the game? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
+    const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return {
       title: m.first ? 'Welcome to Oakhaven' : 'New game', body: intro + body, cls: 'wide',
-      actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + btn('Start game', 'ng-start', 'primary'),
+      actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + online + btn('Start game', 'ng-start', 'primary'),
     };
   }
 
@@ -288,10 +299,17 @@
         (names.length ? `<div class="vpreveal">${names.map((n) => `<span class="tag gold">${icon('star', 'sm')} ${esc(n)}</span>`).join(' ')}</div>` : '') + `</td>` +
         [v.settlements, v.cities, v.road, v.army, v.vpCards].map((n) => `<td class="num">${n || '·'}</td>`).join('') + `<td class="num total">${E_.vp(st, p.id)}</td></tr>`;
     }).join('');
-    const body =
+    let body =
       `<p>${w === U.me ? 'Oakhaven is yours.' : esc(st.players[w].name) + ' reached ' + st.target + ' points first, on their own turn.'} The game took ${st.turn} turns. Every hidden victory point card is now turned face up.</p>` +
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Longest Road</th><th class="num">Largest Army</th><th class="num">VP cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-    return { title: w === U.me ? 'You win' : esc(st.players[w].name) + ' wins', body, actions: btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary'), locked: true, cls: 'wide' };
+    let actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary');
+    if (net.on && net.view) {
+      // in a room the table belongs to everyone: the host deals again, anyone may leave
+      const v = net.view, host = v.host === v.you;
+      actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new') + btn('Leave room', 'room-leave', host ? '' : 'primary') + (host ? btn('Back to lobby', 'room-rematch', 'primary') : '');
+      body += `<p class="noteline">${host ? 'Back to lobby keeps everyone in the room for another game.' : esc(v.seats[v.host].name) + ' can take everyone back to the lobby for another game.'} New game leaves the room and starts a solo game.</p>`;
+    }
+    return { title: w === U.me ? 'You win' : esc(st.players[w].name) + ' wins', body, actions, locked: true, cls: 'wide' };
   }
 
   function confirmModal(m) {
@@ -315,13 +333,19 @@
     const st = U.state;
     const rootEl = $('#modal-root');
     const M = ui.modal;
+    const Net = CL.Net;
+    const gate = net.on && Net ? Net.gateModal() : null; // rejoining, or in the lobby: nothing else may show
     let m = null;
     if (M && M.type === 'confirm') m = confirmModal(M);
+    else if (M && M.type === 'rules' && gate) m = rulesModal(M); // the rulebook may be read from the lobby
+    else if (gate !== null) m = gate || null;
     else if (M && M.type === 'new') m = newModal(M);
+    else if (M && M.type === 'online' && Net) m = Net.onlineModal(M);
     else if (st.phase === 'over' && !ui.overSeen) m = overModal();
     else if (M && M.type === 'rules') m = rulesModal(M);
+    else if (M && M.type === 'room' && net.on && Net) m = Net.roomModal(M);
     else if (d.player === U.me && st.phase !== 'over') { m = decisionModal(d); if (m) { m.decision = true; m.locked = true; } }
-    if (!m && M) {
+    if (!m && M && gate === null) {
       if (M.type === 'trade') m = tradeModal();
       else if (M.type === 'dev') m = devModal(M);
     }
@@ -334,7 +358,7 @@
       if (keep) {
         const el = document.getElementById(keep.id);
         if (el) {
-          if (!ui.modalFresh) el.value = keep.value;
+          if (!ui.modalFresh && !el.readOnly) el.value = keep.value;
           el.focus();
           try { el.setSelectionRange(Math.min(keep.a, el.value.length), Math.min(keep.b, el.value.length)); } catch (err) { /* not a text field after all */ }
         }
@@ -382,6 +406,15 @@
     peek() { ui.peek = true; U.render(); },
     unpeek() { ui.peek = false; U.render(); },
     'open-new'() {
+      if (net.on) {
+        // a solo game starts only once the room is left
+        U.confirm({
+          title: 'Leave the room first?', yes: 'Leave room', no: 'Stay',
+          text: 'You are in room ' + net.code + '. To start a solo game you leave the room' + (net.view && net.view.state && net.view.state.phase !== 'over' ? ', and a bot takes over your seat.' : '.'),
+          run: () => CL.Net.leave(() => ACT['open-new']()),
+        });
+        return;
+      }
       ui.modal = { type: 'new', seed: Math.floor(Math.random() * 4294967296) };
       clearTimeout(ui.timer);
       U.render();
@@ -404,33 +437,7 @@
     'pick-del'(ds) { bump(ui.pick, ds.k, -1); },
     'submit-discard': () => U.act({ t: 'discard', cards: clean(ui.pick) }),
     steal: (ds) => U.act({ t: 'steal', target: parseInt(ds.p, 10) }),
-    respond: (ds) => { ui.counter = null; U.act({ t: 'respond', accept: ds.ok === '1' }); },
-    'counter-open'() {
-      const d = E().decision(U.state);
-      const c = ui.counter;
-      if (!c) return;
-      c.open = !c.open;
-      // start from their offer, seen from your side: you give what they asked for, you ask for what they offered
-      if (c.open && !sum(c.give) && !sum(c.get)) {
-        const h = U.state.players[U.me].hand;
-        for (const k of RES) if (d.get[k]) { const n = Math.min(d.get[k], h[k]); if (n) c.give[k] = n; }
-        c.get = Object.assign({}, d.give);
-      }
-      U.render();
-    },
-    'co-give-add'(ds) { bump(ui.counter.give, ds.k, 1); },
-    'co-give-del'(ds) { bump(ui.counter.give, ds.k, -1); },
-    'co-want-add'(ds) { bump(ui.counter.get, ds.k, 1); },
-    'co-want-del'(ds) { bump(ui.counter.get, ds.k, -1); },
-    'counter-send'() {
-      const c = ui.counter, st = U.state;
-      const d = E().decision(st);
-      if (!c || d.type !== 'trade_response') return;
-      // written from the proposer's side: they give what you ask for, they get what you give
-      const counter = { give: clean(c.get), get: clean(c.give) };
-      ui.myCounter = { from: d.from, n: st.seq };
-      U.act({ t: 'respond', accept: false, counter }).then((ok) => { if (ok) ui.counter = null; else ui.myCounter = null; });
-    },
+    respond: (ds) => U.act({ t: 'respond', accept: ds.ok === '1' }),
     'choose-trade'(ds) { U.act({ t: 'choose_trade', pick: parseInt(ds.i, 10) }); },
 
     'play-dev': (ds) => U.playDev(ds.card),
@@ -459,15 +466,12 @@
     'tr-want-del'(ds) { bump(ui.trade.ow, ds.k, -1); },
     'tr-ask'(ds) {
       const t = ui.trade;
+      if (offerOut() >= 0) return;
       const to = ds.p === 'all' ? 'all' : parseInt(ds.p, 10);
-      t.sent = { n: U.state.seq };
+      Object.assign(t, { sent: { n: U.state.seq }, told: false });
       ui.keepScroll = true;
       ui.scrollEnd = true;
-      U.act({ t: 'offer_trade', to, give: clean(t.og), get: clean(t.ow) }).then((ok) => {
-        if (!ok) { t.sent = null; return; }
-        // the cards changed hands: start the next offer from scratch
-        if (repliesFor(t).some((r) => r.cls === 'done')) { t.og = {}; t.ow = {}; U.render(); }
-      });
+      U.act({ t: 'offer_trade', to, give: clean(t.og), get: clean(t.ow) }).then((ok) => { if (!ok) t.sent = null; });
     },
 
     'ng-color'(ds) { readName(); U.settings.color = ds.c; U.render(); },

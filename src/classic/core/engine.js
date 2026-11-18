@@ -24,11 +24,11 @@
  *   trade_response {from, give, get, offer, to}, trade_choose {offer, options}, over.
  *
  * Actions: place_building {v}, place_road {e}, roll, play {card, res?}, discard {cards}, move_robber {hex},
- *   steal {target}, skip (free roads), respond {accept, counter?: {give, get}}, choose_trade {pick},
+ *   steal {target}, skip (free roads), respond {accept}, choose_trade {pick},
  *   build_road {e}, build_settlement {v}, build_city {v}, buy_dev, bank_trade {give, get},
  *   offer_trade {to: player | 'all' | [players], give, get}, end_turn.
- *   In an offer, `give` is what the proposer hands over and `get` what they receive; a counter-offer
- *   is written the same way, from the proposer's side.
+ *   In an offer, `give` is what the proposer hands over and `get` what they receive. Asked players
+ *   only accept or decline (there are no counter-offers): to haggle, the proposer makes a new offer.
  */
 (function (root) {
   'use strict';
@@ -524,16 +524,14 @@
     log(state, name(state, from) + ' trades ' + listCards(give) + ' to ' + name(state, to) + ' for ' + listCards(get) + '.', { kind: 'trade', p: from, q: to, accepted: true, give, get });
     state.lastTrade = { from, to, accepted: true, n: state.seq, give, get };
   }
-  /* Once every asked player has answered: a lone plain acceptance goes through at once; several
-   * answers (or any counter-offer) go back to the proposer to choose from. */
+  /* Once every asked player has answered: a lone acceptance goes through at once; when several
+   * accept, the proposer chooses whom to trade with. */
   function settleTrade(state) {
     const tr = state.trade;
     if (!tr || state.pending.some((d) => d.type === 'trade_response' && d.offer === tr.id)) return;
     const options = [];
     for (const q of tr.to) {
-      const r = tr.replies[q];
-      if (r === 'accept') options.push({ player: q, give: tr.give, get: tr.get, counter: false });
-      else if (r && typeof r === 'object') options.push({ player: q, give: r.give, get: r.get, counter: true });
+      if (tr.replies[q] === 'accept') options.push({ player: q, give: tr.give, get: tr.get });
     }
     const valid = options.filter((o) => E.tradeOk(state, tr.from, o.player, o.give, o.get));
     if (!valid.length) {
@@ -542,7 +540,7 @@
       state.trade = null;
       return;
     }
-    if (valid.length === 1 && !valid[0].counter) {
+    if (valid.length === 1) {
       doTrade(state, tr.from, valid[0].player, valid[0].give, valid[0].get);
       state.trade = null;
       return;
@@ -824,28 +822,20 @@
       log(state, name(state, d.player) + ' lays a free road.', { kind: 'build', p: d.player, e: a.e, piece: 'road' });
     },
     trade_response(state, d, a) {
-      need(a.t === 'respond', 'Accept, decline or make a counter-offer.');
+      need(a.t === 'respond', 'Accept or decline the offer.');
+      need(a.counter == null, 'There are no counter-offers: accept or decline, and the proposer may make a new offer.');
       const tr = state.trade;
       const from = d.from, to = d.player;
       let reply = a.accept ? 'accept' : 'decline';
-      if (a.counter) {
-        offerShape(a.counter.give, a.counter.get);
-        const give = cleanCards(a.counter.give), get = cleanCards(a.counter.get);
-        // only your own side is checked: whether the proposer can pay is theirs to know (an
-        // unpayable counter is simply dropped when the answers are gathered)
-        for (const k in get) need(state.players[to].hand[k] >= get[k], 'You do not hold the cards you offer in your counter.');
-        reply = { give, get };
-      } else if (reply === 'accept') {
+      if (reply === 'accept') {
         if (!E.tradeOk(state, from, to, d.give, d.get)) reply = 'decline';
       }
       state.pending.shift();
       if (tr && tr.id === d.offer) tr.replies[to] = reply;
       if (reply === 'decline') {
         log(state, name(state, to) + ' declines ' + name(state, from) + '\'s offer (' + listCards(d.give) + ' for ' + listCards(d.get) + ').', { kind: 'trade', p: from, q: to, accepted: false });
-      } else if (reply === 'accept') {
-        if (d.to.length > 1) log(state, name(state, to) + ' would take the offer.', { kind: 'trade', p: from, q: to, reply: 'accept' });
-      } else {
-        log(state, name(state, to) + ' counters: ' + listCards(reply.give) + ' from ' + name(state, from) + ' for ' + listCards(reply.get) + '.', { kind: 'trade', p: from, q: to, reply: 'counter', give: reply.give, get: reply.get });
+      } else if (d.to.length > 1) {
+        log(state, name(state, to) + ' would take the offer.', { kind: 'trade', p: from, q: to, reply: 'accept' });
       }
       if (!tr || tr.id !== d.offer) return;
       settleTrade(state);
@@ -987,7 +977,7 @@
 
   // ---------------------------------------------------------------- enumeration (bots, tests)
   /* Every discrete legal action for the waiting decision. Discards are not enumerated (see
-   * E.sampleCards), nor are player-to-player offers or counter-offers. */
+   * E.sampleCards), nor are player-to-player offers. */
   E.actions = function (state) {
     const d = E.decision(state);
     const p = d.player;
@@ -1061,14 +1051,6 @@
         const w = RES.filter((r) => r !== g)[BH.randInt(box, 4)];
         const to = BH.randInt(box, 2) ? 'all' : orderFrom(state, d.player)[1 + BH.randInt(box, state.players.length - 1)];
         return { t: 'offer_trade', to, give: { [g]: 1 }, get: { [w]: 1 } };
-      }
-    }
-    if (d.type === 'trade_response' && BH.randInt(box, 4) === 0) {
-      const mine = state.players[d.player].hand;
-      const have = RES.filter((r) => mine[r] > 0 && !(d.give[r] > 0));
-      if (have.length) {
-        const r = have[BH.randInt(box, have.length)];
-        return { t: 'respond', accept: false, counter: { give: d.give, get: { [r]: 1 } } };
       }
     }
     const list = E.actions(state);

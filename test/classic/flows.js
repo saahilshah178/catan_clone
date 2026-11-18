@@ -1,8 +1,9 @@
 // Oakhaven UI test: plays whole games on the real page (classic.html) in headless Chromium, making every
 // one of the human's moves through the same clicks a person would use (board targets, banner and panel
 // buttons, dialogs), then checks the individual flows one by one: the roll-off, each development card,
-// robber and stealing, discards, bank trades, offers to everyone with the replies, counter-offers both
-// ways, a rival's offer to you, strict turn order, the game-over sheet, the new-game dialog, rules, autosave.
+// robber and stealing, discards, bank trades, offers to everyone with the replies, choosing among several
+// acceptances, a rival's offer to you (accept or decline: there are no counter-offers), strict turn order,
+// the game-over sheet, the new-game dialog, rules, autosave.
 // Usage: node test/classic/flows.js [games] [seed] [width] [height]
 const path = require('path');
 const { chromium } = require('playwright');
@@ -49,10 +50,10 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   const first = await ev(() => ({
     title: document.querySelector('#dlg-title') && document.querySelector('#dlg-title').textContent,
     modes: document.querySelectorAll('[data-act="ng-nums"]').length, letters: document.querySelectorAll('.cl-preview .cl-letter').length,
-    menu: !!document.querySelector('a.menu-link[href="index.html"]'), online: !!document.querySelector('[data-act="open-online"]'),
+    menu: !!document.querySelector('a.menu-link[href="index.html"]'), online: Array.from(document.querySelectorAll('[data-act="open-online"]')).some((el) => el.getClientRects().length > 0),
     brand: document.querySelector('.brand h1').textContent,
   }));
-  note('first visit opens the welcome dialog: spiral/random discs, lettered preview, a Menu link, no online play', /Welcome to Oakhaven/.test(first.title) && first.modes === 2 && first.letters === 18 && first.menu && !first.online && first.brand === 'Oakhaven', JSON.stringify(first));
+  note('first visit opens the welcome dialog: spiral/random discs, lettered preview, a Menu link, no online play from a file', /Welcome to Oakhaven/.test(first.title) && first.modes === 2 && first.letters === 18 && first.menu && !first.online && first.brand === 'Oakhaven', JSON.stringify(first));
 
   // the human's policy: mostly what the hint advises, otherwise a weighted pick among legal moves
   const choose = () => ev(() => {
@@ -63,7 +64,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
       try {
         const h = CL.Bots.hint(st, 0);
         const a = h && h.action;
-        if (a && !(a.t === 'respond' && a.counter) && E.tryApply(E.clone(st), a).ok) return a;
+        if (a && E.tryApply(E.clone(st), a).ok) return a;
       } catch (err) { /* fall through */ }
     }
     if (d.type === 'discard') return { t: 'discard', cards: E.sampleCards(st.players[0].hand, d.count, box) };
@@ -203,7 +204,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
       const d = E.decision(st);
       if (d.player === 0 && d.type === (opts.stop || 'main') && st.turn >= (opts.turn || 1)) break;
       let a = d.type === 'main' ? { t: 'end_turn' } : E.randomAction(st, box);
-      if (a.t === 'offer_trade' || (a.t === 'respond' && a.counter)) a = d.type === 'main' ? { t: 'end_turn' } : { t: 'respond', accept: false };
+      if (a.t === 'offer_trade') a = d.type === 'main' ? { t: 'end_turn' } : { t: 'respond', accept: false };
       E.apply(st, a);
     }
     const me = st.players[0];
@@ -375,26 +376,28 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
     if (msgs.length >= 3 || traded) replies = { msgs, chose, traded, sd };
     await go('.dialog [data-act="close-modal"]');
   }
-  note('an offer to everyone lists each rival\'s reply (accept / decline / counter) and the outcome', !!replies && replies.msgs.length >= 1 && (replies.traded || replies.msgs.length >= 3), JSON.stringify(replies));
+  note('an offer to everyone lists each rival\'s reply (accept / decline) and the outcome', !!replies && replies.msgs.length >= 1 && (replies.traded || replies.msgs.length >= 3), JSON.stringify(replies));
 
-  // you pick among answers: an accept and a counter-offer
+  // several rivals accept: you choose whom to trade with
   await toMain({ seed: 14, turn: 2, hand: 4 });
+  const otherOre = () => ev(() => CL.UI.state.players.map((p) => p.hand.ore));
   await ev(() => {
-    const st = CL.UI.state, E = CL.E;
+    const st = CL.UI.state;
     for (const q of [1, 2]) { st.players[q].hand.ore += 2; st.bank.ore -= 2; }
-    st.trade = { id: ++st.tradeSeq, from: 0, give: { wool: 1 }, get: { ore: 1 }, to: [1, 2, 3], replies: {} };
+    st.trade = { id: ++st.tradeSeq, from: 0, give: { wool: 1 }, get: { ore: 1 }, to: [1, 2, 3], replies: { 1: 'accept', 2: 'accept', 3: 'decline' } };
     st.pending.unshift({ type: 'trade_choose', player: 0, offer: st.trade.id, options: [
-      { player: 1, give: { wool: 1 }, get: { ore: 1 }, counter: false },
-      { player: 2, give: { wool: 1, wheat: 1 }, get: { ore: 2 }, counter: true },
+      { player: 1, give: { wool: 1 }, get: { ore: 1 } },
+      { player: 2, give: { wool: 1 }, get: { ore: 1 } },
     ] });
     CL.UI.ui.trade = null; CL.UI.ui.modalHTML = ''; CL.UI.render();
   });
   const chT = await title();
-  const chN = await ev(() => document.querySelectorAll('.dialog [data-act="choose-trade"]').length);
-  const c0 = await snap();
+  const chUi = await ev(() => ({ n: document.querySelectorAll('.dialog [data-act="choose-trade"]').length, text: document.querySelector('.dialog').textContent }));
+  const c0 = await snap(), o0 = await otherOre();
   await go('.dialog [data-act="choose-trade"][data-i="1"]');
-  const c1 = await snap();
-  note('answers to your offer: choose between an acceptance and a counter-offer (or call it off)', /Answers/.test(chT) && chN === 3 && c1.hand.ore === c0.hand.ore + 2 && c1.hand.wheat === c0.hand.wheat - 1, chT + ' ' + chN);
+  const c1 = await snap(), o1 = await otherOre();
+  note('answers to your offer: several accept, you choose whom to trade with (or call it off)',
+    /Answers/.test(chT) && chUi.n === 3 && !/counter/i.test(chUi.text) && c1.hand.ore === c0.hand.ore + 1 && c1.hand.wool === c0.hand.wool - 1 && o1[2] === o0[2] - 1 && o1[1] === o0[1], chT + ' ' + chUi.n + ' ' + JSON.stringify([o0, o1]));
 
   // a rival offers you a trade: accept
   const offer = (give, get) => ev(([give, get]) => {
@@ -406,32 +409,18 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   }, [give, get]);
   await offer({ ore: 1 }, { wood: 1 });
   const offT = await title();
+  const offUi = await ev(() => ({ acts: Array.from(document.querySelectorAll('.dialog .dlg-actions [data-act]')).map((b) => b.dataset.act + ':' + (b.dataset.ok || '')).join(' '), text: document.querySelector('.dialog').textContent }));
   const a0 = await snap();
   await go('.dialog [data-act="respond"][data-ok="1"]');
   const a1 = await snap();
-  note('a rival\'s offer opens a dialog; accepting swaps the cards', /offers you a trade/.test(offT) && a1.hand.ore === a0.hand.ore + 1 && a1.hand.wood === a0.hand.wood - 1, offT);
+  note('a rival\'s offer opens a dialog with only Accept and Decline; accepting swaps the cards',
+    /offers you a trade/.test(offT) && offUi.acts === 'respond:0 respond:1' && !/counter/i.test(offUi.text) && a1.hand.ore === a0.hand.ore + 1 && a1.hand.wood === a0.hand.wood - 1, offT + ' ' + offUi.acts);
   // decline
   await offer({ ore: 1 }, { wood: 1 });
   const b0 = await snap();
   await go('.dialog [data-act="respond"][data-ok="0"]');
   const b1 = await snap();
   note('declining a rival\'s offer keeps your cards', b1.type === 'main' && sum(b1.hand) === sum(b0.hand), b1.type);
-  // counter-offer: ask for 2 ore instead of 1
-  await offer({ ore: 1 }, { wood: 1 });
-  await ev(() => { const st = CL.UI.state; st.players[1].hand.ore += 1; st.bank.ore -= 1; });
-  await go('.dialog [data-act="counter-open"]');
-  const pre = await ev(() => document.querySelectorAll('.counterbox .chosen .chip').length);
-  await go('.dialog [data-act="co-want-add"][data-k="ore"]');
-  const k0 = await snap();
-  await go('.dialog [data-act="counter-send"]');
-  await page.waitForTimeout(100);
-  const k1 = await snap();
-  const clog = await ev(() => CL.UI.state.log.slice(-4).map((e) => e.text));
-  const countered = clog.some((t) => /counters/.test(t));
-  const answered = clog.some((t) => /trades|calls the trade off/.test(t));
-  const took = k1.hand.ore === k0.hand.ore + 2 && k1.hand.wood === k0.hand.wood - 1;
-  const toast = await ev(() => Array.from(document.querySelectorAll('#toast .toast')).map((t) => t.textContent).join(' | '));
-  note('a counter-offer to a rival (prefilled with their deal) goes back to them and they answer', pre === 2 && countered && answered && (took || sum(k1.hand) === sum(k0.hand)) && /counter-offer/.test(toast), JSON.stringify({ clog, took, toast }));
 
   // strict turn order: once you build, trading is over
   await toMain({ seed: 21, turn: 2, hand: 5, strict: true });

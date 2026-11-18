@@ -6509,7 +6509,7 @@ select:disabled { opacity: 0.75; }
   const HOLD = 15;                     // seconds the server may hold a poll open
   const STALL = 4000;                  // a bot left waiting this long gets a nudge from anyone
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-  const PAGES = { seafarers: 'seafarers.html' }; // where a room of the other game (Saltwind Isles) is played
+  const PAGES = { seafarers: 'seafarers.html', classic: 'classic.html' }; // where a room of another game (Saltwind Isles, Oakhaven) is played
   const NOT_SET_UP = 'Online play is not set up on this server yet.';
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -6829,7 +6829,7 @@ select:disabled { opacity: 0.75; }
       game = q.get('game') || '';
       named = cleanName(q.get('name'));
     } catch (err) { asked = ''; }
-    // an invite to a Saltwind Isles room that came here: on to its own page
+    // an invite to a Saltwind Isles or Oakhaven room that came here: on to its own page
     if (asked && game && game !== 'cities' && goPlay(game, asked, named)) return;
     const seated = !!(s && typeof s.code === 'string' && typeof s.token === 'string' && Number.isInteger(s.seat));
     if (seated && (!asked || asked === s.code)) { resume(s); return; }
@@ -6991,7 +6991,7 @@ select:disabled { opacity: 0.75; }
         enter(r, m.name);
         return;
       }
-      // the code belongs to a Saltwind Isles room: play it there
+      // the code belongs to a Saltwind Isles or Oakhaven room: play it there
       if (joining && r.reason === 'wrong_game' && goPlay(r.game, body.code, m.name)) return;
       m.err = entryError(r, joining);
       if (ui.modal === m) { U.freshModal(); U.render(); }

@@ -14,8 +14,7 @@
  * The bots read only what a player at the table could know: the board, the pieces, everyone's hand SIZE,
  * how many development cards each rival holds (never which), the cards played, the dice and their own hand.
  * Rivals' scores are counted with E.publicVp (hidden victory point cards left out). The deck order and the
- * dice generator are never looked at. A counter-offer only asks the proposer for cards out of their own
- * offer, so it never depends on what else they hold.
+ * dice generator are never looked at.
  *
  * How medium and hard think: every call lists the things worth buying ("goals": a city, a settlement, a
  * road towards a settlement site or the Longest Road, a development card) and prices each in points
@@ -28,9 +27,8 @@
  *
  * Trading at the table: on its own turn a bot may offer a rival (or everyone it is willing to deal with)
  * a card it can spare for one it needs, 1 for 1 first and, at hard, 2 for 1 when a pile is big. Asked for
- * a trade, it accepts when the swap is good enough for it, declines, or (medium sometimes, hard always when
- * one exists) answers with a counter-offer it would take. When several answers come back it picks the best
- * or calls the trade off. Nobody trades with a player close to winning. Offers that involve a human seat
+ * a trade, it accepts when the swap is good enough for it, or declines (there are no counter-offers).
+ * When several players accept its offer it picks whom to trade with (the least dangerous rival). Nobody trades with a player close to winning. Offers that involve a human seat
  * are capped per bot turn so a person is not pestered.
  */
 (function (root) {
@@ -59,7 +57,6 @@
       maxBank: 2, // bank trades per turn
       offers: 2, offer2: 0, perRival: 1, toAll: 0, humanOffers: 1, minHas: 3, // offers it makes on its own turn
       tradeMargin: 0.8, accept2: 0, refuseGap: 2, helpCost: 0, // answering offers
-      counter: 0.35, // chance it answers a refused offer with a counter-offer
       deep: false, // robber: simple "hit the leader"; plain dev-card timing
       handCare: false, // ignores the 7-card limit
       roadW: 0.85, devW: 0.8, longW: 0.6, race: false,
@@ -74,7 +71,6 @@
       // second time only for a 2-for-1) and only when they make plenty of the card asked for
       offers: 4, offer2: 1, perRival: 2, toAll: 1, humanOffers: 2, minHas: 2,
       tradeMargin: 1.2, accept2: 1, refuseGap: 2, helpCost: 0.35,
-      counter: 1,
       deep: true,
       handCare: true,
       // development cards are hard's biggest edge (Largest Army, hidden points); race: discounts sites a rival will reach first
@@ -800,11 +796,6 @@
     return gainV - lossV;
   }
   const holds = (hand, cards) => { for (const k in cards) if ((hand[k] || 0) < cards[k]) return false; return true; };
-  const shapeOk = (give, get) => {
-    if (!count(give) || !count(get)) return false;
-    for (const k in give) if (give[k] > 0 && get[k] > 0) return false;
-    return true;
-  };
 
   /* How good must an offer from `from` be before I take it? */
   function acceptMargin(c, from, give, get) {
@@ -820,58 +811,14 @@
     return swapGain(c, give, get) >= acceptMargin(c, from, give, get);
   }
 
-  /* A counter-offer to `from`'s offer that I would take, written from the proposer's side
-   * ({give: what they hand me, get: what they receive}), or null. A counter only ever asks the proposer
-   * for cards out of what they offered (which they are known to hold), so it never depends on their
-   * hidden hand: what changes is what I hand over — a different card, or fewer of them. */
-  function counterOffer(c, d) {
-    const from = d.from;
-    if (nearWin(c, from)) return null;
-    const nGet = count(d.get);
-    const theirRate = c.prod.rate[from];
-    const cands = [];
-    const add = (give, get, like) => {
-      if (!shapeOk(give, get) || !holds(c.hand, get)) return;
-      const g = swapGain(c, give, get) - acceptMargin(c, from, give, get);
-      if (g < 0) return;
-      cands.push({ give, get, score: like * (1 + 0.15 * g) });
-    };
-    // a) their cards as offered, but a different card from me: one I can spare and they make little of
-    for (const y of RES) {
-      if (d.give[y] || d.get[y]) continue;
-      for (let n = Math.max(1, nGet - 1); n <= nGet; n++) {
-        if (c.hand[y] < n) continue;
-        add(Object.assign({}, d.give), one(y, n), (n < nGet ? 0.45 : 0.8) - Math.min(0.5, theirRate[y] * 36 * 0.08));
-      }
-    }
-    // b) what they asked for, but one card fewer of it
-    if (nGet >= 2) {
-      for (const k in d.get) {
-        if (!d.get[k]) continue;
-        const get = Object.assign({}, d.get);
-        get[k]--;
-        add(Object.assign({}, d.give), get, 0.6);
-      }
-    }
-    cands.sort((x, y) => y.score - x.score);
-    return cands.length ? { give: cands[0].give, get: cands[0].get } : null;
-  }
-
   function respondOffer(c, d) {
-    const st = c.state, L = c.L;
+    const st = c.state;
     prepare(c);
     if (nearWin(c, d.from)) {
       return { a: { t: 'respond', accept: false }, why: 'Decline: ' + pname(st, d.from) + ' is too close to winning to be helped.' };
     }
     if (offerVerdict(c, d.from, d.give, d.get)) {
       return { a: { t: 'respond', accept: true }, why: 'Accept: you get ' + E.listCards(d.give) + ', which your plans need, for cards you can spare.' };
-    }
-    if (L.counter && hash01(seedOf(st), st.seq * 4 + c.p, 77) < L.counter) {
-      const k = counterOffer(c, d);
-      if (k) {
-        return { a: { t: 'respond', accept: false, counter: k },
-          why: 'Counter: offer ' + E.listCards(k.get) + ' for ' + pname(st, d.from) + '\'s ' + E.listCards(k.give) + ', a swap that suits you better.' };
-      }
     }
     const short = !holds(c.hand, d.get);
     return { a: { t: 'respond', accept: false }, why: short ? 'Decline: you do not hold the cards asked for.'
@@ -887,7 +834,7 @@
       if (nearWin(c, o.player) || !holds(c.hand, o.give)) return; // the engine has checked their side
       // I hand over o.give and receive o.get
       let s = swapGain(c, o.get, o.give) - 0.2 * c.threat[o.player];
-      if (!o.counter) s += 1; // what I asked for in the first place
+      s += 1; // every answer is an acceptance of what I asked for
       if (s > bs) { bs = s; bi = i; }
     });
     const need = c.L.tradeMargin == null ? 0 : c.L.tradeMargin * 0.5;
@@ -1179,7 +1126,7 @@
    * order, heads for one of the nearer good sites, buys a development card now and then, plays cards when it
    * has them, sends the robber anywhere off its own hexes, swaps its biggest pile at the bank when a card or
    * two short and now and then asks a rival for a straight swap. Asked for a trade, it takes a fair-looking
-   * one that does not cost its last card of a kind; it never counters. */
+   * one that does not cost its last card of a kind. */
   function easyDecide(c, d) {
     const st = c.state, p = c.p, box = c.box;
     const coin = (kind) => hash01(seedOf(st), st.turn * 8 + p, strHash(kind));
@@ -1226,7 +1173,7 @@
         let pick = -1;
         d.options.forEach((o, i) => {
           if (pick >= 0 || nearWin(c, o.player)) return;
-          if (!o.counter || count(o.get) >= count(o.give)) pick = i;
+          pick = i;
         });
         return { a: { t: 'choose_trade', pick } };
       }
@@ -1361,10 +1308,6 @@
       // a player's view: rivals' hands are hidden, so trade answers are checked on my side only
       const d = E.decision(state);
       if (d.type === 'trade_choose' && a.t === 'choose_trade') return Number.isInteger(a.pick) && a.pick >= -1 && a.pick < d.options.length;
-      if (d.type === 'trade_response' && a.t === 'respond' && a.counter) {
-        if (!a.counter.give || !a.counter.get || !shapeOk(a.counter.give, a.counter.get) || !holds(state.players[d.player].hand, a.counter.get)) return false;
-        a = { t: 'respond', accept: false };
-      }
     }
     const c = E.clone(state, false);
     c.log = null;
@@ -1479,7 +1422,6 @@
       case 'move_robber': return 'Send the robber to the ' + hexText(st, a.hex);
       case 'steal': return 'Rob ' + pname(st, a.target);
       case 'respond':
-        if (a.counter && d && d.from != null) return 'Counter-offer: your ' + E.listCards(a.counter.get) + ' for ' + pname(st, d.from) + '\'s ' + E.listCards(a.counter.give);
         return a.accept ? 'Accept the trade' : 'Decline the trade';
       case 'choose_trade': {
         if (a.pick == null || a.pick < 0 || !d || !d.options || !d.options[a.pick]) return 'Call the trade off';

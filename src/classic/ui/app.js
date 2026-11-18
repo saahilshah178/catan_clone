@@ -22,9 +22,15 @@
   const ui = (U.ui = {
     mode: null, modal: null, hint: null, logN: -1, fresh: { verts: {}, edges: {} }, pulse: null,
     timer: null, pick: {}, pickKey: '', trade: null, peek: false, overSeen: false, rollAnim: false,
-    zoom: 1, busy: false, counter: null, myCounter: null,
+    zoom: 1, busy: false,
   });
-  const decision = () => E().decision(U.state);
+  // Online play (see net.js). While `on` is true this browser sits in a room: the server owns the
+  // game, U.state is the view it sent and U.me is our seat. `solo` keeps the local game we left.
+  const net = (U.net = { on: false, solo: null, view: null, v: -1, code: null });
+  U.canOnline = () => !root.BH_NO_ONLINE && !!root.location && root.location.protocol !== 'file:' && !!CL.Net;
+  // in a room but not at a live table (rejoining, or in the lobby): what is drawn is only a backdrop
+  const backdrop = () => net.on && !(net.view && net.view.state);
+  const decision = () => (backdrop() ? { type: 'wait', player: -1 } : E().decision(U.state));
   U.decision = decision;
   U.settings = {
     speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'],
@@ -48,7 +54,7 @@
   };
   function save() {
     store.set(SETTINGS, U.settings);
-    if (U.state) store.set(SAVE, U.state);
+    if (U.state && !net.on) store.set(SAVE, U.state); // an online game lives on the server
   }
   U.store = store;
   U.save = save;
@@ -85,6 +91,7 @@
   U.btn = btn;
   const topo = () => CL.topo(U.state.grid);
   U.topo = topo;
+  // a rival's hand in an online view is only a count (hand.hidden); sumHand adds it in
   const handSize = (st, p) => E().sumHand(st.players[p].hand);
   U.handSize = handSize;
   const afford = (st, p, cost) => RES.every((k) => (st.players[p].hand[k] || 0) >= (cost[k] || 0));
@@ -145,7 +152,7 @@
     clearTimeout(ui.timer);
     Object.assign(ui, {
       mode: null, modal: null, hint: null, logN: lastN(U.state), fresh: { verts: {}, edges: {} }, pulse: null,
-      pick: {}, pickKey: '', trade: null, peek: false, overSeen: false, rollAnim: false, counter: null, myCounter: null,
+      pick: {}, pickKey: '', trade: null, peek: false, overSeen: false, rollAnim: false,
     });
   }
   U.resetUi = resetUi;
@@ -174,12 +181,15 @@
       clearTimeout(ui.timer);
       U.render();
     }
+    if (U.canOnline()) CL.Net.boot(); // a stored room or an invite link takes over from here
   };
 
-  // The one way a move is made: the engine applies it at once, the bots answer any trade offer, and
-  // the promise settles after the table has been redrawn, with true if the move went through.
+  // The one way a move is made. Locally the engine applies it at once and the bots answer any trade
+  // offer; online it goes to the server and the answer is the new view. Either way the promise
+  // settles after the table has been redrawn, with true if the move went through.
   U.act = function (a) {
     if (ui.busy) return Promise.resolve(false);
+    if (net.on) return CL.Net.act(a);
     const r = E().tryApply(U.state, a);
     if (!r.ok) { U.toast(r.error || 'That move is not allowed.', 'err'); U.freshModal && U.freshModal(); U.render(); return Promise.resolve(false); }
     U.settleBots(); // the rivals answer a trade offer at once
@@ -190,6 +200,13 @@
     ui.busy = !!on;
     document.body.classList.toggle('busy', ui.busy);
   };
+
+  // The line of a log entry written for this player alone. A local entry carries it in `secret`;
+  // online the server has already swapped it in and marked the entry `priv`.
+  function personal(en) {
+    if (en.secret) return en.secret[U.me] || null;
+    return en.priv ? en.text : null;
+  }
 
   U.changed = function () {
     const st = U.state, me = U.me;
@@ -207,25 +224,20 @@
         if (d) ui.pulse = d.a + d.b;
         ui.rollAnim = true;
       }
-      const own = en.secret && en.secret[me];
+      const own = personal(en);
       if (own && en.kind === 'steal') U.toast(own, en.p === me ? 'good' : 'warn');
       if (en.kind === 'steal' && en.res && en.p !== me && en.from && en.from[me]) U.toast(st.players[en.p].name + ' plays Monopoly on ' + low(en.res) + ' and takes your ' + en.from[me] + '.', 'warn');
       if (en.kind === 'gain' && en.p === me && en.cards && st.cur !== me && st.phase !== 'setup') U.toast('You collect ' + U.listCards(en.cards) + '.', 'good');
       if (en.kind === 'award' && en.p === me) U.toast(en.text, 'good');
-      // what became of a counter-offer you made to a rival's offer
-      const mc = ui.myCounter;
-      if (mc && en.kind === 'trade' && en.p === mc.from && en.n > mc.n && !en.reply && (en.accepted || en.q == null)) {
-        if (en.accepted && en.q === me) U.toast(st.players[mc.from].name + ' takes your counter-offer.', 'good');
-        else if (en.accepted) U.toast(st.players[mc.from].name + ' trades with ' + st.players[en.q].name + ' instead.', '');
-        else U.toast(st.players[mc.from].name + ' turns your counter-offer down.', '');
-        ui.myCounter = null;
-      } else if (en.kind === 'trade' && en.accepted && en.q === me && en.p !== me && !(mc && mc.from === en.p)) {
+      // a rival's offer you accepted went through (when several accepted, they chose you)
+      if (en.kind === 'trade' && en.accepted && en.q === me && en.p !== me) {
         U.toast('You trade with ' + st.players[en.p].name + ': you get ' + U.listCards(en.give) + ' for ' + U.listCards(en.get) + '.', 'good');
       }
     }
-    if (st.log.length > 900) st.log.splice(0, st.log.length - 600);
+    if (!net.on && st.log.length > 900) st.log.splice(0, st.log.length - 600);
     ui.logN = Math.max(ui.logN, lastN(st));
     validateMode();
+    if (U.afterChange) U.afterChange(); // the trade dialog looks for the outcome of your offer
     save();
     U.render();
     schedule();
@@ -255,6 +267,7 @@
   U.pace = pace;
   function schedule() {
     clearTimeout(ui.timer);
+    if (net.on) { CL.Net.plan(); return; } // online the bots are moved by the server, on our tick
     const st = U.state;
     if (!st || st.phase === 'over' || blocked()) return;
     const d = E().decision(st);
@@ -295,6 +308,7 @@
     return d.type === 'main' ? { t: 'end_turn' } : E().randomAction(st, fallbackBox);
   }
   function botStep() {
+    if (net.on) return;
     const st = U.state;
     let n = U.settings.speed === 'instant' ? 60 : 1;
     let did = 0;
@@ -305,8 +319,9 @@
     }
     if (did) U.changed();
   }
-  // the rivals answer your offer straight away (and pick among counter-offers to theirs)
+  // the rivals answer your offer straight away (and choose whom to trade with when several accept theirs)
   U.settleBots = function () {
+    if (net.on) return; // the server does the same inside the request
     const st = U.state;
     let n = 0;
     while (st.phase !== 'over' && n++ < 20) {
@@ -404,8 +419,14 @@
 
   function bannerHTML(d) {
     const st = U.state, me = U.me, E_ = E();
+    if (backdrop()) {
+      // rejoining, or in the lobby: the dialog on top does the talking
+      return `<div class="banner-row"><div class="banner-text"><strong>Room ${esc(net.code)}</strong>` +
+        `<span>${net.view ? 'In the lobby. The game has not started yet.' : 'Rejoining the room.'}</span></div></div>`;
+    }
     const who = st.players[d.player];
     const mine = d.player === me;
+    const view = net.on ? net.view : null;
     let title = '', detail = '', btns = '';
     if (st.phase === 'over') {
       const w = st.winner != null ? st.winner : d.player;
@@ -413,9 +434,19 @@
       detail = 'Final score ' + E_.vp(st, w) + ' points after ' + st.turn + ' turns.';
       btns = btn('Final scores', 'show-over') + btn('New game', 'open-new', 'primary');
     } else if (!mine) {
+      const seat = view && view.seats[d.player];
       title = esc(who.name) + ' ' + (BOT_VERB[d.type] || 'is deciding');
       if (st.phase === 'setup') detail = 'Setting up: everyone places a settlement and a road, then a second pair in reverse order.';
       else detail = st.cur === me ? 'Waiting on them before your turn continues.' : 'Turn ' + st.turn + '. The log on the right shows every move.';
+      if (seat && seat.kind === 'human' && seat.online) {
+        if (st.cur !== me) detail = (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'Waiting for ' + esc(who.name) + ' to move.';
+      } else if (seat && seat.kind === 'human') {
+        // a person who has stopped answering holds up the table: the host can seat a bot
+        const host = view.host === view.you;
+        title = esc(who.name) + ' is away';
+        detail = 'It is their move and they are not connected. ' + (host ? 'You can let a bot play their seat.' : 'The host can let a bot play their seat.');
+        if (host) btns = btn('Let a bot take over', 'room-botify', '', `data-seat="${d.player}"`);
+      }
     } else {
       switch (d.type) {
         case 'setup_building':
@@ -578,6 +609,20 @@
       card('army', 'Largest Army', 'army', st.largestArmy, '3 knights', (p) => st.players[p].knights || 0, 'knights') + `</div>`;
   }
 
+  // who sits where: you, the host, a bot and its level, or another person and whether they are there
+  function seatLabel(p) {
+    const view = net.on && !backdrop() ? net.view : null;
+    if (!view) return `<span class="plevel">${p.bot ? LEVEL_LABEL[p.bot] || p.bot : 'you'}</span>`;
+    const seat = view.seats[p.id];
+    let s = '';
+    if (p.id === view.you) s = '<span class="plevel">you</span>';
+    else if (seat.kind !== 'human') s = `<span class="plevel">${LEVEL_LABEL[seat.level || p.bot || 'medium']} bot${seat.kind === 'open' ? ', open seat' : ''}</span>`;
+    else if (seat.online) s = '<span class="pres on" title="Connected"></span>';
+    else s = '<span class="pres" title="Not connected"></span><span class="plevel away">away</span>';
+    if (p.id === view.host) s += '<span class="plevel host">host</span>';
+    return s;
+  }
+
   function standingsHTML(d) {
     const st = U.state, E_ = E();
     let rows = '';
@@ -600,7 +645,7 @@
       rows +=
         `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}" data-p="${p.id}">` +
         `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
-        `<span class="plevel">${p.bot ? LEVEL_LABEL[p.bot] || p.bot : 'you'}</span>` +
+        seatLabel(p) +
         `<span class="pvp" title="${p.id === U.me ? 'Your victory points, counting your hidden victory point cards' : 'Victory points everyone can see (hidden victory point cards are not counted)'}">${vp}<small>/${st.target}</small></span></div>` +
         `<div class="prow-stats">` +
         `<span title="Resource cards in hand">${icon('cards', 'sm')}${handSize(st, p.id)}</span>` +
@@ -749,6 +794,13 @@
     $('#devcards').innerHTML = devHTML();
     const sp = $('#sel-speed');
     if (sp && sp.value !== U.settings.speed) sp.value = U.settings.speed;
+    const ob = $('#btn-online');
+    if (ob) {
+      const label = net.on ? 'Room ' + net.code : 'Play online';
+      ob.hidden = !U.canOnline();
+      if (ob.textContent !== label) ob.textContent = label;
+      ob.classList.toggle('on', net.on);
+    }
     U.renderModal(d);
   };
 
@@ -790,17 +842,21 @@
     hint() {
       const st = U.state;
       if (st.phase === 'over' || decision().player !== U.me) return;
+      const show = (h) => {
+        ui.hint = h ? { text: h.why || h.text || 'This is what the strongest bot would do.', action: h.action || null } : { text: 'No advice is available for this decision.', action: null };
+        U.render();
+      };
+      if (net.on) { CL.Net.hint().then((r) => { if (r) show(r.hint); }); return; } // the server advises on its own copy
       let h = null;
       try { h = CL.Bots && CL.Bots.hint ? CL.Bots.hint(st, U.me) : null; } catch (err) { console.error(err); }
-      ui.hint = h ? { text: h.why || h.text || 'This is what the strongest bot would do.', action: h.action || null } : { text: 'No advice is available for this decision.', action: null };
-      U.render();
+      show(h);
     },
     'hint-x': () => { ui.hint = null; U.render(); },
     'hint-do'() {
       const a = ui.hint && ui.hint.action;
       ui.hint = null;
       ui.mode = null;
-      if (a && a.t === 'offer_trade') U.offerTrade(a);
+      if (a && a.t === 'offer_trade') U.offerTrade(a); // the answers may take a while when a person is asked
       else if (a) U.act(a);
       else U.render();
     },

@@ -5,14 +5,16 @@
 //
 // ops: health, create, join, poll, seat, me, opts, start, act, tick, hint, leave, rematch
 //
-// A room plays one of two games, fixed when it is created: `cities` (Cities & Knights, the
-// default, and what every room stored before there was a choice plays) or `seafarers`
-// (Saltwind Isles). Everything that differs between them goes through GAMES below.
+// A room plays one of three games, fixed when it is created: `cities` (Cities & Knights, the
+// default, and what every room stored before there was a choice plays), `seafarers` (Saltwind
+// Isles) or `classic` (Oakhaven, the classic island game). Everything that differs between them
+// goes through GAMES below.
 'use strict';
 
 const crypto = require('crypto');
 const BH = require('./core.js');
 const SF = require('./sfcore.js');
+const CL = require('./clcore.js');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I: codes get read out loud
 const COLORS = ['crimson', 'azure', 'ivory', 'onyx'];
@@ -20,7 +22,7 @@ const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud'];
 const LEVELS = ['easy', 'medium', 'hard'];
 const LOG_KEEP = 200;
 const MAX_WAIT = 20; // seconds a poll may be held open
-const TITLE = { cities: 'Cities & Knights', seafarers: 'Saltwind Isles' };
+const TITLE = { cities: 'Cities & Knights', seafarers: 'Saltwind Isles', classic: 'Oakhaven' };
 
 class Fail extends Error {
   constructor(reason, message, status, extra) { super(message); this.reason = reason; this.status = status || 400; this.extra = extra || null; }
@@ -30,7 +32,7 @@ const randomU32 = () => crypto.randomBytes(4).readUInt32LE(0);
 const bool = (o, out, keys) => { for (const k of keys) if (typeof o[k] === 'boolean') out[k] = o[k]; };
 const BOARD_KEYS = ['shuffleTiles', 'shuffleNumbers', 'shufflePorts', 'fair'];
 
-// ------------------------------------------------------------ the two games
+// ------------------------------------------------------------ the three games
 const GAMES = {
   cities: {
     id: 'cities',
@@ -102,6 +104,58 @@ const GAMES = {
     advise(st, p) { const h = SF.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
     migrate: () => false,
   },
+
+  // Oakhaven deals its island in the lobby too, so the host sees it (and can deal again) before
+  // starting; as above the seed stays here and the art variation is drawn apart from it. Several
+  // people can be asked one offer: each answers in turn (a bot inside the request, a person from
+  // their own page), then the one who asked chooses when more than one accepts.
+  classic: {
+    id: 'classic',
+    E: CL.E,
+    botNames: ['Alder', 'Wren', 'Osric', 'Maud'],
+    defaultOpts: () => ({ shuffleTiles: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 10, strictPhases: false }),
+    cleanOpts(o, base) {
+      const out = Object.assign({}, base);
+      if (o && typeof o === 'object') {
+        bool(o, out, ['shuffleTiles', 'shufflePorts', 'fair', 'strictPhases']);
+        if (o.numberMode === 'spiral' || o.numberMode === 'random') out.numberMode = o.numberMode;
+        if (Number.isInteger(o.target) && o.target >= 8 && o.target <= 15) out.target = o.target;
+      }
+      return out;
+    },
+    deal(room, before, again) {
+      const o = room.opts;
+      if (!again && room.deal && before && ['shuffleTiles', 'numberMode', 'shufflePorts', 'fair'].every((k) => before[k] === o[k])) return;
+      const seed = randomU32();
+      const st = clGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
+      const preview = CL.E.viewFor(st, -1);
+      const art = randomU32() % 9973;
+      room.deal = { seed, art, id: randomU32() };
+      room.preview = { grid: preview.grid, hexes: preview.hexes, ports: preview.ports, robber: preview.robber, numberMode: preview.numberMode, players: [], artSeed: art, deal: room.deal.id };
+    },
+    newGame(room, players) {
+      if (!room.deal) this.deal(room, null, true);
+      const st = clGame(room.opts, room.deal.seed, players);
+      st.artSeed = room.deal.art;
+      room.deal = null;
+      room.preview = null;
+      return st;
+    },
+    // the bot who made an offer chooses among the acceptances inside the request too
+    quick: ['trade_response', 'trade_choose'],
+    // a discard is told to the one who made it; the cards stay off everyone else's log
+    view(st, seat) {
+      const v = CL.E.viewFor(st, seat);
+      for (const en of v.log) if (en.kind === 'discard' && en.p !== seat) delete en.cards;
+      return v;
+    },
+    choose: (st, p) => CL.Bots.decide(st, p),
+    // the bots key their notes by the art seed (a view has no seed) and the turn
+    saveMem: (st, p, turn) => CL.Bots.saveMem({ artSeed: st.artSeed, seed: st.seed, turn }, p),
+    loadMem: (st, p, m) => CL.Bots.loadMem(st, p, m),
+    advise(st, p) { const h = CL.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
+    migrate: () => false,
+  },
 };
 function sfGame(o, seed, players) {
   const sc = SF.scenario(o.scenario);
@@ -110,9 +164,16 @@ function sfGame(o, seed, players) {
     board: { shuffleTiles: o.shuffleTiles, shuffleNumbers: o.shuffleNumbers, shufflePorts: o.shufflePorts, fair: o.fair },
   });
 }
+function clGame(o, seed, players) {
+  return CL.E.newGame({
+    seed, players, target: o.target || CL.TARGET, strictPhases: !!o.strictPhases,
+    board: { shuffleTiles: o.shuffleTiles, shuffleNumbers: true, numberMode: o.numberMode === 'random' ? 'random' : 'spiral', shufflePorts: o.shufflePorts, fair: o.fair },
+  });
+}
 const gameOf = (room) => GAMES[room && room.game] || GAMES.cities;
-const asked = (g) => (g === 'seafarers' ? 'seafarers' : 'cities'); // what a request says it plays (old clients say nothing)
-// a code that belongs to the other game: say which, so the page can send the player there
+// what a request says it plays (old clients, and the Cities & Knights page, say nothing)
+const asked = (g) => (g === 'seafarers' || g === 'classic' ? g : 'cities');
+// a code that belongs to another game: say which, so the page can send the player there
 function sameGame(room, b) {
   const G = gameOf(room);
   need(asked(b.game) === G.id, 'wrong_game', 'Room ' + room.code + ' is a ' + TITLE[G.id] + ' game.', 409, { game: G.id });
@@ -168,7 +229,7 @@ function viewOf(room, seat, online) {
       return o;
     }),
     opts: room.opts,
-    state: room.state ? G.E.viewFor(room.state, seat) : null,
+    state: room.state ? (G.view ? G.view(room.state, seat) : G.E.viewFor(room.state, seat)) : null,
   };
   if (room.phase === 'lobby' && room.preview) view.preview = room.preview;
   return view;
@@ -225,9 +286,10 @@ function botStep(room) {
 const botWaiting = (room) => room.phase === 'playing' && room.state.phase !== 'over' && isBot(room.seats[gameOf(room).E.decision(room.state).player]);
 function settle(room) {
   // a bot answers a trade offer at once, so the reply comes back with the offer
-  const E = gameOf(room).E;
+  const G = gameOf(room), E = G.E;
+  const quick = G.quick || ['trade_response'];
   let n = 0;
-  while (botWaiting(room) && E.decision(room.state).type === 'trade_response' && n++ < 8) botStep(room);
+  while (botWaiting(room) && quick.includes(E.decision(room.state).type) && n++ < 8) botStep(room);
   if (room.state.phase === 'over') room.phase = 'over';
 }
 
