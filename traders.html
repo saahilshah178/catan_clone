@@ -11173,7 +11173,16 @@ p.small, .muted.small { font-size: 12px; }
     schedule();
   };
 
-  const lastN = (st) => (st && st.log && st.log.length ? st.log[st.log.length - 1].n : st ? (st.seq || 0) - 1 : -1);
+  /* The sequence number of log entry i. A scenario's log extras may reuse the field `n` for a count of their own
+   * (Fishing: "draws 2 fish tokens" carries n: 2), so an entry whose n does not follow the one before it is
+   * numbered from its nearest well-numbered predecessor instead. */
+  const effN = (log, i) => {
+    let k = i;
+    while (k > 0 && !(log[k].n > log[k - 1].n)) k--;
+    return log[k].n + (i - k);
+  };
+  U.effN = effN;
+  const lastN = (st) => (st && st.log && st.log.length ? effN(st.log, st.log.length - 1) : st ? (st.seq || 0) - 1 : -1);
   function resetUi() {
     clearTimeout(ui.timer);
     Object.assign(ui, {
@@ -11243,7 +11252,7 @@ p.small, .muted.small { font-size: 12px; }
     ui.genFrom = null;
     if (ui.modal && ui.modal.type === 'choose') ui.modal = null;
     let from = st.log.length;
-    while (from > 0 && st.log[from - 1].n > ui.logN) from--;
+    while (from > 0 && effN(st.log, from - 1) > ui.logN) from--;
     for (const en of st.log.slice(from)) {
       if (en.v != null && en.kind === 'build') ui.fresh.verts[en.v] = 1;
       if (en.e != null) ui.fresh.edges[en.e] = 1;
@@ -13032,7 +13041,7 @@ p.small, .muted.small { font-size: 12px; }
   function mustMove(st, d) { return movable(st, d).filter((e) => isCastle(st, e)); }
 
   // ------------------------------------------------------------ the show card over the board
-  const show = { q: [], cur: null, timer: null, lastN: -1, state: null, flash: {} };
+  const show = { q: [], cur: null, timer: null, seq: -1, game: null, flash: {} };
   function showEl() {
     if (!doc) return null;
     let el = doc.getElementById('tbb-show');
@@ -13129,16 +13138,27 @@ p.small, .muted.small { font-size: 12px; }
     void T;
     return out;
   }
+  /* The log entries added since the last look. Entries are found by their sequence number `n`; a few log
+   * entries carry a field of their own called n (e.g. 'prisoners' {n: count}) that hides it, so those are
+   * judged by the entry before them. */
+  function freshEntries(show, st) {
+    const log = st.log || [];
+    const seqNow = st.seq || 0;
+    const game = String(st.artSeed) + '|' + st.players.map((p) => p.name).join(',');
+    if (show.game !== game || seqNow < show.seq) { show.game = game; show.seq = seqNow; return []; } // a new or reloaded game: nothing to replay
+    if (seqNow === show.seq) return [];
+    const isNew = (i) => { while (i >= 0 && log[i].kind === 'prisoners') i--; return i >= 0 && log[i].n >= show.seq; };
+    let from = log.length;
+    while (from > 0 && isNew(from - 1)) from--;
+    show.seq = seqNow;
+    return log.slice(from);
+  }
   function scan(st) {
     if (!st || st !== U.state || st.scenario !== 'barbarians') return;
     const log = st.log || [];
-    const last = log.length ? log[log.length - 1].n : -1;
-    if (show.state !== st || last < show.lastN) { show.state = st; show.lastN = last; return; } // a new or reloaded game: nothing to replay
-    if (last === show.lastN) return;
-    let from = log.length;
-    while (from > 0 && log[from - 1].n > show.lastN) from--;
-    const fresh = log.slice(from);
-    show.lastN = last;
+    const fresh = freshEntries(show, st);
+    if (!fresh.length) return;
+    const from = log.length - fresh.length;
     let group = null;
     const flush = () => {
       if (!group) return;
@@ -14452,7 +14472,7 @@ p.small, .muted.small { font-size: 12px; }
   }
 
   // ------------------------------------------------------------ show card (drive-offs and deliveries)
-  const show = { q: [], cur: null, timer: null, lastN: -1, state: null };
+  const show = { q: [], cur: null, timer: null, seq: -1, game: null };
   function showEl() {
     if (!doc) return null;
     let el = doc.getElementById('tbt-show');
@@ -14484,16 +14504,24 @@ p.small, .muted.small { font-size: 12px; }
     if (show.q.length > 3) show.q.splice(0, show.q.length - 3);
     if (!show.cur) nextShow();
   }
+  /* The log entries added since the last look. Entries are found by their sequence number `n`; a few log
+   * entries carry a field of their own called n (e.g. 'prisoners' {n: count}) that hides it, so those are
+   * judged by the entry before them. */
+  function freshEntries(show, st) {
+    const log = st.log || [];
+    const seqNow = st.seq || 0;
+    const game = String(st.artSeed) + '|' + st.players.map((p) => p.name).join(',');
+    if (show.game !== game || seqNow < show.seq) { show.game = game; show.seq = seqNow; return []; } // a new or reloaded game: nothing to replay
+    if (seqNow === show.seq) return [];
+    const isNew = (i) => { while (i >= 0 && log[i].kind === 'prisoners') i--; return i >= 0 && log[i].n >= show.seq; };
+    let from = log.length;
+    while (from > 0 && isNew(from - 1)) from--;
+    show.seq = seqNow;
+    return log.slice(from);
+  }
   function scan(st) {
     if (!st || st !== U.state || st.scenario !== 'traders') return;
-    const log = st.log || [];
-    const last = log.length ? log[log.length - 1].n : -1;
-    if (show.state !== st || last < show.lastN) { show.state = st; show.lastN = last; return; }
-    if (last === show.lastN) return;
-    let from = log.length;
-    while (from > 0 && log[from - 1].n > show.lastN) from--;
-    show.lastN = last;
-    for (const en of log.slice(from)) {
+    for (const en of freshEntries(show, st)) {
       const you = en.p === U.me;
       if (en.kind === 'drive_off') {
         const lv = st.players[en.p] ? st.players[en.p].wagon.level : 1;

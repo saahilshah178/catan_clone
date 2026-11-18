@@ -46,7 +46,7 @@
   }
 
   // ------------------------------------------------------------ show card (drive-offs and deliveries)
-  const show = { q: [], cur: null, timer: null, lastN: -1, state: null };
+  const show = { q: [], cur: null, timer: null, seq: -1, game: null };
   function showEl() {
     if (!doc) return null;
     let el = doc.getElementById('tbt-show');
@@ -78,16 +78,24 @@
     if (show.q.length > 3) show.q.splice(0, show.q.length - 3);
     if (!show.cur) nextShow();
   }
+  /* The log entries added since the last look. Entries are found by their sequence number `n`; a few log
+   * entries carry a field of their own called n (e.g. 'prisoners' {n: count}) that hides it, so those are
+   * judged by the entry before them. */
+  function freshEntries(show, st) {
+    const log = st.log || [];
+    const seqNow = st.seq || 0;
+    const game = String(st.artSeed) + '|' + st.players.map((p) => p.name).join(',');
+    if (show.game !== game || seqNow < show.seq) { show.game = game; show.seq = seqNow; return []; } // a new or reloaded game: nothing to replay
+    if (seqNow === show.seq) return [];
+    const isNew = (i) => { while (i >= 0 && log[i].kind === 'prisoners') i--; return i >= 0 && log[i].n >= show.seq; };
+    let from = log.length;
+    while (from > 0 && isNew(from - 1)) from--;
+    show.seq = seqNow;
+    return log.slice(from);
+  }
   function scan(st) {
     if (!st || st !== U.state || st.scenario !== 'traders') return;
-    const log = st.log || [];
-    const last = log.length ? log[log.length - 1].n : -1;
-    if (show.state !== st || last < show.lastN) { show.state = st; show.lastN = last; return; }
-    if (last === show.lastN) return;
-    let from = log.length;
-    while (from > 0 && log[from - 1].n > show.lastN) from--;
-    show.lastN = last;
-    for (const en of log.slice(from)) {
+    for (const en of freshEntries(show, st)) {
       const you = en.p === U.me;
       if (en.kind === 'drive_off') {
         const lv = st.players[en.p] ? st.players[en.p].wagon.level : 1;

@@ -76,7 +76,7 @@
   function mustMove(st, d) { return movable(st, d).filter((e) => isCastle(st, e)); }
 
   // ------------------------------------------------------------ the show card over the board
-  const show = { q: [], cur: null, timer: null, lastN: -1, state: null, flash: {} };
+  const show = { q: [], cur: null, timer: null, seq: -1, game: null, flash: {} };
   function showEl() {
     if (!doc) return null;
     let el = doc.getElementById('tbb-show');
@@ -173,16 +173,27 @@
     void T;
     return out;
   }
+  /* The log entries added since the last look. Entries are found by their sequence number `n`; a few log
+   * entries carry a field of their own called n (e.g. 'prisoners' {n: count}) that hides it, so those are
+   * judged by the entry before them. */
+  function freshEntries(show, st) {
+    const log = st.log || [];
+    const seqNow = st.seq || 0;
+    const game = String(st.artSeed) + '|' + st.players.map((p) => p.name).join(',');
+    if (show.game !== game || seqNow < show.seq) { show.game = game; show.seq = seqNow; return []; } // a new or reloaded game: nothing to replay
+    if (seqNow === show.seq) return [];
+    const isNew = (i) => { while (i >= 0 && log[i].kind === 'prisoners') i--; return i >= 0 && log[i].n >= show.seq; };
+    let from = log.length;
+    while (from > 0 && isNew(from - 1)) from--;
+    show.seq = seqNow;
+    return log.slice(from);
+  }
   function scan(st) {
     if (!st || st !== U.state || st.scenario !== 'barbarians') return;
     const log = st.log || [];
-    const last = log.length ? log[log.length - 1].n : -1;
-    if (show.state !== st || last < show.lastN) { show.state = st; show.lastN = last; return; } // a new or reloaded game: nothing to replay
-    if (last === show.lastN) return;
-    let from = log.length;
-    while (from > 0 && log[from - 1].n > show.lastN) from--;
-    const fresh = log.slice(from);
-    show.lastN = last;
+    const fresh = freshEntries(show, st);
+    if (!fresh.length) return;
+    const from = log.length - fresh.length;
     let group = null;
     const flush = () => {
       if (!group) return;

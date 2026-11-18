@@ -267,7 +267,16 @@
     schedule();
   };
 
-  const lastN = (st) => (st && st.log && st.log.length ? st.log[st.log.length - 1].n : st ? (st.seq || 0) - 1 : -1);
+  /* The sequence number of log entry i. A scenario's log extras may reuse the field `n` for a count of their own
+   * (Fishing: "draws 2 fish tokens" carries n: 2), so an entry whose n does not follow the one before it is
+   * numbered from its nearest well-numbered predecessor instead. */
+  const effN = (log, i) => {
+    let k = i;
+    while (k > 0 && !(log[k].n > log[k - 1].n)) k--;
+    return log[k].n + (i - k);
+  };
+  U.effN = effN;
+  const lastN = (st) => (st && st.log && st.log.length ? effN(st.log, st.log.length - 1) : st ? (st.seq || 0) - 1 : -1);
   function resetUi() {
     clearTimeout(ui.timer);
     Object.assign(ui, {
@@ -337,7 +346,7 @@
     ui.genFrom = null;
     if (ui.modal && ui.modal.type === 'choose') ui.modal = null;
     let from = st.log.length;
-    while (from > 0 && st.log[from - 1].n > ui.logN) from--;
+    while (from > 0 && effN(st.log, from - 1) > ui.logN) from--;
     for (const en of st.log.slice(from)) {
       if (en.v != null && en.kind === 'build') ui.fresh.verts[en.v] = 1;
       if (en.e != null) ui.fresh.edges[en.e] = 1;

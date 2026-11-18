@@ -207,8 +207,8 @@
       const b = st.buildings[v];
       if (!b || b.p >= st.players.length) return '';
       const n = b.type === 'city' ? 2 : 1;
-      return `<g class="tbf-catch" transform="translate(${ctx.f(+ctx.vx(v) - 16)},${ctx.f(+ctx.vy(v) - 20)})"><title>${esc(ctx.nameOf(b.p))} catches ${n} fish token${n > 1 ? 's' : ''}</title>` +
-        `<circle r="9.5" class="tbf-catch-bg"/><g transform="scale(.42)">${Art.fishToken(0)}</g>${n > 1 ? '<text x="8" y="-5" class="tbf-catch-n">×2</text>' : ''}</g>`;
+      return `<g class="tbf-catch" transform="translate(${ctx.f(+ctx.vx(v) - 16)},${ctx.f(+ctx.vy(v) - 20)})"><title>${esc(ctx.nameOf(b.p))} catches ${n} fish token${n > 1 ? 's' : ''}</title><g class="tbf-catch-in">` +
+        `<circle r="9.5" class="tbf-catch-bg"/><g transform="scale(.42)">${Art.fishToken(0)}</g>${n > 1 ? '<text x="8" y="-5" class="tbf-catch-n">×2</text>' : ''}</g></g>`;
     };
     for (const g of L.fishGrounds || []) {
       if (g.num !== pulse) continue;
@@ -217,12 +217,12 @@
       const rot = (Math.atan2(nv.y - sh.y, nv.x - sh.x) * 180) / Math.PI - 90;
       const r = (rot * Math.PI) / 180, dy = -30;
       const x = +ctx.vx(g.notch) - Math.sin(r) * dy, y = +ctx.vy(g.notch) + Math.cos(r) * dy;
-      out.marks += `<g class="tbf-glow" transform="translate(${ctx.f(x)},${ctx.f(y)})"><title>Fishing ground ${g.num} is fishing</title><circle r="30" class="tbf-glow-ring"/><circle r="22" class="tbf-glow-ring two"/></g>`;
+      out.marks += `<g class="tbf-glow" transform="translate(${ctx.f(x)},${ctx.f(y)})"><title>Fishing ground ${g.num} is fishing</title><g class="tbf-glow-in"><circle r="30" class="tbf-glow-ring"/><circle r="22" class="tbf-glow-ring two"/></g></g>`;
       for (const v of g.verts) out.top += catchAt(v);
     }
     const lake = L.lake;
     if (lake != null && lake >= 0 && st.hexes[lake] && E().hexNums(st.hexes[lake]).includes(pulse) && st.robber !== lake) {
-      out.marks += `<g class="tbf-glow" transform="translate(${ctx.hx(lake)},${ctx.hy(lake)})"><title>The lake is fishing</title><polygon points="${Art.hexPoints(ctx.S - 4)}" class="tbf-glow-hex"/></g>`;
+      out.marks += `<g class="tbf-glow" transform="translate(${ctx.hx(lake)},${ctx.hy(lake)})"><title>The lake is fishing</title><g class="tbf-glow-in"><polygon points="${Art.hexPoints(ctx.S - 4)}" class="tbf-glow-hex"/></g></g>`;
       for (const v of T.hexes[lake].v) out.top += catchAt(v);
     }
     return out;
@@ -263,11 +263,17 @@
     if (en.kind !== 'fish') return '';
     if (en.boot) return `<span class="tbf-li">${tok('boot', 14)}</span>`;
     if (en.spent) return `<span class="tbf-li">${en.spent.map((v) => tok(v, 14)).join('')}</span>`;
-    if (en.n) {
+    const n = drawCount(en);
+    if (n) {
       const vals = en.p === me ? drawnValues(en, me) : null;
-      return `<span class="tbf-li">${(vals || new Array(en.n).fill(0)).map((v) => tok(v, 14)).join('')}</span>`;
+      return `<span class="tbf-li">${(vals || new Array(n).fill(0)).map((v) => tok(v, 14)).join('')}</span>`;
     }
     return '';
+  }
+  // how many tokens a catch line draws (its `n` field is not to be trusted: the log numbers its lines with it)
+  function drawCount(en) {
+    const m = en.kind === 'fish' && / draws (\d+) fish token/.exec(en.text || '');
+    return m ? parseInt(m[1], 10) : 0;
   }
   // the values of a catch, read from your own copy of the log line ("(2, 3 fish)")
   function drawnValues(en, me) {
@@ -281,7 +287,7 @@
       if (en.boot && en.q == null && en.p === me) U.toastHTML(`${tok('boot', 30)}<span>You fish up the old boot! It stays face up: you now need 1 more point to win. Hand it on later to someone with at least your points.</span>`, 'warn');
       else if (en.boot && en.q == null) U.toastHTML(`${tok('boot', 30)}<span>${esc(U.nameOf(en.p))} fishes up the old boot.</span>`, '');
       else if (en.boot && en.q === me) U.toastHTML(`${tok('boot', 30)}<span>${esc(U.nameOf(en.p))} hands you the old boot: you now need 1 more point to win.</span>`, 'warn');
-      else if (en.n && en.p === me) {
+      else if (drawCount(en) && en.p === me) {
         const vals = drawnValues(en, me) || [];
         U.toastHTML(`<span class="tbf-trow">${vals.map((v) => tok(v, 30)).join('')}</span><span>You catch ${plural(vals.length, 'fish token')}: ${fishSum(vals)} fish.</span>`, 'good');
       } else if (en.spent && en.p === me) {

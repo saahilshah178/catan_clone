@@ -366,8 +366,8 @@ p.small, .muted.small { font-size: 12px; }
 .tbf-glow-hex { fill: rgba(255, 246, 176, 0.18); stroke: #fff6b0; stroke-width: 4; }
 .tbf-glow { pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .tbf-glow { animation: tbf-glow 1.2s ease-out 2; transform-box: fill-box; transform-origin: center; }
-  .tbf-catch, .tbr-pop-in { animation: tbr-rise 2.4s ease-out 1 both; }
+  .tbf-glow-in { animation: tbf-glow 1.2s ease-out 2; transform-box: fill-box; transform-origin: center; }
+  .tbf-catch-in, .tbr-pop-in { animation: tbr-rise 2.4s ease-out 1 both; }
 }
 @keyframes tbf-glow { 0% { opacity: 0; transform: scale(0.7); } 40% { opacity: 1; transform: scale(1.06); } 100% { opacity: 0.85; transform: scale(1); } }
 .tbf-catch { pointer-events: none; }
@@ -376,7 +376,8 @@ p.small, .muted.small { font-size: 12px; }
 
 /* rivers */
 .tbr-build .build-pts { color: #8a5d06; }
-.tgt-e.tbr-site .tgt-line { stroke: rgba(255, 212, 90, 0.95); stroke-width: 6; stroke-dasharray: 4 4; }
+.tgt-e.tbr-site .tgt-line { stroke: rgba(255, 226, 130, 0.4); stroke-width: 18; }
+.tgt-e.tbr-site:hover .tgt-line, .tgt-e.tbr-site:focus-visible .tgt-line { stroke: rgba(255, 212, 90, 0.7); }
 .tbr-ghost { opacity: 0.8; pointer-events: none; }
 .tgt-e.tbr-site .tgt-dot { fill: rgba(255, 212, 90, 0.3); stroke: #ffd45a; stroke-width: 2.5; }
 .tbr-purse { display: grid; gap: 4px; }

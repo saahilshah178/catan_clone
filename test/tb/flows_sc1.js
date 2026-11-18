@@ -177,7 +177,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
     }
     const me = st.players[0];
     for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(0, Math.min(want, st.bank[k])); st.bank[k] -= m; me.hand[k] += m; }
-    U.ui.logN = st.seq; U.ui.mode = null; U.ui.modalHTML = ''; U.render();
+    U.ui.logN = st.seq - 1; U.ui.mode = null; U.ui.modalHTML = null; U.render();
     return E.decision(st).type;
   }, opts);
   const snap = () => ev(() => {
@@ -185,12 +185,15 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
     return { seq: st.seq, type: d.type, hand: Object.assign({}, me.hand), fish: me.fish ? me.fish.slice() : null, boot: me.boot, gold: me.gold, robber: st.robber, roads: st.roads.filter((x) => x === 0).length, dev: (me.devNew || []).length + (me.vpCards || 0), modal: (document.querySelector('#dlg-title') || {}).textContent || '' };
   });
   const sumH = (h) => ['wood', 'brick', 'wool', 'wheat', 'ore'].reduce((n, k) => n + (h[k] || 0), 0);
-  const setFish = (f, extra) => ev(([f, extra]) => { const st = TB.UI.state; st.players[0].fish = f.slice(); Object.assign(st.players[0], extra || {}); TB.UI.ui.modalHTML = ''; TB.UI.render(); }, [f, extra]);
+  const setFish = (f, extra) => ev(([f, extra]) => { const st = TB.UI.state; st.players[0].fish = f.slice(); Object.assign(st.players[0], extra || {}); TB.UI.ui.modalHTML = null; TB.UI.render(); }, [f, extra]);
+  const clearToasts = () => ev(() => { document.querySelector('#toast').innerHTML = ''; });
   const noScroll = () => ev(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
   // ================================================================== FISHING
   await toMain({ seed: seed0, turn: 3, scenario: 'fishing' });
-  await setFish([3, 2, 1, 1], {});
+  await setFish([3, 2, 1], {});
+  await ev(() => { TB.UI.state.players[1].fish = [2, 1, 3]; TB.UI.render(); });
+  const fpWant = await ev(() => ['remove_robber', 'steal', 'take', 'road', 'dev'].map((w) => w + (TB.E.actions(TB.UI.state).some((a) => a.t === 'fish' && a.what === w) ? '+' : '-')).join());
   const fp = await ev(() => ({
     panel: !!document.querySelector('#scp-tbf-fish'), toks: document.querySelectorAll('#scp-tbf-fish .tbf-hold .tbf-tk').length,
     acts: Array.from(document.querySelectorAll('#scp-tbf-fish [data-act="tbf-open"]')).map((b) => b.dataset.what + (b.getAttribute('aria-disabled') ? '-' : '+')),
@@ -198,9 +201,10 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
     generic: !!document.querySelector('[data-act="generic-go"][data-t="fish"]'),
   }));
   note('fishing: your tokens face up, the five fish actions (7 fish not affordable), rivals face down, no generic button',
-    fp.panel && fp.toks === 4 && fp.acts.join(',') === 'remove_robber' + (await ev(() => TB.UI.state.robber >= 0 ? '+' : '-')) + ',steal+,take+,road' + (await ev(() => TB.E.roadSpots(TB.UI.state, 0, 'free').length ? '+' : '-')) + ',dev-' && fp.rivals === fp.rivalFish && !fp.generic, JSON.stringify(fp));
+    fp.panel && fp.toks === 3 && fp.acts.join() === fpWant && /dev-/.test(fpWant) && fp.rivals === fp.rivalFish && !fp.generic, JSON.stringify(fp) + fpWant);
   // take a resource: the cheapest payment is preselected; overpaying warns; an unneeded token is refused
   await go('#scp-tbf-fish [data-act="tbf-open"][data-what="take"]');
+  await go('.dialog [data-act="tbf-res"][data-k="ore"]');
   const pre = await ev(() => ({ t: document.querySelector('#dlg-title').textContent, on: Array.from(document.querySelectorAll('.dialog .tbf-tok.on')).map((b) => TB.UI.state.players[0].fish[+b.dataset.i]).sort(), note: document.querySelector('.tbf-paynote').className, go: document.querySelector('.dialog [data-act="tbf-go"]').disabled }));
   // choose 3 + 2: 5 fish for a 4-fish action
   const idx = (v, skip) => ev(([v, skip]) => TB.UI.state.players[0].fish.findIndex((x, i) => x === v && !skip.includes(i)), [v, skip]);
@@ -208,7 +212,6 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   for (const i of await sel()) await go(`.dialog [data-act="tbf-tok"][data-i="${i}"]`);
   await go(`.dialog [data-act="tbf-tok"][data-i="${await idx(3, [])}"]`);
   await go(`.dialog [data-act="tbf-tok"][data-i="${await idx(2, [])}"]`);
-  await go('.dialog [data-act="tbf-res"][data-k="ore"]');
   const over = await ev(() => ({ cls: document.querySelector('.tbf-paynote').className, text: document.querySelector('.tbf-paynote').textContent, go: document.querySelector('.dialog [data-act="tbf-go"]').disabled }));
   await go(`.dialog [data-act="tbf-tok"][data-i="${await idx(1, [])}"]`);
   const bad = await ev(() => ({ cls: document.querySelector('.tbf-paynote').className, go: document.querySelector('.dialog [data-act="tbf-go"]').disabled }));
@@ -220,7 +223,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   let s0 = await snap();
   await doUI({ t: 'fish', what: 'take', res: 'ore', pay: [3, 2] });
   let s1 = await snap();
-  note('take a resource paying 3+2 fish (1 lost): ore +1, both tokens gone', s1.hand.ore === s0.hand.ore + 1 && s1.fish.join() === '1,1', JSON.stringify([s0.fish, s1.fish]));
+  note('take a resource paying 3+2 fish (1 lost): ore +1, both tokens gone', s1.hand.ore === s0.hand.ore + 1 && s1.fish.join() === '1', JSON.stringify([s0.fish, s1.fish]));
   // steal from a chosen player
   await setFish([3]);
   s0 = await snap();
@@ -263,14 +266,14 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   note('old boot: face up in your panel and standings (target 11), handed on to a player with as many points', bootUi.panel && bootUi.standing && bootUi.target === '/11' && to != null && !after.mine && after.theirs && after.standing, JSON.stringify([bootUi, after]));
   // the 7-token swap
   await setFish([1, 1, 1, 2, 2, 3, 3]);
-  await ev(() => { const st = TB.UI.state; st.pending.unshift({ type: 'fish_swap', player: 0 }); TB.UI.ui.modalHTML = ''; TB.UI.render(); });
+  await ev(() => { const st = TB.UI.state; st.pending.unshift({ type: 'fish_swap', player: 0 }); TB.UI.ui.modalHTML = null; TB.UI.render(); });
   const sw = await ev(() => ({ t: (document.querySelector('#dlg-title') || {}).textContent, opts: Array.from(document.querySelectorAll('.dialog [data-act="tbf-swap"]')).map((b) => b.dataset.v) }));
   await shot('sc1-fish-swap');
   const supply0 = await ev(() => TB.UI.state.fishSupply.length + TB.UI.state.fishDiscard.length);
   await doUI({ t: 'fish_swap', value: 1 });
   const sw1 = await ev(() => ({ n: TB.UI.state.players[0].fish.length + (TB.UI.state.players[0].boot ? 1 : 0), type: TB.E.decision(TB.UI.state).type, discard: TB.UI.state.fishDiscard.slice(-1)[0] }));
   note('7 tokens: the swap dialog offers each value or keeping them; throwing back a 1 draws a new token', /Seven fish/.test(sw.t) && sw.opts.join() === '1,2,3,skip' && sw1.discard === 1 && sw1.type !== 'fish_swap', JSON.stringify([sw, sw1, supply0]));
-  await ev(() => { const st = TB.UI.state; st.pending.unshift({ type: 'fish_swap', player: 0 }); TB.UI.ui.modalHTML = ''; TB.UI.render(); });
+  await ev(() => { const st = TB.UI.state; st.pending.unshift({ type: 'fish_swap', player: 0 }); TB.UI.ui.modalHTML = null; TB.UI.render(); });
   await doUI({ t: 'skip' });
   note('7 tokens: "Keep my tokens" declines the swap', (await snap()).type !== 'fish_swap');
   // a catch: the ground glows, the catch is announced with token art and logged
@@ -295,7 +298,6 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   await ev((num) => { const a = Math.min(6, num - 1); TB.UI.state.diceQueue = [[a, num - a]]; }, prep.num);
   await go('#banner [data-act="roll"]');
   await page.waitForTimeout(150);
-  if (process.env.WHY) console.log(await ev(() => { let err = ''; try { TB.UI.scenarios.fishing.onLog(TB.UI.state.log.slice(-3), TB.UI.state, 0); } catch (e) { err = e.stack; } return JSON.stringify({ seq: TB.UI.state.seq, len: TB.UI.state.log.length, ns: TB.UI.state.log.slice(-5).map((e) => e.n), turn: TB.UI.state.turn, pulse: TB.UI.ui.pulse, logN: TB.UI.ui.logN, err, plug: Object.keys(TB.UI.plug()) }); }));
   const caught = await ev(() => ({ toast: Array.from(document.querySelectorAll('#toast .tb-rich')).map((t) => t.textContent).join(' | '), tokArt: !!document.querySelector('#toast .tb-rich svg'), glow: document.querySelectorAll('#board .tbf-glow').length, logArt: document.querySelectorAll('#log-list .tbf-li').length, fish: TB.UI.state.players[0].fish.length }));
   await shot('sc1-fish-catch');
   note('a catch: the fishing ground glows, "You catch …" is announced with token art, the log shows the tokens', caught.fish > 0 && /You catch/.test(caught.toast) && caught.tokArt && caught.glow > 0 && caught.logArt > 0, JSON.stringify(caught));
@@ -333,7 +335,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   note('Wealth: coin art for your gold, Wealthiest (+1) and Poor (−2, both tied players) on their standings rows and in the panel', wl.w0 && wl.p2 && wl.p3 && wl.tiles === 2 && wl.coins === 4 && wl.vp.includes(-2), JSON.stringify(wl));
   await ev(() => { const st = TB.UI.state; st.players[0].hand.brick = 0; TB.UI.ui.mode = null; TB.UI.render(); });
   const why = await ev(() => document.querySelector('#build .tbr-build').dataset.why || '');
-  note('the Bridge card explains why it is greyed out', /needs 2 brick/i.test(why), why);
+  note('the Bridge card explains why it is greyed out', /needs .*2 brick/i.test(why), why);
 
   // ================================================================== MERCHANT TRAINS
   await toMain({ seed: seed0 + 2, turn: 2, scenario: 'caravans', hand: 5 });
@@ -362,15 +364,19 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   const placed = await ev((e) => ({ w: TB.UI.state.wagons[e], left: TB.UI.state.wagonsLeft, head: document.querySelectorAll('#board .tbc-head').length, starts: document.querySelectorAll('#board .tbc-start').length, last: !!document.querySelector('#scp-tbc-trains .tbc-last') }), sp.e);
   note('the wagon is placed by a click: the train shows its front, 2 start marks remain, the round is summed up in the panel', placed.w === sp.train && placed.left === 21 && placed.head === 1 && placed.starts === 2, JSON.stringify(placed));
   // a location vote: nobody has a majority
-  await waitMine();
+  for (let i = 0; i < 40; i++) {
+    await waitMine();
+    if ((await snap()).type === 'main') break;
+    await doUI(await choose());
+  }
   await ev(() => {
     const st = TB.UI.state;
     st.vote = { wagons: 1, bids: { 0: 2, 1: 3, 2: 1, 3: 0 }, votes: { 1: TB.SC.caravans.wagonSpots(st)[1] } };
     st.pending.unshift({ type: 'train_vote', player: 0 });
     st.steps.unshift({ k: 'train_resolve' });
-    TB.UI.ui.modalHTML = ''; TB.UI.render();
+    TB.UI.ui.modalHTML = null; TB.UI.render();
   });
-  const vt = await ev(() => ({ banner: document.querySelector('#banner strong').textContent, detail: document.querySelector('#banner .banner-text span').textContent, tg: document.querySelectorAll('#board .tgt-e.tbc-spot').length, marks: document.querySelectorAll('#board .tbc-ballot-mk').length, dialog: !!document.querySelector('.dialog') }));
+  const vt = await ev(() => ({ banner: document.querySelector('#banner strong').textContent, detail: document.querySelector('#banner .banner-text span').textContent, tg: document.querySelectorAll('#board .tgt-e.tbc-spot').length, marks: document.querySelectorAll('#board .tbc-ballot-mk').length, dialog: (document.querySelector('#dlg-title') || {}).textContent || '' }));
   await shot('sc1-trains-vote');
   const myVote = await ev(() => TB.SC.caravans.wagonSpots(TB.UI.state)[1]);
   const w0 = await ev(() => TB.UI.state.wagonsLeft);
@@ -393,11 +399,11 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
     const st = TB.UI.state;
     st.vote = { wagons: 1, bids: { 1: 2 }, votes: {} };
     st.pending.unshift({ type: 'train_bid', player: 0 });
-    TB.UI.ui.modalHTML = ''; TB.UI.render();
+    TB.UI.ui.modalHTML = null; TB.UI.render();
   });
   const others = await ev(() => Array.from(document.querySelectorAll('.dialog .tbc-bids li')).map((l) => l.textContent));
   note('the ballot shows the bids already placed by the others', others.some((t) => /2 votes/.test(t)), JSON.stringify(others));
-  await ev(() => { const st = TB.UI.state; st.pending.shift(); st.vote = null; TB.UI.ui.modalHTML = ''; TB.UI.render(); });
+  await ev(() => { const st = TB.UI.state; st.pending.shift(); st.vote = null; TB.UI.ui.modalHTML = null; TB.UI.render(); });
 
   // ================================================================== phone layout
   await page.setViewportSize({ width: 390, height: 844 });
@@ -406,6 +412,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   await setFish([3, 2, 1, 1, 2], { boot: true });
   if (!(await noScroll())) phone.push('fishing');
   await shot('sc1-fish-panel', true);
+  await clearToasts();
   await go('#scp-tbf-fish [data-act="tbf-open"][data-what="steal"]');
   if (!(await noScroll())) phone.push('fish pay');
   await shot('sc1-fish-pay');
@@ -414,7 +421,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   if (!(await noScroll())) phone.push('rivers');
   await shot('sc1-rivers', true);
   await toMain({ seed: seed0 + 2, turn: 3, scenario: 'caravans', hand: 5 });
-  await ev(() => { const st = TB.UI.state; st.vote = { wagons: 1, bids: { 1: 2 }, votes: {} }; st.pending.unshift({ type: 'train_bid', player: 0 }); TB.UI.ui.modalHTML = ''; TB.UI.render(); });
+  await ev(() => { const st = TB.UI.state; st.vote = { wagons: 1, bids: { 1: 2 }, votes: {} }; st.pending.unshift({ type: 'train_bid', player: 0 }); TB.UI.ui.modalHTML = null; TB.UI.render(); });
   if (!(await noScroll())) phone.push('ballot');
   await shot('sc1-trains-ballot');
   await go('.dialog [data-act="tbc-step"][data-k="wool"][data-d="1"]');
