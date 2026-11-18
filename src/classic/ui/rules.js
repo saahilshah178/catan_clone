@@ -13,7 +13,6 @@
     return `<span class="cost">${s}</span>`;
   };
   const L = CL.LIMITS, D = CL.DEV, C = CL.COST;
-  const tag = (t) => `<span class="rtag">${t}</span>`;
 
   R.TABS = [
     { id: 'basics', name: 'The game' },
@@ -218,7 +217,7 @@
       }
       return `
       <p>Two dice make 36 equally likely combinations. A total's <b>pips</b> (the dots on its disc) are how many of them make it.</p>
-      <div class="tablewrap"><table class="rt odds"><thead><tr><th class="num">Total</th><th class="num">Ways</th><th class="num">Chance</th><th>Pips</th><th class="num">Rolls between</th><th class="num">At least once in a round of 4 turns</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="tablewrap"><table class="rt odds"><thead><tr><th class="num">Total</th><th class="num">Ways</th><th class="num">Chance</th><th>Pips</th><th class="num">Once every … rolls</th><th class="num">In a round of 4 rolls</th></tr></thead><tbody>${rows}</tbody></table></div>
       <h3>Reading the board with pips</h3>
       <ul>
         <li>A settlement collects on average its intersection's pips divided by 36 cards per roll: a 12-pip corner earns about one card every three rolls, a city there twice that.</li>

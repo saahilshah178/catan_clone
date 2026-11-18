@@ -168,7 +168,9 @@
 .alma { margin: 0; display: grid; gap: 4px; }
 .alma dt { font-family: var(--font-display); font-weight: 700; font-size: 15px; margin-top: 8px; color: var(--accent); }
 .alma dd { margin: 0; }
-.rt.odds td, .rt.odds th { white-space: nowrap; }
+.rt.odds td { white-space: nowrap; }
+.rt.odds th { vertical-align: bottom; }
+@media (max-width: 640px) { .rt.odds td, .rt.odds th { padding: 4px 3px; } }
 .rt .num { text-align: right; font-variant-numeric: tabular-nums; }
 .rt tr.hot td { color: #c3202d; }
 .rt tr.seven td { background: var(--warn-soft); }

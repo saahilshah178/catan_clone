@@ -1,4 +1,4 @@
-/* Main menu: paints a little scene for each game and says whether a saved game is waiting. */
+/* Main menu: paints a little scene for each of the three games and says whether a saved game is waiting. */
 (function (root) {
   'use strict';
   const BH = root.BH;
@@ -59,6 +59,44 @@
     return s + `</g>`;
   }
 
+  // Oakhaven: a little island in its sea frame — a wooden rim, the water, seven land hexes with their
+  // number discs, a road between a settlement and a city, and the robber on the desert
+  function classicScene() {
+    const A = (root.SF && root.SF.Art) || null;
+    const C = Art.COLORS;
+    const k = 0.62;
+    const hexes = [];
+    for (let r = -2; r <= 2; r++) for (let q = -2; q <= 2; q++) {
+      const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(-q - r));
+      if (ring <= 2) hexes.push({ q, r, ring, x: W * (q + r / 2), y: 1.5 * S * r });
+    }
+    const terr = { '0,0': 'desert', '1,-1': 'mountains', '1,0': 'fields', '0,1': 'pasture', '-1,1': 'forest', '-1,0': 'hills', '0,-1': 'forest' };
+    const nums = { '1,-1': 8, '1,0': 5, '0,1': 6, '-1,1': 10, '-1,0': 4, '0,-1': 9 };
+    let s = Art.defs() + `<rect x="-400" y="-300" width="800" height="600" fill="#1d5a73"/><g transform="scale(${k})">`;
+    for (const h of hexes) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 10)}" class="cl-rim"/>`);
+    for (const h of hexes) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 4)}" class="cl-rim-in"/>`);
+    for (const h of hexes) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 1)}" class="cl-water"/>`);
+    hexes.forEach((h, i) => { if (h.ring === 2) s += at(h.x, h.y, A ? A.tile('sea', 500 + i * 7) : ''); });
+    const land = hexes.filter((h) => h.ring < 2);
+    for (const h of land) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 8)}" class="foam"/>`);
+    for (const h of land) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 3)}" class="shore"/>`);
+    land.forEach((h, i) => {
+      const key = h.q + ',' + h.r, n = nums[key];
+      s += at(h.x, h.y, Art.tile(terr[key], 70 + i * 9) +
+        (n ? `<circle r="17" class="cl-disc-bg"/><text y="6" text-anchor="middle" class="cl-disc-num${n === 6 || n === 8 ? ' hot' : ''}">${n}</text>` : ''));
+    });
+    // a road from a settlement (top-left corner of the centre) to a city (top-right corner of the left hex)
+    const v1 = { x: -W / 2, y: -S / 2 }, v2 = { x: -W / 2, y: S / 2 };
+    const road = `M${v1.x} ${v1.y + 12}L${v2.x} ${v2.y - 12}`;
+    s += `<path d="${road}" stroke="${C.crimson.line}" stroke-width="13" stroke-linecap="round"/><path d="${road}" stroke="${C.crimson.fill}" stroke-width="9" stroke-linecap="round"/>`;
+    s += at(v1.x, v1.y, `<g transform="scale(1.4)">${Art.settlement(C.crimson)}</g>`);
+    s += at(v2.x, v2.y, `<g transform="scale(1.4)">${Art.city(C.crimson)}</g>`);
+    s += at(W, -S, `<g transform="scale(1.4)">${Art.settlement(C.azure)}</g>`);
+    s += at(W, S, `<g transform="scale(1.4)">${Art.city(C.ivory)}</g>`);
+    s += at(22, -6, `<g transform="scale(1.5)">${Art.robber()}</g>`);
+    return s + `</g>`;
+  }
+
   function note(id, html, cls) {
     const el = document.getElementById(id);
     if (!el || !html) return;
@@ -71,9 +109,15 @@
 
   Menu.init = function () {
     document.getElementById('sprite').innerHTML = (root.SF && root.SF.Art ? root.SF.Art : Art).sprite();
+    try { document.getElementById('vig-cl').innerHTML = classicScene(); } catch (err) { console.error(err); }
     try { document.getElementById('vig-ck').innerHTML = citiesScene(); } catch (err) { console.error(err); }
     try { document.getElementById('vig-sf').innerHTML = seaScene(); } catch (err) { console.error(err); }
 
+    const cl = get('oakhaven.save');
+    if (live(cl) && cl.game === 'classic') {
+      note('save-cl', 'Continue saved game: ' + (cl.phase === 'setup' ? 'setting up' : 'turn ' + (cl.turn || 1)) + ' against ' + rivals(cl) + '.');
+      document.getElementById('go-cl-label').textContent = 'Continue Oakhaven';
+    }
     const room = get('brackenhold.room');
     const ck = get('brackenhold.save');
     if (room && room.code) {

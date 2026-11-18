@@ -14,8 +14,8 @@
  * The bots read only what a player at the table could know: the board, the pieces, everyone's hand SIZE,
  * how many development cards each rival holds (never which), the cards played, the dice and their own hand.
  * Rivals' scores are counted with E.publicVp (hidden victory point cards left out). The deck order and the
- * dice generator are never looked at. One exception, forced by the rules engine: a counter-offer must be
- * payable by the proposer, so before making one a bot checks E.tradeOk (a yes/no, never the cards).
+ * dice generator are never looked at. A counter-offer only asks the proposer for cards out of their own
+ * offer, so it never depends on what else they hold.
  *
  * How medium and hard think: every call lists the things worth buying ("goals": a city, a settlement, a
  * road towards a settlement site or the Longest Road, a development card) and prices each in points
@@ -75,7 +75,7 @@
       counter: 1,
       deep: true,
       handCare: true,
-      roadW: 1, devW: 1, longW: 1, race: true, // race: discounts sites a rival will reach first
+      roadW: 1, devW: 2.5, longW: 1, race: true, // race: discounts sites a rival will reach first
       horizon: 9, // rolls left per victory point still missing (sets how much production is worth)
       setupNoise: 0,
     },
@@ -99,7 +99,8 @@
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
   function strHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h; }
-  const seedOf = (state) => (state.seed == null ? 0 : state.seed) | 0;
+  // a player's view of the game (E.viewFor) has no seed, so the noise is keyed on the art seed both carry
+  const seedOf = (state) => Math.imul((state.artSeed == null ? state.seed || 0 : state.artSeed) + 1, 2654435761) | 0;
 
   // ---------------------------------------------------------------- per-turn memory
   const MEM = new Map();
@@ -696,11 +697,11 @@
   // ---------------------------------------------------------------- playing development cards
   function knightGain(c) {
     const st = c.state, p = c.p;
-    let thief = 0;
-    if (c.L.deep) { const o = robberOptions(c)[0]; thief = o ? o.score : 0; }
+    let robber = 0;
+    if (c.L.deep) { const o = robberOptions(c)[0]; robber = o ? o.score : 0; }
     else {
       const stakes = hexStakes(c);
-      thief = st.robber >= 0 && stakes[st.robber][p] ? 6 : 3;
+      robber = st.robber >= 0 && stakes[st.robber][p] ? 6 : 3;
     }
     let army = 0;
     const k = c.pl.knights + 1;
@@ -708,7 +709,7 @@
     if (holder !== p && k >= CL.ARMY_MIN && (holder == null || k > st.players[holder].knights)) army = 20 + winBonus(c, CL.AWARD_VP);
     else if (holder !== p) army = armyValue(c, 0) * 0.5;
     else army = armyValue(c, 0) * 0.3;
-    return { thief, army, total: Math.max(0, thief) * 0.8 + army };
+    return { robber, army, total: Math.max(0, robber) * 0.8 + army };
   }
 
   function cardCandidates(c) {
@@ -817,11 +818,13 @@
   }
 
   /* A counter-offer to `from`'s offer that I would take, written from the proposer's side
-   * ({give: what they hand me, get: what they receive}), or null. */
+   * ({give: what they hand me, get: what they receive}), or null. A counter only ever asks the proposer
+   * for cards out of what they offered (which they are known to hold), so it never depends on their
+   * hidden hand: what changes is what I hand over — a different card, or fewer of them. */
   function counterOffer(c, d) {
-    const st = c.state, from = d.from;
+    const from = d.from;
     if (nearWin(c, from)) return null;
-    const nGet = count(d.get), nGive = count(d.give);
+    const nGet = count(d.get);
     const theirRate = c.prod.rate[from];
     const cands = [];
     const add = (give, get, like) => {
@@ -830,26 +833,25 @@
       if (g < 0) return;
       cands.push({ give, get, score: like * (1 + 0.15 * g) });
     };
-    // a) their cards as offered, but a different card from me (one I can spare and they do not make)
+    // a) their cards as offered, but a different card from me: one I can spare and they make little of
     for (const y of RES) {
-      if (d.give[y] || d.get[y] || c.hand[y] < nGet) continue;
-      add(Object.assign({}, d.give), one(y, nGet), 0.8 - Math.min(0.5, theirRate[y] * 36 * 0.08));
-    }
-    // b) one more of what they offered, for what they asked
-    if (nGive <= 2) {
-      for (const k in d.give) {
-        const give = Object.assign({}, d.give);
-        give[k]++;
-        add(give, Object.assign({}, d.get), nGive >= nGet ? 0.55 : 0.4);
+      if (d.give[y] || d.get[y]) continue;
+      for (let n = Math.max(1, nGet - 1); n <= nGet; n++) {
+        if (c.hand[y] < n) continue;
+        add(Object.assign({}, d.give), one(y, n), (n < nGet ? 0.45 : 0.8) - Math.min(0.5, theirRate[y] * 36 * 0.08));
       }
     }
-    // c) the card I am shortest of instead of theirs, for what they asked
-    const want = RES.slice().sort((a, b) => copyValue(c, b, c.hand[b] + 1) - copyValue(c, a, c.hand[a] + 1))[0];
-    if (want && !d.give[want] && !d.get[want]) add(one(want, Math.max(1, Math.min(nGive, 2))), Object.assign({}, d.get), 0.35 + Math.min(0.3, theirRate[want] * 36 * 0.06));
-    cands.sort((a, b) => b.score - a.score);
-    // the rules let a counter-offer stand only if the proposer can pay it: check that last
-    for (const k of cands) if (E.tradeOk(st, from, c.p, k.give, k.get)) return { give: k.give, get: k.get };
-    return null;
+    // b) what they asked for, but one card fewer of it
+    if (nGet >= 2) {
+      for (const k in d.get) {
+        if (!d.get[k]) continue;
+        const get = Object.assign({}, d.get);
+        get[k]--;
+        add(Object.assign({}, d.give), get, 0.6);
+      }
+    }
+    cands.sort((x, y) => y.score - x.score);
+    return cands.length ? { give: cands[0].give, get: cands[0].get } : null;
   }
 
   function respondOffer(c, d) {
@@ -879,7 +881,7 @@
     prepare(c);
     let bi = -1, bs = -Infinity;
     d.options.forEach((o, i) => {
-      if (nearWin(c, o.player) || !E.tradeOk(st, c.p, o.player, o.give, o.get)) return;
+      if (nearWin(c, o.player) || !holds(c.hand, o.give)) return; // the engine has checked their side
       // I hand over o.give and receive o.get
       let s = swapGain(c, o.get, o.give) - 0.2 * c.threat[o.player];
       if (!o.counter) s += 1; // what I asked for in the first place
@@ -913,9 +915,11 @@
             if (nearWin(c, q) || c.sizes[q] < 2) continue;
             if ((hist.tried[q + ':' + get] || 0) >= n) continue; // asked already at this price
             if ((hist.asked[q] || 0) >= (L.perRival || 1) + (n > 1 ? 1 : 0)) continue;
-            if (isHuman(st, q) && hist.human >= (L.humanOffers || 0)) continue;
             const has = c.prod.rate[q][get] * 36, makes = c.prod.rate[q][give] * 36;
-            if (has < (L.minHas || 3) && c.sizes[q] < 7) continue;
+            if (isHuman(st, q)) {
+              // a person is asked only now and then, and only when they very likely hold the card
+              if (hist.human >= (L.humanOffers || 0) || (hist.human && n < 2) || has < 5) continue;
+            } else if (has < (L.minHas || 3) && c.sizes[q] < 7) continue;
             who.push({ q, like: has + 0.3 * Math.min(8, c.sizes[q]) - 0.5 * makes - 0.3 * c.threat[q] + jitter(c) });
           }
           if (!who.length) continue;
@@ -1350,9 +1354,21 @@
 
   function legal(state, a) {
     if (!a || typeof a !== 'object') return false;
+    if (state.rng == null) {
+      // a player's view: rivals' hands are hidden, so trade answers are checked on my side only
+      const d = E.decision(state);
+      if (d.type === 'trade_choose' && a.t === 'choose_trade') return Number.isInteger(a.pick) && a.pick >= -1 && a.pick < d.options.length;
+      if (d.type === 'trade_response' && a.t === 'respond' && a.counter) {
+        if (!a.counter.give || !a.counter.get || !shapeOk(a.counter.give, a.counter.get) || !holds(state.players[d.player].hand, a.counter.get)) return false;
+        a = { t: 'respond', accept: false };
+      }
+    }
     const c = E.clone(state, false);
     c.log = null;
-    try { E.apply(c, a); return true; } catch (err) { return false; }
+    try { E.apply(c, a); return true; } catch (err) {
+      // on a player's view (no dice generator, the deck face down) only a rules refusal means illegal
+      return !err.rule && state.rng == null;
+    }
   }
 
   function fallback(state, d) {

@@ -814,8 +814,17 @@ select:disabled { opacity: 0.75; }
 .menu-top .crest { width: 46px; height: 51px; }
 .menu-top h1 { font-size: clamp(26px, 4vw, 36px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.05; }
 .menu-top p { color: var(--ink-2); font-size: 15px; margin-top: 4px; max-width: 60ch; }
-.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-@media (max-width: 720px) { .games { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+.games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 900px) {
+  .games { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  /* one game per row: picture beside the words while there is room for both */
+  .game { grid-template-rows: none; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); }
+  .game .vig { height: 100%; aspect-ratio: auto; min-height: 184px; border-bottom: 0; border-right: 6px solid #6b4a2b; }
+}
+@media (max-width: 600px) {
+  .game { grid-template-columns: none; grid-template-rows: auto 1fr; }
+  .game .vig { height: auto; aspect-ratio: 300 / 184; min-height: 0; border-right: 0; border-bottom: 6px solid #6b4a2b; }
+}
 .game {
   display: grid; grid-template-rows: auto 1fr; overflow: hidden; border-radius: 18px; text-decoration: none; color: var(--ink);
   background: var(--panel); border: 1px solid var(--line);
@@ -826,7 +835,7 @@ select:disabled { opacity: 0.75; }
 .vig { display: block; width: 100%; aspect-ratio: 300 / 184; background: var(--sea); border-bottom: 6px solid #6b4a2b; }
 .game-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 18px 18px; }
 .kicker { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); font-weight: 700; }
-.game h2 { font-size: clamp(24px, 3vw, 30px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+.game h2 { font-size: clamp(24px, 2.6vw, 30px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
 .game h2 span { display: block; font-family: var(--font-body); font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--ink-2); margin-top: 3px; }
 .blurb { font-size: 15px; color: var(--ink-2); max-width: 52ch; margin-bottom: 4px; }
 .save { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; padding: 7px 10px; border-radius: 9px; background: var(--good-soft); color: var(--good); }
@@ -840,6 +849,12 @@ select:disabled { opacity: 0.75; }
   .sf-swell { animation: sf-swell 6s ease-in-out infinite; }
 }
 @keyframes sf-swell { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(4px, 1.5px); } }
+.vig .cl-rim { fill: #6b4a2b; }
+.vig .cl-rim-in { fill: #3b2814; }
+.vig .cl-water { fill: #4aa2b7; }
+.vig .cl-disc-bg { fill: #f5ead0; stroke: #5b4426; stroke-width: 2; }
+.vig .cl-disc-num { font: 800 17px var(--font-display); fill: #23201a; }
+.vig .cl-disc-num.hot { fill: #c3202d; font-size: 19px; }
 </style>
 </head>
 <body>
@@ -853,10 +868,20 @@ select:disabled { opacity: 0.75; }
     </svg>
     <div>
       <h1>Choose your game</h1>
-      <p>Two hex-island strategy games against three computer players. Pick one to start or carry on.</p>
+      <p>Three hex-island strategy games, each against three computer players. Pick one to start or carry on.</p>
     </div>
   </header>
   <main class="games">
+    <a class="game classic" href="classic.html" id="go-cl">
+      <svg class="vig" id="vig-cl" viewBox="-150 -92 300 184" role="img" aria-label="A small island in its sea frame with a settlement, a city, a road and the robber"></svg>
+      <div class="game-text">
+        <p class="kicker">The base game · learn it here</p>
+        <h2>Oakhaven <span>the classic island game</span></h2>
+        <p class="blurb">The original rules, complete: settle, trade and build your way to 10 points. A full rulebook, strategy primer and hints are built in.</p>
+        <p class="save" id="save-cl" hidden></p>
+        <span class="btn primary go" id="go-cl-label">Play Oakhaven</span>
+      </div>
+    </a>
     <a class="game" href="cities.html" id="go-ck">
       <svg class="vig" id="vig-ck" viewBox="-150 -92 300 184" role="img" aria-label="A city, a knight and a barbarian ship"></svg>
       <div class="game-text">
@@ -878,7 +903,7 @@ select:disabled { opacity: 0.75; }
       </div>
     </a>
   </main>
-  <p class="menu-foot">Everything runs in this browser and saves itself after every move. The artwork is original; neither game is affiliated with any published game.</p>
+  <p class="menu-foot">Everything runs in this browser and saves itself after every move. The artwork is original; none of the games is affiliated with any published game.</p>
 </div>
 
 <script>
@@ -1474,7 +1499,7 @@ select:disabled { opacity: 0.75; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/menu/menu.js
-/* Main menu: paints a little scene for each game and says whether a saved game is waiting. */
+/* Main menu: paints a little scene for each of the three games and says whether a saved game is waiting. */
 (function (root) {
   'use strict';
   const BH = root.BH;
@@ -1535,6 +1560,44 @@ select:disabled { opacity: 0.75; }
     return s + `</g>`;
   }
 
+  // Oakhaven: a little island in its sea frame — a wooden rim, the water, seven land hexes with their
+  // number discs, a road between a settlement and a city, and the robber on the desert
+  function classicScene() {
+    const A = (root.SF && root.SF.Art) || null;
+    const C = Art.COLORS;
+    const k = 0.62;
+    const hexes = [];
+    for (let r = -2; r <= 2; r++) for (let q = -2; q <= 2; q++) {
+      const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(-q - r));
+      if (ring <= 2) hexes.push({ q, r, ring, x: W * (q + r / 2), y: 1.5 * S * r });
+    }
+    const terr = { '0,0': 'desert', '1,-1': 'mountains', '1,0': 'fields', '0,1': 'pasture', '-1,1': 'forest', '-1,0': 'hills', '0,-1': 'forest' };
+    const nums = { '1,-1': 8, '1,0': 5, '0,1': 6, '-1,1': 10, '-1,0': 4, '0,-1': 9 };
+    let s = Art.defs() + `<rect x="-400" y="-300" width="800" height="600" fill="#1d5a73"/><g transform="scale(${k})">`;
+    for (const h of hexes) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 10)}" class="cl-rim"/>`);
+    for (const h of hexes) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 4)}" class="cl-rim-in"/>`);
+    for (const h of hexes) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 1)}" class="cl-water"/>`);
+    hexes.forEach((h, i) => { if (h.ring === 2) s += at(h.x, h.y, A ? A.tile('sea', 500 + i * 7) : ''); });
+    const land = hexes.filter((h) => h.ring < 2);
+    for (const h of land) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 8)}" class="foam"/>`);
+    for (const h of land) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 3)}" class="shore"/>`);
+    land.forEach((h, i) => {
+      const key = h.q + ',' + h.r, n = nums[key];
+      s += at(h.x, h.y, Art.tile(terr[key], 70 + i * 9) +
+        (n ? `<circle r="17" class="cl-disc-bg"/><text y="6" text-anchor="middle" class="cl-disc-num${n === 6 || n === 8 ? ' hot' : ''}">${n}</text>` : ''));
+    });
+    // a road from a settlement (top-left corner of the centre) to a city (top-right corner of the left hex)
+    const v1 = { x: -W / 2, y: -S / 2 }, v2 = { x: -W / 2, y: S / 2 };
+    const road = `M${v1.x} ${v1.y + 12}L${v2.x} ${v2.y - 12}`;
+    s += `<path d="${road}" stroke="${C.crimson.line}" stroke-width="13" stroke-linecap="round"/><path d="${road}" stroke="${C.crimson.fill}" stroke-width="9" stroke-linecap="round"/>`;
+    s += at(v1.x, v1.y, `<g transform="scale(1.4)">${Art.settlement(C.crimson)}</g>`);
+    s += at(v2.x, v2.y, `<g transform="scale(1.4)">${Art.city(C.crimson)}</g>`);
+    s += at(W, -S, `<g transform="scale(1.4)">${Art.settlement(C.azure)}</g>`);
+    s += at(W, S, `<g transform="scale(1.4)">${Art.city(C.ivory)}</g>`);
+    s += at(22, -6, `<g transform="scale(1.5)">${Art.robber()}</g>`);
+    return s + `</g>`;
+  }
+
   function note(id, html, cls) {
     const el = document.getElementById(id);
     if (!el || !html) return;
@@ -1547,9 +1610,15 @@ select:disabled { opacity: 0.75; }
 
   Menu.init = function () {
     document.getElementById('sprite').innerHTML = (root.SF && root.SF.Art ? root.SF.Art : Art).sprite();
+    try { document.getElementById('vig-cl').innerHTML = classicScene(); } catch (err) { console.error(err); }
     try { document.getElementById('vig-ck').innerHTML = citiesScene(); } catch (err) { console.error(err); }
     try { document.getElementById('vig-sf').innerHTML = seaScene(); } catch (err) { console.error(err); }
 
+    const cl = get('oakhaven.save');
+    if (live(cl) && cl.game === 'classic') {
+      note('save-cl', 'Continue saved game: ' + (cl.phase === 'setup' ? 'setting up' : 'turn ' + (cl.turn || 1)) + ' against ' + rivals(cl) + '.');
+      document.getElementById('go-cl-label').textContent = 'Continue Oakhaven';
+    }
     const room = get('brackenhold.room');
     const ck = get('brackenhold.save');
     if (room && room.code) {

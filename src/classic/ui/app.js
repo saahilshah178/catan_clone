@@ -214,7 +214,7 @@
       if (en.kind === 'award' && en.p === me) U.toast(en.text, 'good');
       // what became of a counter-offer you made to a rival's offer
       const mc = ui.myCounter;
-      if (mc && en.kind === 'trade' && en.p === mc.from && en.n > mc.n && !en.reply) {
+      if (mc && en.kind === 'trade' && en.p === mc.from && en.n > mc.n && !en.reply && (en.accepted || en.q == null)) {
         if (en.accepted && en.q === me) U.toast(st.players[mc.from].name + ' takes your counter-offer.', 'good');
         else if (en.accepted) U.toast(st.players[mc.from].name + ' trades with ' + st.players[en.q].name + ' instead.', '');
         else U.toast(st.players[mc.from].name + ' turns your counter-offer down.', '');

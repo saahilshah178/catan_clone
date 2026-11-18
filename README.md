@@ -1,23 +1,44 @@
-# Catan: Cities & Knights, and Saltwind Isles
+# Oakhaven, Cities & Knights, and Saltwind Isles
 
-Two single-player hex-island strategy games for the browser, each against three computer rivals.
+Three single-player hex-island strategy games for the browser, each against three computer rivals.
 
+- **Oakhaven**, the classic island game: the base game's rules, complete and exact (the 2020 fifth
+  edition), on an original island with original art. Settle, trade and build to 10 points. Made for
+  learning: a full rulebook in plain words, an almanac, a strategy primer, dice odds and a Hint button.
 - **Cities & Knights**: settle an island, trade, raise cities, climb three city improvement tracks,
   and keep knights active against a barbarian ship that lands every few rounds. First to 13 points wins.
 - **Saltwind Isles** (Ships & Shoals), the seafaring game: build roads on land and ships at sea,
   settle distant islands for bonus points, pan gold fields, push into the mist and dodge the pirate.
   Four scenarios, including a fresh random archipelago every game.
 
-The artwork is original. The game is not affiliated with, endorsed by, or a reproduction of any
+The artwork is original. None of the games is affiliated with, endorsed by, or a reproduction of any
 published game.
 
 ## Play
 
-Open `index.html` in a browser: it is the main menu, and shows when a saved game of either is
-waiting. Each game is also a single file you can open directly: `cities.html` for Cities & Knights,
-`seafarers.html` for Saltwind Isles. There is nothing to install. An invite link to an online room
+Open `index.html` in a browser: it is the main menu, and shows when a saved game of any of the three is
+waiting. Each game is also a single file you can open directly: `classic.html` for Oakhaven,
+`cities.html` for Cities & Knights, `seafarers.html` for Saltwind Isles. There is nothing to install. An invite link to an online room
 (`?room=CODE`) on the menu goes straight on to its game: Saltwind Isles invites carry `&game=seafarers`,
 anything else opens Cities & Knights.
+
+Oakhaven:
+
+- **New game**: your name and colour, each of the three rivals Easy, Medium or Hard, and the island:
+  shuffle the terrain, lay the number discs in the rulebook spiral (A to R) or at random (red numbers
+  never touching), shuffle the harbors, keep the shuffle fair, points to win (10 by default) and an
+  optional strict turn order (trade, then build). A live preview shows the island; everyone rolls for
+  who starts, and the roll-off is shown on the banner and in the log.
+- The table: a dice tray with a histogram of this game's rolls against the odds, the bank (19 of
+  each resource) and the development deck (25), your hand, the building costs card with pieces left
+  (15 roads, 5 settlements, 4 cities), your development cards (new ones marked, Victory Point cards
+  face up to you by name), the Longest Road and Largest Army cards, standings with the points
+  everyone can see, and the log.
+- Trading: the bank and your harbors at your best rate; offers to one rival or to everyone, with each
+  reply shown (accept, decline or a counter-offer) and a choice when several answer; when a rival
+  offers you a trade you can accept, decline or counter.
+- Shortcuts: R roll, E end turn, T trade, H hint, D road, B settlement, C city, V buy a development
+  card. The game saves itself after every move. There is no online play for Oakhaven.
 
 Cities & Knights:
 
@@ -40,6 +61,18 @@ Saltwind Isles:
 - **How to play** holds the full rules, a strategy primer for the seafaring rules and the scenario list.
 - Shortcuts: R roll, E end turn, T trade, H hint, D road, S ship, B settlement, C city, V buy a
   development card, M move a ship. The game saves itself after every move.
+
+## What is in the box (Oakhaven)
+
+| | |
+|---|---|
+| Island | 19 terrain hexes (4 forest, 4 pasture, 4 fields, 3 hills, 3 mountains, 1 desert) in a frame of 18 sea hexes with 9 harbors (4 at 3:1, one 2:1 per resource) |
+| Number discs | 18, lettered A to R: one 2, one 12, two each of 3 to 6 and 8 to 11 |
+| Supply | 95 resource cards, 19 each of wood, brick, wool, wheat, ore |
+| Development cards | 25: 14 Knights, 5 Victory Points, 2 Road Building, 2 Year of Plenty, 2 Monopoly |
+| Special cards | Longest Road and Largest Army, 2 points each |
+| Each player | 15 roads, 5 settlements, 4 cities |
+| Dice | two six-sided dice (one red, one yellow) and the robber |
 
 ## What is in the box (Cities & Knights)
 
@@ -94,8 +127,8 @@ integration sets. Without them the site still works and Play online says it is n
 ## Develop
 
 Plain JavaScript, no dependencies, no bundler. Sources live in `src/`; `build.mjs` generates
-`index.html` (the menu), `cities.html`, `seafarers.html`, copies of all three in `public/`, and
-`dist/artifact.html` plus `dist/seafarers-artifact.html` for hosts that add their own page shell.
+`index.html` (the menu), `classic.html`, `cities.html`, `seafarers.html`, copies of all four in `public/`, and
+`dist/artifact.html`, `dist/seafarers-artifact.html` plus `dist/classic-artifact.html` for hosts that add their own page shell.
 
 ```bash
 node build.mjs
@@ -125,6 +158,22 @@ node test/monkey.js 2000
 node test/sf/flows.js 4
 ```
 
+```bash
+node test/classic/rules.js
+```
+
+```bash
+node test/classic/fuzz.js 200
+```
+
+```bash
+node test/classic/sim.js 100 hard,medium,medium,easy
+```
+
+```bash
+node test/classic/flows.js 3
+```
+
 | Path | What it holds |
 |---|---|
 | `src/core/topology.js` | Hex geometry: hexes, intersections, edges, coast, port slots |
@@ -138,6 +187,12 @@ node test/sf/flows.js 4
 | `api/room.js` | The Vercel function that exposes the room server |
 | `server/dev.js` | Local server: the three pages plus the room endpoint in one process |
 | `src/menu/` | The main menu page (`index.html`): a painted card per game and any saved game |
+| `src/classic/core/` | Oakhaven rules: hex geometry, constants and the 25-card deck (`cards.js`), the island in its sea frame with spiral or random discs (`boardgen.js`), the engine `CL.E` |
+| `src/classic/ai/bots.js` | Oakhaven bots (easy, medium, hard) and the hint advisor |
+| `src/classic/ui/` | Oakhaven artwork (sea frame, number discs, harbors), board renderer, table, dialogs (trading both ways), rulebook with almanac, strategy and odds (`rules.js`), styles |
+| `test/classic/rules.js`, `test/classic/fuzz.js` | Oakhaven rule scenarios and random-play fuzzing |
+| `test/classic/sim.js` | Oakhaven bot-versus-bot tournaments |
+| `test/classic/flows.js` | Whole Oakhaven games played through the page by clicks, plus every dialog: roll-off, building, each development card, robber, discards, bank trades, offers to everyone, counter-offers both ways, game over (needs Playwright) |
 | `src/sf/core/` | Saltwind Isles rules: hex geometry for any chart, cards, scenarios, chart generation, the engine `SF.E` |
 | `src/sf/ai/bots.js` | Saltwind Isles bots and hint advisor |
 | `src/sf/ui/` | Saltwind Isles artwork (sea, gold, fog, ships, pirate), chart renderer, table, dialogs, rulebook, online play (`net.js`), styles |

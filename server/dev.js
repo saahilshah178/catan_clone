@@ -15,6 +15,7 @@ function start(port) {
     '/': 'index.html', '/index.html': 'index.html',
     '/cities': 'cities.html', '/cities.html': 'cities.html',
     '/seafarers': 'seafarers.html', '/seafarers.html': 'seafarers.html',
+    '/classic': 'classic.html', '/classic.html': 'classic.html',
   };
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];

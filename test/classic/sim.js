@@ -63,7 +63,7 @@ const tot = { wins: mk(() => 0), seats: mk(() => 0), vp: mk(() => 0), ms: mk(() 
 const winsByLevelSeat = mk(() => new Array(N).fill(0));
 const vpSrc = mk(() => ({ settlements: 0, cities: 0, vpCards: 0, army: 0, road: 0 }));
 let illegal = 0, exceptions = 0, invariantFails = 0, stuck = 0, capped = 0, totalActions = 0, finishedTurns = 0, finished = 0;
-let humanOfferMax = 0, badHints = 0;
+let humanOfferMax = 0, badHints = 0, humanPrompts = 0, humanRounds = 0;
 const hintTypes = {};
 const typeCount = {};
 const box = { rng: 12345 };
@@ -94,6 +94,7 @@ for (let g = 0; g < games; g++) {
     const d = E.decision(state);
     const lv = seat[d.player];
     let a = null;
+    if (lv === 'human' && d.type === 'trade_response') humanPrompts++;
     if (allHints || lv === 'human') {
       let h = null;
       try { h = CL.Bots.hint(state, d.player); } catch (err) { exceptions++; console.error('!! EXCEPTION in Bots.hint ' + d.type + '\n' + err.stack); }
@@ -163,6 +164,7 @@ for (let g = 0; g < games; g++) {
     n++;
   }
   totalActions += n;
+  if (levels.includes('human')) humanRounds += state.turn / N;
   if (state.phase === 'over') {
     const w = state.winner;
     tot.wins[seat[w]]++;
@@ -207,7 +209,7 @@ for (const l of uniq) {
     + '   offers/game ' + (tot.offers[l] / tot.seats[l]).toFixed(1) + ' (traded ' + (tot.offersDone[l] / tot.seats[l]).toFixed(1) + ')'
     + '  accepts ' + (tot.accepts[l] / tot.seats[l]).toFixed(1) + '  counters ' + (tot.counters[l] / tot.seats[l]).toFixed(1));
 }
-if (levels.includes('human')) console.log('most bot offers involving the human seat in one turn: ' + humanOfferMax);
+if (levels.includes('human')) console.log('most bot offers involving the human seat in one turn: ' + humanOfferMax + ', offers the human answers per round ' + (humanPrompts / Math.max(1, humanRounds)).toFixed(2));
 if (allHints || levels.includes('human')) console.log('hints checked by decision type: ' + JSON.stringify(hintTypes) + '  bad hints ' + badHints);
 if (verbose) console.log(Object.entries(typeCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join('  '));
 if (slow.length) console.log('decisions over 100 ms: ' + slow.length + ' e.g. ' + JSON.stringify(slow.slice(0, 5)));

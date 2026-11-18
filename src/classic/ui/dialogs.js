@@ -19,7 +19,7 @@
   };
   U.cardsLine = cardsLine;
   // a compact "3 wood, 1 ore" with icons, for replies and choices
-  const inline = (o) => RES.filter((k) => o && o[k]).map((k) => `<span class="ic-n">${o[k]}${icon(k, 'sm')}</span>`).join(' ') || 'nothing';
+  const inline = (o) => RES.filter((k) => o && o[k]).map((k) => `<span class="ic-n">${icon(k, 'sm')}${o[k]} ${low(k)}</span>`).join(', ') || 'nothing';
 
   // pick `count` cards out of `pool` into ui.pick (a hand to discard from, or the bank to take from)
   function picker(pool, count, verb, poolName) {
@@ -389,7 +389,14 @@
     'open-rules'() { ui.modal = { type: 'rules', tab: 'basics' }; clearTimeout(ui.timer); U.render(); },
     'open-rules-first'() { readName(); ui.modal = { type: 'rules', tab: 'basics', back: ui.modal }; U.render(); },
     'rules-tab'(ds) { ui.modal.tab = ds.tab; U.render(); const b = $('.dlg-body'); if (b) b.scrollTop = 0; },
-    'open-trade'() { ui.mode = null; if (!ui.trade) ui.trade = newTrade(); ui.trade.sent = null; ui.modal = { type: 'trade' }; U.render(); },
+    'open-trade'() {
+      ui.mode = null;
+      // the tab you used last stays open; a new offer starts empty
+      const tab = ui.trade ? ui.trade.tab : 'bank';
+      ui.trade = Object.assign(newTrade(), { tab });
+      ui.modal = { type: 'trade' };
+      U.render();
+    },
     'show-over'() { ui.overSeen = false; U.render(); },
     'close-over'() { ui.overSeen = true; U.render(); },
 
