@@ -55,7 +55,8 @@
   // U.me our seat; `solo` keeps the local game we left. Nothing here talks to a server by itself.
   const net = (U.net = { on: false, solo: null, view: null, v: -1, code: null });
   U.canOnline = () => !root.BH_NO_ONLINE && !!root.location && root.location.protocol !== 'file:' && !!(TB.Net && TB.Net.boot);
-  const decision = () => E().decision(U.state);
+  // online, in the lobby or while rejoining, the table on screen is only a backdrop: nobody is to move on it
+  const decision = () => (net.on && !(net.view && net.view.state) ? { type: 'wait', player: -1 } : E().decision(U.state));
   U.decision = decision;
   U.settings = {
     speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'],
@@ -715,6 +716,8 @@
 
   function bannerHTML(d) {
     const st = U.state, me = U.me, E_ = E();
+    const nb = net.on && TB.Net && TB.Net.banner ? safe(() => TB.Net.banner(d), null) : null; // online: the room has its say
+    if (nb && nb.html) return nb.html;
     const mine = d.player === me;
     let title = '', detail = '', btns = '';
     const P = plug();
@@ -728,6 +731,7 @@
       title = esc(U.nameOf(d.player)) + ' ' + (BOT_VERB[d.type] || (P.botVerb && P.botVerb[d.type]) || 'is deciding: ' + humanize(d.type).toLowerCase());
       if (st.phase === 'setup') detail = 'Setting up: everyone places a building and a road, then a second pair in reverse order.';
       else detail = st.cur === me ? 'Waiting on them before your turn continues.' : 'Turn ' + st.turn + '. The log on the right shows every move.';
+      if (nb) { if (nb.title) title = nb.title; if (nb.detail) detail = nb.detail; if (nb.btns) btns = nb.btns; }
     } else if (pb) {
       title = pb.title || ''; detail = pb.detail || ''; btns = pb.btns || '';
     } else {
@@ -950,6 +954,10 @@
     );
   }
   function devDeckTotal(st) {
+    // the size of this scenario's deck as printed (counting cards in play double-counts a revealed victory point card)
+    const sc = TB.SC && TB.SC[st.scenario];
+    const id = sc && typeof sc.devDeck === 'string' ? sc.devDeck : !sc || sc.devDeck == null ? 'base' : null;
+    if (id && TB.DEV_DECKS[id]) return TB.devDeckList(id).length;
     let n = (st.devDeck || []).length + (st.devDiscard || []).length + (st.devAside || []).length;
     for (const p of st.players) n += (p.dev || []).length + (p.devNew || []).length + (p.vpCards || 0) + (p.played || []).length;
     return n;
@@ -1002,7 +1010,7 @@
       rows +=
         `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}" data-p="${p.id}">` +
         `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
-        `<span class="plevel">${p.bot ? LEVEL_LABEL[p.bot] || p.bot : p.id === U.me ? 'you' : 'player'}</span>` +
+        ((net.on && TB.Net && TB.Net.seatLabel && TB.Net.seatLabel(p)) || `<span class="plevel">${p.bot ? LEVEL_LABEL[p.bot] || p.bot : p.id === U.me ? 'you' : 'player'}</span>`) +
         `<span class="pvp" title="${p.id === U.me ? 'Your victory points, counting your hidden victory point cards' : 'Victory points everyone can see (hidden victory point cards are not counted)'}">${vp}<small>/${tgt}</small></span></div>` +
         `<div class="prow-stats">` +
         `<span title="Resource cards in hand">${icon('cards', 'sm')}${handSize(st, p.id)}</span>` +
