@@ -167,3 +167,90 @@
 /* ---------- new game ---------- */
 .ep-preview { aspect-ratio: auto; height: auto; background: var(--deep); }
 @media (max-width: 640px) { .menu-link { padding: 4px 9px; } }
+
+/* ---------- banner: the phase bar and the selected ship ---------- */
+.phase-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 12.5px; color: var(--ink-2); padding: 0 4px; }
+.phase-who { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ink); }
+.phase-who .turn-dot { width: 11px; height: 11px; border-width: 1.5px; }
+.phasebar { list-style: none; margin: 0; padding: 0; display: flex; gap: 0; counter-reset: ph; }
+.phasebar li {
+  position: relative; padding: 3px 12px 3px 16px; background: var(--panel-2); border: 1px solid var(--line); font-weight: 600;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%, 8px 50%); margin-right: -4px;
+}
+.phasebar li:first-child { padding-left: 11px; border-radius: 7px 0 0 7px; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%); }
+.phasebar li.done { color: var(--ink-2); opacity: 0.75; }
+.phasebar li.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.rolloff { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; font-size: 12.5px; color: var(--ink-2); }
+.rolloff .ic { color: var(--accent); }
+.shipbar {
+  display: grid; gap: 6px; padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
+  border-left: 5px solid var(--pc);
+}
+.sb-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.sb-who > .ic { color: var(--pc); }
+.sb-who strong { font-family: var(--font-display); font-size: 15px; }
+.sb-mp { font-family: var(--font-display); font-weight: 800; font-size: 15px; padding: 0 8px; border-radius: 99px; background: var(--accent-soft); }
+.sb-who .btn { margin-left: auto; }
+.sb-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sb-cargo { display: inline-flex; gap: 2px; align-items: center; }
+.cg { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); }
+.cg .ic { width: 15px; height: 15px; }
+.cg-fish .ic { color: #2c87ad; }
+.cg-spice .ic { color: #c0632a; }
+.cg-crew .ic, .cg-settler .ic { color: var(--ink); }
+.seg { display: inline-flex; gap: 0; }
+.seg .btn { border-radius: 0; }
+.seg .btn:first-child { border-radius: 9px 0 0 9px; }
+.seg .btn:last-child { border-radius: 0 9px 9px 0; margin-left: -1px; }
+
+/* ---------- side panels ---------- */
+.ep .tray .hist { margin-top: 12px; }
+.prod { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+.prod li { display: flex; align-items: center; gap: 6px; }
+.prod .pdot { width: 9px; height: 9px; border-radius: 50%; background: var(--pc); border: 1px solid var(--ink); flex: none; }
+.pr-name { min-width: 64px; font-weight: 600; }
+.pr-got { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
+.ic-n.comp small { font-size: 10.5px; color: var(--ink-2); margin-left: 3px; font-weight: 600; }
+.ep-mis { gap: 10px; }
+.ep-mis-track { display: grid; gap: 3px; }
+.ep-mis-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.ep-mis-head .ic { color: var(--accent); }
+.ep-mis-head .tag { margin-left: auto; }
+.ep-mis-row { grid-template-columns: auto minmax(0, 1fr) 40px; gap: 6px; }
+.ep-mis-row .pdot { width: 9px; height: 9px; border-radius: 50%; background: var(--pc); border: 1px solid var(--ink); }
+.ep-mis-vp { font-size: 12px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.ep .prow-tags .tag .ic { width: 12px; height: 12px; vertical-align: -2px; }
+
+/* ---------- your holdings ---------- */
+.ep .hand-chips.ep-hand .chip.gold { border-top-color: #c99512; }
+.ep-shiprow { width: 100%; text-align: left; color: var(--ink); font: inherit; flex-wrap: wrap; }
+.ep-shiprow[aria-disabled='true'] { cursor: default; }
+.ep-shiprow .ship-ic .ic { width: 20px; height: 20px; }
+.ep-shiprow .mp small { font-size: 11px; color: var(--ink-2); }
+.ep-harbors { display: grid; gap: 4px; }
+.ep-harborrow { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.ep-piece.none { opacity: 0.45; }
+#fleet .dlg-label { margin-top: 10px; margin-bottom: 4px; }
+.keys { margin-top: 8px; font-size: 11.5px; }
+.ep .build-top .ic { color: var(--ink); }
+
+/* ---------- dialogs ---------- */
+.tsec { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.tsec:first-of-type { border-top: 0; padding-top: 0; }
+.tsec h3 { font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.tsec h3 .ic { color: var(--accent); }
+.trow { display: flex; justify-content: flex-end; }
+.report { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.report li { display: flex; gap: 8px; align-items: flex-start; padding: 5px 8px; border-radius: 8px; background: var(--panel-2); }
+.report li .ic { color: var(--accent); margin-top: 2px; }
+.report li.hero { background: var(--gold-soft); font-weight: 700; }
+.choice > span { flex: 1; }
+.ep-ng .ng-preview { position: sticky; top: 0; }
+@media (max-width: 680px) {
+  .ep-ng .ng-preview { position: static; }
+}
+@media (max-width: 640px) {
+  .phasebar li { padding: 2px 9px 2px 13px; font-size: 11.5px; }
+  .ep .hand-chips.ep-hand { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .keys { display: none; }
+}
