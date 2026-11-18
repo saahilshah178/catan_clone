@@ -115,16 +115,52 @@
   U.pname = function (p) {
     return `<b class="pn" style="--pc:${U.colorOf(p).fill}">${esc(U.nameOf(p))}</b>`;
   };
-  U.toast = function (msg, kind) {
+  /* Toasts: a short stack at the bottom of the screen (styles.css keeps it clear of the banner), at most
+   * TOAST_MAX on show; the oldest gives way to a new one, and a busy moment shortens each one's stay. The
+   * same words twice in a row (a greyed button clicked again) refresh the toast on show instead of stacking. */
+  const TOAST_MAX = 3;
+  function dropToast(t, now) {
+    clearTimeout(t.tbTimer);
+    if (now) { t.remove(); return; }
+    if (t.classList.contains('out')) return;
+    t.classList.add('out');
+    setTimeout(() => t.remove(), 400);
+  }
+  function pushToast(fill, kind, rich) {
     const el = $('#toast');
     if (!el) return;
     const t = document.createElement('div');
-    t.className = 'toast ' + (kind || '');
-    t.textContent = msg;
+    t.className = 'toast ' + (rich ? 'tb-rich ' : '') + (kind || '');
+    fill(t);
+    const live = Array.from(el.children).filter((x) => !x.classList.contains('out'));
+    const last = live[live.length - 1];
+    const life = () => Math.round((kind === 'err' ? 3200 : 4200) * (live.length >= 2 ? 0.7 : 1));
+    if (last && last.className === t.className && last.innerHTML === t.innerHTML) {
+      clearTimeout(last.tbTimer);
+      last.tbTimer = setTimeout(() => dropToast(last), life());
+      return;
+    }
     el.appendChild(t);
-    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, kind === 'err' ? 3200 : 4200);
-    while (el.children.length > 4) el.firstChild.remove();
+    live.push(t);
+    while (live.length > TOAST_MAX) dropToast(live.shift(), true);
+    for (const x of el.querySelectorAll('.toast.out')) x.remove();
+    t.tbTimer = setTimeout(() => dropToast(t), life());
+  }
+  /* A log line about you, told to you: "Player takes 1 wood from Wren." -> "You take 1 wood from Wren.",
+   * "Wren takes 1 wood from Player." -> "Wren takes 1 wood from you." (only the plain patterns the log uses) */
+  U.toYou = function (text, me) {
+    const n = U.nameOf(me);
+    if (!n || !text) return text;
+    const rx = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let t = String(text);
+    const lead = new RegExp('^' + rx(n) + ' (takes|gives|discards|receives|collects|loses) ');
+    t = t.replace(lead, (m0, v) => 'You ' + ({ takes: 'take', gives: 'give', discards: 'discard', receives: 'receive', collects: 'collect', loses: 'lose' })[v] + ' ');
+    t = t.replace(new RegExp(' (from|to) ' + rx(n) + '([.,!])'), ' $1 you$2');
+    return t;
   };
+  U.toast = function (msg, kind) { pushToast((t) => { t.textContent = msg; }, kind, false); };
+  // a toast that may carry pictures (the scenario plug-ins use it)
+  U.toastHTML = function (html, kind) { pushToast((t) => { t.innerHTML = html; }, kind, true); };
   const btn = (label, act, cls, attrs) => `<button class="btn ${cls || ''}" data-act="${act}" ${attrs || ''}>${label}</button>`;
   U.btn = btn;
   const topo = () => TB.topo(U.state.grid, U.state.extras);
@@ -363,8 +399,8 @@
         if (en.p !== me && en.ev && en.ev !== 'beautiful_day' && TB.EVENTS[en.ev]) U.toast(U.nameOf(en.p) + ' reveals ' + TB.EVENTS[en.ev].name + (en.num ? ' (' + en.num + ')' : '') + '.', '');
       }
       const own = en.secret && en.secret[me];
-      if (own && en.kind === 'steal') U.toast(own, en.p === me ? 'good' : 'warn');
-      if (own && en.kind === 'trade' && en.q === me && en.p !== me && !en.accepted && en.accepted !== false) U.toast(own, 'good');
+      if (own && en.kind === 'steal') U.toast(U.toYou(own, me), en.p === me ? 'good' : 'warn');
+      if (own && en.kind === 'trade' && en.q === me && en.p !== me && !en.accepted && en.accepted !== false) U.toast(U.toYou(own, me), 'good');
       if (en.kind === 'steal' && en.res && en.p !== me && en.from && en.from[me]) U.toast(U.nameOf(en.p) + ' plays Monopoly on ' + low(en.res) + ' and takes your ' + en.from[me] + '.', 'warn');
       if (en.kind === 'gain' && en.p === me && en.cards && st.cur !== me && st.phase !== 'setup') U.toast('You collect ' + U.listCards(en.cards) + '.', 'good');
       if (en.kind === 'award' && en.p === me) U.toast(en.text, 'good');
@@ -803,6 +839,15 @@
           }
       }
     }
+    // a decision answered in a dialog (a scenario's own, too): the banner still names it, and says where to answer
+    if (mine && st.phase !== 'over' && !title) {
+      const dm = P.decisions && P.decisions[d.type] ? safe(() => P.decisions[d.type](d, st, me), null) : null;
+      title = dm && dm.title ? dm.title : humanize(d.type);
+    }
+    ui.bannerSaw = dialogShown();
+    if (mine && st.phase !== 'over' && !detail && ui.bannerSaw) {
+      detail = ui.bannerSaw === 'peek' ? 'You are looking at the board: "Back to" (at the bottom) returns to your choice.' : 'Answer in the dialog.' + (ui.shown && ui.shown.peekable ? ' "View board" (or Esc) steps it aside to look at the island first.' : '');
+    }
     if (st.phase === 'setup' && st.setup && st.setup.i < st.players.length) detail += `<span class="rolloff">${icon('dice', 'sm')} ${U.rollOffHTML(st)}</span>`;
     let hint = '';
     const inDialog = mine && ['discard', 'steal', 'trade_response', 'trade_choose', 'event_pick', 'event_give', 'helpful_give', 'forced_give'].includes(d.type);
@@ -815,6 +860,7 @@
       `<div class="banner-text"><strong>${title}</strong>${detail ? `<span>${detail}</span>` : ''}</div>` +
       `<div class="banner-actions">${btns}</div></div>${hint}`;
   }
+  const dialogShown = () => (document.querySelector('#modal-root .dialog') ? 'dialog' : document.querySelector('#modal-root .peek-pill') ? 'peek' : '');
   // plug-in buttons flagged for the banner
   function scBannerBtns() {
     return (ui.scButtons || []).map((b, i) => (b.banner && !b.why ? btn(esc(b.label), 'sc-btn', b.primary ? 'primary' : '', `data-i="${i}"`) : '')).join('');
@@ -1298,6 +1344,7 @@
     const sub = $('#brand-sub');
     if (sub) sub.textContent = (TB.SCENARIO_NAMES[st.scenario] || 'Base game') + variantWords(st);
     U.renderModal(d);
+    if (dialogShown() !== ui.bannerSaw) $('#banner').innerHTML = bannerHTML(d); // the banner speaks of the dialog now on show
   };
   function variantWords(st) {
     const v = st.variants || {};
@@ -1413,6 +1460,8 @@
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') {
         if (ui.modal && !ui.modal.locked) ACT['close-modal']();
+        // a decision you must answer cannot be closed, but Esc steps it aside to look at the board ("View board")
+        else if (ui.shown && ui.shown.locked && ui.shown.peekable && !ui.peek && document.querySelector('.dialog')) { ui.peek = true; U.render(); }
         else if (ui.mode) { ui.mode = null; U.render(); }
       }
       if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('tgt')) {

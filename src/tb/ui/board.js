@@ -253,7 +253,7 @@
     // hex targets under the pieces
     for (const id in tg.hexes) {
       const t = tg.hexes[id];
-      s += `<g class="tgt tgt-h ${t.kind || ''}" data-h="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose this hex')}" transform="translate(${hx(id)},${hy(id)})">` +
+      s += `<g class="tgt tgt-h ${t.kind || ''}" data-h="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose this hex')}" transform="translate(${hx(id)},${hy(id)})"><title>${esc(t.label || 'Choose this hex')}</title>` +
         `<polygon points="${Art.hexPoints(S - 5)}" class="tgt-hex"/>${t.text != null ? `<text y="-24" text-anchor="middle" class="tgt-text hex-text">${esc(t.text)}</text>` : ''}</g>`;
     }
     // hexes the friendly robber has to leave alone (or any other marked hex)
@@ -327,7 +327,7 @@
       const ed = T.edges[id];
       const [x1, y1, x2, y2] = seg(T, +id, 0.22, 0.78);
       const gc = t.color || mine;
-      s += `<g class="tgt tgt-e ${t.kind || ''}${t.ghost ? ' ghosted' : ''}" data-e="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Place a road here')}"${t.ghost ? ` style="--gc:${gc.fill};--gl:${gc.line}"` : ''}>` +
+      s += `<g class="tgt tgt-e ${t.kind || ''}${t.ghost ? ' ghosted' : ''}" data-e="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Place a road here')}"${t.ghost ? ` style="--gc:${gc.fill};--gl:${gc.line}"` : ''}><title>${esc(t.label || 'Place a road here')}</title>` +
         `<circle cx="${f(ed.x * S)}" cy="${f(ed.y * S)}" r="13" class="tgt-dot"/>` +
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tgt-hit"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tgt-line"/></g>`;
     }
@@ -397,7 +397,7 @@
         body = `<circle r="24" class="tgt-hit"/><circle r="${t.over ? 22 : 12.5}" class="tgt-ring"/>` +
           (t.text != null ? `<text y="3.6" text-anchor="middle" class="tgt-text">${esc(t.text)}</text>` : '');
       }
-      s += `<g class="tgt tgt-v ${t.kind || ''}${t.over ? ' over' : ''}${t.ghost ? ' ghosted' : ''}" data-v="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose this corner')}" transform="translate(${vx(id)},${vy(id)})">${body}</g>`;
+      s += `<g class="tgt tgt-v ${t.kind || ''}${t.over ? ' over' : ''}${t.ghost ? ' ghosted' : ''}" data-v="${id}" tabindex="0" role="button" aria-label="${esc(t.label || 'Choose this corner')}" transform="translate(${vx(id)},${vy(id)})"><title>${esc(t.label || 'Choose this corner')}</title>${body}</g>`;
     }
 
     // hint marks: { verts:[], edges:[], hexes:[] }

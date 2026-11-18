@@ -205,13 +205,18 @@
     if (twelve >= 0) { hexes[twelve].num2 = 2; hexes[twelve].nums = [12, 2]; }
     const bridgeSites = [];
     const riverFlow = {};
-    for (const r of rivers) {
+    // each river runs down the board (in through the upper-left side e4, out through the lower-right e1);
+    // at the swamp it leaves for the sea: the 4-hex river through the swamp's lower-left side (e2, toward
+    // (-2,3)), the 3-hex river through its right side (e0, toward (2,1)) - rulebook p.11 art
+    const mouthSide = [2, 0];
+    rivers.forEach((r, ri) => {
       r.forEach((h, i) => {
-        riverFlow[h] = { in: i === 0 ? -1 : 4, out: 1 };
-        const g = GRID[h];
-        bridgeSites.push(topo.sharedEdge(h, H(g.q, g.r + 1)));
+        const last = i === r.length - 1;
+        const out = last ? mouthSide[ri] : 1;
+        riverFlow[h] = { in: i === 0 ? -1 : 4, out };
+        bridgeSites.push(topo.hexes[h].e[out]);
       });
-    }
+    });
     return { grid: GRID, hexes, ports: ports(box, opts), robber: swamps[0], numberMode: opts.numberMode === 'random' ? 'random' : 'spiral', spiralStart: n.corner,
       extras: { plazas: [] }, layout: { rivers, riverHexes, swamps, bridgeSites, riverFlow, twelve } };
   };

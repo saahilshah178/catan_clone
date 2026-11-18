@@ -51,6 +51,23 @@ test('set-up: coins on, no gold, 3 bridges each, robber on a swamp, 7 bridge sit
   eq(st.layout.bridgeSites.length, 7);
   eq(E.hexNums(st.hexes[st.layout.twelve]), [12, 2]);
 });
+test('the river mouths: the 4-hex river leaves its swamp (-1,2) by the lower-left side toward (-2,3), the 3-hex one its swamp (1,1) by the right side toward (2,1); 5 crossings in between', () => {
+  for (const o of [{}, { shuffleTiles: true, shuffleNumbers: true }]) {
+    const st = E.newGame({ seed: 4, scenario: 'rivers', board: o });
+    const H = (q, r) => T(st).hexAt(q, r);
+    const [s1, s2] = st.layout.swamps;
+    eq([s1, s2], [H(-1, 2), H(1, 1)]);
+    const m1 = T(st).hexes[s1].e[2], m2 = T(st).hexes[s2].e[0];
+    eq(T(st).sharedEdge(s1, H(-2, 3)), m1);
+    eq(T(st).sharedEdge(s2, H(2, 1)), m2);
+    ok(st.layout.bridgeSites.includes(m1) && st.layout.bridgeSites.includes(m2), 'both mouths are bridge sites');
+    ok(!st.layout.bridgeSites.includes(T(st).hexes[s1].e[1]) && !st.layout.bridgeSites.includes(T(st).hexes[s2].e[1]), 'not the lower-right sides');
+    eq([st.layout.riverFlow[s1].out, st.layout.riverFlow[s2].out], [2, 0]);
+    const inner = st.layout.bridgeSites.filter((x) => T(st).edges[x].hexes.every((h) => st.layout.riverHexes.includes(h)));
+    eq(inner.length, 5);
+    for (const r of st.layout.rivers) for (let i = 1; i < r.length; i++) ok(inner.includes(T(st).sharedEdge(r[i - 1], r[i])));
+  }
+});
 test('everyone tied on 0 gold is Poor (-2); the sole richest is Wealthiest (+1); a tie for most gives nobody the tile', () => {
   const st = blank();
   eq(st.players.map((p) => items(st, p.id)), [['poor:-2'], ['poor:-2'], ['poor:-2'], ['poor:-2']]);

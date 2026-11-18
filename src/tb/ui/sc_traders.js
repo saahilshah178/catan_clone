@@ -65,7 +65,7 @@
     const el = showEl();
     if (!el) return;
     el.hidden = !show.cur;
-    el.innerHTML = show.cur ? `<div class="tbx-card ${show.cur.cls || ''}"><button class="tbx-x" data-act="tbt-show-x" aria-label="Close">×</button>${show.cur.html}</div>` : '';
+    el.innerHTML = show.cur ? `<div class="tbx-card ${show.cur.cls || ''}" data-act="tbt-show-x"><button class="tbx-x" data-act="tbt-show-x" aria-label="Close">×</button>${show.cur.html}</div>` : '';
   }
   function nextShow() {
     clearTimeout(show.timer);
@@ -457,7 +457,12 @@
 .tbt-deliver p { margin: 0 0 6px; }
 @media (max-width: 640px) {
   .tbx-show { left: 6px; top: 6px; max-width: calc(100% - 12px); }
-  .tbx-card { font-size: 12px; padding: 7px 28px 7px 8px; }
+  /* on a phone the card would hide a third of the island: it sits under the board instead (inside the frame,
+     clear of the zoom buttons), smaller, and a tap anywhere on it puts it away */
+  .tbx-show { position: static; justify-self: stretch; max-width: none; margin: 0 54px 8px 8px; }
+  .tbx-card { font-size: 12px; padding: 7px 28px 16px 8px; max-height: 40vh; overflow: auto; pointer-events: auto; cursor: pointer; }
+  .tbx-card::after { content: 'Tap to close'; position: absolute; right: 9px; bottom: 3px; font-size: 10px; color: #8a7b66; }
+  .tbx-x { width: 34px; height: 34px; right: 0; top: 0; }
 }
 `;
     if (!doc.getElementById('tbx-style-traders')) {

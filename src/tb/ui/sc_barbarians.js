@@ -96,7 +96,7 @@
     if (!el) return;
     const c = show.cur;
     el.hidden = !c;
-    el.innerHTML = c ? `<div class="tbx-card ${c.cls || ''}"><button class="tbx-x" data-act="tbb-show-x" aria-label="Close">×</button>${c.html}</div>` : '';
+    el.innerHTML = c ? `<div class="tbx-card ${c.cls || ''}" data-act="tbb-show-x"><button class="tbx-x" data-act="tbb-show-x" aria-label="Close">×</button>${c.html}</div>` : '';
     show.flash = (c && c.hexes) || {};
   }
   function nextShow(redraw) {
@@ -120,10 +120,10 @@
       const cq = group.conquered.includes(r.hex);
       const n = st.hexes[r.hex] ? st.hexes[r.hex].barbarians || 0 : 0;
       const res = !r.placed ? 'already conquered' : cq ? '<b class="tbb-bad">+1 barbarian: conquered!</b>' : '+1 barbarian (' + Math.min(n, 3) + ' of 3)';
-      return `<li style="animation-delay:${(i * 0.7).toFixed(1)}s">${dieSVG(r.a, 22, 'red')}${dieSVG(r.b, 22, 'yellow')}<b class="tbb-sum">${r.a + r.b}</b><span>${esc(hexName(r.hex))}: ${res}</span></li>`;
+      return `<li style="animation-delay:${(i * 0.7).toFixed(1)}s">${dieSVG(r.a, 22, 'barb')}${dieSVG(r.b, 22, 'barb')}<b class="tbb-sum">${r.a + r.b}</b><span>${esc(hexName(r.hex))}: ${res}</span></li>`;
     }).join('');
     const none = group.rolls.length ? '' : `<li>${esc(group.note || 'No barbarian lands.')}</li>`;
-    return `<div class="tbx-head">${barbIcon(30)}<div><strong>Barbarian attack</strong><span>${lead}: the barbarians roll three times.</span></div></div><ol class="tbb-rolls">${rows}${none}</ol>`;
+    return `<div class="tbx-head">${barbIcon(30)}<div><strong>Barbarian attack</strong><span>${lead}: the barbarians roll 3 times with their own dice (black: not the production roll).</span></div></div><ol class="tbb-rolls">${rows}${none}</ol>`;
   }
   function battleRows(st, b) {
     const per = {};
@@ -303,8 +303,8 @@
         top += `<circle cx="${ctx.ex(S.sel)}" cy="${ctx.ey(S.sel)}" r="21" class="tbb-selring"/>`;
         for (const x of destsOf(st, d, S.sel)) {
           const ex = +ctx.ex(x.to), ey = +ctx.ey(x.to);
-          top += `<g class="tbb-dist${x.wheat ? ' wheat' : ''}" transform="translate(${f(ex)},${f(ey)})"><circle r="${x.wheat ? 8.5 : 9.5}"/><text y="4" text-anchor="middle">${x.dist}</text>` +
-            (x.wheat ? `<g transform="translate(5 -15)">${Art.iconInline('wheat', -6, -6, 12)}</g>` : '') + `</g>`;
+          // a small numbered dot on each side it can reach (gold: costs 1 wheat), light enough to read the board through
+          top += `<g class="tbb-dist${x.wheat ? ' wheat' : ''}" transform="translate(${f(ex)},${f(ey)})"><circle r="6.2"/><text y="2.9" text-anchor="middle">${x.dist}</text></g>`;
         }
       }
     }
@@ -549,6 +549,7 @@
 .tbb-die .tbb-die-pip { fill: #2a231b; }
 .tbb-die.red .tbb-die-face { fill: #d8342c; stroke: #5a1a10; } .tbb-die.red .tbb-die-pip { fill: #fff; }
 .tbb-die.yellow .tbb-die-face { fill: #f5c542; stroke: #6e4c06; } .tbb-die.yellow .tbb-die-pip { fill: #b3202d; }
+.tbb-die.barb .tbb-die-face { fill: #2b2620; stroke: #0d0b08; } .tbb-die.barb .tbb-die-pip { fill: #f2e6cc; }
 .tbb-die, .tbb-losshex { vertical-align: middle; flex: none; }
 .tbb-battle { border-top: 1px dashed #d9ccb4; padding-top: 5px; margin-top: 5px; display: grid; gap: 3px; }
 .tbb-battle p { margin: 0; }
@@ -578,8 +579,9 @@
 .tbb-hl { fill: rgba(255, 255, 255, .18); stroke: #fff; stroke-width: 3.5; }
 .tbb-from { fill: rgba(255, 84, 104, .25); stroke: #ff5468; stroke-width: 4; }
 @keyframes tbb-pulse { 50% { opacity: .35; } }
-.tbb-dist circle { fill: #fff; stroke: #0d2a30; stroke-width: 1.6; }
-.tbb-dist text { font: 800 11px var(--font-display); fill: #0d2a30; }
+.tbb-dist { opacity: .9; }
+.tbb-dist circle { fill: #fff; stroke: #0d2a30; stroke-width: 1.1; }
+.tbb-dist text { font: 800 8.5px var(--font-display); fill: #0d2a30; }
 .tbb-dist.wheat circle { fill: #ffd45a; stroke: #6e4c06; }
 .tbb-can { fill: rgba(255, 212, 90, .45); stroke: #ffd45a; stroke-width: 3.5; pointer-events: none; }
 .tbb-can.must { fill: rgba(255, 84, 104, .35); stroke: #ff5468; }
@@ -622,7 +624,14 @@
   .tbb-cardart { justify-self: start; }
   .tbb-coast li { gap: 4px; padding: 3px 5px; }
   .tbx-head span { display: none; }
-  .tbx-card { max-height: 42vh; }
+  /* on a phone the card covers much of the board: smaller, and a tap anywhere on it puts it away */
+  /* on a phone the card would hide a third of the island: it sits under the board instead (inside the frame,
+     clear of the zoom buttons), smaller, and a tap anywhere on it puts it away */
+  .tbx-show { position: static; justify-self: stretch; max-width: none; margin: 0 54px 8px 8px; }
+  .tbx-card { max-height: 40vh; pointer-events: auto; cursor: pointer; padding-bottom: 16px; }
+  .tbx-card::after { content: 'Tap to close'; position: absolute; right: 9px; bottom: 3px; font-size: 10px; color: #8a7b66; }
+  .tbx-x { width: 34px; height: 34px; right: 0; top: 0; }
+  .tbb-reveal .tbb-cardart { display: none; }
 }
 `;
     if (!doc.getElementById('tbx-style-barbarians')) {

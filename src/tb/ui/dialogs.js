@@ -461,6 +461,7 @@
       ui.modalFresh = false;
       return true;
     };
+    ui.shown = m ? { peekable: !!m.peekable, locked: !!m.locked } : null; // what Esc and the backdrop may do
     if (!m) { put(''); return; }
     if (m.peekable && ui.peek) {
       put(`<button class="peek-pill" data-act="unpeek">Back to: ${m.title}</button>`);
@@ -495,7 +496,12 @@
   const bump = (o, k, n) => { o[k] = (o[k] || 0) + n; if (o[k] <= 0) delete o[k]; ui.keepScroll = true; U.render(); };
   Object.assign(ACT, {
     'close-modal': closeModal,
-    scrim(ds, el, ev) { if (ev.target === el && ds.locked !== '1') closeModal(); },
+    // a click beside a dialog closes it; beside a decision that must be answered, it steps aside to show the board
+    scrim(ds, el, ev) {
+      if (ev.target !== el) return;
+      if (ds.locked !== '1') closeModal();
+      else if (ui.shown && ui.shown.peekable) { ui.peek = true; U.render(); }
+    },
     'confirm-yes'() { const m = ui.modal; ui.modal = null; if (m && m.run) m.run(); else U.render(); },
     peek() { ui.peek = true; U.render(); },
     unpeek() { ui.peek = false; U.render(); },

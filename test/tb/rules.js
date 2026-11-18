@@ -300,7 +300,7 @@ test('rivers: fixed river tiles, swamps without numbers, the 2 joins the 12, sev
     eq(mouths.length, 2);
     for (const e of mouths) ok(topo.edges[e].hexes.some((h) => st.hexes[h].terrain === 'swamp'));
     eq(st.robber, st.layout.swamps[0]);
-    for (const h of st.layout.riverHexes) ok(st.layout.riverFlow[h] && st.layout.riverFlow[h].out === 1);
+    for (const h of st.layout.riverHexes) ok(st.layout.riverFlow[h] && st.layout.riverFlow[h].out === (h === hexOf(-1, 2) ? 2 : h === hexOf(1, 1) ? 0 : 1));
   }
 });
 test('caravans: the watering hole in the centre, 18 discs around it, three outward start edges, robber off the board', () => {

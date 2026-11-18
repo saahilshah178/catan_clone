@@ -309,6 +309,18 @@ p.small, .muted.small { font-size: 12px; }
 #board.targeting .piece, #board.targeting .tb-shield, #board.targeting .tb-ground, #board.targeting .tb-x, #board.targeting .tb-bsite { pointer-events: none; }
 
 /* ======================================================================= scenario plug-ins: fishing (tbf-), rivers (tbr-), merchant trains (tbc-) */
+/* toasts: a short stack at the foot of the screen, newest at the bottom, so they never hide the banner (where the
+   game says what to do) at the top of the board; app.js keeps at most three on show */
+#toast { top: auto; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); align-content: end; }
+.toast { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32); animation: tb-toast-in 0.22s ease-out 1; }
+@keyframes tb-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+/* the "Back to: …" pill of a dialog stepped aside sits at the foot too: the toasts stand above it */
+body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 640px) {
+  #toast { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); gap: 4px; width: calc(100% - 20px); }
+  .toast { padding: 7px 11px; font-size: 12.5px; }
+}
 .toast.tb-rich { display: flex; align-items: center; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
 .toast.tb-rich svg { flex: none; }
 .tbf-trow { display: inline-flex; gap: 3px; flex: none; }
@@ -458,3 +470,15 @@ p.small, .muted.small { font-size: 12px; }
   .tbc-total { margin-left: 0; }
 }
 .tbr-tiles + .dlg-label, .tbr-race + .dlg-label, .tbf-aid + .tbf-bootbox { margin-top: 10px; }
+
+/* the dice in the tray: a flatter tilt than the shared table, so the face that counts (the front one) reads at
+   a glance and the top and side faces do not pass for the roll */
+.tb .die3d { transform: translate3d(0, 0, 0) rotateX(-14deg) rotateY(-16deg) rotateX(var(--rx)) rotateY(var(--ry)); }
+.tb .felt.rolling .die3d { animation-name: tb-die; }
+@keyframes tb-die {
+  0% { transform: translate3d(-84px, -58px, 0) rotateX(-14deg) rotateY(-16deg) rotateX(calc(var(--rx) - 720deg)) rotateY(calc(var(--ry) - 540deg - var(--spin))); }
+  52% { transform: translate3d(7px, 0, 0) rotateX(-14deg) rotateY(-16deg) rotateX(calc(var(--rx) - 46deg)) rotateY(calc(var(--ry) + 34deg)); }
+  72% { transform: translate3d(0, -10px, 0) rotateX(-14deg) rotateY(-16deg) rotateX(calc(var(--rx) + 14deg)) rotateY(calc(var(--ry) - 12deg)); }
+  88% { transform: translate3d(0, 0, 0) rotateX(-14deg) rotateY(-16deg) rotateX(calc(var(--rx) - 4deg)) rotateY(calc(var(--ry) + 3deg)); }
+  100% { transform: translate3d(0, 0, 0) rotateX(-14deg) rotateY(-16deg) rotateX(var(--rx)) rotateY(var(--ry)); }
+}
