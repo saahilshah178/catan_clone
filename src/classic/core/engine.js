@@ -831,7 +831,9 @@
       if (a.counter) {
         offerShape(a.counter.give, a.counter.get);
         const give = cleanCards(a.counter.give), get = cleanCards(a.counter.get);
-        need(E.tradeOk(state, from, to, give, get), 'Both sides must hold the cards in a counter-offer.');
+        // only your own side is checked: whether the proposer can pay is theirs to know (an
+        // unpayable counter is simply dropped when the answers are gathered)
+        for (const k in get) need(state.players[to].hand[k] >= get[k], 'You do not hold the cards you offer in your counter.');
         reply = { give, get };
       } else if (reply === 'accept') {
         if (!E.tradeOk(state, from, to, d.give, d.get)) reply = 'decline';

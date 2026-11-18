@@ -70,12 +70,15 @@
       noise: 0,
       plan: 1,
       maxBank: 6,
+      // up to four offers a turn, to everyone likely to hold the card; a person is asked at most twice (the
+      // second time only for a 2-for-1) and only when they make plenty of the card asked for
       offers: 4, offer2: 1, perRival: 2, toAll: 1, humanOffers: 2, minHas: 2,
       tradeMargin: 1.2, accept2: 1, refuseGap: 2, helpCost: 0.35,
       counter: 1,
       deep: true,
       handCare: true,
-      roadW: 1, devW: 2.5, longW: 1, race: true, // race: discounts sites a rival will reach first
+      // development cards are hard's biggest edge (Largest Army, hidden points); race: discounts sites a rival will reach first
+      roadW: 1, devW: 2.5, longW: 1, race: true,
       horizon: 9, // rolls left per victory point still missing (sets how much production is worth)
       setupNoise: 0,
     },

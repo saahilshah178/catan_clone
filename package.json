@@ -2,11 +2,11 @@
   "name": "brackenhold",
   "version": "1.0.0",
   "private": true,
-  "description": "Two hex-island strategy games for the browser: Cities & Knights and Saltwind Isles (seafaring)",
+  "description": "Three hex-island strategy games for the browser: Oakhaven (the classic game), Cities & Knights and Saltwind Isles (seafaring)",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/rules.js && node test/rooms.js 4 && node test/fuzz.js 60 && node test/sim.js 20 hard,medium,medium,easy && node test/sf/rules.js && node test/sf/rooms.js && node test/sf/fuzz.js 40 && node test/sf/sim.js 12 hard,medium,medium,easy all",
-    "test:ui": "node test/flows.js && node test/online.js && node test/monkey.js 600 3 1360 900 --advisor && node test/sf/flows.js 2 21 && node test/sf/online.js",
+    "test": "node test/rules.js && node test/rooms.js 4 && node test/fuzz.js 60 && node test/sim.js 20 hard,medium,medium,easy && node test/sf/rules.js && node test/sf/rooms.js && node test/sf/fuzz.js 40 && node test/sf/sim.js 12 hard,medium,medium,easy all && node test/classic/rules.js && node test/classic/fuzz.js 40 && node test/classic/sim.js 20 hard,medium,medium,easy",
+    "test:ui": "node test/flows.js && node test/online.js && node test/monkey.js 600 3 1360 900 --advisor && node test/sf/flows.js 2 21 && node test/sf/online.js && node test/classic/flows.js 2 7",
     "serve": "node build.mjs && node server/dev.js 5173"
   }
 }

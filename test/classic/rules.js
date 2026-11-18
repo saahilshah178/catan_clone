@@ -1714,16 +1714,20 @@ test('a counter-offer comes back to the proposer, who may take it or leave it', 
   E.apply(st2, { t: 'choose_trade', pick: -1 });
   eq([hand(st2, 0), hand(st2, 1)], [{ wood: 2 }, { brick: 1, ore: 1 }]);
 });
-test('counter-offers follow the same rules: no like-for-like, no gifts, both sides must hold the cards', () => {
+test('counter-offers follow the same rules: no like-for-like, no gifts, the responder must hold their side', () => {
   const st = blank();
   setHand(st, 0, { wood: 2 }); setHand(st, 1, { brick: 1, ore: 1 });
   E.apply(st, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { brick: 1 } });
   refuses(st, { t: 'respond', accept: false, counter: { give: { wood: 1 }, get: { wood: 1 } } });
   refuses(st, { t: 'respond', accept: false, counter: { give: { wood: 1 }, get: {} } });
-  refuses(st, { t: 'respond', accept: false, counter: { give: { wood: 3 }, get: { ore: 1 } } }, 'proposer lacks the wood');
   refuses(st, { t: 'respond', accept: false, counter: { give: { wood: 1 }, get: { ore: 2 } } }, 'responder lacks the ore');
   refuses(st, { t: 'offer_trade', to: 2, give: { wood: 1 }, get: { brick: 1 } }, 'a response is awaited');
   refuses(st, { t: 'roll' });
+  // asking the proposer for more than they hold is allowed (their hand is hidden) and simply comes to nothing
+  const st3 = E.clone(st, false); st3.log = [];
+  E.apply(st3, { t: 'respond', accept: false, counter: { give: { wood: 3 }, get: { ore: 1 } } });
+  eq(E.decision(st3).type, 'main', 'an unpayable counter is dropped');
+  eq([hand(st3, 0), hand(st3, 1)], [{ wood: 2 }, { brick: 1, ore: 1 }]);
 });
 test('in an offer to everyone, counters and accepts are collected before the proposer chooses', () => {
   const st = blank();
