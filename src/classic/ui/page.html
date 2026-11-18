@@ -1,0 +1,55 @@
+<div id="sprite"></div>
+<div class="app cl">
+  <header class="top">
+    <div class="brand">
+      <svg class="crest" viewBox="0 0 40 44" aria-hidden="true">
+        <path d="M20 2L37 11.5V32.5L20 42L3 32.5V11.5Z" fill="var(--accent)"/>
+        <path d="M20.5 9V29" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round"/>
+        <path d="M22 10.5C27.5 13 29 20 28 25.5H22Z" fill="var(--accent-ink)"/>
+        <path d="M19 13C15 15.5 13.5 21 13.8 25.5H19Z" fill="var(--accent-ink)" opacity=".8"/>
+        <path d="M10 28H31L28 33H13Z" fill="var(--accent-ink)"/>
+        <path d="M8 36q4-3 8 0t8 0t8 0" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <div class="brand-text"><h1>Saltwind Isles</h1><p>Ships &amp; Shoals</p></div>
+    </div>
+    <nav class="top-actions" aria-label="Game">
+      <!--menu-->
+      <button class="btn" data-act="open-rules">How to play</button>
+      <label class="speed"><span>Rival pace</span>
+        <select id="sel-speed">
+          <option value="relaxed">Relaxed</option>
+          <option value="normal" selected>Normal</option>
+          <option value="fast">Fast</option>
+          <option value="instant">Instant</option>
+        </select>
+      </label>
+      <button class="btn" data-act="open-online" id="btn-online" hidden>Play online</button>
+      <button class="btn" data-act="open-new">New game</button>
+    </nav>
+  </header>
+  <main class="table">
+    <section class="board-col" aria-label="The isles">
+      <div class="banner" id="banner" aria-live="polite"></div>
+      <div class="board-wrap" id="board-wrap">
+        <div class="board-scroll"><svg id="board" role="group" aria-label="The chart of the isles"></svg></div>
+        <div class="zoom" role="group" aria-label="Zoom the chart">
+          <button class="zbtn" data-act="zoom" data-z="-1" aria-label="Zoom out" title="Zoom out">−</button>
+          <button class="zbtn" data-act="zoom" data-z="1" aria-label="Zoom in" title="Zoom in">+</button>
+        </div>
+      </div>
+    </section>
+    <aside class="side" aria-label="Table status">
+      <section class="panel tray" id="tray" aria-label="Dice tray and supply"></section>
+      <section class="panel" id="standings"></section>
+      <section class="panel logpanel"><div class="panel-head"><h2>Log</h2></div><ul id="log-list" class="log"></ul></section>
+    </aside>
+    <section class="mine" aria-label="Your holdings">
+      <div class="panel" id="hand"></div>
+      <div class="panel" id="build"></div>
+      <div class="panel" id="devcards"></div>
+    </section>
+  </main>
+</div>
+<div id="modal-root"></div>
+<div id="toast" aria-live="polite"></div>
+<div id="netnote" class="netnote" role="status" hidden>Connection lost. Retrying...</div>
