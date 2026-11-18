@@ -151,7 +151,7 @@
     }
     const pir = state.pirate && state.pirate.hex === id ? ' The pirate ship of ' + state.players[state.pirate.p].name + ' lies here: ships that sail along this hex pay it 1 gold.' : '';
     switch (h.terrain) {
-      case 'sea': return 'Open sea: ships sail along its edges.' + pir;
+      case 'sea': return 'Open sea: ships sail along its edges.' + ((EP.E && EP.E.onFrame ? EP.E.onFrame(state, id) : h.frame) ? ' This sea is printed on the frame: no pirate ship may be placed here.' : '') + pir;
       case 'fish': return 'Fish shoal ' + (h.shoal || '') + ': when the fish roll shows ' + (h.shoal || 'its number') + ', a fish haul appears here.' + (h.fish ? ' A fish haul lies here, ready to load.' : '') + pir;
       case 'council': return 'The Council Isle: unload fish hauls and spice sacks at its top or bottom anchor to advance on the mission tracks.';
       case 'gold': {
@@ -452,11 +452,12 @@
         const len = Math.hypot(nx, ny) || 1;
         const qx = f((nx / len) * 34), qy = f((ny / len) * 34);
         const n = b.cargo.length;
-        cargo = `<g transform="translate(${qx},${qy})" class="ep-quay"><rect x="${f(-9 - (n - 1) * 8)}" y="-12" width="${f(18 + (n - 1) * 16)}" height="24" rx="7" class="ep-quay-tag"/>` +
-          b.cargo.map((k, i) => `<g transform="translate(${f((i - (n - 1) / 2) * 16)},0) scale(${k === 'settler' ? 0.95 : 1.05})">${Art.cargoPiece(k, c)}</g>`).join('') + `</g>`;
+        const w = 18 + (n - 1) * 16 + (b.cargo.includes('fish') ? 6 : 0);   // a fish haul is a wide round piece
+        cargo = `<g transform="translate(${qx},${qy})" class="ep-quay"><rect x="${f(-w / 2)}" y="-12" width="${f(w)}" height="24" rx="7" class="ep-quay-tag"/>` +
+          b.cargo.map((k, i) => `<g transform="translate(${f((i - (n - 1) / 2) * 16)},0) scale(${k === 'settler' ? 0.95 : k === 'fish' ? 0.88 : 1.05})">${Art.cargoPiece(k, c)}</g>`).join('') + `</g>`;
       }
       const what = harbor ? 'harbor settlement' : 'settlement';
-      const load = harbor && b.cargo && b.cargo.length ? ', with ' + b.cargo.map((k) => 'a ' + k).join(' and ') + ' on its quay' : '';
+      const load = harbor && b.cargo && b.cargo.length ? ', with ' + b.cargo.map((k) => (k === 'fish' ? 'a fish haul' : k === 'spice' ? 'a spice sack' : 'a ' + k)).join(' and ') + ' on its quay' : '';
       s += `<g transform="translate(${vx(v)},${vy(v)})" class="piece"><title>${esc(state.players[b.p].name + "'s " + what + load)}</title>${cargo}` +
         `<g class="${fv[v] ? 'pop' : ''}"><g transform="scale(${PK})">${harbor ? Art.harbor(c) : Art.settlement(c)}</g></g></g>`;
     });

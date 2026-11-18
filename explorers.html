@@ -1837,7 +1837,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   EP.LAIR_NUMBERS = [3, 4, 5, 9, 10, 11];
 
   EP.SPICE = {
-    swift: { name: 'Swift Voyage', text: 'All your ships have +1 movement point. With your crew on both Swift Voyage farms, +2.' },
+    swift: { name: 'Swift Voyage', text: 'All your ships have +1 movement point, from the moment your crew lands. With your crew on both Swift Voyage farms, +2.' },
     pirate: { name: 'Pirate Bonus', text: 'You chase the pirate away on a 6 or on the number shown on this farm. With crew on both, on a 4, 5 or 6.' },
     fastgold: { name: 'Fast Gold', text: 'Once in your Action phase, trade 1 resource card for 1 gold. With crew on both, twice.' },
   };
@@ -1864,7 +1864,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
  *     out (14 terrain hexes shuffled, plus a pasture printed on the frame at the western tip, always 6);
  *   - the Council Isle just east of the island's middle, with anchors on its top and bottom corners;
  *   - a strait of sea hexes between the island and two unexplored regions, Parrot waters (north-east)
- *     and Goose waters (south-east), 16 face-down hexes each, with a channel of sea between them.
+ *     and Goose waters (south-east), 16 face-down hexes each, with a channel of sea between them; the
+ *     channel's last hex, at the eastern tip, is printed on the frame (`frame: true`: no pirate ship there).
  *
  * Unexplored hexes carry no information in the state: what lies under them is drawn from the region's
  * bag at the moment a ship discovers them (the same odds as shuffling them face down at setup), so a
@@ -1893,6 +1894,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     [7, 3, 3], [7, 5, 5],
   ];
   const FRAME_PASTURE = '4,0';
+  // the sea hex at the eastern tip is printed on a frame piece (the box has 23 sea hexes + this one): ships
+  // sail its edges like any sea, but no pirate ship may be placed on the frame
+  const FRAME_SEA = '4,22';
   const COUNCIL = [4, 6];
   const SEA = [
     [1, 7], [1, 9], [2, 6], [2, 8], [3, 5], [3, 7], [3, 13], [3, 17],
@@ -1909,7 +1913,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     [6, 10], [6, 12], [6, 14], [6, 16], [6, 18], [6, 20],
     [7, 11], [7, 13], [7, 15], [7, 17], [7, 19],
   ];
-  EP.CHART = { START, COUNCIL, SEA, PARROT, GOOSE, FRAME_PASTURE };
+  EP.CHART = { START, COUNCIL, SEA, PARROT, GOOSE, FRAME_PASTURE, FRAME_SEA };
 
   const axial = (row, dc) => ({ q: (dc - row) / 2, r: row });
 
@@ -2011,7 +2015,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const hexes = list.map((c, i) => {
       if (c.kind === 'start') return { terrain: tiles[i], num: nums[i], region: 'start', hidden: false, fixed: c.r + ',' + c.dc === FRAME_PASTURE || undefined };
       if (c.kind === 'council') return { terrain: 'council', num: 0, region: null, hidden: false };
-      if (c.kind === 'sea') return { terrain: 'sea', num: 0, region: null, hidden: false };
+      if (c.kind === 'sea') return c.r + ',' + c.dc === FRAME_SEA ? { terrain: 'sea', num: 0, region: null, hidden: false, frame: true } : { terrain: 'sea', num: 0, region: null, hidden: false };
       return { terrain: null, num: 0, region: c.kind, hidden: true };
     });
     for (const h of hexes) if (h.fixed === undefined) delete h.fixed;
@@ -2057,7 +2061,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
  *              sampleCards(hand, count, box)
  *   Board:     topo(state), isLand(state, h), isSea(state, h), vertexBuildable(state, v, p),
  *              edgeBuildable(state, e, p), shipEdgeOk(state, e), explores(state, e), isCoastal(state, v),
- *              anchors(state) -> [top, bottom], startVerts(state), noPirateHexes(state)
+ *              anchors(state) -> [top, bottom], startVerts(state), noPirateHexes(state), onFrame(state, h)
  *   Players:   handSize(state, p), discardCount(state, p), canAfford(state, p, cost), pieces(state, p),
  *              vp(state, p), vpBreakdown(state, p), abilities(state, p) -> {swift, pirate:[n...], fastgold},
  *              pips(state, p), production(state, sum) -> {gains:[hand], gold:[n]}, missionHolder(state, m)
@@ -2427,7 +2431,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     }
     if (info.stage === 'ship') {
       const v = state.setup.harbor[p];
-      return topo.verts[v].edges.filter((e) => E.shipEdgeOk(state, e) && E.shipsOn(state, e).length < EP.EDGE_SHIPS);
+      return topo.verts[v].edges.filter((e) => E.shipEdgeOk(state, e) && !E.shipsOn(state, e).length);
     }
     return [];
   };
@@ -2467,7 +2471,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     return out;
   };
 
-  // sea edges touching one of p's harbor settlements with room for one more ship (ignoring ship `skip`)
+  // empty sea edges touching one of p's harbor settlements (ignoring ship `skip`, the one being scrapped):
+  // new ships are only ever placed on an empty edge (up to 2 may share an edge only by sailing there)
   function shipBuildEdges(state, p, skip) {
     const topo = T(state);
     const out = [];
@@ -2475,7 +2480,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       if (!b || b.p !== p || b.kind !== 'harbor') return;
       for (const e of topo.verts[v].edges) {
         if (out.includes(e) || !E.shipEdgeOk(state, e)) continue;
-        if (state.ships.filter((s) => s.e === e && s.id !== skip).length >= EP.EDGE_SHIPS) continue;
+        if (state.ships.some((s) => s.e === e && s.id !== skip)) continue;
         out.push(e);
       }
     });
@@ -2523,11 +2528,20 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   E.settlerTargets = (state, p) => pieceTargets(state, p, 'settler');
   E.crewTargets = (state, p) => pieceTargets(state, p, 'crew');
 
+  // the sea hex printed on the frame (east tip): ships sail its edges, no pirate ship may be placed there.
+  // (Games saved before the hex carried `frame` are recognised by its place on the chart.)
+  E.onFrame = function (state, h) {
+    const x = state.hexes[h];
+    if (x.frame) return true;
+    const at = EP.CHART && EP.CHART.FRAME_SEA && EP.CHART.FRAME_SEA.split(',').map(Number);
+    const g = state.grid[h];
+    return !!(at && g && x.region == null && x.terrain === 'sea' && g.r === at[0] && g.q === (at[1] - at[0]) / 2);
+  };
   E.pirateHexes = function (state) {
     const banned = new Set(E.noPirateHexes(state));
     const out = [];
     state.hexes.forEach((x, h) => {
-      if (!E.isSea(state, h) || banned.has(h)) return;
+      if (!E.isSea(state, h) || banned.has(h) || E.onFrame(state, h)) return;   // never on the frame
       if (state.pirate && state.pirate.hex === h) return;
       out.push(h);
     });
@@ -2553,6 +2567,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const s = E.ship(state, id);
     if (!s) return 0;
     if (state.phase === 'play' && state.step === 'movement' && s.p === state.cur) return s.done ? 0 : s.mp;
+    if (s.explored) return 0;   // built this turn on an edge that explored: no movement this turn
     return baseMP(state, s.p) + (s.extra ? EP.SHIP_MP_PAID - EP.SHIP_MP : 0);
   };
 
@@ -2644,7 +2659,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         return res;
       };
       for (const toShip of subsets(hc, () => true)) {
-        for (const toHarbor of subsets(s.cargo, (c) => c === 'settler' || c === 'crew')) {
+        for (const toHarbor of subsets(s.cargo, () => true)) {
           if (!toShip.length && !toHarbor.length) continue;
           const key = toShip.join() + '|' + toHarbor.join();
           if (seen.has(key)) continue;
@@ -2682,9 +2697,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     }
     return rest;
   }
+  // a harbor settlement and a ship each hold 1 large piece (settler, fish haul) or 2 small ones (crews, spice sacks)
   function exchangeFits(harborCargo, shipCargo, toShip, toHarbor) {
-    if (!toHarbor.every((c) => c === 'settler' || c === 'crew')) return false;
-    if (!toShip.every((c) => SIZE[c])) return false;
+    if (!toShip.every((c) => SIZE[c]) || !toHarbor.every((c) => SIZE[c])) return false;
     const h = takeOut(harborCargo, toShip);
     const s = takeOut(shipCargo, toHarbor);
     if (!h || !s) return false;
@@ -2877,9 +2892,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         state.players[q].gold += gold[q];
         log(state, name(state, q) + ' takes ' + gold[q] + ' gold from a gold field.', { kind: 'gold', p: q, gold: gold[q] });
       }
-      if (!got) {
+      if (!got && !gold[q]) {
         state.players[q].gold += 1;
-        log(state, name(state, q) + ' receives no resources and takes 1 gold.', { kind: 'gold', p: q, gold: 1, compensation: true });
+        log(state, name(state, q) + ' receives nothing from a producing hex and takes 1 gold.', { kind: 'gold', p: q, gold: 1, compensation: true });
       }
     }
   }
@@ -2994,7 +3009,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   }
 
   function newShip(state, p, e, cargo) {
-    const s = { id: state.nextShip++, p, e, cargo: cargo || [], moved: false, mp: 0, extra: false, tribute: false, tried: false, done: false };
+    const s = { id: state.nextShip++, p, e, cargo: cargo || [], moved: false, mp: 0, extra: false, tribute: false, tried: false, done: false, explored: false };
     state.ships.push(s);
     return s;
   }
@@ -3032,7 +3047,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     },
     setup_ship(state, d, a) {
       need(a.type === 'place' && isInt(a.e), 'Place your ship.');
-      need(E.setupSpots(state).includes(a.e), 'The ship goes on a sea edge touching your harbor settlement.');
+      need(E.setupSpots(state).includes(a.e), 'The ship goes on an empty sea edge touching your harbor settlement.');
       newShip(state, d.p, a.e, ['settler']);
       log(state, name(state, d.p) + ' launches a ship with a settler aboard.', { kind: 'build', p: d.p, e: a.e, piece: 'ship' });
       explore(state, d.p, a.e);
@@ -3111,7 +3126,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           const left = E.pieces(state, p).ships;
           if (left > 0) need(!hasScrap, 'You still have ships in your supply.');
           else need(hasScrap, 'All your ships are at sea: name one to scrap.');
-          need(opts.some((o) => o.e === a.e && (o.scrap == null ? !hasScrap : o.scrap === a.scrap)), 'Ships are built on a sea edge touching one of your harbor settlements, with at most one ship there already.');
+          need(opts.some((o) => o.e === a.e && (o.scrap == null ? !hasScrap : o.scrap === a.scrap)), 'Ships are built on an empty sea edge touching one of your harbor settlements.');
           pay(state, p, COST.ship);
           if (hasScrap) {
             const old = E.ship(state, a.scrap);
@@ -3122,7 +3137,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           }
           const s = newShip(state, p, a.e, []);
           log(state, name(state, p) + ' builds a ship.', { kind: 'build', p, e: a.e, piece: 'ship', ship: s.id });
-          explore(state, p, a.e);
+          // exploring ends that ship's movement for the turn: it will not sail in this movement phase
+          if (explore(state, p, a.e)) s.explored = true;
           break;
         }
         case 'build_settler':
@@ -3204,7 +3220,11 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         case 'end_actions': {
           state.step = 'movement';
           const mp = baseMP(state, p);
-          for (const s of state.ships) if (s.p === p) Object.assign(s, { mp, moved: false, extra: false, tribute: false, tried: false, done: false });
+          for (const s of state.ships) {
+            if (s.p !== p) continue;
+            Object.assign(s, { mp, moved: false, extra: false, tribute: false, tried: false, done: false });
+            if (s.explored) Object.assign(s, { mp: 0, done: true });   // it explored when it was built this turn
+          }
           state.flags.activeShip = null;
           log(state, name(state, p) + ' sets sail.', { kind: 'phase', p });
           break;
@@ -3271,6 +3291,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         case 'fish_roll': {
           need(!state.flags.fishRolled, 'You have already rolled for fish this turn.');
           if (a.fixed != null) need(fixedDie(a.fixed), 'A die shows 1 to 6.');
+          // the roll comes before or after a ship's move, never in the middle: a ship under way stops here
+          const act = state.flags.activeShip != null ? E.ship(state, state.flags.activeShip) : null;
+          if (act && act.moved && !act.done) {
+            act.done = true;
+            act.mp = 0;
+            log(state, name(state, p) + '\'s ship ends its movement to roll for fish.', { kind: 'info', p, ship: act.id });
+          }
           const n = a.fixed != null ? a.fixed : die(state);
           state.flags.fishRolled = true;
           const h = state.hexes.findIndex((x) => !x.hidden && x.terrain === 'fish' && x.shoal === n);
@@ -3290,7 +3317,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           const toShip = Array.isArray(a.toShip) ? a.toShip : [], toHarbor = Array.isArray(a.toHarbor) ? a.toHarbor : [];
           need(toShip.length + toHarbor.length > 0, 'Move at least one piece.');
           const b = state.buildings[a.v];
-          need(exchangeFits(b.cargo, s.cargo, toShip, toHarbor), 'Those pieces do not fit (a harbor settlement and a ship each hold one settler or two small pieces; harbors take only settlers and crews).');
+          need(exchangeFits(b.cargo, s.cargo, toShip, toHarbor), 'Those pieces do not fit (a harbor settlement and a ship each hold 1 large piece, a settler or a fish haul, or 2 small ones, crews or spice sacks).');
           b.cargo = takeOut(b.cargo, toShip).concat(toHarbor);
           s.cargo = takeOut(s.cargo, toHarbor).concat(toShip);
           const words = (arr) => arr.map((c) => PIECE[c]).join(' and ');
@@ -3326,6 +3353,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
             x.crews.push(p);
             pl.farms.push(a.hex);
             log(state, name(state, p) + ' puts a crew on the ' + SPICE[x.spice].name + ' spice farm.', { kind: 'load', p, hex: a.hex });
+            if (x.spice === 'swift') {
+              // the ability works at once: every ship of p still able to sail this turn gets its extra point now
+              let n = 0;
+              for (const o of state.ships) if (o.p === p && !o.done) { o.mp += 1; n++; }
+              if (n) log(state, 'Swift Voyage takes effect at once: ' + (n === 1 ? 'the ship still sailing gets' : 'each of the ' + n + ' ships still sailing gets') + ' 1 more movement point.', { kind: 'info', p });
+            }
           } else if (a.type === 'load_spice') {
             need(x.terrain === 'spice', 'That is not a spice farm.');
             need(x.crews.includes(p), 'You need your own crew on the farm first.');
@@ -3386,7 +3419,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           log(state, name(state, p) + ' ends their turn.', { kind: 'end', p });
           checkWin(state);
           if (state.phase === 'over') return;
-          for (const s of state.ships) Object.assign(s, { mp: 0, moved: false, extra: false, tribute: false, tried: false, done: false });
+          for (const s of state.ships) Object.assign(s, { mp: 0, moved: false, extra: false, tribute: false, tried: false, done: false, explored: false });
           state.flags = freshFlags();
           state.cur = (state.cur + 1) % state.players.length;
           state.turn++;
@@ -4043,6 +4076,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         const hc = st.buildings[hv].cargo;
         if (hc.includes('settler') && used === 0 && settleSpots(c).length) { v = Math.max(v, 0.7 * settleSpots(c)[0].value); why = 'settler'; at.push(hv); }
         else if (hc.includes('crew') && free >= 1 && !s.cargo.includes('settler') && demand + crews > 0) { v = Math.max(v, 6); why = why || 'crew'; at.push(hv); }
+        else if (used === 0 && hc.some((x) => x === 'fish' || x === 'spice')) {
+          const g = marginal(c, 'fish', 0, cnt(hc, 'fish')) + marginal(c, 'spice', 0, cnt(hc, 'spice'));
+          if (g > 0) { v = Math.max(v, g + 2); why = why || 'goods'; at.push(hv); }
+        }
       }
       if (!v && !s.cargo.includes('settler') && demand > crews && c.pieces.crews > 0) { v = 3.5; why = 'reload'; }
       if (!v && !s.cargo.length && c.pieces.settlers > 0 && settleSpots(c).length && settleSpots(c)[0].value > 14) { v = 3; why = 'reload'; }
@@ -4780,7 +4817,15 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
             if (!pick || a.toShip.length > pick.toShip.length) pick = a;
           }
         }
-        if (pick) return { a: pick, why: 'Load ' + pick.toShip.map((x) => (x === 'settler' ? 'the settler' : 'a crew')).join(' and ') + ' from your harbor settlement onto the ship.' };
+        // fish hauls and spice sacks left on the quay: take them aboard for delivery
+        if (!pick) {
+          for (const a of ex) {
+            if (!a.toShip.every((x) => x === 'fish' || x === 'spice')) continue;
+            if (!pick || a.toShip.length > pick.toShip.length) pick = a;
+          }
+        }
+        const word = (x) => (x === 'settler' ? 'the settler' : x === 'crew' ? 'a crew' : x === 'fish' ? 'the fish haul' : 'a spice sack');
+        if (pick) return { a: pick, why: 'Load ' + pick.toShip.map(word).join(' and ') + ' from your harbor settlement onto the ship.' };
       }
     }
     return null;
@@ -4838,7 +4883,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       case 'sack': return 'your spice farm to load a spice sack';
       case 'fish': return 'the fish haul on shoal ' + c.state.hexes[j.hex].shoal;
       case 'recover': return 'the captured lair to take your crew back';
-      case 'home': return 'your harbor settlement to ' + (j.what === 'settler' ? 'pick up the settler' : j.what === 'crew' ? 'pick up the crews' : 'take on new crews or a settler');
+      case 'home': return 'your harbor settlement to ' + (j.what === 'settler' ? 'pick up the settler' : j.what === 'crew' ? 'pick up the crews' : j.what === 'goods' ? 'pick up the goods waiting on the quay' : 'take on new crews or a settler');
       case 'explore': return 'the unexplored waters (each hex you discover pays a card or 2 gold)';
       default: return 'its goal';
     }
@@ -4847,7 +4892,11 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   function movementPhase(c) {
     const st = c.state, L = c.L, p = c.p;
     const end = { a: { type: 'end_turn' }, why: 'Your ships are where they should be: end your turn.' };
-    if (!st.flags.fishRolled && (!L.easy || BH.rand(c.box) < 0.8)) {
+    // the fish roll comes before or after a ship's move, never in the middle (it would end that ship's
+    // movement): roll first, or between ships, never while a ship is under way
+    const act = st.flags.activeShip != null ? E.ship(st, st.flags.activeShip) : null;
+    const underWay = !!(act && act.moved && !act.done);
+    if (!st.flags.fishRolled && !underWay && (!L.easy || BH.rand(c.box) < 0.8)) {
       const shoals = st.hexes.filter((x) => !x.hidden && x.terrain === 'fish' && !x.fish).length;
       if (shoals) return { a: { type: 'fish_roll' }, why: 'Roll for fish first (free): a haul may gather on a shoal your ships can reach.' };
     }
@@ -5724,7 +5773,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     }
     const pir = state.pirate && state.pirate.hex === id ? ' The pirate ship of ' + state.players[state.pirate.p].name + ' lies here: ships that sail along this hex pay it 1 gold.' : '';
     switch (h.terrain) {
-      case 'sea': return 'Open sea: ships sail along its edges.' + pir;
+      case 'sea': return 'Open sea: ships sail along its edges.' + ((EP.E && EP.E.onFrame ? EP.E.onFrame(state, id) : h.frame) ? ' This sea is printed on the frame: no pirate ship may be placed here.' : '') + pir;
       case 'fish': return 'Fish shoal ' + (h.shoal || '') + ': when the fish roll shows ' + (h.shoal || 'its number') + ', a fish haul appears here.' + (h.fish ? ' A fish haul lies here, ready to load.' : '') + pir;
       case 'council': return 'The Council Isle: unload fish hauls and spice sacks at its top or bottom anchor to advance on the mission tracks.';
       case 'gold': {
@@ -6025,11 +6074,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         const len = Math.hypot(nx, ny) || 1;
         const qx = f((nx / len) * 34), qy = f((ny / len) * 34);
         const n = b.cargo.length;
-        cargo = `<g transform="translate(${qx},${qy})" class="ep-quay"><rect x="${f(-9 - (n - 1) * 8)}" y="-12" width="${f(18 + (n - 1) * 16)}" height="24" rx="7" class="ep-quay-tag"/>` +
-          b.cargo.map((k, i) => `<g transform="translate(${f((i - (n - 1) / 2) * 16)},0) scale(${k === 'settler' ? 0.95 : 1.05})">${Art.cargoPiece(k, c)}</g>`).join('') + `</g>`;
+        const w = 18 + (n - 1) * 16 + (b.cargo.includes('fish') ? 6 : 0);   // a fish haul is a wide round piece
+        cargo = `<g transform="translate(${qx},${qy})" class="ep-quay"><rect x="${f(-w / 2)}" y="-12" width="${f(w)}" height="24" rx="7" class="ep-quay-tag"/>` +
+          b.cargo.map((k, i) => `<g transform="translate(${f((i - (n - 1) / 2) * 16)},0) scale(${k === 'settler' ? 0.95 : k === 'fish' ? 0.88 : 1.05})">${Art.cargoPiece(k, c)}</g>`).join('') + `</g>`;
       }
       const what = harbor ? 'harbor settlement' : 'settlement';
-      const load = harbor && b.cargo && b.cargo.length ? ', with ' + b.cargo.map((k) => 'a ' + k).join(' and ') + ' on its quay' : '';
+      const load = harbor && b.cargo && b.cargo.length ? ', with ' + b.cargo.map((k) => (k === 'fish' ? 'a fish haul' : k === 'spice' ? 'a spice sack' : 'a ' + k)).join(' and ') + ' on its quay' : '';
       s += `<g transform="translate(${vx(v)},${vy(v)})" class="piece"><title>${esc(state.players[b.p].name + "'s " + what + load)}</title>${cargo}` +
         `<g class="${fv[v] ? 'pop' : ''}"><g transform="scale(${PK})">${harbor ? Art.harbor(c) : Art.settlement(c)}</g></g></g>`;
     });
@@ -6157,20 +6207,20 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       </tbody></table>
       <p>Everything is public: there are no hidden cards that score. There are no cities, no development cards and no robber in this game.</p>
       <h3>The chart</h3>
-      <p>The chart is seven rows of hexes inside a sea frame. In the west lies the <b>starting island</b>, 15 land hexes with their number discs (the pasture at its western tip is printed on the frame and always carries a 6). Just east of it is the <b>Council Isle</b>, where fish and spices are delivered at its two anchors, on its top and bottom corners. Beyond a strait of open sea lie two unexplored regions: <b>Parrot waters</b> in the north-east (green outline) and <b>Goose waters</b> in the south-east (orange outline), separated by a channel of open sea. Their hexes are face down until a ship discovers them.</p>
+      <p>The chart is seven rows of hexes inside a sea frame. In the west lies the <b>starting island</b>, 15 land hexes with their number discs (the pasture at its western tip is printed on the frame and always carries a 6). Just east of it is the <b>Council Isle</b>, where fish and spices are delivered at its two anchors, on its top and bottom corners. Beyond a strait of open sea lie two unexplored regions: <b>Parrot waters</b> in the north-east (green outline) and <b>Goose waters</b> in the south-east (orange outline), separated by a channel of open sea. Their hexes are face down until a ship discovers them. The channel's last sea hex, at the chart's eastern tip, is printed on the frame: ships sail its edges, but no pirate ship may be placed on the frame.</p>
       <p>The three mission tracks are printed on the frame, each with its bonus tile beside the last space.</p>
       <table class="rt"><thead><tr><th>Hex</th><th>What it does</th></tr></thead><tbody>
         <tr><td>Forest, hills, pasture, fields, mountains</td><td>${icon('wood', 'sm')}${icon('brick', 'sm')}${icon('wool', 'sm')}${icon('wheat', 'sm')}${icon('ore', 'sm')} 1 card per settlement or harbor settlement beside it when its number is rolled (harbor settlements are not doubled)</td></tr>
         <tr><td>Gold field</td><td>${icon('lair', 'sm')} holds a pirate lair when discovered. Once 3 crews capture it, it gets a number and pays ${icon('gold', 'sm')} 2 gold per building beside it</td></tr>
         <tr><td>Spice farm</td><td>${icon('spice', 'sm')} holds spice sacks for the Council, and gives a special ability to every player who lands a crew there</td></tr>
         <tr><td>Fish shoal</td><td>${icon('fish', 'sm')} sea with a die number: a fish haul appears on it when the fish roll matches</td></tr>
-        <tr><td>Open sea</td><td>ships sail along its edges; the pirate ship anchors on it</td></tr>
+        <tr><td>Open sea</td><td>ships sail along its edges; the pirate ship anchors on it (but never on the sea printed on the frame)</td></tr>
         <tr><td>Council Isle</td><td>${icon('council', 'sm')} neither land nor sea: no buildings, no production. Deliveries only, at its anchors</td></tr>
       </tbody></table>
       <h3>Components</h3>
       <table class="rt"><tbody>
         <tr><td>Starting island</td><td>14 land hexes (2 hills, 4 forests, 3 pastures, 2 fields, 3 mountains) plus the frame pasture, and their 15 number discs</td></tr>
-        <tr><td>Open sea</td><td>24 sea hexes and the Council Isle</td></tr>
+        <tr><td>Open sea</td><td>23 sea hexes, 1 more printed on the frame at the eastern tip, and the Council Isle</td></tr>
         <tr><td>Parrot waters</td><td>16 face-down hexes: ${esc(regionList('parrot'))}; number discs ${EP.REGIONS.parrot.discs.join(', ')}; shoals ${EP.REGIONS.parrot.shoals.join(', ')}</td></tr>
         <tr><td>Goose waters</td><td>16 face-down hexes: ${esc(regionList('goose'))}; number discs ${EP.REGIONS.goose.discs.join(', ')}; shoals ${EP.REGIONS.goose.shoals.join(', ')}</td></tr>
         <tr><td>Pirate lairs</td><td>${EP.LAIR_NUMBERS.length} lair tokens, each hiding a number for its gold field</td></tr>
@@ -6185,7 +6235,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         <li>Everyone takes <b>${EP.START_GOLD} gold</b>. The seating order is random; the log says who starts.</li>
         <li><b>Round 1</b>, in turn order: place a <b>harbor settlement</b> on a <b>starting harbor spot</b>. These are the corners of the starting island that touch the strait: its east coast (the west coast touches only the frame). The chart marks them with little anchors while you set up.</li>
         <li><b>Round 2</b>, in reverse order (the last player first): place a <b>settlement</b> on any corner of the starting island.</li>
-        <li><b>Round 3</b>, in turn order: place a <b>road</b> touching that settlement, then a <b>ship carrying a settler</b> on a sea edge touching your harbor settlement.</li>
+        <li><b>Round 3</b>, in turn order: place a <b>road</b> touching that settlement, then a <b>ship carrying a settler</b> on an empty sea edge touching your harbor settlement.</li>
         <li>Everyone takes 1 resource card for each hex touching their settlement (the harbor settlement pays nothing now).</li>
         <li>The first player starts the game.</li>
       </ol>
@@ -6198,13 +6248,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <ul>
         <li>Every hex with that number produces: 1 resource card for each settlement <i>or</i> harbor settlement beside it. A captured gold field pays 2 gold for each building beside it instead.</li>
         <li>The bank holds 19 of each resource. If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; they take what is left.</li>
-        <li><b>Gold for the unlucky:</b> then every player who received no resource cards from this roll takes 1 gold. (Gold from a gold field is not a resource card, so it doesn't stop this.)</li>
+        <li><b>Gold for the unlucky:</b> then every player who received nothing from a producing hex this roll takes 1 gold. A captured gold field is a producing hex: a player who took gold from one gets no extra gold.</li>
       </ul>
       <h3>A roll of 7</h3>
       <ul>
         <li>Nothing is produced, and nobody takes the 1 gold.</li>
         <li>Everyone with more than 7 resource cards discards half of them, rounded down. Gold is never discarded.</li>
-        <li>Then you <b>activate your pirate ship</b>. If another player's pirate ship is on the chart, it goes back to its owner. Place your pirate ship on any explored sea or fish hex that is not next to the starting island and is not the hex where the pirate ship stood. If it lands on a shoal with a fish haul, the haul goes back to the supply.</li>
+        <li>Then you <b>activate your pirate ship</b>. If another player's pirate ship is on the chart, it goes back to its owner. Place your pirate ship on any explored sea or fish hex that is not next to the starting island, not printed on the frame, and not the hex where the pirate ship stood. If it lands on a shoal with a fish haul, the haul goes back to the supply.</li>
         <li>Steal 1 random resource card from an opponent with a ship on an edge of that hex (you choose if there are several). If they have no resource cards, take 1 gold from them instead. Players with neither can't be chosen.</li>
         <li>Only one pirate ship is ever on the chart, and its owner never pays it tribute.</li>
       </ul>
@@ -6222,12 +6272,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <table class="rt"><thead><tr><th>Piece</th><th>Cost</th><th>Where</th></tr></thead><tbody>
         <tr><td>${icon('road', 'sm')} Road</td><td>${cost(C().road)}</td><td>On an edge of explored land touching your road, settlement or harbor settlement, not through an opponent's building. ${L().roads} pieces.</td></tr>
         <tr><td>${icon('settlement', 'sm')} Settlement</td><td>${cost(C().settlement)}</td><td>At the end of your road, keeping the distance rule. 1 point. ${L().settlements} pieces.</td></tr>
-        <tr><td>${icon('harbor', 'sm')} Harbor settlement</td><td>${cost(C().harbor)}</td><td>Replaces one of your <b>coastal</b> settlements (one touching explored sea or a fish shoal); the settlement goes back to your supply. 2 points. ${L().harbors} pieces. Its quay holds a settler or up to 2 crews.</td></tr>
-        <tr><td>${icon('ship', 'sm')} Ship</td><td>${cost(C().ship)}</td><td>On a sea edge touching one of your harbor settlements, where at most 1 ship already lies. ${L().ships} pieces: with none left, you may scrap one of your ships on the chart (it and its cargo go back to the supply) and build the new one. Building a ship never costs tribute.</td></tr>
+        <tr><td>${icon('harbor', 'sm')} Harbor settlement</td><td>${cost(C().harbor)}</td><td>Replaces one of your <b>coastal</b> settlements (one touching explored sea or a fish shoal); the settlement goes back to your supply. 2 points. ${L().harbors} pieces. Its quay holds 1 large piece (settler, fish haul) or 2 small ones (crews, spice sacks).</td></tr>
+        <tr><td>${icon('ship', 'sm')} Ship</td><td>${cost(C().ship)}</td><td>On an <b>empty</b> sea edge (no ship on it) touching one of your harbor settlements. ${L().ships} pieces: with none left, you may scrap one of your ships on the chart (it and its cargo go back to the supply) and build the new one. Building a ship never costs tribute. A ship built on an edge that discovers new waters does not sail this turn.</td></tr>
         <tr><td>${icon('settler', 'sm')} Settler</td><td>${cost(C().settler)}</td><td>Onto an empty harbor settlement of yours, or onto an empty ship of yours touching one of your harbor settlements. ${L().settlers} pieces.</td></tr>
         <tr><td>${icon('crew', 'sm')} Crew</td><td>${cost(C().crew)}</td><td>Onto a free slot of one of your harbor settlements, or of one of your ships touching one of your harbor settlements. ${L().crews} pieces; crews on lairs and farms still count against the ${L().crews} until they come back.</td></tr>
       </tbody></table>
-      <p><b>Holds.</b> A ship has room for <b>1 large piece</b> (a settler or a fish haul) <b>or 2 small pieces</b> (crews, spice sacks). A harbor settlement holds the same, but only settlers and crews are ever put there. If there is no room anywhere for a new settler or crew, you may first send one piece in such a place back to your supply.</p>
+      <p><b>Holds.</b> A ship has room for <b>1 large piece</b> (a settler or a fish haul) <b>or 2 small pieces</b> (crews, spice sacks). A harbor settlement holds the same: new settlers and crews arrive there, and ships may unload any piece onto it. If there is no room anywhere for a new settler or crew, you may first send one piece in such a place back to your supply (a fish haul or spice sack goes back to the general supply, not to its shoal or farm).</p>
       <p><b>Where you can't build.</b> A road or settlement needs every hex at its edge or corner explored, at least one of them land, and none of them a gold field whose lair is not yet captured or a spice farm without your crew on it. Edges and corners on the border of unexplored waters stay empty until it is explored.</p>
       <h3>3. Movement</h3>
       <p>Sail your ships, explore, load and unload, chase the pirate and roll for fish: see <b>Ships and the sea</b>. Then end your turn. Lairs captured during your turn are resolved (see <b>Missions</b>), and play passes to the left.</p>
@@ -6236,15 +6286,15 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 
     sea: () => `
       <h3>Movement points</h3>
-      <p>In the movement phase each of your ships has <b>${EP.SHIP_MP} movement points</b>. Pay ${cost(C().extra_move)} for a ship, before or while it moves, and it has <b>${EP.SHIP_MP_PAID}</b> this turn. Each Swift Voyage farm with your crew on it adds 1 more to every ship (+2 with both).</p>
+      <p>In the movement phase each of your ships has <b>${EP.SHIP_MP} movement points</b>. Pay ${cost(C().extra_move)} for a ship, before or while it moves, and it has <b>${EP.SHIP_MP_PAID}</b> this turn. Each Swift Voyage farm with your crew on it adds 1 more to every ship (+2 with both). A farm's ability works the moment your crew lands there: land a crew on a Swift Voyage farm and every one of your ships that may still move this turn gets its extra point at once.</p>
       <h3>Sailing</h3>
       <ul>
-        <li>A ship moves from edge to edge; each step to a neighbouring edge costs 1 point. It may only use edges that touch at least one explored sea hex or fish shoal (the edges at the rim of the chart count, and every edge of the Council Isle touches sea).</li>
-        <li>Ships may sail past any number of ships, but may only <b>stop</b> on an edge holding at most 1 other ship: two ships share an edge side by side.</li>
+        <li>A ship moves from edge to edge; each step to a neighbouring edge costs 1 point. It may only use edges that touch at least one explored sea hex or fish shoal (the edges at the rim of the chart count, and so do the Council Isle's edges, except the one it shares with the starting island, which touches no sea).</li>
+        <li>Ships may sail past any number of ships, but may only <b>stop</b> on an edge holding at most 1 other ship: two ships share an edge side by side. (New ships are always built on an empty edge.)</li>
         <li>Move one ship at a time. Once you start moving a different ship, the earlier ones may not move again this turn.</li>
       </ul>
       <h3>Exploring</h3>
-      <p>Whenever one of your ships reaches an edge with an end on a corner of an unexplored hex, <b>every</b> unexplored hex at its two ends is turned over at once, and that ship's movement ends for this turn. A ship built or placed on such an edge explores too, but may still sail in the movement phase. For each hex you discover:</p>
+      <p>Whenever one of your ships reaches an edge with an end on a corner of an unexplored hex, <b>every</b> unexplored hex at its two ends is turned over at once, and that ship's movement ends for this turn. A ship built on such an edge explores too, and so it does not sail in this turn's movement phase (a ship placed while setting up explores as well, and sails normally from your first turn). For each hex you discover:</p>
       <ul>
         <li>You take 1 matching resource card, or <b>2 gold</b> if it produces no resource (gold field, spice farm, fish shoal, open sea) or the bank has run out of that resource.</li>
         <li>A land hex takes the next number disc from its region's stack.</li>
@@ -6259,7 +6309,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <h3>Loading and unloading</h3>
       <p>Free, at any time in your movement phase, even halfway through a ship's move:</p>
       <ul>
-        <li><b>Harbor ↔ ship:</b> swap settlers and crews between one of your harbor settlements and your ship on an edge touching it, any way that fits both holds. Fish hauls and spice sacks stay aboard until they are delivered.</li>
+        <li><b>Harbor ↔ ship:</b> load, unload or swap pieces between one of your harbor settlements and your ship on an edge touching it, any way that fits both holds. Fish hauls and spice sacks may wait on a harbor settlement, but they are only delivered from a ship at an anchor.</li>
         <li><b>Crew → pirate lair:</b> land a crew on an uncaptured lair at an end of the ship's edge, until the lair holds 3 crews in all (anyone's).</li>
         <li><b>Crew → spice farm:</b> land one crew on a spice farm, once per player per farm. It stays for the rest of the game: you gain the farm's ability, and you may now build roads and settlements touching it.</li>
         <li><b>Spice sack ← spice farm:</b> load 1 sack from a farm where your crew stands, once per farm.</li>
@@ -6269,7 +6319,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         <li><b>Settle:</b> a ship carrying a settler, with an end on a corner where a settlement could stand (explored land, the distance rule; no road needed), founds a settlement there. The ship and the settler go back to your supply.</li>
       </ul>
       <h3>The fish roll</h3>
-      <p>Once per movement phase, before or after moving a ship, you may roll 1 die. If an explored shoal shows that number, has no fish haul and no pirate, and the supply still has a haul, a fish haul is placed there.</p>`,
+      <p>Once per movement phase, before or after moving a ship (not in the middle of its move: rolling while a ship is under way ends that ship's movement for the turn), you may roll 1 die. If an explored shoal shows that number, has no fish haul and no pirate, and the supply still has a haul, a fish haul is placed there.</p>`,
 
     missions: () => `
       <p>Three tracks run round the frame. Every marker starts on the anchor space before space 1. Moving past the last space keeps you on it. The number by your space is what that track is worth to you; a 1 VP bonus tile sits beside the last space of each.</p>
@@ -6285,14 +6335,14 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <p>Points = settlements × 1 + harbor settlements × 2 + your three track values + bonus tiles. Everything is on the table for everyone to see. First to ${T()} on their own turn wins.</p>`,
 
     farms: () => {
-      let s = `<p>Each region holds three spice farms, one of each kind. Land a crew on a farm (once per player per farm) and you gain its ability for the rest of the game, along with one spice sack to load and the right to build roads and settlements touching the farm. Having crews on <b>both</b> farms of a kind (one in each region) doubles the ability.</p>`;
+      let s = `<p>Each region holds three spice farms, one of each kind. Land a crew on a farm (once per player per farm) and you gain its ability at once, for the rest of the game, along with one spice sack to load and the right to build roads and settlements touching the farm. Having crews on <b>both</b> farms of a kind (one in each region) doubles the ability.</p>`;
       const ic = { swift: 'swift', pirate: 'pirate', fastgold: 'fastgold' };
       const tc = { swift: '#2a7f86', pirate: '#3a3d44', fastgold: '#8f6200' };
       for (const id of ['swift', 'pirate', 'fastgold']) {
         const S = EP.SPICE[id];
         s += `<div class="rule-track" style="--tc:${tc[id]}">${icon(ic[id], '')}<div><strong>${esc(S.name)}</strong><p>${esc(S.text)}</p></div></div>`;
       }
-      s += `<p class="muted">The Pirate Bonus farm in Parrot waters shows a 5; the one in Goose waters shows a 4. A Swift Voyage bonus counts for every ship, every turn, on top of the extra wool move.</p>`;
+      s += `<p class="muted">The Pirate Bonus farm in Parrot waters shows a 5; the one in Goose waters shows a 4. A Swift Voyage bonus counts for every ship, every turn, on top of the extra wool move, starting at once: the turn your crew lands, each of your ships still able to move gets 1 more point straight away.</p>`;
       return s;
     },
 
@@ -6346,7 +6396,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         </tbody></table>
         <h3>Gold</h3><table class="rt"><tbody>
           <tr><td>Start</td><td>${EP.START_GOLD} gold each</td></tr>
-          <tr><td>No resource cards from a roll (not a 7)</td><td>+1 gold</td></tr>
+          <tr><td>Nothing from a producing hex on a roll (not a 7)</td><td>+1 gold</td></tr>
           <tr><td>Captured gold field rolls</td><td>+2 gold per building beside it</td></tr>
           <tr><td>Discovering a hex with no resource, or when the bank is out</td><td>+2 gold</td></tr>
           <tr><td>Capturing a lair (each player with a crew there)</td><td>+2 gold</td></tr>
@@ -6354,7 +6404,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         </tbody></table>
         <h3>Holds and ships</h3><table class="rt"><tbody>
           <tr><td>Ship</td><td>1 large piece (settler, fish haul) or 2 small (crews, spice sacks)</td></tr>
-          <tr><td>Harbor settlement</td><td>1 settler or 2 crews</td></tr>
+          <tr><td>Harbor settlement</td><td>the same: 1 large piece or 2 small</td></tr>
           <tr><td>Ships on one edge</td><td>at most 2</td></tr>
           <tr><td>Movement</td><td>${EP.SHIP_MP} points, ${EP.SHIP_MP_PAID} with 1 wool, +1 per Swift Voyage farm</td></tr>
           <tr><td>Crews to capture a lair</td><td>${EP.LAIR_CREWS}</td></tr>
@@ -7001,7 +7051,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         const opts = E_.shipBuildOptions(st, me);
         const scrapping = opts.some((o) => o.scrap != null);
         if (!scrapping) {
-          for (const o of opts) t.edges[o.e] = { ghost: true, ship: true, explore: E_.explores(st, o.e), label: 'Build a ship here' };
+          for (const o of opts) t.edges[o.e] = { ghost: true, ship: true, explore: E_.explores(st, o.e), label: E_.explores(st, o.e) ? 'Build a ship here: it discovers new waters and so does not sail this turn' : 'Build a ship here' };
           onE = (e) => U.act({ type: 'build_ship', e });
           break;
         }
@@ -7013,7 +7063,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         for (const id of ids) if (id !== m.scrap && !lanes.has(E_.ship(st, id).e)) t.ships[id] = { kind: 'danger', label: 'Scrap this ship (' + cargoWords(E_.ship(st, id).cargo) + ')' };
         onS = (id) => { m.scrap = id; U.render(); };
         if (m.scrap != null) {
-          for (const e of lanes) t.edges[e] = { ghost: true, ship: true, explore: E_.explores(st, e), label: 'Build the new ship here' };
+          for (const e of lanes) t.edges[e] = { ghost: true, ship: true, explore: E_.explores(st, e), label: E_.explores(st, e) ? 'Build the new ship here: it discovers new waters and so does not sail this turn' : 'Build the new ship here' };
           onE = (e) => { const sc = m.scrap; ui.mode = null; U.act({ type: 'build_ship', e, scrap: sc }); };
         }
         break;
@@ -7195,11 +7245,11 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           break;
         case 'setup_ship':
           title = 'Launch a ship with a settler aboard';
-          detail = 'Click a sea lane beside your harbor settlement. A "?" marks a lane at the edge of the unknown: the ship discovers what lies there.';
+          detail = 'Click an empty sea lane beside your harbor settlement. A "?" marks a lane at the edge of the unknown: the ship discovers what lies there.';
           break;
         case 'roll':
           title = 'Your turn: production';
-          detail = 'Roll the dice. Every hex with that number pays the buildings around it; anyone who gets no resource card takes 1 gold instead. A 7 activates your pirate ship.';
+          detail = 'Roll the dice. Every hex with that number pays the buildings around it; anyone who gets nothing (no card, no gold from a gold field) takes 1 gold instead. A 7 activates your pirate ship.';
           btns = btn(icon('die', 'sm') + ' Roll the dice', 'roll', 'primary', 'title="Shortcut: R"');
           break;
         case 'action':
@@ -7239,7 +7289,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       case 'harbor': return ['Build a harbor settlement', 'Click one of your coastal settlements: it becomes a harbor settlement (2 points), where ships are built and settlers and crews come aboard.', cancel];
       case 'ship': {
         const opts = E().shipBuildOptions(st, U.me);
-        if (!opts.some((o) => o.scrap != null)) return ['Build a ship', 'Click a sea lane beside one of your harbor settlements (at most two ships share an edge). A "?" lane discovers new waters.', cancel];
+        if (!opts.some((o) => o.scrap != null)) return ['Build a ship', 'Click an empty sea lane beside one of your harbor settlements. A "?" lane discovers new waters at once, and a ship that explores does not sail this turn.', cancel];
         const pick = Array.from(new Set(opts.map((o) => o.scrap))).map((id) => {
           const sh = E().ship(st, id);
           return btn('Scrap ' + esc(U.shipName(st, id)) + ' <span class="muted">' + esc(cargoWords(sh.cargo)) + '</span>', 'pick-scrap', 'small' + (m.scrap === id ? ' on' : ''), `data-id="${id}" aria-pressed="${m.scrap === id}"`);
@@ -7268,7 +7318,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 
   function movementBanner() {
     const st = U.state;
-    const fish = !st.flags.fishRolled ? btn(icon('fish', 'sm') + ' Fish roll', 'fish', '', 'title="Roll 1 die once this phase: a shoal with that number gets a fish haul. Shortcut: F"') : '';
+    // the fish roll comes before or after a ship's move: rolling while a ship is under way ends its movement
+    const act = st.flags.activeShip != null ? E().ship(st, st.flags.activeShip) : null;
+    const stops = act && act.moved && !act.done ? U.shipName(st, act.id) : '';
+    const fish = !st.flags.fishRolled
+      ? btn(icon('fish', 'sm') + ' Fish roll' + (stops ? ` <span class="muted">(ends ${esc(stops)}'s move)</span>` : ''), 'fish', '',
+        `title="Roll 1 die once this phase: a shoal with that number gets a fish haul. ${stops ? 'The roll comes before or after a ship\'s move, not in the middle: this ends ' + esc(stops) + '\'s movement this turn. ' : 'Roll before or after moving a ship. '}Shortcut: F"`)
+      : '';
     const ships = myShips();
     const detail = ships.length
       ? 'Click a ship, then a lane: the badge is its cost in movement points. "?" discovers new waters (the ship stops), a coin means 1 gold tribute to a rival pirate. Once you sail another ship, the first may not move again.'
@@ -7296,7 +7352,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     for (const a of E_.loadOptions(st, s.id)) {
       b += btn(icon(LOAD_ICON[a.type] || 'ship', 'sm') + ' ' + esc(U.loadLabel(a)), 'load', a.type === 'deliver' || a.type === 'settle' ? 'primary' : '', `data-a="${esc(JSON.stringify(a))}"`);
     }
-    const status = s.done ? 'finished moving' : s.moved ? 'under way' : 'in port';
+    const status = s.done ? (s.explored && !s.moved ? 'explored as it was built: no sailing this turn' : 'finished moving') : s.moved ? 'under way' : 'in port';
     const others = myShips().length > 1 ? `<button class="btn small" data-act="next-ship" title="Shortcut: Q">Next ship</button>` : '';
     return `<div class="shipbar" style="--pc:${pcol(me).fill}"><div class="sb-who">${icon('ship')}<strong>${esc(U.shipName(st, s.id))}</strong>` +
       `<span class="sb-cargo">${s.cargo.length ? cargoIcons(s.cargo) : '<span class="muted">empty</span>'}</span>` +
@@ -7341,7 +7397,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         if (r) {
           what = RES.filter((k) => r.cards[k]).map((k) => `<span class="ic-n">${icon(k, 'sm')}${r.cards[k]}</span>`).join('');
           if (r.gold) what += `<span class="ic-n" title="Gold from a gold field">${icon('gold', 'sm')}${r.gold}</span>`;
-          if (r.comp) what += `<span class="ic-n comp" title="Compensation: no resource cards from this roll">${icon('gold', 'sm')}${r.comp}<small>no luck</small></span>`;
+          if (r.comp) what += `<span class="ic-n comp" title="Compensation: nothing from a producing hex this roll">${icon('gold', 'sm')}${r.comp}<small>no luck</small></span>`;
         }
         return `<li style="--pc:${pcol(p.id).fill}"><span class="pdot"></span><span class="pr-name">${esc(p.name)}</span><span class="pr-got">${what || '<span class="muted">nothing</span>'}</span></li>`;
       }).join('');
@@ -7524,7 +7580,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const harbors = ownHarbors().map((v) => st.buildings[v]);
     if (harbors.length) {
       s += `<p class="dlg-label">Harbor settlements</p><div class="ep-harbors">` + harbors.map((b, i) =>
-        `<span class="ep-harborrow">${icon('harbor', 'sm')} Harbor ${i + 1}: ${b.cargo.length ? cargoIcons(b.cargo) : '<span class="muted">empty quay</span>'}</span>`).join('') + `</div>`;
+        `<span class="ep-harborrow" title="${esc('Harbor ' + (i + 1) + ': ' + (b.cargo.length ? cargoWords(b.cargo) : 'empty quay'))}">${icon('harbor', 'sm')} Harbor ${i + 1}: ${b.cargo.length ? cargoIcons(b.cargo) : '<span class="muted">empty quay</span>'}</span>`).join('') + `</div>`;
     }
     s += `</div><p class="dlg-label">In your supply</p><div class="ep-pieces">` +
       [['roads', 'road', 'Roads'], ['settlements', 'settlement', 'Settlements'], ['harbors', 'harbor', 'Harbors'], ['ships', 'ship', 'Ships'], ['settlers', 'settler', 'Settlers'], ['crews', 'crew', 'Crews']]

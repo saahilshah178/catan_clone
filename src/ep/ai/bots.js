@@ -401,6 +401,10 @@
         const hc = st.buildings[hv].cargo;
         if (hc.includes('settler') && used === 0 && settleSpots(c).length) { v = Math.max(v, 0.7 * settleSpots(c)[0].value); why = 'settler'; at.push(hv); }
         else if (hc.includes('crew') && free >= 1 && !s.cargo.includes('settler') && demand + crews > 0) { v = Math.max(v, 6); why = why || 'crew'; at.push(hv); }
+        else if (used === 0 && hc.some((x) => x === 'fish' || x === 'spice')) {
+          const g = marginal(c, 'fish', 0, cnt(hc, 'fish')) + marginal(c, 'spice', 0, cnt(hc, 'spice'));
+          if (g > 0) { v = Math.max(v, g + 2); why = why || 'goods'; at.push(hv); }
+        }
       }
       if (!v && !s.cargo.includes('settler') && demand > crews && c.pieces.crews > 0) { v = 3.5; why = 'reload'; }
       if (!v && !s.cargo.length && c.pieces.settlers > 0 && settleSpots(c).length && settleSpots(c)[0].value > 14) { v = 3; why = 'reload'; }
@@ -1138,7 +1142,15 @@
             if (!pick || a.toShip.length > pick.toShip.length) pick = a;
           }
         }
-        if (pick) return { a: pick, why: 'Load ' + pick.toShip.map((x) => (x === 'settler' ? 'the settler' : 'a crew')).join(' and ') + ' from your harbor settlement onto the ship.' };
+        // fish hauls and spice sacks left on the quay: take them aboard for delivery
+        if (!pick) {
+          for (const a of ex) {
+            if (!a.toShip.every((x) => x === 'fish' || x === 'spice')) continue;
+            if (!pick || a.toShip.length > pick.toShip.length) pick = a;
+          }
+        }
+        const word = (x) => (x === 'settler' ? 'the settler' : x === 'crew' ? 'a crew' : x === 'fish' ? 'the fish haul' : 'a spice sack');
+        if (pick) return { a: pick, why: 'Load ' + pick.toShip.map(word).join(' and ') + ' from your harbor settlement onto the ship.' };
       }
     }
     return null;
@@ -1196,7 +1208,7 @@
       case 'sack': return 'your spice farm to load a spice sack';
       case 'fish': return 'the fish haul on shoal ' + c.state.hexes[j.hex].shoal;
       case 'recover': return 'the captured lair to take your crew back';
-      case 'home': return 'your harbor settlement to ' + (j.what === 'settler' ? 'pick up the settler' : j.what === 'crew' ? 'pick up the crews' : 'take on new crews or a settler');
+      case 'home': return 'your harbor settlement to ' + (j.what === 'settler' ? 'pick up the settler' : j.what === 'crew' ? 'pick up the crews' : j.what === 'goods' ? 'pick up the goods waiting on the quay' : 'take on new crews or a settler');
       case 'explore': return 'the unexplored waters (each hex you discover pays a card or 2 gold)';
       default: return 'its goal';
     }
@@ -1205,7 +1217,11 @@
   function movementPhase(c) {
     const st = c.state, L = c.L, p = c.p;
     const end = { a: { type: 'end_turn' }, why: 'Your ships are where they should be: end your turn.' };
-    if (!st.flags.fishRolled && (!L.easy || BH.rand(c.box) < 0.8)) {
+    // the fish roll comes before or after a ship's move, never in the middle (it would end that ship's
+    // movement): roll first, or between ships, never while a ship is under way
+    const act = st.flags.activeShip != null ? E.ship(st, st.flags.activeShip) : null;
+    const underWay = !!(act && act.moved && !act.done);
+    if (!st.flags.fishRolled && !underWay && (!L.easy || BH.rand(c.box) < 0.8)) {
       const shoals = st.hexes.filter((x) => !x.hidden && x.terrain === 'fish' && !x.fish).length;
       if (shoals) return { a: { type: 'fish_roll' }, why: 'Roll for fish first (free): a haul may gather on a shoal your ships can reach.' };
     }

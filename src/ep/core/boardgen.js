@@ -5,7 +5,8 @@
  *     out (14 terrain hexes shuffled, plus a pasture printed on the frame at the western tip, always 6);
  *   - the Council Isle just east of the island's middle, with anchors on its top and bottom corners;
  *   - a strait of sea hexes between the island and two unexplored regions, Parrot waters (north-east)
- *     and Goose waters (south-east), 16 face-down hexes each, with a channel of sea between them.
+ *     and Goose waters (south-east), 16 face-down hexes each, with a channel of sea between them; the
+ *     channel's last hex, at the eastern tip, is printed on the frame (`frame: true`: no pirate ship there).
  *
  * Unexplored hexes carry no information in the state: what lies under them is drawn from the region's
  * bag at the moment a ship discovers them (the same odds as shuffling them face down at setup), so a
@@ -34,6 +35,9 @@
     [7, 3, 3], [7, 5, 5],
   ];
   const FRAME_PASTURE = '4,0';
+  // the sea hex at the eastern tip is printed on a frame piece (the box has 23 sea hexes + this one): ships
+  // sail its edges like any sea, but no pirate ship may be placed on the frame
+  const FRAME_SEA = '4,22';
   const COUNCIL = [4, 6];
   const SEA = [
     [1, 7], [1, 9], [2, 6], [2, 8], [3, 5], [3, 7], [3, 13], [3, 17],
@@ -50,7 +54,7 @@
     [6, 10], [6, 12], [6, 14], [6, 16], [6, 18], [6, 20],
     [7, 11], [7, 13], [7, 15], [7, 17], [7, 19],
   ];
-  EP.CHART = { START, COUNCIL, SEA, PARROT, GOOSE, FRAME_PASTURE };
+  EP.CHART = { START, COUNCIL, SEA, PARROT, GOOSE, FRAME_PASTURE, FRAME_SEA };
 
   const axial = (row, dc) => ({ q: (dc - row) / 2, r: row });
 
@@ -152,7 +156,7 @@
     const hexes = list.map((c, i) => {
       if (c.kind === 'start') return { terrain: tiles[i], num: nums[i], region: 'start', hidden: false, fixed: c.r + ',' + c.dc === FRAME_PASTURE || undefined };
       if (c.kind === 'council') return { terrain: 'council', num: 0, region: null, hidden: false };
-      if (c.kind === 'sea') return { terrain: 'sea', num: 0, region: null, hidden: false };
+      if (c.kind === 'sea') return c.r + ',' + c.dc === FRAME_SEA ? { terrain: 'sea', num: 0, region: null, hidden: false, frame: true } : { terrain: 'sea', num: 0, region: null, hidden: false };
       return { terrain: null, num: 0, region: c.kind, hidden: true };
     });
     for (const h of hexes) if (h.fixed === undefined) delete h.fixed;

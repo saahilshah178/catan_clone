@@ -618,7 +618,7 @@
         const opts = E_.shipBuildOptions(st, me);
         const scrapping = opts.some((o) => o.scrap != null);
         if (!scrapping) {
-          for (const o of opts) t.edges[o.e] = { ghost: true, ship: true, explore: E_.explores(st, o.e), label: 'Build a ship here' };
+          for (const o of opts) t.edges[o.e] = { ghost: true, ship: true, explore: E_.explores(st, o.e), label: E_.explores(st, o.e) ? 'Build a ship here: it discovers new waters and so does not sail this turn' : 'Build a ship here' };
           onE = (e) => U.act({ type: 'build_ship', e });
           break;
         }
@@ -630,7 +630,7 @@
         for (const id of ids) if (id !== m.scrap && !lanes.has(E_.ship(st, id).e)) t.ships[id] = { kind: 'danger', label: 'Scrap this ship (' + cargoWords(E_.ship(st, id).cargo) + ')' };
         onS = (id) => { m.scrap = id; U.render(); };
         if (m.scrap != null) {
-          for (const e of lanes) t.edges[e] = { ghost: true, ship: true, explore: E_.explores(st, e), label: 'Build the new ship here' };
+          for (const e of lanes) t.edges[e] = { ghost: true, ship: true, explore: E_.explores(st, e), label: E_.explores(st, e) ? 'Build the new ship here: it discovers new waters and so does not sail this turn' : 'Build the new ship here' };
           onE = (e) => { const sc = m.scrap; ui.mode = null; U.act({ type: 'build_ship', e, scrap: sc }); };
         }
         break;
@@ -812,11 +812,11 @@
           break;
         case 'setup_ship':
           title = 'Launch a ship with a settler aboard';
-          detail = 'Click a sea lane beside your harbor settlement. A "?" marks a lane at the edge of the unknown: the ship discovers what lies there.';
+          detail = 'Click an empty sea lane beside your harbor settlement. A "?" marks a lane at the edge of the unknown: the ship discovers what lies there.';
           break;
         case 'roll':
           title = 'Your turn: production';
-          detail = 'Roll the dice. Every hex with that number pays the buildings around it; anyone who gets no resource card takes 1 gold instead. A 7 activates your pirate ship.';
+          detail = 'Roll the dice. Every hex with that number pays the buildings around it; anyone who gets nothing (no card, no gold from a gold field) takes 1 gold instead. A 7 activates your pirate ship.';
           btns = btn(icon('die', 'sm') + ' Roll the dice', 'roll', 'primary', 'title="Shortcut: R"');
           break;
         case 'action':
@@ -856,7 +856,7 @@
       case 'harbor': return ['Build a harbor settlement', 'Click one of your coastal settlements: it becomes a harbor settlement (2 points), where ships are built and settlers and crews come aboard.', cancel];
       case 'ship': {
         const opts = E().shipBuildOptions(st, U.me);
-        if (!opts.some((o) => o.scrap != null)) return ['Build a ship', 'Click a sea lane beside one of your harbor settlements (at most two ships share an edge). A "?" lane discovers new waters.', cancel];
+        if (!opts.some((o) => o.scrap != null)) return ['Build a ship', 'Click an empty sea lane beside one of your harbor settlements. A "?" lane discovers new waters at once, and a ship that explores does not sail this turn.', cancel];
         const pick = Array.from(new Set(opts.map((o) => o.scrap))).map((id) => {
           const sh = E().ship(st, id);
           return btn('Scrap ' + esc(U.shipName(st, id)) + ' <span class="muted">' + esc(cargoWords(sh.cargo)) + '</span>', 'pick-scrap', 'small' + (m.scrap === id ? ' on' : ''), `data-id="${id}" aria-pressed="${m.scrap === id}"`);
@@ -885,7 +885,13 @@
 
   function movementBanner() {
     const st = U.state;
-    const fish = !st.flags.fishRolled ? btn(icon('fish', 'sm') + ' Fish roll', 'fish', '', 'title="Roll 1 die once this phase: a shoal with that number gets a fish haul. Shortcut: F"') : '';
+    // the fish roll comes before or after a ship's move: rolling while a ship is under way ends its movement
+    const act = st.flags.activeShip != null ? E().ship(st, st.flags.activeShip) : null;
+    const stops = act && act.moved && !act.done ? U.shipName(st, act.id) : '';
+    const fish = !st.flags.fishRolled
+      ? btn(icon('fish', 'sm') + ' Fish roll' + (stops ? ` <span class="muted">(ends ${esc(stops)}'s move)</span>` : ''), 'fish', '',
+        `title="Roll 1 die once this phase: a shoal with that number gets a fish haul. ${stops ? 'The roll comes before or after a ship\'s move, not in the middle: this ends ' + esc(stops) + '\'s movement this turn. ' : 'Roll before or after moving a ship. '}Shortcut: F"`)
+      : '';
     const ships = myShips();
     const detail = ships.length
       ? 'Click a ship, then a lane: the badge is its cost in movement points. "?" discovers new waters (the ship stops), a coin means 1 gold tribute to a rival pirate. Once you sail another ship, the first may not move again.'
@@ -913,7 +919,7 @@
     for (const a of E_.loadOptions(st, s.id)) {
       b += btn(icon(LOAD_ICON[a.type] || 'ship', 'sm') + ' ' + esc(U.loadLabel(a)), 'load', a.type === 'deliver' || a.type === 'settle' ? 'primary' : '', `data-a="${esc(JSON.stringify(a))}"`);
     }
-    const status = s.done ? 'finished moving' : s.moved ? 'under way' : 'in port';
+    const status = s.done ? (s.explored && !s.moved ? 'explored as it was built: no sailing this turn' : 'finished moving') : s.moved ? 'under way' : 'in port';
     const others = myShips().length > 1 ? `<button class="btn small" data-act="next-ship" title="Shortcut: Q">Next ship</button>` : '';
     return `<div class="shipbar" style="--pc:${pcol(me).fill}"><div class="sb-who">${icon('ship')}<strong>${esc(U.shipName(st, s.id))}</strong>` +
       `<span class="sb-cargo">${s.cargo.length ? cargoIcons(s.cargo) : '<span class="muted">empty</span>'}</span>` +
@@ -958,7 +964,7 @@
         if (r) {
           what = RES.filter((k) => r.cards[k]).map((k) => `<span class="ic-n">${icon(k, 'sm')}${r.cards[k]}</span>`).join('');
           if (r.gold) what += `<span class="ic-n" title="Gold from a gold field">${icon('gold', 'sm')}${r.gold}</span>`;
-          if (r.comp) what += `<span class="ic-n comp" title="Compensation: no resource cards from this roll">${icon('gold', 'sm')}${r.comp}<small>no luck</small></span>`;
+          if (r.comp) what += `<span class="ic-n comp" title="Compensation: nothing from a producing hex this roll">${icon('gold', 'sm')}${r.comp}<small>no luck</small></span>`;
         }
         return `<li style="--pc:${pcol(p.id).fill}"><span class="pdot"></span><span class="pr-name">${esc(p.name)}</span><span class="pr-got">${what || '<span class="muted">nothing</span>'}</span></li>`;
       }).join('');
@@ -1141,7 +1147,7 @@
     const harbors = ownHarbors().map((v) => st.buildings[v]);
     if (harbors.length) {
       s += `<p class="dlg-label">Harbor settlements</p><div class="ep-harbors">` + harbors.map((b, i) =>
-        `<span class="ep-harborrow">${icon('harbor', 'sm')} Harbor ${i + 1}: ${b.cargo.length ? cargoIcons(b.cargo) : '<span class="muted">empty quay</span>'}</span>`).join('') + `</div>`;
+        `<span class="ep-harborrow" title="${esc('Harbor ' + (i + 1) + ': ' + (b.cargo.length ? cargoWords(b.cargo) : 'empty quay'))}">${icon('harbor', 'sm')} Harbor ${i + 1}: ${b.cargo.length ? cargoIcons(b.cargo) : '<span class="muted">empty quay</span>'}</span>`).join('') + `</div>`;
     }
     s += `</div><p class="dlg-label">In your supply</p><div class="ep-pieces">` +
       [['roads', 'road', 'Roads'], ['settlements', 'settlement', 'Settlements'], ['harbors', 'harbor', 'Harbors'], ['ships', 'ship', 'Ships'], ['settlers', 'settler', 'Settlers'], ['crews', 'crew', 'Crews']]

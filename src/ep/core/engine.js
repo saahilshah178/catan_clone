@@ -12,7 +12,7 @@
  *              sampleCards(hand, count, box)
  *   Board:     topo(state), isLand(state, h), isSea(state, h), vertexBuildable(state, v, p),
  *              edgeBuildable(state, e, p), shipEdgeOk(state, e), explores(state, e), isCoastal(state, v),
- *              anchors(state) -> [top, bottom], startVerts(state), noPirateHexes(state)
+ *              anchors(state) -> [top, bottom], startVerts(state), noPirateHexes(state), onFrame(state, h)
  *   Players:   handSize(state, p), discardCount(state, p), canAfford(state, p, cost), pieces(state, p),
  *              vp(state, p), vpBreakdown(state, p), abilities(state, p) -> {swift, pirate:[n...], fastgold},
  *              pips(state, p), production(state, sum) -> {gains:[hand], gold:[n]}, missionHolder(state, m)
@@ -382,7 +382,7 @@
     }
     if (info.stage === 'ship') {
       const v = state.setup.harbor[p];
-      return topo.verts[v].edges.filter((e) => E.shipEdgeOk(state, e) && E.shipsOn(state, e).length < EP.EDGE_SHIPS);
+      return topo.verts[v].edges.filter((e) => E.shipEdgeOk(state, e) && !E.shipsOn(state, e).length);
     }
     return [];
   };
@@ -422,7 +422,8 @@
     return out;
   };
 
-  // sea edges touching one of p's harbor settlements with room for one more ship (ignoring ship `skip`)
+  // empty sea edges touching one of p's harbor settlements (ignoring ship `skip`, the one being scrapped):
+  // new ships are only ever placed on an empty edge (up to 2 may share an edge only by sailing there)
   function shipBuildEdges(state, p, skip) {
     const topo = T(state);
     const out = [];
@@ -430,7 +431,7 @@
       if (!b || b.p !== p || b.kind !== 'harbor') return;
       for (const e of topo.verts[v].edges) {
         if (out.includes(e) || !E.shipEdgeOk(state, e)) continue;
-        if (state.ships.filter((s) => s.e === e && s.id !== skip).length >= EP.EDGE_SHIPS) continue;
+        if (state.ships.some((s) => s.e === e && s.id !== skip)) continue;
         out.push(e);
       }
     });
@@ -478,11 +479,20 @@
   E.settlerTargets = (state, p) => pieceTargets(state, p, 'settler');
   E.crewTargets = (state, p) => pieceTargets(state, p, 'crew');
 
+  // the sea hex printed on the frame (east tip): ships sail its edges, no pirate ship may be placed there.
+  // (Games saved before the hex carried `frame` are recognised by its place on the chart.)
+  E.onFrame = function (state, h) {
+    const x = state.hexes[h];
+    if (x.frame) return true;
+    const at = EP.CHART && EP.CHART.FRAME_SEA && EP.CHART.FRAME_SEA.split(',').map(Number);
+    const g = state.grid[h];
+    return !!(at && g && x.region == null && x.terrain === 'sea' && g.r === at[0] && g.q === (at[1] - at[0]) / 2);
+  };
   E.pirateHexes = function (state) {
     const banned = new Set(E.noPirateHexes(state));
     const out = [];
     state.hexes.forEach((x, h) => {
-      if (!E.isSea(state, h) || banned.has(h)) return;
+      if (!E.isSea(state, h) || banned.has(h) || E.onFrame(state, h)) return;   // never on the frame
       if (state.pirate && state.pirate.hex === h) return;
       out.push(h);
     });
@@ -508,6 +518,7 @@
     const s = E.ship(state, id);
     if (!s) return 0;
     if (state.phase === 'play' && state.step === 'movement' && s.p === state.cur) return s.done ? 0 : s.mp;
+    if (s.explored) return 0;   // built this turn on an edge that explored: no movement this turn
     return baseMP(state, s.p) + (s.extra ? EP.SHIP_MP_PAID - EP.SHIP_MP : 0);
   };
 
@@ -599,7 +610,7 @@
         return res;
       };
       for (const toShip of subsets(hc, () => true)) {
-        for (const toHarbor of subsets(s.cargo, (c) => c === 'settler' || c === 'crew')) {
+        for (const toHarbor of subsets(s.cargo, () => true)) {
           if (!toShip.length && !toHarbor.length) continue;
           const key = toShip.join() + '|' + toHarbor.join();
           if (seen.has(key)) continue;
@@ -637,9 +648,9 @@
     }
     return rest;
   }
+  // a harbor settlement and a ship each hold 1 large piece (settler, fish haul) or 2 small ones (crews, spice sacks)
   function exchangeFits(harborCargo, shipCargo, toShip, toHarbor) {
-    if (!toHarbor.every((c) => c === 'settler' || c === 'crew')) return false;
-    if (!toShip.every((c) => SIZE[c])) return false;
+    if (!toShip.every((c) => SIZE[c]) || !toHarbor.every((c) => SIZE[c])) return false;
     const h = takeOut(harborCargo, toShip);
     const s = takeOut(shipCargo, toHarbor);
     if (!h || !s) return false;
@@ -832,9 +843,9 @@
         state.players[q].gold += gold[q];
         log(state, name(state, q) + ' takes ' + gold[q] + ' gold from a gold field.', { kind: 'gold', p: q, gold: gold[q] });
       }
-      if (!got) {
+      if (!got && !gold[q]) {
         state.players[q].gold += 1;
-        log(state, name(state, q) + ' receives no resources and takes 1 gold.', { kind: 'gold', p: q, gold: 1, compensation: true });
+        log(state, name(state, q) + ' receives nothing from a producing hex and takes 1 gold.', { kind: 'gold', p: q, gold: 1, compensation: true });
       }
     }
   }
@@ -949,7 +960,7 @@
   }
 
   function newShip(state, p, e, cargo) {
-    const s = { id: state.nextShip++, p, e, cargo: cargo || [], moved: false, mp: 0, extra: false, tribute: false, tried: false, done: false };
+    const s = { id: state.nextShip++, p, e, cargo: cargo || [], moved: false, mp: 0, extra: false, tribute: false, tried: false, done: false, explored: false };
     state.ships.push(s);
     return s;
   }
@@ -987,7 +998,7 @@
     },
     setup_ship(state, d, a) {
       need(a.type === 'place' && isInt(a.e), 'Place your ship.');
-      need(E.setupSpots(state).includes(a.e), 'The ship goes on a sea edge touching your harbor settlement.');
+      need(E.setupSpots(state).includes(a.e), 'The ship goes on an empty sea edge touching your harbor settlement.');
       newShip(state, d.p, a.e, ['settler']);
       log(state, name(state, d.p) + ' launches a ship with a settler aboard.', { kind: 'build', p: d.p, e: a.e, piece: 'ship' });
       explore(state, d.p, a.e);
@@ -1066,7 +1077,7 @@
           const left = E.pieces(state, p).ships;
           if (left > 0) need(!hasScrap, 'You still have ships in your supply.');
           else need(hasScrap, 'All your ships are at sea: name one to scrap.');
-          need(opts.some((o) => o.e === a.e && (o.scrap == null ? !hasScrap : o.scrap === a.scrap)), 'Ships are built on a sea edge touching one of your harbor settlements, with at most one ship there already.');
+          need(opts.some((o) => o.e === a.e && (o.scrap == null ? !hasScrap : o.scrap === a.scrap)), 'Ships are built on an empty sea edge touching one of your harbor settlements.');
           pay(state, p, COST.ship);
           if (hasScrap) {
             const old = E.ship(state, a.scrap);
@@ -1077,7 +1088,8 @@
           }
           const s = newShip(state, p, a.e, []);
           log(state, name(state, p) + ' builds a ship.', { kind: 'build', p, e: a.e, piece: 'ship', ship: s.id });
-          explore(state, p, a.e);
+          // exploring ends that ship's movement for the turn: it will not sail in this movement phase
+          if (explore(state, p, a.e)) s.explored = true;
           break;
         }
         case 'build_settler':
@@ -1159,7 +1171,11 @@
         case 'end_actions': {
           state.step = 'movement';
           const mp = baseMP(state, p);
-          for (const s of state.ships) if (s.p === p) Object.assign(s, { mp, moved: false, extra: false, tribute: false, tried: false, done: false });
+          for (const s of state.ships) {
+            if (s.p !== p) continue;
+            Object.assign(s, { mp, moved: false, extra: false, tribute: false, tried: false, done: false });
+            if (s.explored) Object.assign(s, { mp: 0, done: true });   // it explored when it was built this turn
+          }
           state.flags.activeShip = null;
           log(state, name(state, p) + ' sets sail.', { kind: 'phase', p });
           break;
@@ -1226,6 +1242,13 @@
         case 'fish_roll': {
           need(!state.flags.fishRolled, 'You have already rolled for fish this turn.');
           if (a.fixed != null) need(fixedDie(a.fixed), 'A die shows 1 to 6.');
+          // the roll comes before or after a ship's move, never in the middle: a ship under way stops here
+          const act = state.flags.activeShip != null ? E.ship(state, state.flags.activeShip) : null;
+          if (act && act.moved && !act.done) {
+            act.done = true;
+            act.mp = 0;
+            log(state, name(state, p) + '\'s ship ends its movement to roll for fish.', { kind: 'info', p, ship: act.id });
+          }
           const n = a.fixed != null ? a.fixed : die(state);
           state.flags.fishRolled = true;
           const h = state.hexes.findIndex((x) => !x.hidden && x.terrain === 'fish' && x.shoal === n);
@@ -1245,7 +1268,7 @@
           const toShip = Array.isArray(a.toShip) ? a.toShip : [], toHarbor = Array.isArray(a.toHarbor) ? a.toHarbor : [];
           need(toShip.length + toHarbor.length > 0, 'Move at least one piece.');
           const b = state.buildings[a.v];
-          need(exchangeFits(b.cargo, s.cargo, toShip, toHarbor), 'Those pieces do not fit (a harbor settlement and a ship each hold one settler or two small pieces; harbors take only settlers and crews).');
+          need(exchangeFits(b.cargo, s.cargo, toShip, toHarbor), 'Those pieces do not fit (a harbor settlement and a ship each hold 1 large piece, a settler or a fish haul, or 2 small ones, crews or spice sacks).');
           b.cargo = takeOut(b.cargo, toShip).concat(toHarbor);
           s.cargo = takeOut(s.cargo, toHarbor).concat(toShip);
           const words = (arr) => arr.map((c) => PIECE[c]).join(' and ');
@@ -1281,6 +1304,12 @@
             x.crews.push(p);
             pl.farms.push(a.hex);
             log(state, name(state, p) + ' puts a crew on the ' + SPICE[x.spice].name + ' spice farm.', { kind: 'load', p, hex: a.hex });
+            if (x.spice === 'swift') {
+              // the ability works at once: every ship of p still able to sail this turn gets its extra point now
+              let n = 0;
+              for (const o of state.ships) if (o.p === p && !o.done) { o.mp += 1; n++; }
+              if (n) log(state, 'Swift Voyage takes effect at once: ' + (n === 1 ? 'the ship still sailing gets' : 'each of the ' + n + ' ships still sailing gets') + ' 1 more movement point.', { kind: 'info', p });
+            }
           } else if (a.type === 'load_spice') {
             need(x.terrain === 'spice', 'That is not a spice farm.');
             need(x.crews.includes(p), 'You need your own crew on the farm first.');
@@ -1341,7 +1370,7 @@
           log(state, name(state, p) + ' ends their turn.', { kind: 'end', p });
           checkWin(state);
           if (state.phase === 'over') return;
-          for (const s of state.ships) Object.assign(s, { mp: 0, moved: false, extra: false, tribute: false, tried: false, done: false });
+          for (const s of state.ships) Object.assign(s, { mp: 0, moved: false, extra: false, tribute: false, tried: false, done: false, explored: false });
           state.flags = freshFlags();
           state.cur = (state.cur + 1) % state.players.length;
           state.turn++;

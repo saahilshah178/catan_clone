@@ -39,7 +39,7 @@ function check(state, where, deep) {
     if (b.kind === 'harbor') {
       used[b.p].harbors++;
       if (EP.E.cargoUsed(b.cargo) > EP.HARBOR_SLOTS) bad('harbor overfull');
-      if (b.cargo.some((c) => c !== 'settler' && c !== 'crew')) bad('harbor holds ' + b.cargo);
+      if (b.cargo.some((c) => !EP.SIZE[c])) bad('harbor holds ' + b.cargo);   // any piece (settler, crew, fish, spice) that fits
       count(b.p, b.cargo);
     } else {
       used[b.p].settlements++;
@@ -59,6 +59,8 @@ function check(state, where, deep) {
     if (!E.shipEdgeOk(state, s.e)) bad('ship off the sea at ' + s.e);
     if (EP.E.cargoUsed(s.cargo) > EP.SHIP_SLOTS) bad('ship overfull ' + s.cargo);
     if (s.mp < 0) bad('negative MP');
+    if (s.cargo.some((c) => !EP.SIZE[c])) bad('ship holds ' + s.cargo);
+    if (s.explored && state.phase === 'play' && state.step === 'movement' && s.p === state.cur && !s.done) bad('a ship that explored when built is sailing');
     count(s.p, s.cargo);
   }
   const regionsHidden = { parrot: 0, goose: 0 };
@@ -114,6 +116,7 @@ function check(state, where, deep) {
   }
   if (state.pirate) {
     if (!E.isSea(state, state.pirate.hex) || E.noPirateHexes(state).includes(state.pirate.hex)) bad('pirate on an illegal hex');
+    if (E.onFrame(state, state.pirate.hex)) bad('pirate on the frame');
   }
   if (state.phase === 'over' && E.vp(state, state.winner) < state.target) bad('winner below target');
   if (deep) {

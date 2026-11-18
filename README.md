@@ -76,9 +76,9 @@ Corsair Reach:
   Isle, the strait, and the two regions still face down.
 - **Setup**: a harbor settlement on the starting island's east coast, then a settlement anywhere on
   the island, then a road and a ship carrying a settler. Everyone starts with 2 gold.
-- **Each turn** has three phases. *Production*: roll; every player who got no resource cards takes
-  1 gold; on a 7 big hands discard half and the roller moves their own pirate ship and robs a ship
-  beside it. *Action*: trade with rivals, the supply (3:1, or 3 for 1 gold), buy resources with gold
+- **Each turn** has three phases. *Production*: roll; every player who got nothing from a producing
+  hex (no cards and no gold-field gold) takes 1 gold; on a 7 big hands discard half and the roller
+  moves their own pirate ship and robs a ship beside it. *Action*: trade with rivals, the supply (3:1, or 3 for 1 gold), buy resources with gold
   (2 for 1, twice a turn), build roads, settlements, harbor settlements, ships, settlers and crews.
   *Movement*: sail your ships (4 moves, 6 for a wool), explore what they reach, load and unload
   settlers, crews, fish hauls and spice sacks, settle new coasts, chase a pirate, roll for fish,
@@ -114,7 +114,7 @@ Corsair Reach:
 | | |
 |---|---|
 | Starting island | 15 land hexes: 14 shuffled (4 forest, 3 pasture, 3 mountains, 2 hills, 2 fields) and a pasture printed on the frame; 15 number discs (one each of 5, 9 and 12, two each of 3, 4, 6, 8, 10 and 11) |
-| Open water | the Council Isle with its two anchors, and 24 sea hexes between the island and the regions |
+| Open water | the Council Isle with its two anchors, and 23 sea hexes between the island and the regions, plus 1 sea hex printed on the frame at the eastern tip (no pirate ship may stop there) |
 | Parrot waters | 16 face-down hexes: 1 hills, 1 forest, 1 pasture, 1 fields, 2 mountains, 1 sea, 3 gold fields, 3 fish shoals (1, 2, 3), 3 spice farms (Swift Voyage, Fast Gold, Pirate Bonus 5); number discs 3, 4, 5, 6, 9, 10 |
 | Goose waters | 16 face-down hexes: 1 hills, 1 forest, 1 pasture, 2 fields, 1 mountains, 1 sea, 3 gold fields, 3 fish shoals (4, 5, 6), 3 spice farms (Swift Voyage, Fast Gold, Pirate Bonus 4); number discs 4, 5, 8, 9, 10, 11 |
 | Pirate lairs | 6 face-down lair tokens, numbered 3, 4, 5, 9, 10, 11 |

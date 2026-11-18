@@ -81,7 +81,7 @@
   EP.LAIR_NUMBERS = [3, 4, 5, 9, 10, 11];
 
   EP.SPICE = {
-    swift: { name: 'Swift Voyage', text: 'All your ships have +1 movement point. With your crew on both Swift Voyage farms, +2.' },
+    swift: { name: 'Swift Voyage', text: 'All your ships have +1 movement point, from the moment your crew lands. With your crew on both Swift Voyage farms, +2.' },
     pirate: { name: 'Pirate Bonus', text: 'You chase the pirate away on a 6 or on the number shown on this farm. With crew on both, on a 4, 5 or 6.' },
     fastgold: { name: 'Fast Gold', text: 'Once in your Action phase, trade 1 resource card for 1 gold. With crew on both, twice.' },
   };
