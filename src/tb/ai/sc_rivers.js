@@ -24,8 +24,6 @@
   const G = TB.RIVER_GOLD;
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
   const lc = (k) => (TB.LABEL[k] || k).toLowerCase();
-  const TUNE = (root.process && root.process.env && root.process.env.TBTUNE) || ''; // TEMP
-  const off = (c, k) => c.L.id === 'hard' && TUNE.includes(k); // TEMP
 
   // ---------------------------------------------------------------- gold standing
   /* Wealthiest / Poor points of every seat for a gold list. */
@@ -49,7 +47,7 @@
   }
   /* How much the standing counts now: it keeps changing, but it decides the final score. */
   function urgency(c) {
-    const lo = TUNE.includes('ulo') ? 0.15 : TUNE.includes('uhi') ? 0.8 : 0.4;
+    const lo = c.two && (root.process && root.process.env.TBTUNE || '').includes('u2') ? 0.75 : 0.4; // TEMP
     if (c.sc.urg == null) c.sc.urg = lo + (1 - lo) * clamp((c.maxVp - 4) / Math.max(1, c.target - 6), 0, 1);
     return c.sc.urg;
   }
@@ -60,7 +58,7 @@
 
   function goldValue(c) {
     const base = c.L.id === 'easy' ? 1.2 : 1.1;
-    if (c.L.id === 'easy' || off(c, 'nogv')) return base;
+    if (c.L.id === 'easy') return base;
     const lose2 = -standDelta(c, c.gold - TB.GOLD_FOR_RESOURCE);
     const extra = Math.max(0, lose2) / TB.GOLD_FOR_RESOURCE * urgency(c) * (c.L.id === 'hard' ? 1 : 0.6);
     return base + Math.min(4, extra);
@@ -69,7 +67,7 @@
   /* Spare cards into gold when that changes the standing (hard / medium). */
   function standingBuys(c) {
     const st = c.state;
-    if (!c.myTurn || !c.coins || off(c, 'nobuy')) return null;
+    if (!c.myTurn || !c.coins) return null;
     H.prepare(c);
     const h = Object.assign({}, c.hand);
     const got = (c.mem && c.mem.got) || {};
@@ -180,7 +178,7 @@
   function bridgeGoals(c) {
     const st = c.state;
     const spots = mod().bridgeSpots(st, c.p);
-    if (!spots.length || off(c, 'nobridge')) return [];
+    if (!spots.length) return [];
     let best = null;
     for (const e of spots) {
       const br = bridgeReach(c, e);
@@ -200,7 +198,7 @@
   function riverRoadGoal(c) {
     const st = c.state;
     const g = c.roadGoal;
-    if (!g || mod().riverEdge(st, g.a.e) || off(c, 'noriverroad')) return [];
+    if (!g || mod().riverEdge(st, g.a.e)) return [];
     const pl = H.plans(c)[0];
     if (!pl || pl.e !== g.a.e) return [];
     const spots = E.roadSpots(st, c.p).filter((e) => e !== g.a.e && mod().riverEdge(st, e));
@@ -271,7 +269,7 @@
         if (d.type === 'main' && !(c.mem.scActs > 0)) return easyMain(c);
         return null;
       }
-      if (d.type === 'setup_road' && !off(c, 'nosetup')) return setupRoad(c, d);
+      if (d.type === 'setup_road') return setupRoad(c, d);
       return null;
     },
     goals(c) {
@@ -284,7 +282,7 @@
       return out;
     },
     goldValue,
-    spotValue: (c, v) => (!off(c, 'nospot') && mod().riverVertex(c.state, v) ? goldPts(c, G.settlement) : 0),
+    spotValue: (c, v) => (mod().riverVertex(c.state, v) ? goldPts(c, G.settlement) : 0),
     setupValue: (c, v) => (mod().riverVertex(c.state, v) ? (c.L.id === 'hard' ? 1.5 : 1) : 0),
     describe(state, a) {
       if (a.t === 'build_bridge') return 'Build a bridge (' + G.bridge + ' gold)';
