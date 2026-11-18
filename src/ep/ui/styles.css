@@ -254,3 +254,16 @@
   .ep .hand-chips.ep-hand { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .keys { display: none; }
 }
+.ep .ep-pieces { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+@media (max-width: 640px) {
+  #toast { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  #toast .toast { font-size: 12.5px; padding: 7px 10px; }
+  #toast .toast:nth-last-child(n+3) { display: none; }
+}
+/* the cargo waiting on a harbor's quay is drawn over the water: clicks go through it to the sea lanes */
+.ep-quay { pointer-events: none; }
+/* while a dialog is open only the newest toast shows, at the top, so the dialog's buttons stay clear */
+body:has(.scrim) #toast { top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; }
+body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
+/* while you are choosing a spot, the pieces drawn over the targets (a harbor's flag, a ship's sail) let clicks through */
+.ep #board.targeting .piece { pointer-events: none; }

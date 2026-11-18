@@ -268,8 +268,8 @@
     }).join('');
     let body =
       `<p>${w === U.me ? 'The Reach is yours: you reached ' + st.target + ' points first.' : esc(st.players[w].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns.</p>` +
-      `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settle&shy;ments</th><th class="num">Harbors</th><th class="num">Lairs</th><th class="num">Fish</th><th class="num">Spice</th><th class="num">Tiles</th><th class="num">Gold</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>` +
-      `<p class="muted">Points: settlement 1, harbor settlement 2, mission tracks by space, 1 for each bonus tile. Gold does not score.</p>`;
+      `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num" title="1 point each">Settle&shy;ments</th><th class="num" title="2 points each">Harbors ×2</th><th class="num">Lairs</th><th class="num">Fish</th><th class="num">Spice</th><th class="num" title="Bonus tiles, 1 point each">Tiles</th><th class="num">Gold</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>` +
+      `<p class="muted">Points by source: settlements 1 each, harbor settlements 2 each, each mission track by your space, 1 for each bonus tile. Gold does not score.</p>`;
     let actions = btn('Look at the board', 'close-over') + btn('Rematch', 'rematch') + btn('New game', 'open-new', 'primary');
     if (net.on && net.view) {
       const v = net.view, host = v.host === v.you;

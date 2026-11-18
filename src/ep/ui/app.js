@@ -624,11 +624,13 @@
         }
         // all three ships are out: name one to scrap, then where the new one goes
         const ids = Array.from(new Set(opts.map((o) => o.scrap)));
-        for (const id of ids) if (id !== m.scrap) t.ships[id] = { kind: 'danger', label: 'Scrap this ship (' + cargoWords(E_.ship(st, id).cargo) + ')' };
         if (m.scrap != null && !ids.includes(m.scrap)) m.scrap = null;
+        const lanes = new Set(opts.filter((o) => o.scrap === m.scrap).map((o) => o.e));
+        // (a ship lying on a lane for the new ship is picked from the banner instead, so its ring does not cover the lane)
+        for (const id of ids) if (id !== m.scrap && !lanes.has(E_.ship(st, id).e)) t.ships[id] = { kind: 'danger', label: 'Scrap this ship (' + cargoWords(E_.ship(st, id).cargo) + ')' };
         onS = (id) => { m.scrap = id; U.render(); };
         if (m.scrap != null) {
-          for (const o of opts) if (o.scrap === m.scrap) t.edges[o.e] = { ghost: true, ship: true, explore: E_.explores(st, o.e), label: 'Build the new ship here' };
+          for (const e of lanes) t.edges[e] = { ghost: true, ship: true, explore: E_.explores(st, e), label: 'Build the new ship here' };
           onE = (e) => { const sc = m.scrap; ui.mode = null; U.act({ type: 'build_ship', e, scrap: sc }); };
         }
         break;
@@ -653,13 +655,21 @@
   function movementTargets(t) {
     const st = U.state, me = U.me, E_ = E();
     const sel = selShip();
+    const lanes = sel ? E_.shipMoveTargets(st, sel.id) : [];
+    const laneSet = new Set(lanes.map((m) => m.e));
+    const settleVs = sel ? E_.loadOptions(st, sel.id).filter((a) => a.type === 'settle').map((a) => a.v) : [];
     for (const s of myShips()) {
       if (sel && s.id === sel.id) continue;
+      // a ship lying on a lane the selected ship can reach is picked from the fleet panel instead,
+      // so its ring does not cover that lane
+      if (laneSet.has(s.e)) continue;
+      const ends = [topo().edges[s.e].a, topo().edges[s.e].b];
+      if (settleVs.some((v) => ends.includes(v))) continue;
       t.ships[s.id] = { kind: 'select', text: E_.shipMP(st, s.id), label: 'Select ' + U.shipName(st, s.id) + ' (' + cargoWords(s.cargo) + ')' };
     }
     onS = (id) => { ui.sel = id; U.render(); };
     if (!sel) return;
-    for (const m of E_.shipMoveTargets(st, sel.id)) {
+    for (const m of lanes) {
       t.edges[m.e] = {
         ship: true, text: String(m.cost), explore: m.explores, tribute: m.tribute,
         label: 'Sail here: ' + plural(m.cost, 'movement point') + (m.explores ? ', discovers new waters (and stops)' : '') + (m.tribute ? ', pays 1 gold tribute' : ''),
@@ -680,6 +690,10 @@
       else U.choose({ title: 'At the ' + hexName(st, h), text: 'What should ' + U.shipName(st, sel.id) + ' do here?', options: list.map((a) => ({ label: U.loadLabel(a), icon: LOAD_ICON[a.type], a })) });
     };
   }
+
+  // your harbor settlements (vertex ids), numbered in this order in the panels
+  const ownHarbors = () => { const out = []; U.state.buildings.forEach((b, v) => { if (b && b.p === U.me && b.kind === 'harbor') out.push(v); }); return out; };
+  U.ownHarbors = ownHarbors;
 
   // a small in-page choice between ready actions
   U.choose = function (o) {
@@ -841,14 +855,30 @@
       case 'settlement': return ['Found a settlement', 'Click a glowing corner at the end of one of your roads. The number is its pips.', cancel];
       case 'harbor': return ['Build a harbor settlement', 'Click one of your coastal settlements: it becomes a harbor settlement (2 points), where ships are built and settlers and crews come aboard.', cancel];
       case 'ship': {
-        const scrap = E().shipBuildOptions(st, U.me).some((o) => o.scrap != null);
-        if (!scrap) return ['Build a ship', 'Click a sea lane beside one of your harbor settlements (at most two ships share an edge). A "?" lane discovers new waters.', cancel];
+        const opts = E().shipBuildOptions(st, U.me);
+        if (!opts.some((o) => o.scrap != null)) return ['Build a ship', 'Click a sea lane beside one of your harbor settlements (at most two ships share an edge). A "?" lane discovers new waters.', cancel];
+        const pick = Array.from(new Set(opts.map((o) => o.scrap))).map((id) => {
+          const sh = E().ship(st, id);
+          return btn('Scrap ' + esc(U.shipName(st, id)) + ' <span class="muted">' + esc(cargoWords(sh.cargo)) + '</span>', 'pick-scrap', 'small' + (m.scrap === id ? ' on' : ''), `data-id="${id}" aria-pressed="${m.scrap === id}"`);
+        }).join('');
         return m.scrap == null
-          ? ['All three ships are at sea', 'To build a new one, first click the ship to scrap (it and its cargo go back to the supply).', cancel]
-          : ['Build the new ship', 'Click a sea lane beside one of your harbor settlements, or click another ship to scrap that one instead.', cancel];
+          ? ['All three ships are at sea', 'To build a new one, first choose the ship to scrap (it and its cargo go back to the supply): click it on the chart or below.', pick + cancel]
+          : ['Build the new ship', 'Click a sea lane beside one of your harbor settlements. ' + esc(U.shipName(st, m.scrap)) + ' will be scrapped.', pick + cancel];
       }
-      case 'settler': return ['Recruit a settler', 'Click one of your harbor settlements, or a ship of yours beside one. A settler fills a whole harbor or ship.', cancel];
-      case 'crew': return ['Recruit a crew', 'Click one of your harbor settlements, or a ship of yours beside one. Each holds two crews.', cancel];
+      case 'settler':
+      case 'crew': {
+        const groups = pieceGroups(m.type);
+        const harbors = ownHarbors();
+        const pick = Object.keys(groups).map((key) => {
+          const g = groups[key];
+          const full = !g.opts.some((o) => !o.evict);
+          const cargo = g.to.v != null ? st.buildings[g.to.v].cargo : E().ship(st, g.to.ship).cargo;
+          const name = g.to.v != null ? 'Harbor ' + (harbors.indexOf(g.to.v) + 1) : U.shipName(st, g.to.ship);
+          return btn(icon(g.to.v != null ? 'harbor' : 'ship', 'sm') + ' ' + esc(name) + ' <span class="muted">' + esc(full ? 'full: make room' : cargoWords(cargo)) + '</span>', 'place-piece', 'small', `data-key="${key}"`);
+        }).join('');
+        const what = m.type === 'settler' ? 'A settler fills a whole harbor or ship.' : 'Each holds two crews.';
+        return [m.type === 'settler' ? 'Recruit a settler' : 'Recruit a crew', 'Choose one of your harbor settlements, or a ship of yours beside one: click it on the chart or a button here. ' + what, pick + cancel];
+      }
     }
     return ['Action phase', '', toMove];
   }
@@ -1108,8 +1138,7 @@
         (state ? `<span class="tag">${state}</span>` : '') + (sh.extra ? '<span class="tag">+2</span>' : '') + (ready ? `<span class="tag bad" title="Battle-ready: may chase the pirate">${icon('pirate', 'sm')}</span>` : '') +
         `<span class="mp" title="${moving ? 'Movement points left' : 'Movement points per turn'}">${mp}<small> MP</small></span></button>`;
     }
-    const harbors = [];
-    st.buildings.forEach((b, v) => { if (b && b.p === me && b.kind === 'harbor') harbors.push(b); });
+    const harbors = ownHarbors().map((v) => st.buildings[v]);
     if (harbors.length) {
       s += `<p class="dlg-label">Harbor settlements</p><div class="ep-harbors">` + harbors.map((b, i) =>
         `<span class="ep-harborrow">${icon('harbor', 'sm')} Harbor ${i + 1}: ${b.cargo.length ? cargoIcons(b.cargo) : '<span class="muted">empty quay</span>'}</span>`).join('') + `</div>`;
@@ -1196,6 +1225,13 @@
       U.render();
     },
     'mode-off': () => { ui.mode = null; U.render(); },
+    'pick-scrap'(ds) { if (ui.mode && ui.mode.type === 'ship') { ui.mode.scrap = parseInt(ds.id, 10); U.render(); } },
+    'place-piece'(ds) {
+      const m = ui.mode;
+      if (!m || (m.type !== 'settler' && m.type !== 'crew')) return;
+      const g = pieceGroups(m.type)[ds.key];
+      if (g) placePiece(m.type, g);
+    },
     'sel-ship'(ds) {
       const d = decision();
       if (d.type !== 'movement' || d.p !== U.me) return;
