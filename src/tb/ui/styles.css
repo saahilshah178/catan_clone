@@ -197,7 +197,7 @@
 @media (prefers-reduced-motion: reduce) { .tb .tb-discs.pulse { animation: none; } }
 .robber-off { fill: rgba(10, 30, 40, 0.45); stroke: rgba(255, 255, 255, 0.55); stroke-width: 2; stroke-dasharray: 5 4; }
 .off-label { font: 700 10.5px var(--font-body); fill: #e8f4f6; paint-order: stroke; stroke: rgba(10, 30, 40, 0.7); stroke-width: 3px; }
-.road.damaged > line:nth-child(3) { opacity: 0.25; }
+.road.damaged > line:nth-child(3) { opacity: 0.6; stroke-dasharray: 5 4; }
 .road.damaged { opacity: 0.88; }
 .piece.conquered { opacity: 0.55; filter: grayscale(0.7); }
 .shield-hex { fill: rgba(120, 200, 255, 0.12); stroke: #9fdcff; stroke-width: 2; stroke-dasharray: 3 5; pointer-events: none; }
@@ -208,9 +208,11 @@
 .hex-text { font-size: 12px; fill: #fff; paint-order: stroke; stroke: #0d2a30; stroke-width: 3px; }
 
 /* awards: three in a row with Strongest Ports */
-.awards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.awards.three .award { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 5px 6px; }
-.awards.three .award-ic { display: none; }
+.awards.three { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.awards.three .award { padding: 4px 8px; }
+.awards.three .award-ic { width: 22px; height: 22px; }
+.awards.three .award strong { display: inline; margin-right: 6px; }
+.awards.three .award small { display: inline; }
 .prow.neutral { opacity: 0.85; }
 .prow.neutral .pvp { color: var(--ink-2); }
 .tag.warn { background: var(--warn-soft); border-color: var(--warn); color: var(--ink); }
@@ -239,7 +241,10 @@
 @media (max-width: 520px) { .ev-inline { grid-template-columns: minmax(0, 1fr); } .ev-inline svg { width: 100%; } }
 
 /* gold and trade tokens */
-.coins-row, .tokens-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; }
+.coins-row, .tokens-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: start; }
+.coins-row .coin-acts { grid-column: 1 / -1; }
+.coins-row .coin-pile { grid-template-columns: auto auto; column-gap: 6px; align-items: center; justify-self: start; }
+.coins-row .coin-pile svg { grid-row: span 2; }
 .coin-pile { display: grid; justify-items: center; gap: 0; min-width: 58px; padding: 4px 6px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
 .coin-pile b { font: 800 20px/1 var(--font-display); }
 .coin-pile span { font-size: 11px; color: var(--ink-2); }
@@ -267,8 +272,8 @@ p.small, .muted.small { font-size: 12px; }
 .dv-swift_journey .dv-head, .dv-capture .dv-head, .dv-knighthood .dv-head, .dv-swift_knight .dv-head, .dv-treason .dv-head { background: #8a4a22; }
 
 /* new game: scenarios */
-.tb-ng .choices.scens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.choice.scen { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; text-align: left; padding: 8px 10px; }
+.tb-ng .choices.scens { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.choice.scen { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; padding: 6px 10px; min-height: 0; }
 .choice.scen strong { font-family: var(--font-display); font-size: 14.5px; display: block; }
 .choice.scen .muted { font-size: 12px; line-height: 1.25; display: block; }
 .choice.scen.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); }
@@ -288,7 +293,6 @@ p.small, .muted.small { font-size: 12px; }
   .tb-ng .f-island { order: 3; }
   .tb-ng .f-late { order: 4; }
 }
-@media (max-width: 520px) { .tb-ng .choices.scens { grid-template-columns: minmax(0, 1fr); } }
 
 /* the rulebook */
 .rules-tabs { flex-wrap: wrap; }
@@ -299,8 +303,5 @@ p.small, .muted.small { font-size: 12px; }
 .rules .tokrow figure { margin: 0; display: grid; justify-items: center; gap: 2px; font-size: 12px; color: var(--ink-2); }
 .rules .wagonboard svg { width: 100%; max-width: 560px; height: auto; }
 @media (max-width: 640px) {
-  .awards.three { grid-template-columns: minmax(0, 1fr); }
-  .awards.three .award { grid-template-columns: auto minmax(0, 1fr); }
-  .awards.three .award-ic { display: grid; }
   .tb .brand-text p { max-width: 30ch; }
 }

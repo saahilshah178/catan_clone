@@ -68,7 +68,6 @@
       list.map((a, i) => `<button class="choice gen" data-act="gen-pick" data-i="${i}">${esc(U.describe(a))}</button>`).join('') + `</div>`;
   }
   function genericDecisionModal(d) {
-    const st = U.state;
     const list = U.genericActions();
     const title = U.humanize(d.type);
     if (!list.length) {
@@ -78,13 +77,13 @@
         actions: btn('Let the game choose', 'gen-random', 'primary'),
       };
     }
-    // every choice is a spot on the board: leave the board clear, the banner lists them on request
-    if (list.every(U.locOf) && !(ui.modal && ui.modal.type === 'choose')) return null;
+    // choices on the board: leave the board clear; the banner carries the rest and lists them all on request
+    const rest = list.filter((a) => !U.boardable(a));
+    if (rest.length < list.length && rest.length <= 4) return null;
     const extra = Object.keys(d).filter((k) => !['type', 'player'].includes(k) && typeof d[k] !== 'object').map((k) => esc(U.humanize(k)) + ': ' + esc(String(d[k]))).join(' · ');
     return {
       title, peekable: true,
-      body: chooserBody(list, (extra ? `<span class="muted">${extra}</span><br>` : '') + 'Choose one.' + (list.some(U.locOf) ? ' Choices on the board can also be clicked there (View board).' : '')) +
-        (st.coins ? '' : ''),
+      body: chooserBody(list, (extra ? `<span class="muted">${extra}</span><br>` : '') + 'Choose one.' + (list.some(U.boardable) ? ' Choices on the board can also be clicked there (View board).' : '')),
       actions: list.length > 6 ? btn('Let the game choose', 'gen-random') : '',
     };
   }

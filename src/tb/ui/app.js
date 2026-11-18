@@ -189,12 +189,25 @@
     const ws = ed.hexes.filter((h) => U.state.hexes[h] && U.state.hexes[h].terrain !== 'sea').map(terrWord);
     return 'the path by ' + (ws.join(' and ') || 'the sea') + (ws.length === 1 ? ' (coast)' : '');
   };
+  /* What a `from` / `to` number of an action names: an edge ('e'), a hex ('hex'), a corner ('v') or, when
+   * nothing says otherwise, a player. Scenario plug-ins may extend U.SPOT_KIND. */
+  U.SPOT_KIND = {
+    knight_move: 'e', commodity_barbarian: 'e', treason_move: 'hex', wagon_move: 'e',
+    move_barbarian: (st) => (st.scenario === 'traders' ? 'e' : 'hex'),
+  };
+  U.spotKind = function (a) {
+    const k = U.SPOT_KIND[a.t];
+    return typeof k === 'function' ? k(U.state, a) : k || null;
+  };
+  const spotWord = (kind, v) => (v == null || v < 0 ? (kind === 'hex' ? 'the supply' : 'nowhere') : kind === 'e' ? U.edgeWord(v) : kind === 'hex' ? 'the ' + terrWord(v) : U.vertWord(v));
   /* A plain description of any action object, for the generic chooser. */
   U.describe = function (a) {
     if (!a) return '';
     const st = U.state;
     const KNOWN = { end_turn: 'End your turn', roll: 'Roll the dice', skip: 'Skip', buy_dev: 'Buy a development card' };
     if (KNOWN[a.t]) return KNOWN[a.t];
+    const kind = U.spotKind(a);
+    const seatsN = st.players.length + (st.neutrals || []).length;
     const parts = [];
     for (const k of Object.keys(a)) {
       if (k === 't') continue;
@@ -202,19 +215,23 @@
       if (k === 'v') parts.push(U.vertWord(v));
       else if (k === 'e') parts.push(U.edgeWord(v));
       else if (k === 'hex' || k === 'h') parts.push(v >= 0 ? 'the ' + terrWord(v) : 'off the board');
+      else if ((k === 'from' || k === 'to') && kind && typeof v === 'number') parts.push(k + ' ' + spotWord(kind, v));
       else if (k === 'n' && typeof v === 'number') parts.push('for ' + U.nameOf(v));
-      else if (['to', 'target', 'p', 'q', 'player', 'victim', 'from'].includes(k) && typeof v === 'number' && v < st.players.length + (st.neutrals || []).length) parts.push((k === 'from' ? 'from ' : k === 'to' ? 'to ' : '') + U.nameOf(v));
+      else if (['to', 'target', 'p', 'q', 'player', 'victim', 'from'].includes(k) && typeof v === 'number' && v >= 0 && v < seatsN) parts.push((k === 'from' ? 'from ' : k === 'to' ? 'to ' : '') + U.nameOf(v));
       else if (k === 'card') parts.push(DEV_NAME(v));
       else if (typeof v === 'string') parts.push(LABEL[v] ? low(v) : humanize(v).toLowerCase());
-      else if (Array.isArray(v)) parts.push(v.map((x) => (typeof x === 'string' && LABEL[x] ? low(x) : typeof x === 'number' ? x : JSON.stringify(x))).join(' + '));
+      else if (Array.isArray(v)) parts.push(humanize(k).toLowerCase() + ' ' + v.map((x) => (typeof x === 'string' && LABEL[x] ? low(x) : typeof x === 'number' ? x : JSON.stringify(x))).join(' + '));
       else if (v && typeof v === 'object') parts.push(U.listCards(v));
-      else if (typeof v === 'boolean') { if (v) parts.push(humanize(k).toLowerCase()); }
+      else if (typeof v === 'boolean') parts.push(humanize(k).toLowerCase() + ': ' + (v ? 'yes' : 'no'));
       else parts.push(humanize(k).toLowerCase() + ' ' + v);
     }
     return humanize(a.t) + (parts.length ? ': ' + parts.join(', ') : '');
   };
   const LOC = (a) => (a.v != null ? 'v' : a.e != null ? 'e' : a.hex != null && a.hex >= 0 ? 'hex' : null);
   U.locOf = LOC;
+  // an action with a "from" spot and a "to" spot, chosen on the board in two clicks
+  const twoStep = (a) => !LOC(a) && a.from != null && a.to != null && a.from >= 0 && !!U.spotKind(a);
+  U.boardable = (a) => !!(LOC(a) || twoStep(a));
 
   // ------------------------------------------------------------ game lifecycle
   U.isTwo = () => !!U.settings.variants.two;
@@ -313,6 +330,8 @@
     ui.hint = null;
     ui.fresh = { verts: {}, edges: {} };
     ui.pulse = null;
+    ui.genFrom = null;
+    if (ui.modal && ui.modal.type === 'choose') ui.modal = null;
     let from = st.log.length;
     while (from > 0 && st.log[from - 1].n > ui.logN) from--;
     for (const en of st.log.slice(from)) {
@@ -364,7 +383,7 @@
       settlement: () => d.type === 'main' && afford(st, me, cost('settlement')) && E().settlementSpots(st, me).length,
       city: () => d.type === 'main' && afford(st, me, cost('city')) && E().citySpots(st, me).length,
       repair: () => d.type === 'main' && repairSpots().length,
-      generic: () => E().actions(st).some((a) => a.t === m.t && LOC(a)),
+      generic: () => E().actions(st).some((a) => a.t === m.t && U.boardable(a)),
     }[m.type];
     if (ok ? !ok() : !(plug().claims || []).includes(m.type)) ui.mode = null;
   }
@@ -484,18 +503,41 @@
   function genericTargets(t, list, tag) {
     const kinds = { v: 'verts', e: 'edges', hex: 'hexes' };
     let any = false;
+    const put = (k, id, lab, a) => {
+      const prev = t[kinds[k]][id];
+      if (prev) { if (prev.label.length < 160) prev.label = prev.label + ' / ' + lab; return; }
+      t[kinds[k]][id] = { label: lab, kind: 'select-g', ghost: k === 'e' && a && /road|bridge/.test(a.t) ? true : undefined, color: a && a.n != null ? U.colorOf(a.n) : undefined };
+    };
     for (const a of list) {
       const k = LOC(a);
       if (!k) continue;
       any = true;
-      const id = a[k];
-      const prev = t[kinds[k]][id];
-      const lab = U.describe(a);
-      if (prev) prev.label = prev.label + ' / ' + lab;
-      else t[kinds[k]][id] = { label: lab, kind: 'select-g', ghost: k === 'e' && /road|bridge/.test(a.t) ? true : undefined, color: a.n != null ? U.colorOf(a.n) : undefined };
+      put(k, a[k], U.describe(a), a);
+    }
+    // two clicks: where from, then where to
+    const two = list.filter(twoStep);
+    const gf = ui.genFrom;
+    const kindKey = (a) => ({ e: 'e', hex: 'hex', v: 'v' })[U.spotKind(a)];
+    if (two.length) {
+      any = true;
+      if (gf && two.some((a) => a.from === gf.id)) {
+        for (const a of two) if (a.from === gf.id) put(kindKey(a), a.to, U.describe(a), a);
+      } else {
+        for (const a of two) put(kindKey(a), a.from, U.humanize(a.t) + ' from here', a);
+      }
     }
     if (!any) return;
-    const pick = (k) => (id) => U.chooseAmong(atSpot(list, k, id), tag || 'Choose');
+    const pick = (k) => (id) => {
+      const here = atSpot(list.filter(LOC), k, id);
+      if (two.length) {
+        const g = ui.genFrom;
+        const tos = g ? two.filter((a) => a.from === g.id && a.to === id && kindKey(a) === k) : [];
+        if (tos.length) { ui.genFrom = null; U.chooseAmong(tos.concat(here), tag || 'Choose'); return; }
+        const froms = two.filter((a) => a.from === id && kindKey(a) === k);
+        if (froms.length && !here.length) { ui.genFrom = { id }; U.render(); return; }
+      }
+      U.chooseAmong(here, tag || 'Choose');
+    };
     onV = pick('v');
     onE = pick('e');
     onH = pick('hex');
@@ -729,10 +771,15 @@
         default:
           if (U.isGenericDecision(d)) {
             const list = U.genericActions();
-            const located = list.length && list.every(LOC);
+            const onBoard = list.filter(U.boardable);
+            const rest = list.filter((a) => !U.boardable(a));
             title = humanize(d.type);
-            detail = located ? 'Click one of the highlighted spots on the board.' : 'Make your choice in the dialog.';
-            if (located) btns = btn('List the choices', 'generic-list', 'small');
+            if (onBoard.length && rest.length <= 4) {
+              detail = ui.genFrom ? 'Now click where to. (Back picks a different start.)' : 'Click one of the highlighted spots on the board' + (rest.length ? ', or choose a button.' : '.');
+              ui.restList = rest;
+              btns = rest.map((a, i) => btn(esc(U.describe(a)), 'generic-rest', 'small', `data-i="${i}"`)).join('') +
+                (ui.genFrom ? btn('Back', 'generic-back', 'small') : '') + btn('List all', 'generic-list', 'small');
+            } else detail = 'Make your choice in the dialog.';
           }
       }
     }
@@ -767,7 +814,7 @@
       case 'settlement': return ['Build a settlement', 'Click a glowing corner on one of your roads. The number is its pips. No building may stand on a neighbouring corner.', done];
       case 'city': return ['Upgrade to a city', 'Click one of your settlements. A city produces 2 cards instead of 1 and is worth 2 points.', done];
       case 'repair': return ['Repair a road', 'Click one of your damaged roads. Repairing costs 1 brick and 1 wood.', done];
-      case 'generic': return [humanize(m.t), 'Click a highlighted spot on the board.', done];
+      case 'generic': return [humanize(m.t), ui.genFrom ? 'Now click where to.' : 'Click a highlighted spot on the board.', (ui.genFrom ? btn('Back', 'generic-back', 'small') : '') + done];
     }
     const pb = plug().banner && safe(() => plug().banner(st, d, U.me), null);
     if (pb) return [pb.title || '', pb.detail || '', pb.btns || done];
@@ -1003,8 +1050,9 @@
     const open = myMain && safe(() => E_.canTrade(st, me), false);
     const buys = (st.flags && st.flags.goldBuys) || 0;
     const left = Math.max(0, TB.GOLD_BUYS_PER_TURN - buys);
-    let s = `<div class="panel-head"><h2>Gold</h2><span class="muted">not part of your hand: it cannot be stolen or lost to a 7</span></div>`;
-    s += `<div class="coins-row"><span class="coin-pile">${Art.standalone(Art.goldStack(pl.gold || 0), 15, 44, 44)}<b>${pl.gold || 0}</b><span>gold</span></span>` +
+    let s = `<div class="panel-head"><h2>Gold</h2><span class="muted">${plural(pl.gold || 0, 'coin')}</span></div>`;
+    s += `<div class="coins-row"><span class="coin-pile">${Art.standalone(Art.goldStack(pl.gold || 0), 15, 40, 40)}<b>${pl.gold || 0}</b><span>gold</span></span>` +
+      `<p class="muted small">Gold is not part of your hand: it cannot be stolen or lost to a 7, and you may offer it in trades.</p>` +
       `<div class="coin-acts"><p class="dlg-label">Buy 1 gold (your bank rate)</p><div class="chips mini-chips">` +
       RES.map((k) => {
         const r = E_.tradeRatio(st, me, k);
@@ -1016,7 +1064,6 @@
         const ok = open && left > 0 && (pl.gold || 0) >= TB.GOLD_FOR_RESOURCE && st.bank[k] > 0;
         return `<button class="chip pickable mini r-${k}" data-act="gold-res" data-k="${k}" ${ok ? '' : 'disabled'} title="Pay ${TB.GOLD_FOR_RESOURCE} gold for 1 ${low(k)}">${icon(k)}<b>+1</b><span>${LABEL[k]}</span></button>`;
       }).join('') + `</div></div></div>`;
-    s += `<p class="muted small">You may also offer gold in trades with other players.</p>`;
     return s;
   }
 
@@ -1035,7 +1082,7 @@
     const used = st.flags && st.flags.tokens ? 'You have already spent trade tokens this turn.' : '';
     let s = `<div class="panel-head"><h2>Trade tokens</h2><span class="muted">${st.tokenSupply || 0} in the supply</span></div>`;
     s += `<div class="tokens-row"><span class="coin-pile">${Art.standalone(Art.tradeToken(), 16, 40, 40)}<b>${pl.tradeTokens || 0}</b><span>tokens</span></span>` +
-      `<p class="muted small">Earn 2 for a settlement beside the desert, 1 for a coastal one, and 2 for giving up a played knight (once a turn). Spending costs ${plural(c, 'token')} for you now (${c === 1 ? 'you are not ahead' : 'you are ahead on points'}), once per turn.</p></div>`;
+      `<p class="muted small">Earn ${TB.TWO.desertTokens} for a settlement by the desert, ${TB.TWO.coastTokens} for a coastal one. Once a turn, spend ${plural(c, 'token')} (${c === 1 ? 'you are not ahead' : 'you are ahead'}) on a Forced Trade or to send the robber home.</p></div>`;
     s += `<div class="me-actions tok-acts">` +
       btn(icon('swap', 'sm') + ' Forced Trade', 'tok-forced', '', why(forced, !mine ? notTurn : used || (pl.tradeTokens < c ? 'You need ' + plural(c, 'token') + '.' : 'Your rival has no cards.'))) +
       (Board.cfgOn(st, 'robber') ? btn(icon('robber', 'sm') + ' Move Robber', 'tok-robber', '', why(robber, !mine ? notTurn : used || (pl.tradeTokens < c ? 'You need ' + plural(c, 'token') + '.' : 'The robber is already in the desert.'))) : '') +
@@ -1244,15 +1291,18 @@
     'generic-go'(ds) {
       const list = U.genericActions().filter((a) => a.t === ds.t);
       if (!list.length) return;
-      if (list.some(LOC)) {
+      if (list.some(U.boardable)) {
+        ui.genFrom = null;
         ui.mode = ui.mode && ui.mode.type === 'generic' && ui.mode.t === ds.t ? null : { type: 'generic', t: ds.t };
         U.render();
-        if (list.some((a) => !LOC(a))) U.chooseAmong(list, humanize(ds.t));
+        if (ui.mode && list.some((a) => !U.boardable(a))) U.chooseAmong(list.filter((a) => !U.boardable(a)), humanize(ds.t));
         return;
       }
       U.chooseAmong(list, humanize(ds.t));
     },
-    'generic-list'() { U.chooseAmong(U.genericActions(), humanize(decision().type)); },
+    'generic-list'() { const list = U.genericActions(); ui.modal = { type: 'choose', list, title: humanize(decision().type) }; U.render(); },
+    'generic-rest'(ds) { const a = (ui.restList || [])[parseInt(ds.i, 10)]; if (a) U.act(a); },
+    'generic-back'() { ui.genFrom = null; U.render(); },
     'neutral-pick'(ds) { ui.neutralPick = ds.n === '' ? null : parseInt(ds.n, 10); U.render(); },
     'sc-btn'(ds) {
       const b = (ui.scButtons || [])[parseInt(ds.i, 10)];

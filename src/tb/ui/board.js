@@ -283,7 +283,7 @@
       s += `<g class="road${fresh.edges[e] ? ' pop' : ''}${dmg ? ' damaged' : ''}" filter="url(#bh-shadow)"><title>${esc(Board.nameOf(state, p))}'s road${dmg ? ' (damaged by the earthquake: repair it for 1 brick and 1 wood)' : ''}</title><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.line}" stroke-width="12" stroke-linecap="round"/>` +
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.fill}" stroke-width="8" stroke-linecap="round"/>` +
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.38)" stroke-width="1.8" stroke-linecap="round" transform="translate(${ox},${oy})"/>` +
-        (dmg ? `<g transform="translate(${ex(e)},${ey(e)}) rotate(${f(edgeAngle(T, e))})"><path d="M-7 -6L-2 -1L-5 2L1 7" stroke="#1b1208" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M-7 -6L-2 -1L-5 2L1 7" stroke="#ffd45a" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>` : '') + `</g>`;
+        (dmg ? `<g transform="translate(${ex(e)},${ey(e)}) rotate(${f(edgeAngle(T, e))})"><path d="M-4 -9L2 -3L-3 1L4 9" stroke="#1b1208" stroke-width="4.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M-4 -9L2 -3L-3 1L4 9" stroke="#ffd45a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>` : '') + `</g>`;
     });
     // bridges (Rivers)
     if (!hide.bridges) {
@@ -302,9 +302,11 @@
           if (!T.edges[e]) return;
           let rot = edgeAngle(T, e);
           const prev = list[i - 1];
-          if (prev != null && T.edges[prev]) {
-            const ed = T.edges[e], pd = T.edges[prev];
-            const from = ed.a === pd.a || ed.a === pd.b ? ed.a : ed.b;
+          const ed = T.edges[e];
+          let from = null;
+          if (prev != null && T.edges[prev]) { const pd = T.edges[prev]; from = ed.a === pd.a || ed.a === pd.b ? ed.a : ed.b; }
+          else if (tr.origin != null && (tr.origin === ed.a || tr.origin === ed.b)) from = tr.origin;
+          if (from != null) {
             const to = from === ed.a ? ed.b : ed.a;
             rot = Math.atan2(T.verts[to].y - T.verts[from].y, T.verts[to].x - T.verts[from].x) * D;
           }
@@ -348,7 +350,7 @@
     }
     // barbarians: on coastal hexes (Barbarian Attack) or on edges (Traders & Barbarians)
     if (!hide.barbarians) {
-      const SPOTS = [[-22, -20], [24, -18], [2, 26]];
+      const SPOTS = [[-30, -16], [30, -16], [0, 34]];
       state.hexes.forEach((hs, h) => {
         const n = hs.barbarians || 0;
         for (let i = 0; i < Math.min(n, 3); i++) {
@@ -373,7 +375,9 @@
         const w = pl.wagon;
         if (!w || w.v == null || !T.verts[w.v]) return;
         const same = state.players.filter((q, i) => i < p && q.wagon && q.wagon.v === w.v).length;
-        const dx = same * 10, dy = -same * 6;
+        // beside a building rather than on top of it
+        const busy = state.buildings[w.v] ? 1 : 0;
+        const dx = same * 10 + busy * 15, dy = -same * 6 + busy * 13;
         s += `<g transform="translate(${f(+vx(w.v) + dx)},${f(+vy(w.v) + dy - 4)}) scale(${PK * 0.92})" class="piece${fresh.wagon === p ? ' pop' : ''}"><title>${esc(pl.name)}'s wagon (level ${w.level || 1}${w.cargo ? ', carrying ' + w.cargo : ''})</title>${Art.wagon(colorOf(p))}` +
           (w.cargo ? `<g transform="translate(0 -24) scale(.55)">${Art.commodity(w.cargo)}</g>` : '') + `</g>`;
       });

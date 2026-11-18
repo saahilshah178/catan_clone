@@ -86,7 +86,7 @@
       roadW: 0.85, devW: 0.8, longW: 0.6, race: false,
       setupNoise: 0.25,
       tokens: 1, // Catan for Two token use: 0 never, 1 simple, 2 full
-      portsW: 0.7,
+      portsW: 0.7, portsTake: 1, // harbors variant: progress towards / taking the Strongest Ports
     },
     hard: {
       id: 'hard',
@@ -102,7 +102,7 @@
       horizon: 9,
       setupNoise: 0,
       tokens: 2,
-      portsW: 1,
+      portsW: 3.5, portsTake: 1.2,
     },
   };
   Bots.PROFILE = PROFILE;
@@ -383,10 +383,10 @@
     const pv = portVps(c), mine = pv[c.p];
     let rmax = 0;
     for (const q of c.rivals) rmax = Math.max(rmax, pv[q]);
-    const w = c.L.portsW || 0.5;
+    const w = c.L.portsW || 0.5, wt = c.L.portsTake || 1;
     if (st.strongestPorts === c.p) return (rmax >= mine - 1 ? 4 * k : 0.8 * k) * w;
     const need = Math.max(TB.PORTS_MIN, rmax + 1);
-    if (mine + k >= need) return (TB.PORTS_VP * 10 + winBonus(c, TB.PORTS_VP)) * w;
+    if (mine + k >= need) return TB.PORTS_VP * 10 * wt + winBonus(c, TB.PORTS_VP);
     const gap = need - mine;
     if (gap > 5) return 0;
     return ((20 * k) / gap) * 0.45 * w;
@@ -1247,7 +1247,7 @@
     const cost = E.tokenCost(st, p);
     if (!st.flags.tokens && pl.tradeTokens >= cost && E.handSize(st, c.rivals[0]) > 0) {
       const g = forcedTradeGain(c);
-      const need = (L.tokens >= 2 ? 1.2 : 2) + (cost - 1) * 1.5;
+      const need = (L.forcedNeed != null ? L.forcedNeed : L.tokens >= 2 ? 1.2 : 2) + (cost - 1) * 1.5;
       if (g >= need && (cost === 1 || pl.tradeTokens >= 3)) {
         return { a: { t: 'spend_tokens', what: 'forced_trade' }, why: 'Spend ' + plural(cost, 'trade token') + ' on a Forced Trade: take 2 cards from ' + pname(st, c.rivals[0]) + ' and give back 2 you need least.' };
       }
@@ -1345,7 +1345,7 @@
     if (!list.length) return null;
     const q = c.rivals.slice().sort((a, b) => c.threat[b] - c.threat[a])[0];
     const Ro = reach(c, 4, q), Rm = reach(c, 4, p);
-    const deep = c.L.deep;
+    const deep = c.L.neutralDeep != null ? !!c.L.neutralDeep : c.L.deep;
     const isRoad = d.type === 'neutral_road';
     const lens0 = roadLens(c).slice();
     let onPathO = null, onPathM = null;
