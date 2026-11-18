@@ -65,7 +65,7 @@
   const placeName = (k) => (k === 'ccastle' ? 'castle' : k);
   const victimOk = (s, q) => !s.variants.friendlyRobber || E.publicVp(s, q) > TB.FRIENDLY_VP;
   const freeEdges = (s, noRoad) => T(s).edges.filter((ed) => E.roadEdgeOk(s, ed.id) && barbAt(s, ed.id) < 0 && !(noRoad && E.roadOwner(s, ed.id) != null)).map((ed) => ed.id);
-  const driven = (s) => (s.flags.sc.driven = s.flags.sc.driven || []);
+  const driven = (s) => s.flags.sc.driven || [];
   const mpFor = (s, p) => W.mp[s.players[p].wagon.level - 1];
 
   // ------------------------------------------------------------------ barbarians
@@ -181,7 +181,7 @@
           case 'drive_off': {
             K.need(Number.isInteger(a.e) && driveOffs(s, p).includes(a.e), 'Your wagon must stand at a corner of that barbarian\'s side, once per barbarian per turn, with an upgraded wagon.');
             const i = barbAt(s, a.e);
-            driven(s).push(i);
+            s.flags.sc.driven = driven(s).concat([i]);
             const r = K.die(s);
             const ok = W.driveOff[w.level - 1].includes(r);
             K.log(s, K.name(s, p) + ' tries to drive off a barbarian and rolls ' + r + (ok ? ': it flees.' : ': it stays.'), { kind: 'drive_off', p, e: a.e, die: r, ok });

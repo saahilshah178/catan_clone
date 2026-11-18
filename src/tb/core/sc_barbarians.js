@@ -47,7 +47,9 @@
  *   the game (state.neutralPrisoners).
  * - Friendly Robber variant: the 7 steal skips players with 2 public points or fewer.
  * - Conflict event: the player with strictly most knights on the board (seats only) steals from a player of
- *   choice; Robber Flees: nothing; Robber Attacks: the 7 above.
+ *   choice; Robber Flees: nothing; Robber Attacks: the 7 above. Tournament (not covered by the rulebook note;
+ *   there are no knight cards here) is read the same way: the player(s) with most knights on the board, at
+ *   least 1, each take 1 resource of choice.
  * - Catan for Two "Move Robber" token action: move one barbarian from a coastal hex to another coastal hex with
  *   fewer than 3 (a third one conquers it). */
 (function (root) {
@@ -79,7 +81,7 @@
   const knightCount = (s, o) => { let n = 0; for (const e in s.knights) if (s.knights[e] === o) n++; return n; };
   const knightEdges = (s, o) => Object.keys(s.knights).map(Number).filter((e) => s.knights[e] === o).sort((a, b) => a - b);
   const neutralKnightEdge = (s) => { const l = knightEdges(s, neutralId(s)); return l.length ? l[0] : -1; };
-  const moved = (s) => (s.flags.sc.moved = s.flags.sc.moved || []);
+  const moved = (s) => s.flags.sc.moved || [];
   const victimOk = (s, q) => !s.variants.friendlyRobber || E.publicVp(s, q) > TB.FRIENDLY_VP;
   const who = (s, o) => (o === neutralId(s) && two(s) ? 'the neutral knight' : K.name(s, o));
 
@@ -337,7 +339,7 @@
         } else K.need(!a.wheat, 'No wheat is needed for that move.');
         delete s.knights[a.from];
         s.knights[a.to] = o;
-        moved(s).push(a.to);
+        s.flags.sc.moved = moved(s).concat([a.to]);
         K.log(s, (d.neutral ? K.name(s, p) + ' moves the neutral knight' : K.name(s, p) + ' moves a knight') + ' ' + K.plural(dest.dist, 'side') + (a.wheat ? ' (1 wheat)' : '') + '.', { kind: 'knight', p: o, from: a.from, to: a.to, by: p });
       },
       auto(s, d) {
@@ -435,6 +437,13 @@
         if (max < 1 || top.length !== 1) { K.log(s, 'Nobody has more knights on the board than everyone else.', { kind: 'info' }); return true; }
         const q = top[0].id;
         s.pending.push({ type: 'steal', player: q, options: K.orderFrom(s, q).slice(1), reason: 'conflict' });
+        return true;
+      }
+      if (card.ev === 'tournament') {
+        const ks = s.players.map((pl) => knightCount(s, pl.id));
+        const max = Math.max.apply(null, ks);
+        if (max < 1) { K.log(s, 'Nobody has a knight on the board.', { kind: 'info' }); return true; }
+        for (const q of K.orderFrom(s, s.cur)) if (ks[q] === max) s.pending.push({ type: 'event_pick', player: q, ev: card.ev });
         return true;
       }
       return false;
