@@ -1,5 +1,5 @@
 // Traders & Barbarians bot-vs-bot tournament harness (like test/classic/sim.js).
-// Usage: node test/tb/sim.js <games> <levelsCSV> [scenario] [variants] [seedBase] [--verbose] [--hints] [--full] [--strict] [--set=level.key=value ...]
+// Usage: node test/tb/sim.js <games> <levelsCSV> [scenario] [variants] [seedBase] [--verbose] [--hints] [--full] [--strict] [--cap=400] [--set=level.key=value ...]
 //   e.g. node test/tb/sim.js 40 hard,medium,medium,easy
 //        node test/tb/sim.js 40 hard,medium,medium,easy base harbors,events
 //        node test/tb/sim.js 40 hard,easy base two          (Catan for Two: exactly 2 levels)
@@ -27,7 +27,8 @@ const verbose = flags.includes('--verbose');
 const allHints = flags.includes('--hints');
 const full = flags.includes('--full');
 const strict = flags.includes('--strict');
-const CAP = 400; // player-turns
+const capFlag = flags.find((f) => f.startsWith('--cap='));
+const CAP = capFlag ? parseInt(capFlag.slice(6), 10) : 400; // player-turns
 const ACTION_CAP = 60000;
 
 if (!TB.Bots) { console.error('src/tb/ai/bots.js did not load'); process.exit(2); }

@@ -1343,6 +1343,7 @@
     const st = c.state, p = c.p;
     const list = E.actions(st);
     if (!list.length) return null;
+    if (c.L.neutralRandom) return { a: list[BH.randInt(c.box, list.length)], why: '' };
     const q = c.rivals.slice().sort((a, b) => c.threat[b] - c.threat[a])[0];
     const Ro = reach(c, 4, q), Rm = reach(c, 4, p);
     const deep = c.L.neutralDeep != null ? !!c.L.neutralDeep : c.L.deep;
@@ -1445,27 +1446,89 @@
   }
 
   // ---------------------------------------------------------------- generic choice (scenario actions without a plug-in)
-  function lookahead(c, a) {
+  /* Numeric progress fields of a player record (wagon level, deliveries, prisoners, tokens...). */
+  const PROGRESS = /level|deliver|prison|knight|token|score|points|captured|fish/i;
+  const CARGO = /cargo|load|carry/i;
+  function progressOf(o, depth) {
+    let s = 0;
+    if (!o || typeof o !== 'object' || depth > 2) return 0;
+    for (const k in o) {
+      const x = o[k];
+      if (typeof x === 'number' && PROGRESS.test(k)) s += x;
+      else if (typeof x === 'string' && CARGO.test(k)) s += 1;
+      else if (x && typeof x === 'object' && !Array.isArray(x) && k !== 'hand') s += progressOf(x, depth + 1);
+      else if (Array.isArray(x) && PROGRESS.test(k)) s += x.length;
+    }
+    return s;
+  }
+  /* What going from st0 to st1 is worth to me (points): my points, cards, gold, pieces placed and progress,
+   * against rivals' public points and cards. */
+  function evalChange(c, st0, st1) {
+    const p = c.p;
+    let s = 0;
+    try {
+      s += 10 * (E.vp(st1, p) - E.vp(st0, p));
+      s += 1.0 * (E.handSize(st1, p) - E.handSize(st0, p));
+      s += 0.5 * ((st1.players[p].gold || 0) - (st0.players[p].gold || 0));
+      s += 0.8 * (progressOf(st1.players[p], 0) - progressOf(st0.players[p], 0));
+      for (const q of c.rivals) {
+        s -= 4 * (E.publicVp(st1, q) - E.publicVp(st0, q));
+        s -= 0.3 * (E.handSize(st1, q) - E.handSize(st0, q));
+      }
+      const pc0 = E.pieces(st0, p), pc1 = E.pieces(st1, p);
+      for (const k in pc0) if (typeof pc0[k] === 'number' && typeof pc1[k] === 'number') s += 1.2 * (pc0[k] - pc1[k]);
+      if (st1.phase === 'over' && st1.winner === p) s += 1000;
+    } catch (err) { s -= 5; }
+    return s;
+  }
+  /* One action simulated on a copy (then, while the same decision keeps coming back to me, a few more steps
+   * of it, best line kept): its gain in points. A refused action scores -1e6. */
+  function lookahead(c, a, deep) {
     const st = c.state, p = c.p;
     const cl = E.clone(st, false);
     cl.log = [];
     try { E.apply(cl, a); } catch (err) { return err && err.rule ? -1e6 : -30; }
-    let s = 0;
-    try {
-      s += 10 * (E.vp(cl, p) - E.vp(st, p));
-      s += 1.0 * (E.handSize(cl, p) - E.handSize(st, p));
-      s += 0.5 * ((cl.players[p].gold || 0) - c.gold);
-      for (const q of c.rivals) {
-        s -= 4 * (E.publicVp(cl, q) - E.publicVp(st, q));
-        s -= 0.3 * (E.handSize(cl, q) - E.handSize(st, q));
-      }
-      const pc0 = E.pieces(st, p), pc1 = E.pieces(cl, p);
-      for (const k in pc0) if (typeof pc0[k] === 'number' && typeof pc1[k] === 'number') s += 1.2 * (pc0[k] - pc1[k]);
-      if (cl.phase === 'over' && cl.winner === p) s += 1000;
-    } catch (err) { s -= 5; }
+    let s = evalChange(c, st, cl);
+    if (deep && deep.depth > 0) s = Math.max(s, chain(c, cl, deep.type, deep.depth, deep));
     return s;
   }
+  function chain(c, st1, type, depth, budget) {
+    if (depth <= 0 || budget.left <= 0 || st1.phase === 'over') return -Infinity;
+    let d;
+    try { d = E.decision(st1); } catch (err) { return -Infinity; }
+    if (d.player !== c.p || d.type !== type) return -Infinity;
+    let list = [];
+    try { list = E.actions(st1); } catch (err) { return -Infinity; }
+    list = list.filter((x) => x && x.t !== 'offer_trade' && !PASSIVE.test(x.t));
+    if (list.length > 4) {
+      const pick = [];
+      const off = Math.floor(hash01(seedOf(st1), st1.seq, depth) * list.length);
+      for (let i = 0; i < 4; i++) pick.push(list[(off + Math.floor((i * list.length) / 4)) % list.length]);
+      list = pick;
+    }
+    let best = -Infinity;
+    for (const a of list) {
+      if (budget.left-- <= 0) break;
+      const cl = E.clone(st1, false);
+      cl.log = [];
+      try { E.apply(cl, a); } catch (err) { continue; }
+      let s = evalChange(c, c.state, cl);
+      s = Math.max(s, chain(c, cl, type, depth - 1, budget));
+      if (s > best) best = s;
+    }
+    return best * 0.95;
+  }
   const PASSIVE = /skip|pass|done|end|stop|finish|none|decline/i;
+  /* Across turns: how often each spot was picked by the generic chooser (so a piece wandering with nothing in
+   * sight explores instead of pacing back and forth). Per game and player, in this process only. */
+  const VISITS = new Map();
+  function visitsOf(c) {
+    const k = seedOf(c.state) + ':' + c.p;
+    let m = VISITS.get(k);
+    if (!m) { m = {}; VISITS.set(k, m); if (VISITS.size > 40) VISITS.delete(VISITS.keys().next().value); }
+    return m;
+  }
+  const spotKey = (a) => (a.e != null ? 'e' + a.e : a.v != null ? 'v' + a.v : a.hex != null ? 'h' + a.hex : a.to != null && typeof a.to !== 'object' ? 't' + a.to : null);
   function generic(c, d) {
     const st = c.state;
     Bots.stats.generic++;
@@ -1489,12 +1552,17 @@
       cands = pick;
     }
     let best = null;
+    const deep = { type: d.type, depth: 3, left: 60 };
+    const visits = visitsOf(c);
     cands.forEach((a, i) => {
-      let s = lookahead(c, a);
+      let s = lookahead(c, a, PASSIVE.test(a.t) ? null : deep);
       if (PASSIVE.test(a.t)) s -= 0.3;
+      const key = spotKey(a);
+      if (key) s -= 0.15 * Math.min(10, visits[d.type + key] || 0);
       s += 0.05 * hash01(seedOf(st), st.seq, i + 11);
       if (!best || s > best.s) best = { a, s };
     });
+    if (best) { const key = spotKey(best.a); if (key) visits[d.type + key] = (visits[d.type + key] || 0) + 1; }
     return best ? { a: best.a, why: '', score: best.s } : null;
   }
   /* Scenario actions on my own turn (no plug-in): only clear gains. */
@@ -1505,13 +1573,20 @@
     try { list = E.actions(st); } catch (err) { return null; }
     list = list.filter((a) => a && !CORE_ACTIONS.has(a.t));
     if (!list.length) return null;
+    // spare cards (a fat hand, or nothing left to build) may go on a scenario action that gains something else
+    prepare(c);
+    const surplus = phase === 'main' && (c.handSize > TB.HAND_LIMIT || !c.goals.some((g) => g.kind === 'city' || g.kind === 'settlement' || g.kind === 'road'));
     let best = null;
     for (const a of list.slice(0, 40)) {
-      const s = lookahead(c, a);
-      if (!best || s > best.s) best = { a, s };
+      const cl = E.clone(st, false);
+      cl.log = [];
+      try { E.apply(cl, a); } catch (err) { continue; }
+      const sc = evalChange(c, st, cl);
+      const cards = 1.0 * (E.handSize(cl, c.p) - c.handSize) + 0.5 * ((cl.players[c.p].gold || 0) - c.gold);
+      const ok = sc >= (phase === 'preroll' ? 4 : 2.5) || (surplus && sc - cards >= 0.5 && sc >= -3.5);
+      if (ok && (!best || sc > best.s)) best = { a, s: sc };
     }
-    if (best && best.s >= (phase === 'preroll' ? 4 : 2.5)) return { a: best.a, why: '' };
-    return null;
+    return best ? { a: best.a, why: '' } : null;
   }
 
   // ---------------------------------------------------------------- the action phase

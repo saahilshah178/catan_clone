@@ -5,14 +5,17 @@
 //
 // ops: health, create, join, poll, seat, me, opts, start, act, tick, hint, leave, rematch
 //
-// A room plays one of two games, fixed when it is created: `cities` (Cities & Knights, the
-// default, and what every room stored before there was a choice plays) or `seafarers`
-// (Saltwind Isles). Everything that differs between them goes through GAMES below.
+// A room plays one of three games, fixed when it is created: `cities` (Cities & Knights, the
+// default, and what every room stored before there was a choice plays), `seafarers` (Saltwind
+// Isles) or `traders` (Traders & Barbarians). Everything that differs between them goes through
+// GAMES below. A room has 4 seats, except a Traders & Barbarians room set for two players, which
+// has 2 (the host's options add and remove the last two seats in the lobby).
 'use strict';
 
 const crypto = require('crypto');
 const BH = require('./core.js');
 const SF = require('./sfcore.js');
+const TB = require('./tbcore.js');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I: codes get read out loud
 const COLORS = ['crimson', 'azure', 'ivory', 'onyx'];
@@ -20,7 +23,7 @@ const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud'];
 const LEVELS = ['easy', 'medium', 'hard'];
 const LOG_KEEP = 200;
 const MAX_WAIT = 20; // seconds a poll may be held open
-const TITLE = { cities: 'Cities & Knights', seafarers: 'Saltwind Isles' };
+const TITLE = { cities: 'Cities & Knights', seafarers: 'Saltwind Isles', traders: 'Traders & Barbarians' };
 
 class Fail extends Error {
   constructor(reason, message, status, extra) { super(message); this.reason = reason; this.status = status || 400; this.extra = extra || null; }
@@ -30,7 +33,7 @@ const randomU32 = () => crypto.randomBytes(4).readUInt32LE(0);
 const bool = (o, out, keys) => { for (const k of keys) if (typeof o[k] === 'boolean') out[k] = o[k]; };
 const BOARD_KEYS = ['shuffleTiles', 'shuffleNumbers', 'shufflePorts', 'fair'];
 
-// ------------------------------------------------------------ the two games
+// ------------------------------------------------------------ the games
 const GAMES = {
   cities: {
     id: 'cities',
@@ -102,7 +105,70 @@ const GAMES = {
     advise(st, p) { const h = SF.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
     migrate: () => false,
   },
+
+  // Traders & Barbarians: one of six scenarios plus four variants. Like Saltwind Isles it deals the
+  // island in the lobby (the seed stays here; the lobby gets the board as an onlooker sees it, with
+  // an art variation drawn apart from the seed). Catan for Two (variants.two) is a 2-seat room.
+  // The bots decide on the view of their own seat, so they play on what that player may know.
+  traders: {
+    id: 'traders',
+    E: TB.E,
+    botNames: ['Tamsin', 'Bram', 'Odile', 'Pell'],
+    defaultOpts: () => ({
+      scenario: 'base', variants: { friendlyRobber: false, harbors: false, events: false, two: false },
+      target: 0, shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral', shufflePorts: true, fair: true,
+    }),
+    cleanOpts(o, base) {
+      const out = Object.assign({}, base, { variants: Object.assign({}, base.variants) });
+      if (o && typeof o === 'object') {
+        bool(o, out, BOARD_KEYS);
+        if (o.numberMode === 'spiral' || o.numberMode === 'random') out.numberMode = o.numberMode;
+        if (typeof o.scenario === 'string' && (o.scenario === 'base' || Object.prototype.hasOwnProperty.call(TB.SC, o.scenario))) out.scenario = o.scenario;
+        if (o.variants && typeof o.variants === 'object') bool(o.variants, out.variants, TB_VARIANTS);
+        if (o.target === 0 || (Number.isInteger(o.target) && o.target >= 8 && o.target <= 18)) out.target = o.target;
+      }
+      return out;
+    },
+    seatCount: (o) => (o.variants && o.variants.two ? 2 : 4),
+    // a fresh island for the lobby; `before` (the options it was dealt for) skips a deal that would not change it
+    deal(room, before, again) {
+      const o = room.opts;
+      const board = (x) => JSON.stringify([x.scenario, x.variants].concat(BOARD_KEYS.map((k) => x[k]), x.numberMode));
+      if (!again && room.deal && before && board(before) === board(o)) return;
+      const seed = randomU32();
+      const st = tbGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
+      const pv = TB.E.viewFor(st, -1);
+      const art = randomU32() % 9973;
+      room.deal = { seed, art, id: randomU32() };
+      room.preview = { players: [], artSeed: art, deal: room.deal.id };
+      for (const k of TB_PREVIEW) if (pv[k] !== undefined) room.preview[k] = pv[k];
+    },
+    newGame(room, players) {
+      if (!room.deal) this.deal(room, null, true);
+      const st = tbGame(room.opts, room.deal.seed, players);
+      st.artSeed = room.deal.art;
+      room.deal = null;
+      room.preview = null;
+      return st;
+    },
+    choose: (st, p) => TB.Bots.decide(TB.E.viewFor(st, p), p),
+    saveMem: (st, p, turn) => TB.Bots.saveMem({ artSeed: st.artSeed, seed: st.seed, turn }, p),
+    loadMem: (st, p, m) => TB.Bots.loadMem(st, p, m),
+    advise(st, p) { const h = TB.Bots.hint(TB.E.viewFor(st, p), p); return h ? { action: h.action, text: h.why || h.text } : null; },
+    migrate: () => false,
+  },
 };
+const TB_VARIANTS = ['friendlyRobber', 'harbors', 'events', 'two'];
+// what the lobby shows of a fresh Traders & Barbarians deal: the board and the pieces already on it
+// (Catan for Two's neutral settlements, the barbarians of Traders & Barbarians), nothing about the game
+const TB_PREVIEW = ['scenario', 'variants', 'target', 'grid', 'extras', 'hexes', 'ports', 'robber', 'layout', 'numberMode', 'spiralStart', 'buildings', 'roads', 'neutrals', 'barbarians', 'trains'];
+function tbGame(o, seed, players) {
+  return TB.E.newGame({
+    seed, players, scenario: o.scenario, target: o.target || undefined,
+    variants: Object.assign({}, o.variants),
+    board: { shuffleTiles: o.shuffleTiles, shuffleNumbers: o.shuffleNumbers, numberMode: o.numberMode, shufflePorts: o.shufflePorts, fair: o.fair },
+  });
+}
 function sfGame(o, seed, players) {
   const sc = SF.scenario(o.scenario);
   return SF.E.newGame({
@@ -111,7 +177,7 @@ function sfGame(o, seed, players) {
   });
 }
 const gameOf = (room) => GAMES[room && room.game] || GAMES.cities;
-const asked = (g) => (g === 'seafarers' ? 'seafarers' : 'cities'); // what a request says it plays (old clients say nothing)
+const asked = (g) => (g === 'seafarers' || g === 'traders' ? g : 'cities'); // what a request says it plays (old clients say nothing)
 // a code that belongs to the other game: say which, so the page can send the player there
 function sameGame(room, b) {
   const G = gameOf(room);
@@ -142,6 +208,29 @@ function nextHost(room) {
   const i = room.seats.findIndex((s) => s.kind === 'human');
   if (i >= 0) room.host = i;
   return i;
+}
+
+// The number of seats follows the options (Catan for Two has 2) and is only changed in the lobby.
+// Shrinking drops the last seats; a person sitting there moves into a kept seat that has no person
+// (keeping their colour and, if they host, the host's chair). With more people than seats, refused.
+function fitSeats(room, G) {
+  const n = G.seatCount ? G.seatCount(room.opts) : 4;
+  if (room.seats.length > n) {
+    const people = room.seats.filter((s) => s.kind === 'human').length;
+    need(people <= n, 'bad_request', 'A ' + TITLE[G.id] + ' game for ' + n + ' has ' + n + ' seats. Remove the extra players first.');
+    const keep = room.seats.slice(0, n);
+    room.seats.slice(n).forEach((s, j) => {
+      if (s.kind !== 'human') return;
+      const i = keep.findIndex((k) => k.kind !== 'human');
+      if (room.host === n + j) room.host = i;
+      keep[i] = s;
+    });
+    room.seats = keep;
+  }
+  while (room.seats.length < n) {
+    const i = room.seats.length;
+    room.seats.push(Object.assign(openSeat(i), { color: COLORS.find((c) => !room.seats.some((s) => s.color === c)) }));
+  }
 }
 
 // the engine's player records mirror the seats, so labels and bot levels follow seat changes
@@ -268,9 +357,10 @@ const OPS = {
     for (let attempt = 0; attempt < 6; attempt++) {
       const room = {
         code: newCode(), game: G.id, v: 0, phase: 'lobby', host: 0,
-        seats: [{ kind: 'human', name: cleanName(b.name), color: COLORS[0], level: null, token }, openSeat(1), openSeat(2), openSeat(3)],
+        seats: [{ kind: 'human', name: cleanName(b.name), color: COLORS[0], level: null, token }],
         opts: G.cleanOpts(b.opts, G.defaultOpts()), state: null, mem: null, created: Date.now(), touched: Date.now(),
       };
+      fitSeats(room, G);
       if (G.deal) G.deal(room, null, true);
       if (await store.put(room, null)) {
         await store.beat(room.code, 0);
@@ -332,7 +422,7 @@ const OPS = {
       me = mustSit(room, b.token);
       need(me === room.host, 'host_only', 'Only the host can change seats.', 403);
       const i = b.seat;
-      need(Number.isInteger(i) && i >= 0 && i < 4 && i !== me, 'bad_request', 'Pick another seat.');
+      need(Number.isInteger(i) && i >= 0 && i < room.seats.length && i !== me, 'bad_request', 'Pick another seat.');
       need(b.kind === 'open' || b.kind === 'bot', 'bad_request', 'A seat can be opened or given to a bot.');
       const color = room.seats[i].color;
       const G = gameOf(room);
@@ -374,6 +464,8 @@ const OPS = {
       need(room.phase === 'lobby', 'bad_request', 'Options are fixed once the game starts.');
       const G = gameOf(room), before = room.opts;
       room.opts = G.cleanOpts(b.opts, room.opts);
+      fitSeats(room, G); // Catan for Two on or off
+      me = seatOf(room, b.token); // a person in a dropped seat has moved
       if (G.deal) G.deal(room, before, b.redeal === true); // a new chart when the options change it, or when asked
     });
     return { ok: true, view: viewOf(room, me, await store.online(code)) };
