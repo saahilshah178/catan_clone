@@ -120,6 +120,8 @@ const SHOTS = process.env.SHOTS || '';
   }
   const ATTR = { v: 'v', e: 'e', hex: 'h' };
   // after a board click, a chooser may ask which of several actions at that spot is meant
+  const scPlay1 = (a, d) => require('./sc1_ui.js')({ ev, go, has, seq, modeOn, afterSpot })(a, d);
+  const scPlay2 = (a, d) => require('./sc2_ui.js')({ ev, go, has, seq })(a, d);
   async function afterSpot(a, s0) {
     if ((await seq()) !== s0) return true;
     if (await ev(() => !!(TB.UI.ui.modal && TB.UI.ui.modal.type === 'choose'))) return pickListed(a);
@@ -159,6 +161,12 @@ const SHOTS = process.env.SHOTS || '';
     if (a.t !== 'choose_trade' && (await ev(() => !!TB.UI.ui.modal && TB.UI.ui.modal.type === 'trade' && TB.E.decision(TB.UI.state).type === 'main'))) await go('.dialog [data-act="close-modal"]');
     const d = await ev(() => TB.E.decision(TB.UI.state));
     if (a.t === '__random') return go('.dialog [data-act="gen-random"]');
+    // Fishing, Rivers and Merchant Trains moves go through their own plug-in controls (test/tb/sc1_ui.js)
+    const own = await scPlay1(a, d);
+    if (own !== undefined) return own;
+    // Barbarian Attack and Traders & Barbarians moves through their plug-ins (test/tb/sc2_ui.js)
+    const own2 = await scPlay2(a, d);
+    if (own2 !== undefined) return own2;
     const core = await ev((d) => TB.UI.CORE_DECISIONS.includes(d.type), d);
     if (!core) return genericUI(a);
     switch (a.t) {
@@ -289,7 +297,7 @@ const SHOTS = process.env.SHOTS || '';
     try {
       const r = await playGame(seed0 + 40, { scenario: sc, variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, v) }, SMOKE_TURNS);
       const gen = Object.keys(used).filter((k) => k.startsWith('generic:') && used[k] !== before[k]).map((k) => k.slice(8) + '×' + (used[k] - (before[k] || 0)));
-      note(`${sc}: ${SMOKE_TURNS} turns (or to the end) through the page; scenario moves made with the generic chooser`, (r.over || r.turn >= SMOKE_TURNS) && !errors.length, JSON.stringify({ turn: r.turn, over: r.over, moves: r.moves, refused: r.refused, generic: gen }));
+      note(`${sc}: ${SMOKE_TURNS} turns (or to the end) through the page; scenario moves made with its plug-in or the generic chooser`, (r.over || r.turn >= SMOKE_TURNS) && !errors.length, JSON.stringify({ turn: r.turn, over: r.over, moves: r.moves, refused: r.refused, generic: gen }));
     } catch (err) {
       note(sc + ': smoke run through the page', false, err.message);
     }
@@ -465,16 +473,16 @@ const SHOTS = process.env.SHOTS || '';
   note('generic chooser: an unknown decision becomes a dialog of described buttons, and it works', gc.n === 2 && /Testpick: ore/.test(gc.labels[0]) && s1.hand.ore === s0.hand.ore + 1 && s1.type === 'main', JSON.stringify(gc));
   await ev(() => { delete TB.SC.caravans.decisions.__test_choice; });
 
-  // the Island actions panel: a scenario action with no control of its own (Fishing: spend fish)
+  // Fishing: the fish actions card of the scenario plug-in (spend 4 fish for ore, paying with the tokens chosen)
   await toMain({ seed: 63, turn: 2, scenario: 'fishing' });
   await ev(() => { const st = TB.UI.state; st.players[0].fish = [3, 2, 1]; TB.UI.render(); });
-  const fishBtn = await has('#build [data-act="generic-go"][data-t="fish"]');
+  const fishBtn = await has('#scp-tbf-fish [data-act="tbf-open"][data-what="take"]');
   s0 = await snap();
   const fa = await ev(() => TB.E.actions(TB.UI.state).find((x) => x.t === 'fish' && x.what === 'take' && x.res === 'ore'));
-  if (fa) await genericUI(fa);
+  if (fa) await doUI(fa);
   s1 = await snap();
   const fishLeft = await ev(() => TB.UI.state.players[0].fish.reduce((x, y) => x + y, 0));
-  note('Island actions: a scenario action (spend 4 fish for ore) is played through the generic panel and chooser', fishBtn && s1.hand.ore === s0.hand.ore + 1 && fishLeft < 6, JSON.stringify({ fishBtn, fishLeft }));
+  note('Fishing: a fish action (spend 4 fish for ore) is played from the fish actions card and its payment dialog', fishBtn && s1.hand.ore === s0.hand.ore + 1 && fishLeft < 6, JSON.stringify({ fishBtn, fishLeft }));
 
   // hint
   await toMain({ seed: 12, turn: 2, hand: 4 });

@@ -1551,20 +1551,30 @@
       for (let i = 0; i < 40; i++) pick.push(cands[Math.floor(off + i * step)]);
       cands = pick;
     }
-    let best = null;
     const deep = { type: d.type, depth: 3, left: 60 };
     const visits = visitsOf(c);
-    let minVisit = 10;
-    for (const a of cands) { const key = spotKey(a); if (key) minVisit = Math.min(minVisit, visits[d.type + key] || 0); }
-    cands.forEach((a, i) => {
-      let s = lookahead(c, a, PASSIVE.test(a.t) ? null : deep);
-      if (PASSIVE.test(a.t)) s -= 0.3;
-      const key = spotKey(a);
-      if (key) s -= 0.15 * (Math.min(10, visits[d.type + key] || 0) - minVisit);
-      s += 0.05 * hash01(seedOf(st), st.seq, i + 11);
-      if (!best || s > best.s) best = { a, s };
+    const scored = cands.map((a, i) => {
+      const passive = PASSIVE.test(a.t);
+      const raw = lookahead(c, a, passive ? null : deep) - (passive ? 0.3 : 0) + 0.05 * hash01(seedOf(st), st.seq, i + 11);
+      return { a, raw, passive, key: spotKey(a) };
     });
-    if (best) { const key = spotKey(best.a); if (key) visits[d.type + key] = (visits[d.type + key] || 0) + 1; }
+    let topP = null, topA = null;
+    for (const x of scored) {
+      if (x.passive) { if (!topP || x.raw > topP.raw) topP = x; } else if (!topA || x.raw > topA.raw) topA = x;
+    }
+    let best = topP && (!topA || topP.raw > topA.raw) ? topP : topA;
+    if (best && !best.passive) {
+      // among the moves about as good as the best, explore: prefer spots picked least often so far
+      let minVisit = 99;
+      const near = scored.filter((x) => !x.passive && x.raw >= topA.raw - 0.6);
+      for (const x of near) if (x.key) minVisit = Math.min(minVisit, visits[d.type + x.key] || 0);
+      let bs = -Infinity;
+      for (const x of near) {
+        const sv = x.raw - (x.key ? 0.15 * Math.min(10, (visits[d.type + x.key] || 0) - minVisit) : 0);
+        if (sv > bs) { bs = sv; best = x; }
+      }
+    }
+    if (best) { best.s = best.raw; if (best.key) visits[d.type + best.key] = (visits[d.type + best.key] || 0) + 1; }
     return best ? { a: best.a, why: '', score: best.s } : null;
   }
   /* Scenario actions on my own turn (no plug-in): only clear gains. */

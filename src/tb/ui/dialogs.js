@@ -436,6 +436,7 @@
     if (!m && M) {
       if (M.type === 'trade') m = tradeModal();
       else if (M.type === 'dev') m = devModal(M);
+      else if (U.plug().modals && U.plug().modals[M.type]) m = U.safe(() => U.plug().modals[M.type](M, st, U.me), null);
     }
     const put = (html) => {
       if (html === ui.modalHTML && !ui.modalFresh) return false;

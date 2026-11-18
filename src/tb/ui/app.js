@@ -18,6 +18,10 @@
  *     banner(state, d, me) -> { title, detail, btns } | null   the banner text for its decisions
  *     standings(state, p) -> html              an extra line in a player's standings row
  *     ACT: { name(ds, el, ev) }                click handlers for data-act="name" in its own html
+ *     onLog(entries, state, me)                the new log entries after each move (toasts of its own)
+ *     logIcon(entry, state, me) -> html        a small picture in front of a log line
+ *     builds(state, me, d) -> html             extra cost cards in the building panel (class "build")
+ *     modals: { type: (m, state, me) -> dialog } dialogs for its own ui.modal types
  *   }
  * Until a plug-in claims them, every action and decision the core UI does not know is still playable: see
  * the generic chooser (U.genericActions, decisions with no dialog of their own, and the Island actions
@@ -365,6 +369,9 @@
         U.toast('You trade with ' + U.nameOf(en.p) + ': you get ' + U.listCards(en.give) + ' for ' + U.listCards(en.get) + '.', 'good');
       }
     }
+    // the scenario plug-in sees the new log entries too (announcements of its own)
+    const P0 = plug();
+    if (P0.onLog && from < st.log.length) safe(() => P0.onLog(st.log.slice(from), st, me), null);
     if (st.log.length > 900) st.log.splice(0, st.log.length - 600);
     ui.logN = Math.max(ui.logN, lastN(st));
     validateMode();
@@ -1028,10 +1035,12 @@
     all.forEach((x) => { col[x.name] = x.c; });
     let out = '';
     let turn = -1;
+    const P = plug();
     for (const en of st.log.slice(-160)) {
       if (en.turn !== turn && en.turn > 0) { turn = en.turn; out += `<li class="lturn">Turn ${turn}</li>`; }
       const text = (en.secret && en.secret[U.me]) || en.text;
-      out += `<li class="l-${en.kind || 'info'}">${esc(text).replace(re, (m) => `<b class="pn" style="--pc:${col[m]}">${m}</b>`)}</li>`;
+      const pre = P.logIcon ? safe(() => P.logIcon(en, st, U.me), '') : ''; // a plug-in's little picture for its entries
+      out += `<li class="l-${en.kind || 'info'}">${pre}${esc(text).replace(re, (m) => `<b class="pn" style="--pc:${col[m]}">${m}</b>`)}</li>`;
     }
     return out;
   }
@@ -1131,6 +1140,8 @@
       s += `<button class="build${on ? ' on' : ''}" data-act="mode" data-mode="repair" ${w ? `aria-disabled="true" data-why="${esc('Repair: ' + w.charAt(0).toLowerCase() + w.slice(1))}."` : ''}>` +
         `<span class="build-top">${icon('road')}<strong>Repair road</strong><em>${Object.keys(st.damaged).filter((e) => st.damaged[e] && st.roads[e] === me).length}</em></span>${U.costHTML(cost('repair'))}<span class="build-pts">damaged</span></button>`;
     }
+    // a plug-in's own cost cards (a bridge...)
+    if (plug().builds) s += safe(() => plug().builds(st, me, d), '');
     s += `</div>`;
     // plug-in buttons, then any action no control covers yet
     const scb = ui.scButtons || [];

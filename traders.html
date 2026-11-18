@@ -1108,6 +1108,154 @@ p.small, .muted.small { font-size: 12px; }
 }
 /* while you choose a spot, pieces standing on paths (barbarians, knights, wagons) never swallow the click */
 #board.targeting .piece, #board.targeting .tb-shield, #board.targeting .tb-ground, #board.targeting .tb-x, #board.targeting .tb-bsite { pointer-events: none; }
+
+/* ======================================================================= scenario plug-ins: fishing (tbf-), rivers (tbr-), merchant trains (tbc-) */
+.toast.tb-rich { display: flex; align-items: center; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
+.toast.tb-rich svg { flex: none; }
+.tbf-trow { display: inline-flex; gap: 3px; flex: none; }
+.tb-art { overflow: visible; }
+
+/* fishing */
+.tbf-hold { display: grid; gap: 4px; }
+.tbf-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 36px; }
+.tbf-tk { display: inline-flex; line-height: 0; position: relative; }
+.tbf-tk i, .tbf-tok i { position: absolute; right: -3px; bottom: -3px; min-width: 15px; height: 15px; border-radius: 8px; display: grid; place-items: center; background: #fff; color: #14526a; border: 1.4px solid #14526a; font: 800 10px/1 var(--font-display); font-style: normal; }
+.tbf-tok { position: relative; }
+.tbf-boot { margin-left: 6px; padding-left: 8px; border-left: 1px dashed var(--line); }
+.tbf-count { font-size: 13px; }
+.tbf-count b { font: 800 18px/1 var(--font-display); }
+.tbf-aid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 5px; margin-top: 4px; }
+.tbf-act {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; text-align: left; padding: 5px 8px 5px 5px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; cursor: pointer; min-width: 0;
+}
+.tbf-act.ready { border-color: #2f80b8; background: linear-gradient(90deg, rgba(87, 169, 212, 0.18), transparent 70%); }
+.tbf-act.ready:hover { box-shadow: 0 0 0 2px rgba(87, 169, 212, 0.45); }
+.tbf-act[aria-disabled='true'] { opacity: 0.62; cursor: default; }
+.tbf-cost { position: relative; display: inline-flex; line-height: 0; }
+.tbf-cost b {
+  position: absolute; right: -5px; bottom: -4px; min-width: 17px; height: 17px; border-radius: 9px; display: grid; place-items: center;
+  background: #14526a; color: #fff; font: 800 11.5px/1 var(--font-display); border: 1.5px solid #fff; padding: 0 3px;
+}
+.tbf-cost.big b { min-width: 22px; height: 22px; font-size: 14px; border-radius: 11px; }
+.tbf-txt { display: grid; gap: 1px; min-width: 0; }
+.tbf-txt strong { font-size: 13px; display: flex; align-items: center; gap: 4px; }
+.tbf-txt small { font-size: 11.5px; color: var(--ink-2); line-height: 1.25; }
+.tbf-bootbox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; margin-top: 8px; padding: 8px; border-radius: 10px; background: var(--panel-2); border: 1px solid #3a7a8a; }
+.tbf-bootbox p { font-size: 13px; }
+.tbf-give { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.tbf-bootline, .tbf-robber { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 8px; }
+.tbf-robber .ic { color: var(--ink-2); flex: none; }
+.tbf-supply { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.tbf-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 10px; }
+.tbf-head strong { font-family: var(--font-display); font-size: 16px; display: flex; align-items: center; gap: 5px; }
+.tbf-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.tbf-tok { line-height: 0; padding: 4px; border-radius: 10px; border: 2px solid transparent; background: var(--panel-2); cursor: pointer; opacity: 0.6; transition: transform 0.12s, opacity 0.12s; }
+.tbf-tok.on { border-color: #2f80b8; background: rgba(87, 169, 212, 0.2); opacity: 1; transform: translateY(-3px); }
+.tbf-paynote { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; padding: 6px 9px; border-radius: 8px; margin: 4px 0 8px; }
+.tbf-paynote.good { background: var(--good-soft); color: var(--good); font-weight: 600; }
+.tbf-paynote.over { background: var(--gold-soft); color: var(--ink); border: 1px solid var(--gold); }
+.tbf-paynote.warn { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.tbf-paynote .btn { margin-left: auto; }
+.tbf-swaps { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice.tbf-swap { display: inline-flex; align-items: center; gap: 8px; }
+.tbf-srow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.tbf-sboot { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 11.5px; color: #2f6f7f; }
+.tbf-li { display: inline-flex; gap: 1px; margin-right: 4px; vertical-align: -3px; }
+.tbf-glow-ring { fill: none; stroke: #fff6b0; stroke-width: 4; opacity: 0.9; }
+.tbf-glow-ring.two { stroke: #ffd45a; stroke-width: 2.5; }
+.tbf-glow-hex { fill: rgba(255, 246, 176, 0.18); stroke: #fff6b0; stroke-width: 4; }
+.tbf-glow { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .tbf-glow { animation: tbf-glow 1.2s ease-out 2; transform-box: fill-box; transform-origin: center; }
+  .tbf-catch, .tbr-pop-in { animation: tbr-rise 2.4s ease-out 1 both; }
+}
+@keyframes tbf-glow { 0% { opacity: 0; transform: scale(0.7); } 40% { opacity: 1; transform: scale(1.06); } 100% { opacity: 0.85; transform: scale(1); } }
+.tbf-catch { pointer-events: none; }
+.tbf-catch-bg { fill: #fff; stroke: #14526a; stroke-width: 1.4; }
+.tbf-catch-n { font: 800 9px var(--font-display); fill: #14526a; paint-order: stroke; stroke: #fff; stroke-width: 2.5px; }
+
+/* rivers */
+.tbr-build .build-pts { color: #8a5d06; }
+.tgt-e.tbr-site .tgt-line { stroke: rgba(255, 212, 90, 0.95); stroke-width: 6; stroke-dasharray: 4 4; }
+.tbr-ghost { opacity: 0.8; pointer-events: none; }
+.tgt-e.tbr-site .tgt-dot { fill: rgba(255, 212, 90, 0.3); stroke: #ffd45a; stroke-width: 2.5; }
+.tbr-purse { display: grid; gap: 4px; }
+.tbr-coins { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; min-height: 30px; }
+.tbr-purse b { font: 800 18px/1 var(--font-display); }
+.tbr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+.tbr-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 5px 7px; border-radius: 10px; border: 1px dashed var(--line); background: var(--panel-2); min-width: 0; }
+.tbr-tile.held { border-style: solid; }
+.tbr-tile strong { display: block; font-family: var(--font-display); font-size: 13px; line-height: 1.15; }
+.tbr-tile small { display: block; font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+.tbr-vp { display: inline-block; font-weight: 800; font-size: 12px; }
+.tbr-pos { color: var(--good); }
+.tbr-neg { color: var(--warn); }
+.tbr-race { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
+.tbr-race li { display: grid; grid-template-columns: minmax(0, 6.5em) minmax(0, 1fr) 2.2em 2em; gap: 6px; align-items: center; font-size: 12.5px; }
+.tbr-race .tbr-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 4px solid var(--pc); padding-left: 5px; }
+.tbr-race b { text-align: right; font-variant-numeric: tabular-nums; }
+.tbr-race em { font-style: normal; font-weight: 800; font-size: 11.5px; }
+.tbr-bar { height: 8px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; }
+.tbr-bar span { display: block; height: 100%; background: linear-gradient(90deg, #c8951a, #f2c53a); }
+.tbr-earn { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; font-size: 12.5px; }
+.tbr-earn li { display: flex; align-items: center; gap: 6px; }
+.tbr-earn b { margin-left: auto; color: #8a5d06; }
+.tbr-srow { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.tbr-stile { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 700; }
+.tbr-stile .ic { width: 13px; height: 13px; }
+.tbr-li { display: inline-flex; margin-right: 4px; vertical-align: -3px; }
+.tbr-pop { pointer-events: none; }
+.tbr-pop-n { font: 800 13px var(--font-display); fill: #fff3b0; paint-order: stroke; stroke: #5a3c04; stroke-width: 3px; }
+@keyframes tbr-rise { 0% { opacity: 0; transform: translateY(8px); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+
+/* merchant trains */
+.tbc-rail { stroke: #2f3439; stroke-width: 9; stroke-linecap: round; opacity: 0.75; }
+.tbc-rail-ties { stroke: #f3e2b8; stroke-width: 5; stroke-dasharray: 2.5 3.5; }
+.tbc-badge-n { font: 800 12.5px var(--font-display); fill: #1d2125; }
+.tbc-start, .tbc-head, .tbc-end, .tbc-vp, .tbc-rl, .tbc-ballot-mk, .tbc-ghost { pointer-events: none; }
+.tbc-vp-n, .tbc-rl-n, .tbc-vote-n { font: 800 10px var(--font-display); }
+.tbc-vp-n { fill: #4d3404; }
+.tbc-ghost { opacity: 0.55; }
+.tgt-e.tbc-spot .tgt-line { stroke: rgba(255, 212, 90, 0.95); }
+.tgt-e.tbc-spot .tgt-dot { fill: rgba(255, 212, 90, 0.25); stroke: #ffd45a; stroke-width: 2; }
+.tbc-coming { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 9px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); margin-bottom: 8px; font-size: 13px; }
+.tbc-coming.mine, .tbc-coming.live { border: 1.5px solid var(--gold); background: var(--gold-soft); }
+.tbc-supply { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.tbc-supply b { font: 800 18px/1 var(--font-display); }
+.tbc-trains, .tbc-mine, .tbc-bids { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+.tbc-trains li { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); gap: 8px; align-items: center; white-space: nowrap; }
+.tbc-dot { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--tc); border: 1.5px solid #2f3439; color: #1d2125; font: 800 11px/1 var(--font-display); }
+.tbc-st { color: var(--ink-2); font-size: 12px; text-align: right; }
+.tbc-st.ended { color: var(--warn); }
+.tbc-mine { margin-top: 8px; }
+.tbc-mine li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; }
+.tbc-vpmk, .tbc-rlmk { display: inline-grid; place-items: center; min-width: 24px; height: 18px; border-radius: 9px; font: 800 10.5px/1 var(--font-display); background: #f2c53a; color: #4d3404; border: 1.4px solid #6e4c06; }
+.tbc-rlmk { background: var(--panel-2); color: var(--ink); border-color: var(--ink-2); }
+.tbc-bids li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 3px 6px 3px 8px; border-left: 4px solid var(--pc); border-radius: 6px; background: var(--panel-2); }
+.tbc-who { font-weight: 600; margin-right: auto; }
+.tbc-cards { display: inline-flex; gap: 6px; }
+.tbc-last { margin-top: 8px; font-size: 13px; }
+.tbc-last summary { cursor: pointer; font-weight: 600; color: var(--ink-2); }
+.tbc-last p { margin-top: 4px; color: var(--ink-2); }
+.tbc-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; margin-bottom: 8px; }
+.tbc-steps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 10px; }
+.tbc-step { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); }
+.tbc-step .btn { min-width: 34px; font-size: 17px; font-weight: 800; }
+.tbc-stepv { display: grid; grid-template-columns: auto auto; grid-template-areas: 'ic n' 'l l'; column-gap: 4px; align-items: center; justify-items: center; min-width: 56px; }
+.tbc-stepv .ic { grid-area: ic; width: 22px; height: 22px; }
+.tbc-stepv b { grid-area: n; font: 800 20px/1 var(--font-display); }
+.tbc-stepv small { grid-area: l; font-size: 10.5px; color: var(--ink-2); }
+.tbc-total { margin-left: auto; font-size: 14px; }
+.tbc-total b { font: 800 22px/1 var(--font-display); color: var(--accent); }
+.tbc-rules { margin-top: 8px; }
+.tbc-binline { display: inline-flex; flex-wrap: wrap; gap: 4px; font-size: 12.5px; }
+.tbc-li { display: inline-flex; gap: 1px; margin-right: 4px; vertical-align: -2px; }
+@media (max-width: 520px) {
+  .tbf-aid { grid-template-columns: minmax(0, 1fr); }
+  .tbr-tiles { grid-template-columns: minmax(0, 1fr); }
+  .tbc-total { margin-left: 0; }
+}
 .menu-link { text-decoration: none; color: var(--ink-2); font-weight: 600; }
 .menu-link:hover { color: var(--ink); }
 </style>
@@ -7872,20 +8020,30 @@ p.small, .muted.small { font-size: 12px; }
       for (let i = 0; i < 40; i++) pick.push(cands[Math.floor(off + i * step)]);
       cands = pick;
     }
-    let best = null;
     const deep = { type: d.type, depth: 3, left: 60 };
     const visits = visitsOf(c);
-    let minVisit = 10;
-    for (const a of cands) { const key = spotKey(a); if (key) minVisit = Math.min(minVisit, visits[d.type + key] || 0); }
-    cands.forEach((a, i) => {
-      let s = lookahead(c, a, PASSIVE.test(a.t) ? null : deep);
-      if (PASSIVE.test(a.t)) s -= 0.3;
-      const key = spotKey(a);
-      if (key) s -= 0.15 * (Math.min(10, visits[d.type + key] || 0) - minVisit);
-      s += 0.05 * hash01(seedOf(st), st.seq, i + 11);
-      if (!best || s > best.s) best = { a, s };
+    const scored = cands.map((a, i) => {
+      const passive = PASSIVE.test(a.t);
+      const raw = lookahead(c, a, passive ? null : deep) - (passive ? 0.3 : 0) + 0.05 * hash01(seedOf(st), st.seq, i + 11);
+      return { a, raw, passive, key: spotKey(a) };
     });
-    if (best) { const key = spotKey(best.a); if (key) visits[d.type + key] = (visits[d.type + key] || 0) + 1; }
+    let topP = null, topA = null;
+    for (const x of scored) {
+      if (x.passive) { if (!topP || x.raw > topP.raw) topP = x; } else if (!topA || x.raw > topA.raw) topA = x;
+    }
+    let best = topP && (!topA || topP.raw > topA.raw) ? topP : topA;
+    if (best && !best.passive) {
+      // among the moves about as good as the best, explore: prefer spots picked least often so far
+      let minVisit = 99;
+      const near = scored.filter((x) => !x.passive && x.raw >= topA.raw - 0.6);
+      for (const x of near) if (x.key) minVisit = Math.min(minVisit, visits[d.type + x.key] || 0);
+      let bs = -Infinity;
+      for (const x of near) {
+        const sv = x.raw - (x.key ? 0.15 * Math.min(10, (visits[d.type + x.key] || 0) - minVisit) : 0);
+        if (sv > bs) { bs = sv; best = x; }
+      }
+    }
+    if (best) { best.s = best.raw; if (best.key) visits[d.type + best.key] = (visits[d.type + best.key] || 0) + 1; }
     return best ? { a: best.a, why: '', score: best.s } : null;
   }
   /* Scenario actions on my own turn (no plug-in): only clear gains. */
@@ -10763,6 +10921,10 @@ p.small, .muted.small { font-size: 12px; }
  *     banner(state, d, me) -> { title, detail, btns } | null   the banner text for its decisions
  *     standings(state, p) -> html              an extra line in a player's standings row
  *     ACT: { name(ds, el, ev) }                click handlers for data-act="name" in its own html
+ *     onLog(entries, state, me)                the new log entries after each move (toasts of its own)
+ *     logIcon(entry, state, me) -> html        a small picture in front of a log line
+ *     builds(state, me, d) -> html             extra cost cards in the building panel (class "build")
+ *     modals: { type: (m, state, me) -> dialog } dialogs for its own ui.modal types
  *   }
  * Until a plug-in claims them, every action and decision the core UI does not know is still playable: see
  * the generic chooser (U.genericActions, decisions with no dialog of their own, and the Island actions
@@ -11110,6 +11272,9 @@ p.small, .muted.small { font-size: 12px; }
         U.toast('You trade with ' + U.nameOf(en.p) + ': you get ' + U.listCards(en.give) + ' for ' + U.listCards(en.get) + '.', 'good');
       }
     }
+    // the scenario plug-in sees the new log entries too (announcements of its own)
+    const P0 = plug();
+    if (P0.onLog && from < st.log.length) safe(() => P0.onLog(st.log.slice(from), st, me), null);
     if (st.log.length > 900) st.log.splice(0, st.log.length - 600);
     ui.logN = Math.max(ui.logN, lastN(st));
     validateMode();
@@ -11773,10 +11938,12 @@ p.small, .muted.small { font-size: 12px; }
     all.forEach((x) => { col[x.name] = x.c; });
     let out = '';
     let turn = -1;
+    const P = plug();
     for (const en of st.log.slice(-160)) {
       if (en.turn !== turn && en.turn > 0) { turn = en.turn; out += `<li class="lturn">Turn ${turn}</li>`; }
       const text = (en.secret && en.secret[U.me]) || en.text;
-      out += `<li class="l-${en.kind || 'info'}">${esc(text).replace(re, (m) => `<b class="pn" style="--pc:${col[m]}">${m}</b>`)}</li>`;
+      const pre = P.logIcon ? safe(() => P.logIcon(en, st, U.me), '') : ''; // a plug-in's little picture for its entries
+      out += `<li class="l-${en.kind || 'info'}">${pre}${esc(text).replace(re, (m) => `<b class="pn" style="--pc:${col[m]}">${m}</b>`)}</li>`;
     }
     return out;
   }
@@ -11876,6 +12043,8 @@ p.small, .muted.small { font-size: 12px; }
       s += `<button class="build${on ? ' on' : ''}" data-act="mode" data-mode="repair" ${w ? `aria-disabled="true" data-why="${esc('Repair: ' + w.charAt(0).toLowerCase() + w.slice(1))}."` : ''}>` +
         `<span class="build-top">${icon('road')}<strong>Repair road</strong><em>${Object.keys(st.damaged).filter((e) => st.damaged[e] && st.roads[e] === me).length}</em></span>${U.costHTML(cost('repair'))}<span class="build-pts">damaged</span></button>`;
     }
+    // a plug-in's own cost cards (a bridge...)
+    if (plug().builds) s += safe(() => plug().builds(st, me, d), '');
     s += `</div>`;
     // plug-in buttons, then any action no control covers yet
     const scb = ui.scButtons || [];
@@ -12602,6 +12771,7 @@ p.small, .muted.small { font-size: 12px; }
     if (!m && M) {
       if (M.type === 'trade') m = tradeModal();
       else if (M.type === 'dev') m = devModal(M);
+      else if (U.plug().modals && U.plug().modals[M.type]) m = U.safe(() => U.plug().modals[M.type](M, st, U.me), null);
     }
     const put = (html) => {
       if (html === ui.modalHTML && !ui.modalFresh) return false;
@@ -12778,6 +12948,1894 @@ p.small, .muted.small { font-size: 12px; }
     ui.keepScroll = true;
     U.render();
   };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+// ---- src/tb/ui/sc_barbarians.js
+/* Traders & Barbarians — table plug-in for the "Barbarian Attack" scenario (TB.UI.scenarios.barbarians).
+ *
+ * What it adds to the table (see the plug-in API in the header of app.js):
+ * - the board: barbarians standing in a group on the seaward side of each coastal hex (0-3, with a count
+ *   badge), conquered hexes shaded with a "Conquered" ribbon, conquered buildings tipped over and greyed;
+ *   during your knight moves the knights that may still move, the ones that must leave the castle, the chosen
+ *   knight and every side it can reach with its distance (4 and 5 cost 1 wheat);
+ * - every scenario decision on the board: Knighthood (empty castle sides), Swift Knight (free sides), Capture
+ *   (coastal hexes with barbarians), Treason (two moves, from -> to, from the supply when the coast is empty),
+ *   end-of-turn knight moves (click a knight, then a side; Done), the Catan-for-Two token action "move a
+ *   barbarian" and the neutral knight;
+ * - a "show" card over the board that replays the moments that matter step by step: each barbarian attack
+ *   after a build (three rolls with their dice, the landings and conquests), the development card just bought
+ *   (with its art), and each battle at the end of a turn (victories, prisoners, the loss die with its castle
+ *   colour, fallen knights and their gold);
+ * - the Knights panel: knights in the supply and on the board, prisoners and their points, gold, a coast watch
+ *   (barbarians and knights on every coastal hex, clockwise from the castle, and which battles would be won)
+ *   and the last battle report;
+ * - a dialog for the 7's steal (any player of your choice) that says why.
+ * CSS classes are prefixed tbb- and injected below, so no shared stylesheet has to change. */
+(function (root) {
+  'use strict';
+  const TB = root.TB;
+  if (!TB || !TB.UI || !TB.Art) return;
+  const U = TB.UI, Art = TB.Art;
+  const E = () => TB.E;
+  const M = () => TB.SC && TB.SC.barbarians;
+  const ui = U.ui;
+  const esc = U.esc, plural = U.plural, btn = U.btn, icon = Art.icon;
+  const doc = root.document;
+
+  // ------------------------------------------------------------ small helpers
+  const LOSS = { 0: { colour: 'brown', fill: '#8a5a2b', ks: [0, 3] }, 1: { colour: 'purple', fill: '#7b3fa0', ks: [4, 1] }, 2: { colour: 'green', fill: '#2e8b3e', ks: [5, 2] } };
+  const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+  function dieSVG(n, size, kind) {
+    return `<svg class="tbb-die ${kind || 'white'}" viewBox="-12 -12 24 24" width="${size}" height="${size}" role="img" aria-label="die showing ${n}">` +
+      `<rect x="-11" y="-11" width="22" height="22" rx="5" class="tbb-die-face"/>` +
+      (PIPS[n] || []).map(([x, y]) => `<circle cx="${x * 5.6}" cy="${y * 5.6}" r="2.3" class="tbb-die-pip"/>`).join('') + `</svg>`;
+  }
+  U.tbDieSVG = U.tbDieSVG || dieSVG;
+  // a little hexagon with the two sides of one orientation drawn in their castle colour
+  function lossHex(orient, size) {
+    const L = LOSS[orient];
+    const pt = (k) => { const a = ((60 * k - 30) * Math.PI) / 180; return [Math.cos(a) * 10, Math.sin(a) * 10]; };
+    let s = `<svg class="tbb-losshex" viewBox="-13 -13 26 26" width="${size}" height="${size}" aria-hidden="true"><polygon points="${[0, 1, 2, 3, 4, 5].map((k) => pt(k).map((x) => x.toFixed(1)).join(',')).join(' ')}" fill="#cfe3a0" stroke="#5a4426" stroke-width="1.2"/>`;
+    for (const k of L.ks) { const a = pt(k), b = pt((k + 1) % 6); s += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${L.fill}" stroke-width="3.6" stroke-linecap="round"/>`; }
+    return s + `<rect x="-3.5" y="-3" width="7" height="6" fill="#a8733d" stroke="#3a2210" stroke-width=".8"/></svg>`;
+  }
+  const mini = (inner, box, px) => Art.standalone(inner, box, px, px);
+  const knightIcon = (p, px) => mini(`<g transform="translate(1 -4)">${Art.knight(U.colorOf(p))}</g>`, 19, px || 24);
+  const barbIcon = (px) => mini(Art.barbarian(), 17, px || 22);
+  const prisonerIcon = (px) => mini(Art.prisoner(), 15, px || 22);
+  const hexName = (h) => { const st = U.state, hx = st.hexes[h]; const t = TB.TERRAIN[hx.terrain]; return (t ? t.name : hx.terrain) + (hx.num ? ' ' + hx.num : ''); };
+  const dp = (p) => (p >= U.state.players.length ? `<b class="pn" style="--pc:${U.colorOf(p).fill}">the neutral knight</b>` : U.pname(p));
+  const knightsOf = (st, o) => Object.keys(st.knights || {}).map(Number).filter((e) => st.knights[e] === o);
+  const isCastle = (st, e) => st.layout.castleEdges.some((c) => c.edges.includes(e));
+  const owner = (st, d) => (d.neutral ? st.players.length : d.player);
+  const movedList = (st) => (st.flags && st.flags.sc && st.flags.sc.moved) || [];
+  const wheatOk = (st, p) => (st.players[p].hand.wheat || 0) > 0;
+
+  // the side state of this plug-in: the chosen knight, the chosen "from" hex, a highlighted hex
+  const S = (ui.tbb = ui.tbb || { sel: null, from: null, hl: null, key: '' });
+  function syncKey(st, d) {
+    const key = d.type + ':' + d.player + ':' + (d.left != null ? d.left : '') + ':' + (d.neutral ? 1 : 0);
+    if (S.key !== key) { S.key = key; S.sel = null; S.from = null; }
+  }
+
+  // what a knight can do this turn: [{to, dist, wheat}]
+  function destsOf(st, d, e) {
+    const m = M();
+    if (movedList(st).includes(e)) return [];
+    const max = wheatOk(st, d.player) ? TB.KNIGHT_MOVE_WHEAT : TB.KNIGHT_MOVE;
+    return U.safe(() => m.knightDests(st, e, max), []).map((x) => ({ to: x.to, dist: x.dist, wheat: x.dist > TB.KNIGHT_MOVE }));
+  }
+  function movable(st, d) { return knightsOf(st, owner(st, d)).filter((e) => destsOf(st, d, e).length); }
+  function mustMove(st, d) { return movable(st, d).filter((e) => isCastle(st, e)); }
+
+  // ------------------------------------------------------------ the show card over the board
+  const show = { q: [], cur: null, timer: null, lastN: -1, state: null, flash: {} };
+  function showEl() {
+    if (!doc) return null;
+    let el = doc.getElementById('tbb-show');
+    if (!el) {
+      const wrap = doc.getElementById('board-wrap');
+      if (!wrap) return null;
+      el = doc.createElement('div');
+      el.id = 'tbb-show';
+      el.className = 'tbx-show tbb-show';
+      el.setAttribute('aria-live', 'polite');
+      wrap.appendChild(el);
+    }
+    return el;
+  }
+  function drawShow() {
+    const el = showEl();
+    if (!el) return;
+    const c = show.cur;
+    el.hidden = !c;
+    el.innerHTML = c ? `<div class="tbx-card ${c.cls || ''}"><button class="tbx-x" data-act="tbb-show-x" aria-label="Close">×</button>${c.html}</div>` : '';
+    show.flash = (c && c.hexes) || {};
+  }
+  function nextShow(redraw) {
+    clearTimeout(show.timer);
+    show.cur = show.q.shift() || null;
+    drawShow();
+    if (show.cur) show.timer = setTimeout(() => nextShow(true), show.cur.ms || 5600);
+    if (redraw && U.state && U.state.scenario === 'barbarians') U.safe(() => U.renderBoard(E().decision(U.state)), null);
+  }
+  function pushShow(item) {
+    show.q.push(item);
+    if (show.q.length > 3) show.q.splice(0, show.q.length - 3);
+    if (!show.cur) nextShow(false);
+  }
+  U.tbbShow = show;
+
+  function attackHTML(group, st) {
+    const lead = group.by ? esc(group.by.text.replace(/\.$/, '')) : 'A building goes up';
+    const rows = group.rolls.map((r, i) => {
+      const cq = group.conquered.includes(r.hex);
+      const n = st.hexes[r.hex] ? st.hexes[r.hex].barbarians || 0 : 0;
+      const res = !r.placed ? 'already conquered' : cq ? '<b class="tbb-bad">+1 barbarian: conquered!</b>' : '+1 barbarian (' + Math.min(n, 3) + ' of 3)';
+      return `<li style="animation-delay:${(i * 0.7).toFixed(1)}s">${dieSVG(r.a, 22, 'red')}${dieSVG(r.b, 22, 'yellow')}<b class="tbb-sum">${r.a + r.b}</b><span>${esc(hexName(r.hex))}: ${res}</span></li>`;
+    }).join('');
+    const none = group.rolls.length ? '' : `<li>${esc(group.note || 'No barbarian lands.')}</li>`;
+    return `<div class="tbx-head">${barbIcon(30)}<div><strong>Barbarian attack</strong><span>${lead}: the barbarians roll three times.</span></div></div><ol class="tbb-rolls">${rows}${none}</ol>`;
+  }
+  function battleRows(st, b) {
+    const per = {};
+    for (const x of b.prisoners) per[x.p] = (per[x.p] || 0) + x.n;
+    const L = LOSS[b.orient] || LOSS[0];
+    const lost = {};
+    for (const x of b.losses) lost[x.p] = (lost[x.p] || 0) + 1;
+    const prs = Object.keys(per).map((p) => dp(+p) + ' ' + prisonerIcon(16) + '×' + per[p]).join(', ');
+    const gold = b.gold.filter((g) => !g.loss).map((g) => U.pname(g.p) + ' +' + g.gold + ' gold').join(', ');
+    const loss = Object.keys(lost).length ? Object.keys(lost).map((p) => U.pname(+p) + ' loses ' + plural(lost[p], 'knight') + ' (+' + lost[p] * TB.KNIGHT_LOSS_GOLD + ' gold)').join(', ') : 'no knight stands on those sides: no losses';
+    return `<div class="tbb-battle"><p class="tbb-bt"><b>${esc(hexName(b.hex))}</b>: ${plural(b.knights, 'knight')} beat ${plural(b.n, 'barbarian')}${b.liberated ? ' and free the hex' : ''}.</p>` +
+      `<p>Prisoners: ${prs || 'none'}${gold ? '; ' + gold + ' (no prisoner left)' : ''}.</p>` +
+      (b.ties.length ? `<p class="muted small">${b.ties.map(esc).join(' ')}</p>` : '') +
+      (b.die ? `<p class="tbb-loss">${dieSVG(b.die, 20)} ${lossHex(b.orient, 22)}<span>Loss die <b>${b.die}</b>: the <b style="color:${L.fill}">${L.colour}</b> sides. ${loss}.</span></p>` : '') + `</div>`;
+  }
+  function battleHTML(st, list) {
+    return `<div class="tbx-head">${knightIcon(st.cur, 30)}<div><strong>${list.length > 1 ? list.length + ' battles on the coast' : 'Battle on the coast'}</strong><span>The knights drive off the barbarians, clockwise from the castle.</span></div></div>` +
+      list.map((b) => battleRows(st, b)).join('');
+  }
+  function devHTML(en) {
+    const C = U.safe(() => E().devDef(U.state, en.card), null) || { name: en.card, text: '' };
+    const who = en.p === U.me ? 'You draw' : esc(U.nameOf(en.p)) + ' draws';
+    return `<div class="tbb-reveal"><div class="tbb-cardart">${Art.devArt(en.card, 132, 88)}<b>${esc(C.name)}</b></div><div><strong>${who} ${esc(C.name)}</strong><p>${esc(C.text || '')}</p>` +
+      `<p class="muted small">${en.bought ? 'Bought and played at once.' : 'Drawn again for free and played.'}</p></div></div>`;
+  }
+
+  /* Read the log since the last look: attacks after a build, dev cards bought, battles at the end of a turn. */
+  function parseBattles(st, entries) {
+    const out = [];
+    let b = null;
+    const T = U.topo();
+    for (const en of entries) {
+      if (en.kind === 'expel') {
+        b = { hex: en.hex, n: en.prisoners, knights: (en.knights || []).length, edges: en.knights || [], prisoners: [], ties: [], gold: [], losses: [], die: 0, orient: 0, liberated: false, turn: en.turn };
+        out.push(b);
+        continue;
+      }
+      if (!b) continue;
+      if (en.kind === 'prisoners') b.prisoners.push({ p: en.p, n: en.n });
+      else if (en.kind === 'info' && /Tie-break/.test(en.text)) b.ties.push(en.text);
+      else if (en.kind === 'gain' && en.gold) b.gold.push({ p: en.p, gold: en.gold, loss: /fallen/.test(en.text) });
+      else if (en.kind === 'liberate') b.liberated = true;
+      else if (en.kind === 'loss_roll') { b.die = en.die; b.orient = en.orient; }
+      else if (en.kind === 'knight_loss') b.losses.push({ p: en.p, e: en.e });
+      else b = null;
+    }
+    void T;
+    return out;
+  }
+  function scan(st) {
+    if (!st || st !== U.state || st.scenario !== 'barbarians') return;
+    const log = st.log || [];
+    const last = log.length ? log[log.length - 1].n : -1;
+    if (show.state !== st || last < show.lastN) { show.state = st; show.lastN = last; return; } // a new or reloaded game: nothing to replay
+    if (last === show.lastN) return;
+    let from = log.length;
+    while (from > 0 && log[from - 1].n > show.lastN) from--;
+    const fresh = log.slice(from);
+    show.lastN = last;
+    let group = null;
+    const flush = () => {
+      if (!group) return;
+      const hexes = {};
+      for (const r of group.rolls) hexes[r.hex] = 1;
+      pushShow({ html: attackHTML(group, st), hexes, cls: 'attack', ms: 2400 + group.rolls.length * 900 });
+      for (const h of group.conquered) if (h != null) U.toast('The barbarians conquer the ' + hexName(h) + '!', 'warn');
+      group = null;
+    };
+    fresh.forEach((en, i) => {
+      if (en.kind === 'attack' || en.kind === 'conquer' || (en.kind === 'info' && /no barbarians left in the supply/.test(en.text))) {
+        if (!group) {
+          let by = null;
+          for (let j = from + i - 1; j >= 0 && j >= from + i - 3; j--) if (log[j] && log[j].kind === 'build') { by = log[j]; break; }
+          group = { by, rolls: [], conquered: [], note: '' };
+        }
+        if (en.kind === 'attack') group.rolls.push({ hex: en.hex, a: en.dice.a, b: en.dice.b, placed: en.placed });
+        else if (en.kind === 'conquer') group.conquered.push(en.hex);
+        else group.note = en.text;
+        return;
+      }
+      flush();
+      if (en.kind === 'dev' && en.card && TB.DEV[en.card] && ['capture', 'knighthood', 'swift_knight', 'treason'].includes(en.card)) {
+        if (en.p === U.me) pushShow({ html: devHTML(en), cls: 'dev', ms: 4200 });
+        else U.toast(U.nameOf(en.p) + ' draws ' + (TB.DEV[en.card].name || en.card) + '.', '');
+      }
+      if (en.kind === 'barbarian' && en.p !== U.me && en.to === -1) U.toast(U.nameOf(en.p) + ' captures a barbarian on the ' + hexName(en.from) + '.', '');
+      if (en.kind === 'knight_loss' && en.p === U.me) U.toast('You lose a knight and take ' + TB.KNIGHT_LOSS_GOLD + ' gold.', 'warn');
+      if (en.kind === 'prisoners' && en.p === U.me) U.toast('You take ' + plural(en.n, 'prisoner') + '.', 'good');
+    });
+    flush();
+    const battles = parseBattles(st, fresh);
+    if (battles.length) {
+      const hexes = {};
+      for (const b of battles) hexes[b.hex] = 1;
+      pushShow({ html: battleHTML(st, battles), hexes, cls: 'battle', ms: 4000 + battles.length * 2200 });
+    }
+  }
+  // the latest turn's battles, read back from the log, for the panel
+  function lastBattles(st) {
+    const log = st.log || [];
+    let i = log.length - 1;
+    while (i >= 0 && log[i].kind !== 'expel') i--;
+    if (i < 0) return null;
+    const turn = log[i].turn;
+    let j = i;
+    while (j > 0 && log[j - 1].turn === turn) j--;
+    return { turn, list: parseBattles(st, log.slice(j, Math.min(log.length, i + 40))) };
+  }
+
+  // ------------------------------------------------------------ board layers
+  function seaward(ctx, st, h) {
+    const T = ctx.T, hx = T.hexes[h];
+    let x = 0, y = 0;
+    for (const a of hx.adj) if (st.hexes[a] && st.hexes[a].terrain === 'sea') { x += T.hexes[a].x - hx.x; y += T.hexes[a].y - hx.y; }
+    const l = Math.hypot(x, y) || 1;
+    return l < 1e-6 ? [0, -1] : [x / l, y / l];
+  }
+  function layers(ctx, st) {
+    scan(st);
+    const f = ctx.f, S0 = ctx.S, PK = ctx.PK;
+    let marks = '', edges = '', pieces = '', top = '';
+    const d = E().decision(st);
+    const mine = d.player === U.me && st.phase !== 'over';
+    // conquered hexes and barbarians
+    st.hexes.forEach((hs, h) => {
+      const n = hs.barbarians || 0;
+      if (!n && !hs.conquered) return;
+      const [ux, uy] = seaward(ctx, st, h);
+      const cx = +ctx.hx(h), cy = +ctx.hy(h);
+      if (hs.conquered) {
+        const rx = cx - ux * 33, ry = cy - uy * 33;
+        marks += `<g class="tbb-conq" transform="translate(${ctx.hx(h)},${ctx.hy(h)})"><title>Conquered by the barbarians: no production, nothing may be built on its corners or sides</title><polygon points="${Art.hexPoints(S0 - 4)}" class="tbb-conq-hex"/></g>` +
+          `<g class="tbb-ribbon" transform="translate(${f(rx)},${f(ry)})"><rect x="-37" y="-9" width="74" height="17" rx="3"/><text y="4" text-anchor="middle">CONQUERED</text></g>`;
+      }
+      const shown = Math.min(n, 3);
+      const bx = cx + ux * 29, by = cy + uy * 29;
+      const px = -uy, py = ux;
+      for (let i = 0; i < shown; i++) {
+        const o = (i - (shown - 1) / 2) * 19;
+        const back = Math.abs(i - (shown - 1) / 2) > 0.6 ? 4 : 0;
+        marks += `<g class="tbb-barb" transform="translate(${f(bx + px * o + ux * back)},${f(by + py * o + uy * back)}) scale(${f(PK * 0.9)})"><title>${plural(n, 'barbarian')} on this coastal hex${hs.conquered ? ' (conquered)' : ''}</title>${Art.barbarian()}</g>`;
+      }
+      const kx = bx + px * ((shown - 1) / 2 * 19 + 15) + ux * 14, ky = by + py * ((shown - 1) / 2 * 19 + 15) + uy * 14;
+      pieces += `<g class="tbb-count${hs.conquered ? ' full' : ''}" transform="translate(${f(kx)},${f(ky)})"><title>${n} of 3 barbarians: at 3 the hex is conquered</title><rect x="-12" y="-8" width="24" height="16" rx="8"/><text y="4" text-anchor="middle">${n}/3</text></g>`;
+    });
+    // flashes from the show card, and a highlighted coast row
+    for (const h in show.flash) marks += `<polygon transform="translate(${ctx.hx(h)},${ctx.hy(h)})" points="${Art.hexPoints(S0 - 6)}" class="tbb-flash"/>`;
+    if (S.hl != null && st.hexes[S.hl]) marks += `<polygon transform="translate(${ctx.hx(S.hl)},${ctx.hy(S.hl)})" points="${Art.hexPoints(S0 - 6)}" class="tbb-hl"/>`;
+    // knight moves: who may move, who must, who did, where the chosen one can go
+    if (mine && d.type === 'knights') {
+      syncKey(st, d);
+      const mv = movable(st, d), must = mustMove(st, d), done = movedList(st);
+      const o = owner(st, d);
+      for (const e of knightsOf(st, o)) {
+        const x = +ctx.ex(e), y = +ctx.ey(e);
+        if (mv.includes(e) && e !== S.sel) edges += `<ellipse cx="${f(x)}" cy="${f(y + 6)}" rx="20" ry="15" class="tbb-can${must.includes(e) ? ' must' : ''}"/>`;
+        if (done.includes(e)) top += `<g class="tbb-badge done" transform="translate(${f(x + 13)},${f(y - 20)})"><title>Moved this turn</title><circle r="7"/><path d="M-3 0L-1 2.5L3.5 -2.5"/></g>`;
+        else if (must.includes(e)) top += `<g class="tbb-badge must" transform="translate(${f(x + 13)},${f(y - 20)})"><title>On a castle side: this knight must move</title><circle r="8"/><text y="4" text-anchor="middle">!</text></g>`;
+        else if (!mv.includes(e)) top += `<g class="tbb-badge stuck" transform="translate(${f(x + 13)},${f(y - 20)})"><title>Nowhere to go</title><circle r="6"/></g>`;
+      }
+      if (S.sel != null && mv.includes(S.sel)) {
+        top += `<circle cx="${ctx.ex(S.sel)}" cy="${ctx.ey(S.sel)}" r="21" class="tbb-selring"/>`;
+        for (const x of destsOf(st, d, S.sel)) {
+          const ex = +ctx.ex(x.to), ey = +ctx.ey(x.to);
+          top += `<g class="tbb-dist${x.wheat ? ' wheat' : ''}" transform="translate(${f(ex)},${f(ey)})"><circle r="${x.wheat ? 10.5 : 9}"/><text y="4" text-anchor="middle">${x.dist}</text>` +
+            (x.wheat ? `<g transform="translate(5 -15)">${Art.iconInline('wheat', -6, -6, 12)}</g>` : '') + `</g>`;
+        }
+      }
+    }
+    // the treason or token move: the chosen source
+    if (mine && (d.type === 'treason' || d.type === 'token_barbarian') && S.from != null && S.from >= 0) {
+      marks += `<polygon transform="translate(${ctx.hx(S.from)},${ctx.hy(S.from)})" points="${Art.hexPoints(S0 - 6)}" class="tbb-from"/>`;
+    }
+    return { marks, edges, pieces, top, hide: ['barbarians'] };
+  }
+
+  // ------------------------------------------------------------ board targets
+  function targets(st, d, me) {
+    const m = M();
+    if (!m || d.player !== me) return null;
+    const t = { verts: {}, edges: {}, hexes: {} };
+    syncKey(st, d);
+    switch (d.type) {
+      case 'place_knight': {
+        const spots = U.safe(() => m.knightSpots(st, d.kind), []);
+        const castleCol = {};
+        for (const c of st.layout.castleEdges) for (const e of c.edges) castleCol[e] = c.colour;
+        for (const e of spots) t.edges[e] = { kind: 'tbb-k', label: (d.neutral ? 'Place the neutral knight here' : 'Place your knight here') + (castleCol[e] ? ' (castle side, ' + castleCol[e] + ')' : ''), color: d.neutral ? U.colorOf(st.players.length) : U.colorOf(me), ghost: true };
+        return Object.assign(t, { onE: (e) => U.act({ t: 'place_knight', e }) });
+      }
+      case 'capture':
+        for (const h of st.layout.coastal) {
+          const n = st.hexes[h].barbarians || 0;
+          if (n > 0) t.hexes[h] = { kind: 'danger', label: 'Capture a barbarian on the ' + hexName(h) + ' (' + n + ' there)' };
+        }
+        return Object.assign(t, { onH: (h) => U.act({ t: 'capture', hex: h }) });
+      case 'treason':
+      case 'token_barbarian': {
+        const opts = d.type === 'treason' ? U.safe(() => m.treasonOptions(st, d), []) : U.safe(() => m.tokenOptions(st), []);
+        const t2 = d.type === 'treason' ? 'treason_move' : 'move_barbarian';
+        const froms = Array.from(new Set(opts.map((o) => o.from)));
+        if (froms.length === 1 && froms[0] === -1) S.from = -1;
+        if (S.from != null && !froms.includes(S.from)) S.from = null;
+        if (S.from == null) {
+          for (const h of froms) if (h >= 0) t.hexes[h] = { kind: 'danger', label: 'Take a barbarian from the ' + hexName(h), text: 'from' };
+          t.onH = (h) => { S.from = h; U.render(); };
+        } else {
+          for (const o of opts) if (o.from === S.from) t.hexes[o.to] = { label: 'Move the barbarian to the ' + hexName(o.to) + ((st.hexes[o.to].barbarians || 0) === 2 ? ' (a third conquers it)' : ''), text: ((st.hexes[o.to].barbarians || 0) + 1) + '/3' };
+          for (const h of froms) if (h >= 0 && h !== S.from && !t.hexes[h]) t.hexes[h] = { kind: 'danger', label: 'Take the barbarian from the ' + hexName(h) + ' instead', text: 'from' };
+          t.onH = (h) => {
+            const a = opts.find((o) => o.from === S.from && o.to === h);
+            if (a) { U.act({ t: t2, from: a.from, to: a.to }).then((ok) => { if (ok) S.from = null; }); return; }
+            if (froms.includes(h)) { S.from = h; U.render(); }
+          };
+        }
+        return t;
+      }
+      case 'knights': {
+        const mv = movable(st, d);
+        if (S.sel != null && !mv.includes(S.sel)) S.sel = null;
+        if (S.sel == null && mv.length === 1) S.sel = mv[0];
+        const must = mustMove(st, d);
+        for (const e of mv) if (e !== S.sel) t.edges[e] = { kind: must.includes(e) ? 'danger tbb-kn' : 'tbb-kn', label: must.includes(e) ? 'This knight stands on the castle and must move: choose it' : 'Choose this knight to move it' };
+        const dests = S.sel != null ? destsOf(st, d, S.sel) : [];
+        for (const x of dests) t.edges[x.to] = { kind: x.wheat ? 'tbb-wheat' : 'tbb-go', label: 'Move ' + plural(x.dist, 'side') + ' here' + (x.wheat ? ' (costs 1 wheat)' : '') };
+        t.onE = (e) => {
+          const x = dests.find((y) => y.to === e);
+          if (x) {
+            const a = { t: 'knight_move', from: S.sel, to: e };
+            if (x.wheat) a.wheat = true;
+            U.act(a).then((ok) => { if (ok) S.sel = null; });
+            return;
+          }
+          if (mv.includes(e)) { S.sel = e; U.render(); }
+        };
+        return t;
+      }
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------ banner
+  const CARD_OF = { place_knight: (d) => (d.neutral ? null : d.kind === 'castle' ? 'knighthood' : 'swift_knight'), capture: () => 'capture', treason: () => 'treason' };
+  function cardTag(card) {
+    if (!card) return '';
+    const C = U.safe(() => E().devDef(U.state, card), null) || { name: card };
+    return `<span class="tbb-mini">${Art.devArt(card, 48, 32)}<b>${esc(C.name)}</b></span> `;
+  }
+  function banner(st, d, me) {
+    if (d.player !== me) return null;
+    const m = M();
+    switch (d.type) {
+      case 'place_knight': {
+        const left = TB.SC_LIMITS.barbarians.knights - knightsOf(st, me).length;
+        if (d.neutral) return { title: 'Place the neutral knight', detail: 'Two players: your first knight brings the neutral knight into play. ' + (d.kind === 'castle' ? 'Click a glowing castle side.' : 'Click any glowing side without a knight.') + ' Either of you may move it at the end of your turn; it is never lost.' };
+        return d.kind === 'castle'
+          ? { title: 'Knighthood: place a knight on the castle', detail: cardTag('knighthood') + 'Click one of the glowing sides of the castle hex. The knight rides out at the end of your turn. ' + plural(left, 'knight') + ' left in your supply.' }
+          : { title: 'Swift Knight: place a knight anywhere', detail: cardTag('swift_knight') + 'Click any glowing side without a knight, ideally on a coast the barbarians threaten. ' + plural(left, 'knight') + ' left in your supply.' };
+      }
+      case 'capture':
+        return { title: 'Capture: take a barbarian prisoner', detail: cardTag('capture') + 'Click a coastal hex with barbarians. The barbarian becomes your prisoner (every 2 prisoners are worth 1 point); a conquered hex with one fewer is free again.' };
+      case 'treason': {
+        const opts = U.safe(() => m.treasonOptions(st, d), []);
+        const supply = opts.length && opts.every((o) => o.from === -1);
+        const n = 3 - d.left;
+        const title = 'Treason: move barbarian ' + n + ' of 2';
+        const detail = cardTag('treason') + 'You took 2 gold. ' + (supply ? 'No other coastal hex has a barbarian, so this one comes from the supply: click the hex it lands on.' : S.from == null ? 'Click the coastal hex to take a barbarian from (red), then the hex it goes to.' : 'Now click where it goes: an unconquered coastal hex, not one used already. The badge shows how many will stand there.');
+        return { title, detail, btns: S.from != null && !supply ? btn('Back', 'tbb-back', 'small') : '' };
+      }
+      case 'token_barbarian':
+        return { title: 'Trade tokens: move a barbarian', detail: (S.from == null ? 'Click a coastal hex with a barbarian, then' : 'Now click') + ' the coastal hex it goes to (a third barbarian conquers that hex).', btns: S.from != null ? btn('Back', 'tbb-back', 'small') : '' };
+      case 'knights': {
+        const mv = movable(st, d), must = mustMove(st, d);
+        const wheat = wheatOk(st, d.player);
+        const who = d.neutral ? 'the neutral knight' : 'your knights';
+        let detail = S.sel == null
+          ? 'Click one of ' + who + ' (glowing), then a side to ride to. Each knight moves once, up to ' + TB.KNIGHT_MOVE + ' sides' + (wheat ? ', or up to ' + TB.KNIGHT_MOVE_WHEAT + ' for 1 wheat (gold numbers)' : ' (with wheat in hand, up to ' + TB.KNIGHT_MOVE_WHEAT + ')') + '. Knights cannot stop on the castle or on another knight.'
+          : 'Click a side: the number is how far it is' + (wheat ? '; gold ones (4-5 sides) cost 1 wheat' : '') + '. Or pick another knight.';
+        detail += ' Then the knights fight: a coastal hex where knights outnumber the barbarians is freed.';
+        if (must.length) detail = `<b class="tbb-bad">${plural(must.length, 'knight')} on the castle must ride out first.</b> ` + detail;
+        const done = must.length ? btn('Done', 'tbb-done', 'primary', `aria-disabled="true" data-why="${esc('A knight on a castle side must move before you finish.')}"`) : btn(mv.length ? 'Done moving' : 'Done', 'tbb-done', 'primary');
+        return { title: (d.neutral ? 'Move the neutral knight' : 'Move your knights') + (mv.length ? '' : ': none can move'), detail, btns: (S.sel != null ? btn('Back', 'tbb-back', 'small') : '') + done };
+      }
+      case 'steal':
+        return d.reason === 'seven' ? { title: 'A 7: choose whom to rob', detail: 'There is no robber here: you take 1 random card from any player you choose.' } : null;
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------ dialogs
+  const decisions = {
+    place_knight: () => null,
+    capture: () => null,
+    treason: () => null,
+    knights: () => null,
+    token_barbarian: () => null,
+    steal(d, st) {
+      const why = d.reason === 'conflict' ? 'Conflict: you have the most knights on the board, so you take 1 random card from a player of your choice.'
+        : 'A 7 came up. There is no robber in Barbarian Attack: instead you take 1 random card from any player you choose.' + (st.variants.friendlyRobber ? ' (Friendly robber: players with 2 points or fewer are spared.)' : '');
+      return {
+        title: 'Whom do you rob?', peekable: true,
+        body: `<p>${why}</p><div class="choices">` + d.options.map((q) => `<button class="choice" data-act="steal" data-p="${q}">${U.pname(q)}<span class="muted">${plural(U.handSize(st, q), 'card')} in hand · ${U.visibleVP(st, q)} points showing · ${plural(st.players[q].prisoners || 0, 'prisoner')}</span></button>`).join('') + `</div>`,
+      };
+    },
+  };
+
+  // ------------------------------------------------------------ panels
+  function panels(st, me) {
+    const pl = st.players[me];
+    const lim = TB.SC_LIMITS.barbarians.knights;
+    const onBoard = knightsOf(st, me).length;
+    const T = U.topo();
+    let ks = '';
+    for (let i = 0; i < lim; i++) ks += `<span class="tbb-kslot${i < lim - onBoard ? '' : ' out'}" title="${i < lim - onBoard ? 'In your supply' : 'On the board'}">${knightIcon(me, 26)}</span>`;
+    const pr = pl.prisoners || 0;
+    const vp = Math.floor(pr / TB.PRISONERS_PER_VP);
+    let prs = '';
+    for (let i = 0; i < Math.min(pr, 8); i++) prs += prisonerIcon(22);
+    let html = `<div class="tbb-kp"><div class="tbb-stat"><span class="tbb-lab">Knights</span><span class="tbb-ks">${ks}</span><span class="muted small">${onBoard} on the board · ${lim - onBoard} of ${lim} in your supply</span></div>` +
+      `<div class="tbb-stat"><span class="tbb-lab">Prisoners</span><span class="tbb-ks">${prs || '<span class="muted">none yet</span>'}${pr > 8 ? ' ×' + pr : ''}</span><span class="muted small">${pr} = <b>${plural(vp, 'point')}</b> (every 2 prisoners score 1)${pr % 2 ? ', 1 more for the next' : ''}</span></div>` +
+      `<div class="tbb-stat"><span class="tbb-lab">Gold</span><span class="tbb-ks">${mini(Art.goldStack(pl.gold || 0), 14, 26)}<b>${pl.gold || 0}</b></span><span class="muted small">+3 for each fallen knight and each prisoner you miss</span></div></div>`;
+    // the coast, clockwise from the castle
+    let rows = '';
+    for (const h of st.layout.coastOrder) {
+      const hs = st.hexes[h];
+      const n = hs.barbarians || 0;
+      const kn = T.hexes[h].e.filter((e) => st.knights[e] != null);
+      const by = {};
+      for (const e of kn) by[st.knights[e]] = (by[st.knights[e]] || 0) + 1;
+      const dots = Object.keys(by).map((p) => `<span class="tbb-kd" style="--pc:${U.colorOf(+p).fill}" title="${esc(U.nameOf(+p))}: ${by[p]}">${by[p]}</span>`).join('');
+      const win = n >= 1 && kn.length > n;
+      const state = '';
+      let barbs = '';
+      for (let i = 0; i < Math.min(n, 3); i++) barbs += barbIcon(18);
+      rows += `<li class="${win ? 'win' : ''}${hs.conquered ? ' conq' : ''}${S.hl === h ? ' on' : ''}" data-act="tbb-hl" data-h="${h}" title="Show it on the board">` +
+        `<span class="tbb-cn">${esc(hexName(h))} ${state}</span><span class="tbb-cb">${barbs || '<span class="muted">·</span>'}</span>` +
+        `<span class="tbb-ck">${dots || '<span class="muted">no knights</span>'}</span>` +
+        `<span class="tbb-cv${hs.conquered && !win ? ' bad' : ''}">${win ? 'battle won' : hs.conquered ? 'conquered' : n && kn.length ? 'need ' + (n + 1 - kn.length) + ' more' : ''}</span></li>`;
+    }
+    html += `<p class="dlg-label tbb-h">Coast watch</p><p class="muted small">Clockwise from the castle, the order of the battles. Knights must outnumber the barbarians on a hex. ${st.barbSupply} barbarians left in the supply.</p><ul class="tbb-coast">${rows}</ul>`;
+    const lb = lastBattles(st);
+    if (lb && lb.list.length) html += `<p class="dlg-label tbb-h">Last battle · turn ${lb.turn}</p>` + lb.list.map((b) => battleRows(st, b)).join('');
+    return [{ id: 'tbb-knights', title: 'Knights and barbarians', note: plural(vp, 'point') + ' from prisoners', html }];
+  }
+
+  function actions(st, me, d) {
+    if (d.player !== me || (d.type !== 'main' && d.type !== 'preroll')) return [];
+    const list = U.safe(() => E().actions(st), []);
+    if (!st.variants.two) return [];
+    const ok = list.some((a) => a.t === 'spend_tokens' && a.what === 'move_robber');
+    const c = U.safe(() => E().tokenCost(st, me), 1);
+    return [{ label: 'Move a barbarian (' + plural(c, 'trade token') + ')', icon: 'barbarian', act: { t: 'spend_tokens', what: 'move_robber' },
+      why: ok ? '' : st.flags && st.flags.tokens ? 'You have already used a trade-token action this turn.' : (st.players[me].tradeTokens || 0) < c ? 'You need ' + plural(c, 'trade token') + '.' : 'No barbarian can move right now.' }];
+  }
+
+  function standings(st, p) {
+    const n = knightsOf(st, p).length;
+    return n ? `<div class="vpline tbb-sline">${plural(n, 'knight')} on the board</div>` : '';
+  }
+
+  const ACT = {
+    'tbb-done': () => U.act({ t: 'knights_done' }).then((ok) => { if (ok) S.sel = null; }),
+    'tbb-back': () => { S.sel = null; S.from = null; U.render(); },
+    'tbb-show-x': () => nextShow(true),
+    'tbb-hl'(ds) { const h = parseInt(ds.h, 10); S.hl = S.hl === h ? null : h; U.render(); },
+  };
+
+  U.scenarios.barbarians = {
+    claims: ['place_knight', 'capture', 'treason', 'knights', 'token_barbarian', 'knight_move', 'knights_done', 'treason_move', 'move_barbarian'],
+    botVerb: { place_knight: 'is placing a knight', capture: 'is capturing a barbarian', treason: 'is moving barbarians (Treason)', knights: 'is moving knights', token_barbarian: 'is moving a barbarian' },
+    layers, targets, banner, decisions, panels, actions, standings, ACT,
+  };
+
+  if (doc) {
+    doc.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || !U.state || U.state.scenario !== 'barbarians') return;
+      if (show.cur) nextShow(true);
+      if (!ui.modal && (S.sel != null || S.from != null)) { S.sel = null; S.from = null; U.render(); }
+    });
+    const css = `
+.tbx-show { position: absolute; left: 10px; top: 10px; z-index: 3; max-width: min(380px, calc(100% - 20px)); pointer-events: none; }
+.tbx-show[hidden] { display: none; }
+.tbx-card { position: relative; pointer-events: auto; background: rgba(252, 248, 240, 0.97); color: #2a231b; border: 1px solid #a99c7c; border-radius: 12px; padding: 9px 30px 9px 11px; box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 13px; line-height: 1.3; max-height: 60vh; overflow: auto; animation: tbx-in .35s ease-out 1; }
+.tbx-card.attack { border-left: 5px solid #b3202d; }
+.tbx-card.battle { border-left: 5px solid #6a3b8a; }
+.tbx-card.dev { border-left: 5px solid #8a4a22; }
+.tbx-x { position: absolute; right: 4px; top: 3px; width: 26px; height: 26px; border: 0; background: transparent; font-size: 20px; line-height: 1; color: #66594a; cursor: pointer; border-radius: 6px; }
+.tbx-x:hover { background: rgba(0,0,0,.08); }
+.tbx-head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.tbx-head strong { display: block; font-family: var(--font-display); font-size: 15px; }
+.tbx-head span { font-size: 12.5px; color: #66594a; }
+@keyframes tbx-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes tbx-row { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+.tbb-rolls { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.tbb-rolls li { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; opacity: 0; animation: tbx-row .4s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .tbb-rolls li { animation: none; opacity: 1; } .tbx-card { animation: none; } }
+.tbb-sum { font: 800 16px/1 var(--font-display); min-width: 22px; text-align: center; }
+.tbb-bad { color: #b3202d; }
+.tbb-die .tbb-die-face { fill: #fffdf6; stroke: #5a4426; stroke-width: 1.2; }
+.tbb-die .tbb-die-pip { fill: #2a231b; }
+.tbb-die.red .tbb-die-face { fill: #d8342c; stroke: #5a1a10; } .tbb-die.red .tbb-die-pip { fill: #fff; }
+.tbb-die.yellow .tbb-die-face { fill: #f5c542; stroke: #6e4c06; } .tbb-die.yellow .tbb-die-pip { fill: #b3202d; }
+.tbb-die, .tbb-losshex { vertical-align: middle; flex: none; }
+.tbb-battle { border-top: 1px dashed #d9ccb4; padding-top: 5px; margin-top: 5px; display: grid; gap: 3px; }
+.tbb-battle p { margin: 0; }
+.tbb-battle .tb-art { vertical-align: middle; }
+.tbb-loss { display: flex; align-items: center; gap: 5px; }
+.tbb-loss span { flex: 1; }
+.tbb-reveal { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.tbb-reveal p { margin: 2px 0; font-size: 12.5px; }
+.tbb-cardart { display: grid; justify-items: center; gap: 2px; border-radius: 8px; overflow: hidden; border: 2px solid #8a4a22; background: #fffaf0; animation: tbb-flip .6s ease-out 1; }
+.tbb-cardart svg { display: block; }
+.tbb-cardart b { font-family: var(--font-display); font-size: 12px; padding: 0 4px 3px; }
+@keyframes tbb-flip { from { transform: perspective(500px) rotateY(90deg); } to { transform: none; } }
+.tbb-mini { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; margin-right: 4px; padding: 1px 6px 1px 1px; border-radius: 6px; background: #fffaf0; border: 1px solid #8a4a22; color: #2a231b; }
+.tbb-mini svg { border-radius: 4px; display: block; }
+.tbb-mini b { font-size: 12px; font-family: var(--font-display); }
+#board .piece.conquered > g { transform-box: fill-box; transform-origin: 50% 90%; transform: rotate(-78deg) translate(0, 3px); }
+#board .piece.conquered { opacity: .62; filter: grayscale(.85) brightness(.85); }
+.tbb-conq-hex { fill: rgba(70, 10, 10, .32); stroke: #6b1a1a; stroke-width: 3; stroke-dasharray: 6 4; pointer-events: none; }
+.tbb-ribbon { pointer-events: none; }
+.tbb-ribbon rect { fill: #6b1a1a; stroke: #f2dccb; stroke-width: 1.2; }
+.tbb-ribbon text { font: 800 9.5px var(--font-display); letter-spacing: .08em; fill: #f2dccb; }
+.tbb-count rect { fill: #2b3035; stroke: #e8eef2; stroke-width: 1.2; }
+.tbb-count.full rect { fill: #b3202d; }
+.tbb-count text { font: 800 9.5px var(--font-display); fill: #fff; }
+.tbb-barb, .tbb-count, .tbb-dist, .tbb-badge, .tbb-selring, .tbb-flash, .tbb-hl, .tbb-from { pointer-events: none; }
+.tbb-flash { fill: rgba(255, 212, 90, .25); stroke: #ffd45a; stroke-width: 4; animation: tbb-pulse 1s ease-in-out 4; }
+.tbb-hl { fill: rgba(255, 255, 255, .18); stroke: #fff; stroke-width: 3.5; }
+.tbb-from { fill: rgba(255, 84, 104, .25); stroke: #ff5468; stroke-width: 4; }
+@keyframes tbb-pulse { 50% { opacity: .35; } }
+.tbb-dist circle { fill: #fff; stroke: #0d2a30; stroke-width: 1.6; }
+.tbb-dist text { font: 800 11px var(--font-display); fill: #0d2a30; }
+.tbb-dist.wheat circle { fill: #ffd45a; stroke: #6e4c06; }
+.tbb-can { fill: rgba(255, 212, 90, .45); stroke: #ffd45a; stroke-width: 3.5; pointer-events: none; }
+.tbb-can.must { fill: rgba(255, 84, 104, .35); stroke: #ff5468; }
+.tbb-selring { fill: rgba(255, 212, 90, .25); stroke: #ffd45a; stroke-width: 3.5; }
+.tbb-badge circle { stroke: #fff; stroke-width: 1.4; }
+.tbb-badge.must circle { fill: #b3202d; }
+.tbb-badge.must text { font: 900 12px var(--font-display); fill: #fff; }
+.tbb-badge.done circle { fill: #2e8b3e; }
+.tbb-badge.done path { stroke: #fff; stroke-width: 1.8; fill: none; stroke-linecap: round; }
+.tbb-badge.stuck circle { fill: #8d96a0; }
+.tgt-e.tbb-go .tgt-line { stroke: rgba(255, 255, 255, .95); }
+.tgt-e.tbb-wheat .tgt-line { stroke: rgba(255, 212, 90, .95); stroke-dasharray: 6 5; }
+.tgt-e.tbb-kn .tgt-line { stroke: rgba(255, 212, 90, .6); stroke-width: 12; }
+.tgt-e.tbb-kn.danger .tgt-line { stroke: rgba(255, 84, 104, .85); }
+.tbb-kp { display: grid; gap: 8px; }
+.tbb-stat { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 2px 8px; align-items: center; }
+.tbb-stat .muted { grid-column: 2; }
+.tbb-lab { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); grid-row: span 2; }
+.tbb-ks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
+.tbb-ks b { font: 800 18px/1 var(--font-display); margin-left: 2px; }
+.tbb-kslot.out { opacity: .28; filter: grayscale(1); }
+.tbb-coast { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
+.tbb-coast li { display: grid; grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; font-size: 12.5px; min-height: 30px; }
+.tbb-coast li.on { outline: 2px solid var(--accent); }
+.tbb-coast li.win { border-color: #2e8b3e; box-shadow: inset 3px 0 0 #2e8b3e; }
+.tbb-coast li.conq { box-shadow: inset 3px 0 0 #b3202d; }
+.tbb-cn { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbb-cn .tag { font-size: 10px; padding: 0 4px; }
+.tbb-cb { display: flex; min-width: 18px; }
+.tbb-ck { display: flex; gap: 3px; flex-wrap: wrap; min-width: 0; }
+.tbb-kd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--pc); color: #fff; font-weight: 800; font-size: 11px; border: 1.5px solid rgba(0,0,0,.45); }
+.tbb-cv { font-size: 11px; font-weight: 700; color: #2e8b3e; white-space: nowrap; }
+.tbb-cv.bad { color: #b3202d; }
+.tbb-h { margin-top: 10px; }
+.tbb-sline { font-size: 12px; }
+@media (max-width: 640px) {
+  .tbx-show { left: 6px; top: 6px; max-width: calc(100% - 12px); }
+  .tbx-card { font-size: 12px; padding: 7px 28px 7px 8px; max-height: 46vh; }
+  .tbb-reveal { grid-template-columns: minmax(0, 1fr); }
+  .tbb-cardart { justify-self: start; }
+  .tbb-coast li { grid-template-columns: minmax(0, 1fr) auto; }
+  .tbb-ck, .tbb-cv { justify-self: start; }
+}
+`;
+    if (!doc.getElementById('tbx-style-barbarians')) {
+      const el = doc.createElement('style');
+      el.id = 'tbx-style-barbarians';
+      el.textContent = css;
+      doc.head.appendChild(el);
+    }
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+// ---- src/tb/ui/sc_caravans.js
+/* Traders & Barbarians — table plug-in for "Merchant Trains" (TB.UI.scenarios.caravans).
+ * The board marks the three starting edges at the watering hole, the front of each running train (or its
+ * end), +1 VP on buildings between two wagons and +1 road length where a wagon stands on a road. A panel
+ * keeps the wagons in the supply, each train, your wagon points and the latest voting round. Building in your
+ * action phase lights up "a wagon vote follows this turn". The voting round itself: a ballot dialog (your bid
+ * of wool and wheat with steppers, the bids already placed), location votes and the placement picked on the
+ * board among glowing ghost wagons, and the resolution (who places the wagon, and why) announced as it
+ * happens. */
+(function (root) {
+  'use strict';
+  const TB = root.TB;
+  const U = TB && TB.UI;
+  if (!U || !TB.Art) return;
+  const Art = TB.Art;
+  const E = () => TB.E;
+  const SC = () => TB.SC.caravans;
+  const ui = U.ui, esc = U.esc, icon = Art.icon, btn = U.btn, plural = U.plural, low = U.low;
+  const VR = TB.VOTE_RES || ['wool', 'wheat'];
+  const TOTAL = TB.CARAVAN_WAGONS || 22;
+  const TCOL = ['#e0b23a', '#4fa3d6', '#d9719a'];
+  const D = 180 / Math.PI;
+
+  const wagonSvg = (size, rot) => Art.standalone(Art.tradeWagon(rot || 0), 26, size, size, 'tbc-wagon-svg');
+  const spotsFor = (st, d) => U.safe(() => SC().wagonSpots(st, d && d.type === 'train_place' ? d.exclude : null), []);
+  const wagonEdgesAt = (st, v) => U.safe(() => SC().wagonEdgesAt(st, v), 0);
+  const built = (st) => !!(st.flags && st.flags.sc && st.flags.sc.wagon);
+  const trainName = (i) => 'train ' + (i + 1);
+
+  // ------------------------------------------------------------ the latest voting round, read from the log
+  function lastRound(st) {
+    const log = st.log || [];
+    let i = log.length - 1;
+    while (i >= 0 && !(log[i].kind === 'info' && /^Voting round:/.test(log[i].text))) i--;
+    if (i < 0) return null;
+    const r = { at: i, p: log[i].p, turn: log[i].turn, bids: {}, votes: {}, outcome: [], placed: [], live: !!st.vote };
+    for (let j = i + 1; j < log.length; j++) {
+      const en = log[j];
+      if (en.kind === 'info' && /^Voting round:/.test(en.text)) break;
+      if (en.kind === 'vote' && en.votes != null) r.bids[en.p] = { votes: en.votes, bid: en.bid || {} };
+      else if (en.kind === 'vote' && en.train != null) r.votes[en.p] = { train: en.train, e: en.e };
+      else if (en.kind === 'vote') r.outcome.push(en.text);
+      else if (en.kind === 'build' && en.piece === 'wagon') r.placed.push({ p: en.p, train: en.train, e: en.e });
+      else if (en.kind === 'info' && en.train != null) r.outcome.push(en.text);
+    }
+    return r;
+  }
+
+  // the bids so far, in voting order (active player first)
+  function bidsList(st, me, mineLabel) {
+    const r = lastRound(st) || { bids: {} };
+    const starter = st.vote || r.p == null ? st.cur : r.p; // whoever built: they bid first
+    const order = U.safe(() => E().orderFrom(st, starter), st.players.map((p) => p.id));
+    const vb = (st.vote && st.vote.bids) || {};
+    return `<ul class="tbc-bids">` + order.map((q) => {
+      const b = r.bids[q];
+      const n = vb[q] != null ? vb[q] : b ? b.votes : null;
+      let what;
+      if (n == null) what = q === me ? `<span class="muted">${mineLabel || 'your turn to bid'}</span>` : '<span class="muted">still to bid</span>';
+      else if (!n) what = '<span class="muted">no bid</span>';
+      else what = `<span class="tbc-cards">${VR.map((k) => (b && b.bid[k] ? `<span class="ic-n">${icon(k, 'sm')}${b.bid[k]}</span>` : '')).join('')}</span><b>${plural(n, 'vote')}</b>`;
+      return `<li style="--pc:${U.colorOf(q).fill}"><span class="tbc-who">${esc(U.nameOf(q))}${q === starter ? ' <span class="muted">(built)</span>' : ''}</span>${what}</li>`;
+    }).join('') + `</ul>`;
+  }
+
+  // ------------------------------------------------------------ the ballot (train_bid)
+  function ballot(d, st, me) {
+    const pl = st.players[me];
+    const key = 'bid:' + st.seq;
+    if (!ui.tbcBid || ui.tbcBid.key !== key) ui.tbcBid = { key, wool: 0, wheat: 0 };
+    const b = ui.tbcBid;
+    const n = b.wool + b.wheat;
+    const w = (st.vote && st.vote.wagons) || 1;
+    const step = (k) => `<div class="tbc-step r-${k}"><button class="btn small" data-act="tbc-step" data-k="${k}" data-d="-1" ${b[k] > 0 ? '' : 'disabled'} aria-label="One ${low(k)} less">−</button>` +
+      `<span class="tbc-stepv">${icon(k)}<b>${b[k]}</b><small>of ${pl.hand[k]} ${low(k)}</small></span>` +
+      `<button class="btn small" data-act="tbc-step" data-k="${k}" data-d="1" ${b[k] < pl.hand[k] ? '' : 'disabled'} aria-label="One ${low(k)} more">+</button></div>`;
+    const body = `<div class="tbc-head">${wagonSvg(54)}<p>${st.cur === me ? 'You built' : esc(U.nameOf(st.cur)) + ' built'} this turn, so ${w > 1 ? '2 wagons join' : 'a wagon joins'} the merchant trains. ` +
+      `Bid wool and wheat: each card is one vote, and the cards go to the bank whatever happens.</p></div>` +
+      `<p class="dlg-label">Your bid</p><div class="tbc-steps">${VR.map(step).join('')}<p class="tbc-total"><b>${n}</b> ${n === 1 ? 'vote' : 'votes'}</p></div>` +
+      `<p class="dlg-label">Bids so far</p>${bidsList(st, me, n ? 'you: ' + plural(n, 'vote') : 'you')}` +
+      `<p class="muted small tbc-rules">${w > 1 ? 'Two players: more votes than your rival and you place both wagons, on two different trains; a tie and you each place one, the active player first.'
+        : 'More than half of all votes: that player places the wagon. Otherwise everyone who bid names a spot on the board; the spot with the most votes gets the wagon; if that ties, whoever bid most places it; if that ties too, the active player.'}</p>`;
+    return {
+      title: 'Voting round: bid for the wagon', peekable: true, cls: 'tbc-dialog',
+      body, actions: btn('No bid', 'tbc-bid', '', 'data-z="1"') + btn(n ? 'Bid ' + plural(n, 'vote') : 'Bid', 'tbc-bid', 'primary', n ? '' : 'disabled'),
+    };
+  }
+
+  // ------------------------------------------------------------ board
+  function layers(ctx, st) {
+    const out = { marks: '', edges: '', pieces: '', top: '' };
+    const T = ctx.T, f = ctx.f;
+    const L = st.layout || {};
+    const trains = st.trains || [];
+    const wagons = st.wagons || {};
+    const badge = (x, y, i, extra) => `<g transform="translate(${f(x)},${f(y)})" class="tbc-badge">${extra || ''}<circle r="10.5" fill="${TCOL[i % 3]}" stroke="#2f3439" stroke-width="1.8"/><text y="4.2" text-anchor="middle" class="tbc-badge-n">${i + 1}</text></g>`;
+    // the starting edges at the watering hole, while their train has not left
+    (L.trainStarts || []).forEach((s, i) => {
+      const tr = trains[i];
+      if (!T.edges[s.e] || (tr && tr.edges.length)) return;
+      const ed = T.edges[s.e];
+      const a = T.verts[s.v === ed.a ? ed.a : ed.b], b = T.verts[s.v === ed.a ? ed.b : ed.a];
+      const ax = a.x * ctx.S, ay = a.y * ctx.S, bx = b.x * ctx.S, by = b.y * ctx.S;
+      out.marks += `<g class="tbc-start"><title>Merchant train ${i + 1} starts here, on its way out of the watering hole</title>` +
+        `<line x1="${f(ax + (bx - ax) * 0.18)}" y1="${f(ay + (by - ay) * 0.18)}" x2="${f(ax + (bx - ax) * 0.82)}" y2="${f(ay + (by - ay) * 0.82)}" class="tbc-rail"/>` +
+        `<line x1="${f(ax + (bx - ax) * 0.18)}" y1="${f(ay + (by - ay) * 0.18)}" x2="${f(ax + (bx - ax) * 0.82)}" y2="${f(ay + (by - ay) * 0.82)}" class="tbc-rail-ties"/>` +
+        badge(ax + (bx - ax) * 0.5, ay + (by - ay) * 0.5, i) + `</g>`;
+    });
+    // the front (or the end) of each train
+    trains.forEach((tr, i) => {
+      if (!tr.edges.length || !T.verts[tr.head]) return;
+      const last = T.edges[tr.edges[tr.edges.length - 1]];
+      const from = T.verts[last.a === tr.head ? last.b : last.a], h = T.verts[tr.head];
+      const ang = Math.atan2(h.y - from.y, h.x - from.x);
+      const x = h.x * ctx.S + Math.cos(ang) * 13, y = h.y * ctx.S + Math.sin(ang) * 13;
+      if (tr.ended) {
+        out.pieces += `<g class="tbc-end"><title>Merchant train ${i + 1} has ended here</title><g transform="translate(${f(x)},${f(y)}) rotate(${f(ang * D)})"><rect x="-3" y="-10" width="6" height="20" rx="1.5" fill="#b3202d" stroke="#2f3439" stroke-width="1.4"/></g>${badge(x + Math.cos(ang) * 11, y + Math.sin(ang) * 11, i)}</g>`;
+      } else {
+        out.pieces += `<g class="tbc-head"><title>The front of merchant train ${i + 1}: the next wagon of this train joins here</title>` +
+          `<g transform="translate(${f(x)},${f(y)}) rotate(${f(ang * D)})"><path d="M-2 -7L9 0L-2 7Z" fill="${TCOL[i % 3]}" stroke="#2f3439" stroke-width="1.4" stroke-linejoin="round"/></g>${badge(x + Math.cos(ang) * 16, y + Math.sin(ang) * 16, i)}</g>`;
+      }
+    });
+    // +1 VP: buildings between two wagons
+    st.buildings.forEach((b, v) => {
+      if (!b || wagonEdgesAt(st, v) < 2) return;
+      out.top += `<g class="tbc-vp" transform="translate(${f(+ctx.vx(v) + 14)},${f(+ctx.vy(v) - 22)})"><title>${esc(ctx.nameOf(b.p))}'s ${b.type} stands between two wagons: +1 VP</title>` +
+        `<circle r="10" fill="#f2c53a" stroke="#6e4c06" stroke-width="1.5"/><text y="3.8" text-anchor="middle" class="tbc-vp-n">+1</text></g>`;
+    });
+    // +1 road length where a wagon stands on a road
+    for (const k of Object.keys(wagons)) {
+      const e = +k, p = st.roads[e];
+      if (p == null || !T.edges[e]) continue;
+      const ed = T.edges[e], a = T.verts[ed.a], b = T.verts[ed.b];
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;
+      const c = ctx.colorOf(p);
+      out.top += `<g class="tbc-rl" transform="translate(${f(+ctx.ex(e) + nx * 17)},${f(+ctx.ey(e) + ny * 17)})"><title>This wagon stands on ${esc(ctx.nameOf(p))}'s road: it counts 2 for Longest Road</title>` +
+        `<rect x="-11" y="-7" width="22" height="14" rx="7" fill="${c.fill}" stroke="${c.line}" stroke-width="1.4"/><text y="3.6" text-anchor="middle" class="tbc-rl-n" fill="${c.text || '#fff'}">×2</text></g>`;
+    }
+    // votes already cast, and ghost wagons where yours may go
+    if (st === U.state) {
+      const d = U.safe(() => E().decision(st), {});
+      if (st.vote && st.vote.votes) {
+        const at = {};
+        for (const q of Object.keys(st.vote.votes)) {
+          const c = st.vote.votes[q];
+          const e = c.e;
+          const k = at[e] = (at[e] || 0) + 1;
+          const n = (st.vote.bids && st.vote.bids[q]) || 0;
+          const col = ctx.colorOf(+q);
+          out.top += `<g class="tbc-ballot-mk" transform="translate(${f(+ctx.ex(e) - 12 + k * 12)},${f(+ctx.ey(e) - 22)})"><title>${esc(ctx.nameOf(+q))} votes here with ${n} vote${n === 1 ? '' : 's'}</title>` +
+            `<rect x="-8" y="-8" width="16" height="16" rx="3" fill="${col.fill}" stroke="${col.line}" stroke-width="1.4"/><text y="4" text-anchor="middle" class="tbc-vote-n" fill="${col.text || '#fff'}">${n}</text></g>`;
+        }
+      }
+      if (d.player === U.me && (d.type === 'train_vote' || d.type === 'train_place')) {
+        for (const s of spotsFor(st, d)) {
+          const tr = trains[s.train];
+          const ed = T.edges[s.e];
+          if (!ed || !tr) continue;
+          const fromV = tr.edges.length ? tr.head : (ed.a === tr.origin ? ed.a : ed.b);
+          const toV = fromV === ed.a ? ed.b : ed.a;
+          const rot = Math.atan2(T.verts[toV].y - T.verts[fromV].y, T.verts[toV].x - T.verts[fromV].x) * D;
+          out.edges += `<g class="tbc-ghost" transform="translate(${ctx.ex(s.e)},${ctx.ey(s.e)})">${Art.tradeWagon(rot)}</g>`;
+        }
+      }
+    }
+    return out;
+  }
+
+  function targets(st, d, me) {
+    if (d.player !== me || (d.type !== 'train_vote' && d.type !== 'train_place')) return null;
+    const t = { verts: {}, edges: {}, hexes: {} };
+    const list = spotsFor(st, d);
+    const verb = d.type === 'train_vote' ? 'Vote for a wagon here' : 'Place the wagon here';
+    for (const s of list) {
+      const prev = t.edges[s.e];
+      t.edges[s.e] = { kind: 'tbc-spot', label: prev ? prev.label + ' / ' + trainName(s.train) : verb + ': merchant ' + trainName(s.train) };
+    }
+    const mk = (s) => (d.type === 'train_vote' ? { t: 'vote', train: s.train, e: s.e } : { t: 'place_wagon', train: s.train, e: s.e });
+    t.onE = (e) => {
+      const here = list.filter((s) => s.e === e).map(mk);
+      if (here.length) U.chooseAmong(here, 'Which merchant train?');
+    };
+    return t;
+  }
+
+  function lastWhy(st) {
+    const r = lastRound(st);
+    return r && r.outcome.length ? r.outcome[r.outcome.length - 1] : '';
+  }
+  function banner(st, d, me) {
+    if (d.type === 'train_bid') return { title: 'Voting round: bid for the wagon', detail: 'Choose your bid of wool and wheat in the ballot.' };
+    if (d.type === 'train_vote') {
+      const n = (st.vote && st.vote.bids && st.vote.bids[me]) || 0;
+      const tot = Object.values((st.vote && st.vote.bids) || {}).reduce((s, x) => s + x, 0);
+      return {
+        title: 'Vote: where should the wagon go?',
+        detail: 'Nobody holds more than half of the ' + tot + ' votes. Click a glowing spot to put all your ' + plural(n, 'vote') + ' there; the spot with the most votes gets the wagon.' +
+          ` <span class="tbc-binline">${bidsInline(st)}</span>`,
+        btns: btn('View ballot', 'tbc-ballot', 'small'),
+      };
+    }
+    if (d.type === 'train_place') {
+      const why = lastWhy(st).replace(U.nameOf(me) + ' has', 'You have').replace(U.nameOf(me) + ' holds', 'You hold');
+      const many = d.count > 1;
+      return {
+        title: many ? 'Place 2 wagons' : 'Place the wagon',
+        detail: (why ? esc(why) + ' ' : '') + 'Click a glowing spot: a train starts at the watering hole or grows at its front.' +
+          (d.distinct && d.exclude && d.exclude.length ? ' This one must join a different train.' : d.distinct ? ' The two wagons go on different trains.' : ''),
+      };
+    }
+    return null;
+  }
+  function bidsInline(st) {
+    const vb = (st.vote && st.vote.bids) || {};
+    return Object.keys(vb).filter((q) => vb[q] > 0).map((q) => U.pname(+q) + ' ' + vb[q]).join(' · ');
+  }
+
+  // ------------------------------------------------------------ the panel
+  function panel(st, me, d) {
+    const trains = st.trains || [];
+    let s = '';
+    if (built(st) && st.phase !== 'over' && !st.vote) {
+      s += `<div class="tbc-coming${st.cur === me ? ' mine' : ''}">${wagonSvg(34)}<p>${st.cur === me ? '<b>A wagon is coming.</b> You built this turn: when you end it, everyone bids wool and wheat for where the next wagon goes.'
+        : '<b>' + esc(U.nameOf(st.cur)) + ' built this turn:</b> a voting round for a wagon follows their turn.'}</p></div>`;
+    }
+    if (st.vote) s += `<div class="tbc-coming live">${wagonSvg(34)}<div><p><b>Voting round in progress</b> (${st.vote.wagons > 1 ? '2 wagons' : '1 wagon'}).</p>${bidsList(st, me)}</div></div>`;
+    s += `<div class="tbc-supply">${wagonSvg(44)}<p><b>${st.wagonsLeft}</b> of ${TOTAL} wagons in the supply</p></div>`;
+    s += `<ul class="tbc-trains">` + trains.map((tr, i) => {
+      const status = tr.ended ? 'ended' : !tr.edges.length ? 'not started' : 'running';
+      return `<li><span class="tbc-dot" style="--tc:${TCOL[i % 3]}">${i + 1}</span><span>Train ${i + 1}</span><b>${plural(tr.edges.length, 'wagon')}</b><span class="tbc-st ${tr.ended ? 'ended' : ''}">${status}</span></li>`;
+    }).join('') + `</ul>`;
+    // what the wagons are worth to you
+    let between = 0;
+    st.buildings.forEach((b, v) => { if (b && b.p === me && wagonEdgesAt(st, v) >= 2) between++; });
+    const onRoads = Object.keys(st.wagons || {}).filter((e) => st.roads[e] === me).length;
+    const len = (st.roadLen && st.roadLen[me]) || 0;
+    s += `<ul class="tbc-mine"><li><span class="tbc-vpmk">+1</span><span>${plural(between, 'building')} of yours between two wagons: <b>+${between} VP</b></span></li>` +
+      `<li><span class="tbc-rlmk">×2</span><span>${plural(onRoads, 'wagon')} on your roads, each counting 2 for Longest Road: your longest road is <b>${len}</b></span></li></ul>`;
+    // the latest round, settled
+    const r = lastRound(st);
+    if (r && !r.live) {
+      const placed = r.placed.map((x) => (x.p != null ? esc(U.nameOf(x.p)) + ' placed' : 'The vote placed') + ' a wagon on train ' + (x.train + 1)).join('; ');
+      s += `<details class="tbc-last"><summary>Last voting round (turn ${r.turn})</summary>${bidsList(st, -1)}` +
+        `<p class="small">${r.outcome.map(esc).join(' ')}${placed ? ' ' + placed + '.' : ''}</p></details>`;
+    }
+    return s;
+  }
+
+  function standings(st, p) {
+    let s = '';
+    if (st.vote && st.vote.bids && st.vote.bids[p] != null) s += `<span class="tag" title="Votes bid in this voting round">${icon('train', 'sm')} bid ${plural(st.vote.bids[p], 'vote')}</span>`;
+    else if (!st.vote && built(st) && st.cur === p && st.phase !== 'over') s += `<span class="tag good" title="Built this turn: a wagon vote follows">${icon('train', 'sm')} wagon vote after this turn</span>`;
+    return s ? `<div class="prow-tags">${s}</div>` : '';
+  }
+
+  function logIcon(en) {
+    if (en.kind === 'build' && en.piece === 'wagon') return `<span class="tbc-li">${icon('train', 'sm')}</span>`;
+    if (en.kind === 'vote') return `<span class="tbc-li">${en.bid ? VR.map((k) => (en.bid[k] ? icon(k, 'sm') : '')).join('') : icon('train', 'sm')}</span>`;
+    return '';
+  }
+  function onLog(list, st, me) {
+    for (const en of list) {
+      if (en.kind === 'vote' && en.votes == null && en.train == null && en.text) {
+        U.toastHTML(`${wagonSvg(28)}<span>${esc(en.text.replace(U.nameOf(me) + ' holds', 'You hold').replace(U.nameOf(me) + ' has', 'You have'))}</span>`, en.p === me ? 'good' : '');
+      } else if (en.kind === 'build' && en.piece === 'wagon') {
+        U.toastHTML(`${wagonSvg(28)}<span>${en.p != null ? esc(en.p === me ? 'You add' : U.nameOf(en.p) + ' adds') : 'The vote adds'} a wagon to merchant train ${en.train + 1}.</span>`, '');
+      } else if (en.kind === 'info' && en.train != null) U.toast(en.text, '');
+    }
+  }
+
+  const ACT = {
+    'tbc-step'(ds) {
+      const b = ui.tbcBid, st = U.state;
+      if (!b) return;
+      const h = st.players[U.me].hand;
+      b[ds.k] = Math.max(0, Math.min(h[ds.k], b[ds.k] + parseInt(ds.d, 10)));
+      ui.keepScroll = true;
+      U.render();
+    },
+    'tbc-bid'(ds) {
+      const b = ui.tbcBid || { wool: 0, wheat: 0 };
+      U.act(ds.z ? { t: 'bid', wool: 0, wheat: 0 } : { t: 'bid', wool: b.wool, wheat: b.wheat });
+    },
+    'tbc-ballot'() { ui.modal = { type: 'tbc-ballot' }; U.render(); },
+    'tbc-info'() { U.toast('You built a settlement or city this turn: when you end your turn, a voting round places a wagon on the merchant trains.', ''); },
+  };
+
+  U.scenarios.caravans = {
+    claims: ['train_bid', 'train_vote', 'train_place'],
+    botVerb: { train_bid: 'is weighing a bid for the wagon', train_vote: 'is voting where the wagon goes', train_place: 'is placing the wagon' },
+    layers, targets, banner, standings, logIcon, onLog, ACT,
+    decisions: { train_bid: ballot, train_vote: () => null, train_place: () => null },
+    modals: {
+      'tbc-ballot': (m, st, me) => ({
+        title: 'The voting round', cls: 'tbc-dialog',
+        body: `<p>Bids placed (each card is one vote):</p>${bidsList(st, me)}<p class="muted small">Click a glowing spot on the board to cast your votes.</p>`,
+        actions: btn('Back to the board', 'close-modal', 'primary'),
+      }),
+    },
+    actions(st, me, d) {
+      if (d.type !== 'main' || d.player !== me || !built(st)) return [];
+      return [{ label: 'Wagon vote after this turn', icon: 'train', banner: true, run: ACT['tbc-info'] }];
+    },
+    panels: (st, me, d) => [{ id: 'tbc-trains', title: 'Merchant trains', note: st.wagonsLeft + ' wagons left', html: panel(st, me, d) }],
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+// ---- src/tb/ui/sc_fishing.js
+/* Traders & Barbarians — table plug-in for "Fishing on Catan" (TB.UI.scenarios.fishing).
+ * Your fish tokens face up in a panel beside the player aid of the five fish actions (2 chase the robber,
+ * 3 steal, 4 take a resource, 5 free road, 7 free development card): a click opens a payment picker (which
+ * tokens to hand in, the cheapest by default, a warning when fish would be lost), then the target (a rival,
+ * a resource, or a path on the board). The old boot: shown face up by its holder (panel and standings, with
+ * the higher target) and given away from the panel. The 7-token swap is a dialog of its own. Catches are
+ * announced with token art; the grounds and the lake glow when their number comes up. Rivals' tokens are
+ * only ever shown face down. */
+(function (root) {
+  'use strict';
+  const TB = root.TB;
+  const U = TB && TB.UI;
+  if (!U || !TB.Art) return;
+  const Art = TB.Art;
+  const E = () => TB.E;
+  const SC = () => TB.SC.fishing;
+  const ui = U.ui, esc = U.esc, icon = Art.icon, btn = U.btn, plural = U.plural, low = U.low;
+  const RES = TB.RES, LABEL = TB.LABEL;
+
+  const ACTS = [
+    { what: 'remove_robber', name: 'Chase the robber', text: 'The robber leaves the board until the next 7 or knight.', ic: 'robber' },
+    { what: 'steal', name: 'Steal a resource', text: 'Take 1 random resource card from a player of your choice.', ic: 'swap' },
+    { what: 'take', name: 'Take a resource', text: '1 resource of your choice from the bank.', ic: 'cards' },
+    { what: 'road', name: 'Build a free road', text: 'Place a road anywhere you could build one.', ic: 'road' },
+    { what: 'dev', name: 'Free development card', text: 'Draw the top card; play it from your next turn.', ic: 'devcard' },
+  ];
+  const ACT_OF = {};
+  for (const a of ACTS) ACT_OF[a.what] = a;
+
+  // token pictures: value 1|2|3, 0 = face down, 'boot'
+  const tokArt = (v) => (v === 'boot' ? Art.boot() : Art.fishToken(v === '?' ? 0 : v || 0));
+  const tok = (v, size, cls) => Art.standalone(tokArt(v), 17, size, size, 'tbf-tok-svg ' + (cls || ''));
+  U.tbfToken = tok;
+  // a toast that may carry pictures (the core toast is plain text)
+  U.toastHTML = U.toastHTML || function (html, kind) {
+    const el = document.querySelector('#toast');
+    if (!el) return;
+    const t = document.createElement('div');
+    t.className = 'toast tb-rich ' + (kind || '');
+    t.innerHTML = html;
+    el.appendChild(t);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, 4200);
+    while (el.children.length > 4) el.firstChild.remove();
+  };
+
+  const myTurn = (st, d, me) => d.player === me && st.phase !== 'over' && (d.type === 'main' || d.type === 'preroll');
+  const fishSum = (f) => f.reduce((s, x) => s + (typeof x === 'number' ? x : 0), 0);
+  const costOf = (st, me, what) => U.safe(() => SC().fishCost(st, me, what), TB.FISH_COST[what]);
+  const fishActs = (st) => U.safe(() => E().actions(st), []).filter((a) => a.t === 'fish');
+
+  // why a fish action cannot be taken now ('' when it can)
+  function whyNot(st, me, d, what) {
+    if (!myTurn(st, d, me)) return 'Fish are spent on your own turn.';
+    const pl = st.players[me];
+    const c = costOf(st, me, what);
+    if (fishSum(pl.fish) < c) return 'You need ' + c + ' fish; you have ' + fishSum(pl.fish) + '.';
+    if (fishActs(st).some((a) => a.what === what)) return '';
+    switch (what) {
+      case 'remove_robber': return 'The robber is not on the board.';
+      case 'steal': return 'Nobody else holds a resource card.';
+      case 'take': return 'The bank is out of every resource.';
+      case 'road': return E().pieces(st, me).roads <= 0 ? 'You have no roads left.' : 'No open path touches your roads or buildings.';
+      case 'dev': return 'The development deck is empty.';
+    }
+    return 'Not possible right now.';
+  }
+
+  // indices into the hand for a payment of values
+  function indicesFor(fish, values) {
+    const used = {};
+    const out = [];
+    for (const v of values || []) {
+      const i = fish.findIndex((x, j) => x === v && !used[j]);
+      if (i >= 0) { used[i] = 1; out.push(i); }
+    }
+    return out;
+  }
+  // a payment check in words: {ok, cls, text}
+  function payState(fish, sel, cost) {
+    const vals = sel.map((i) => fish[i]);
+    const s = fishSum(vals);
+    if (!vals.length) return { ok: false, cls: 'warn', text: 'Choose the tokens to hand in.' };
+    if (s < cost) return { ok: false, cls: 'warn', text: 'Chosen ' + s + ' of ' + cost + ' fish: add ' + (cost - s) + ' more.' };
+    const min = Math.min.apply(null, vals);
+    if (s - min >= cost) return { ok: false, cls: 'warn', text: 'The ' + min + '-fish token is not needed: leave it in your hand.' };
+    if (s > cost) return { ok: true, cls: 'over', text: 'You hand in ' + s + ' fish for a ' + cost + '-fish action: ' + plural(s - cost, 'fish', 'fish') + ' will be lost (there is no change).' };
+    return { ok: true, cls: 'good', text: 'Exactly ' + cost + ' fish.' };
+  }
+
+  // ------------------------------------------------------------ panels
+  function tokensRow(fish, size) {
+    const sorted = fish.slice().sort((a, b) => b - a);
+    return sorted.map((v) => `<span class="tbf-tk" title="A token with ${v} fish">${tok(v, size)}<i>${v}</i></span>`).join('');
+  }
+  function fishPanel(st, me, d) {
+    const pl = st.players[me];
+    const total = fishSum(pl.fish);
+    let s = `<div class="tbf-hold"><div class="tbf-row">${pl.fish.length ? tokensRow(pl.fish, 34) : '<span class="muted small">No fish yet. Buildings on the shore of the lake or beside a fishing ground catch fish when its number comes up.</span>'}` +
+      (pl.boot ? `<span class="tbf-tk tbf-boot" title="The old boot: you need 1 more point to win">${tok('boot', 34)}</span>` : '') + `</div>` +
+      `<p class="tbf-count"><b>${total}</b> fish on ${plural(pl.fish.length, 'token')} <span class="muted">· at most ${TB.FISH_MAX} tokens (the boot does not count) · fish cannot be stolen, traded or lost to a 7</span></p></div>`;
+    // the player aid
+    s += `<p class="dlg-label">Spend fish (on your turn, each action paid separately)</p><div class="tbf-aid">`;
+    for (const a of ACTS) {
+      const c = costOf(st, me, a.what);
+      const why = whyNot(st, me, d, a.what);
+      s += `<button class="tbf-act${why ? '' : ' ready'}" data-act="tbf-open" data-what="${a.what}" ${why ? `aria-disabled="true" data-why="${esc(a.name + ': ' + why)}"` : ''}>` +
+        `<span class="tbf-cost" title="${c} fish">${tok(Math.min(3, c), 26)}<b>${c}</b></span>` +
+        `<span class="tbf-txt"><strong>${icon(a.ic, 'sm')} ${a.name}</strong><small>${esc(why && /own turn/.test(why) ? a.text : why || a.text)}</small></span></button>`;
+    }
+    s += `</div>`;
+    // the old boot
+    const holder = st.players.find((p) => p.boot);
+    if (pl.boot) {
+      const targets = myTurn(st, d, me) ? U.safe(() => E().actions(st), []).filter((a) => a.t === 'give_boot') : [];
+      s += `<div class="tbf-bootbox">${Art.awardSvg('oldBoot', 40)}<div><p><b>You hold the old boot.</b> You need ${E().target(st, me)} points to win, 1 more than the others. ` +
+        `On your turn you may hand it to a player with at least as many points showing as you.</p><div class="tbf-give">` +
+        (targets.length ? targets.map((a) => btn(`Give to ${esc(U.nameOf(a.to))} <span class="muted">${U.visibleVP(st, a.to)} VP</span>`, 'tbf-boot', 'small', `data-p="${a.to}"`)).join('')
+          : `<span class="muted small">${myTurn(st, d, me) ? 'Nobody has as many points as you showing: you must keep it for now.' : 'You can give it away on your turn.'}</span>`) + `</div></div></div>`;
+    } else if (holder) {
+      s += `<p class="tbf-bootline">${tok('boot', 22)} ${U.pname(holder.id)} holds the old boot and needs ${E().target(st, holder.id)} points to win.</p>`;
+    }
+    // the robber
+    const rob = st.robber;
+    s += `<p class="tbf-robber">${icon('robber', 'sm')} ${rob >= 0 ? 'The robber stands on the ' + esc(U.hexWord(rob)) + (st.layout && rob === st.layout.lake ? ': no fish from the lake' : '') + '. 2 fish send it off the board.' : 'The robber is off the board: no hex is blocked. It comes back with the next 7 or knight.'}</p>`;
+    const sup = (st.fishSupply || []).length, dis = (st.fishDiscard || []).length;
+    s += `<p class="muted small tbf-supply">${tok(0, 18)} ${plural(sup, 'token')} face down in the supply · ${dis} spent face up${!sup && dis ? ' (shuffled back in at the next catch)' : ''}</p>`;
+    return s;
+  }
+
+  // ------------------------------------------------------------ the payment picker
+  function openPay(what) {
+    const st = U.state, me = U.me;
+    const why = whyNot(st, me, E().decision(st), what);
+    if (why) { U.toast(why, ''); return; }
+    const pl = st.players[me];
+    const best = SC().bestPay(pl.fish, costOf(st, me, what)) || [];
+    const opts = fishActs(st).filter((a) => a.what === what);
+    ui.mode = null;
+    ui.modal = {
+      type: 'tbf-pay', what, sel: indicesFor(pl.fish, best), fishKey: pl.fish.join(','),
+      target: what === 'steal' && opts.length === 1 ? opts[0].target : null, res: null,
+    };
+    U.render();
+  }
+  function payModal(m, st, me) {
+    const pl = st.players[me];
+    if (m.fishKey !== pl.fish.join(',')) { m.sel = indicesFor(pl.fish, SC().bestPay(pl.fish, costOf(st, me, m.what)) || []); m.fishKey = pl.fish.join(','); }
+    const A = ACT_OF[m.what];
+    const cost = costOf(st, me, m.what);
+    const ps = payState(pl.fish, m.sel, cost);
+    const order = pl.fish.map((v, i) => i).sort((a, b) => pl.fish[b] - pl.fish[a]);
+    let body = `<div class="tbf-head"><span class="tbf-cost big">${tok(Math.min(3, cost), 40)}<b>${cost}</b></span><div><strong>${icon(A.ic, 'sm')} ${A.name}</strong><p class="muted">${A.text}</p></div></div>`;
+    body += `<p class="dlg-label">Hand in <span class="muted">(click a token to add or take it back)</span></p><div class="tbf-pick">` +
+      order.map((i) => `<button class="tbf-tok${m.sel.includes(i) ? ' on' : ''}" data-act="tbf-tok" data-i="${i}" aria-pressed="${m.sel.includes(i)}" title="${pl.fish[i]} fish">${tok(pl.fish[i], 40)}<i>${pl.fish[i]}</i></button>`).join('') + `</div>` +
+      `<p class="tbf-paynote ${ps.cls}">${esc(ps.text)} ${btn('Cheapest', 'tbf-cheap', 'small')}</p>`;
+    const opts = fishActs(st).filter((a) => a.what === m.what);
+    let ready = ps.ok;
+    let go = 'Spend ' + fishSum(m.sel.map((i) => pl.fish[i])) + ' fish';
+    if (m.what === 'steal') {
+      const tg = opts.map((a) => a.target);
+      body += `<p class="dlg-label">Steal from</p><div class="choices row">` + st.players.filter((p) => p.id !== me).map((p) => {
+        const ok = tg.includes(p.id);
+        return `<button class="choice${m.target === p.id ? ' on' : ''}" data-act="tbf-target" data-p="${p.id}" ${ok ? '' : 'disabled'}>${U.pname(p.id)}<span class="muted">${plural(U.handSize(st, p.id), 'card')} · ${U.visibleVP(st, p.id)} VP</span></button>`;
+      }).join('') + `</div>`;
+      ready = ready && m.target != null && tg.includes(m.target);
+    } else if (m.what === 'take') {
+      const rs = opts.map((a) => a.res);
+      body += `<p class="dlg-label">Take from the bank</p><div class="chips">` + RES.map((k) =>
+        `<button class="chip pickable r-${k}${m.res === k ? ' on' : ''}" data-act="tbf-res" data-k="${k}" ${rs.includes(k) ? '' : 'disabled'} title="${LABEL[k]}: ${st.bank[k]} in the bank">${icon(k)}<b>${st.bank[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>`;
+      ready = ready && rs.includes(m.res);
+    } else if (m.what === 'road') {
+      body += `<p class="noteline">Next, click a glowing path on the board for your road. ${plural(opts.length, 'path')} ${opts.length === 1 ? 'is' : 'are'} open to you.</p>`;
+      go = 'Choose the path on the board';
+    } else if (m.what === 'remove_robber') {
+      body += `<p class="noteline">The robber now stands on the ${esc(U.hexWord(st.robber))}.</p>`;
+    } else if (m.what === 'dev') {
+      body += `<p class="noteline">${plural((st.devDeck || []).length, 'card')} left in the deck.</p>`;
+    }
+    return {
+      title: esc(A.name) + ' for ' + cost + ' fish', body, cls: 'tbf-dialog',
+      actions: btn('Cancel', 'close-modal') + btn(go, 'tbf-go', 'primary', ready ? '' : 'disabled'),
+    };
+  }
+
+  // ------------------------------------------------------------ the 7-token swap
+  function swapModal(d, st, me) {
+    const pl = st.players[me];
+    const vals = Array.from(new Set(pl.fish)).sort();
+    return {
+      title: 'Seven fish tokens: swap one?', peekable: true, cls: 'tbf-dialog',
+      body: `<p>You already hold ${TB.FISH_MAX} fish tokens, the most you may keep. Once a turn you may throw one back onto the spent pile and draw a new one face down instead; then you catch nothing more this time.</p>` +
+        `<p class="dlg-label">Your tokens</p><div class="tbf-row">${tokensRow(pl.fish, 34)}</div>` +
+        `<p class="dlg-label">Throw back</p><div class="tbf-swaps">` +
+        vals.map((v) => `<button class="choice tbf-swap" data-act="tbf-swap" data-v="${v}">${tok(v, 34)}<span>a ${v}-fish token</span></button>`).join('') + `</div>`,
+      actions: btn('Keep my tokens', 'tbf-swap', 'primary', 'data-v="skip"'),
+    };
+  }
+
+  // ------------------------------------------------------------ board
+  function layers(ctx, st) {
+    const out = { marks: '', top: '' };
+    const L = st.layout || {};
+    const T = ctx.T;
+    const pulse = ctx.view && ctx.view.pulseNum;
+    if (!pulse) return out;
+    const catchAt = (v) => {
+      const b = st.buildings[v];
+      if (!b || b.p >= st.players.length) return '';
+      const n = b.type === 'city' ? 2 : 1;
+      return `<g class="tbf-catch" transform="translate(${ctx.f(+ctx.vx(v) - 16)},${ctx.f(+ctx.vy(v) - 20)})"><title>${esc(ctx.nameOf(b.p))} catches ${n} fish token${n > 1 ? 's' : ''}</title>` +
+        `<circle r="9.5" class="tbf-catch-bg"/><g transform="scale(.42)">${Art.fishToken(0)}</g>${n > 1 ? '<text x="8" y="-5" class="tbf-catch-n">×2</text>' : ''}</g>`;
+    };
+    for (const g of L.fishGrounds || []) {
+      if (g.num !== pulse) continue;
+      const nv = T.verts[g.notch], sh = T.hexes[g.hex];
+      if (!nv || !sh) continue;
+      const rot = (Math.atan2(nv.y - sh.y, nv.x - sh.x) * 180) / Math.PI - 90;
+      const r = (rot * Math.PI) / 180, dy = -30;
+      const x = +ctx.vx(g.notch) - Math.sin(r) * dy, y = +ctx.vy(g.notch) + Math.cos(r) * dy;
+      out.marks += `<g class="tbf-glow" transform="translate(${ctx.f(x)},${ctx.f(y)})"><title>Fishing ground ${g.num} is fishing</title><circle r="30" class="tbf-glow-ring"/><circle r="22" class="tbf-glow-ring two"/></g>`;
+      for (const v of g.verts) out.top += catchAt(v);
+    }
+    const lake = L.lake;
+    if (lake != null && lake >= 0 && st.hexes[lake] && E().hexNums(st.hexes[lake]).includes(pulse) && st.robber !== lake) {
+      out.marks += `<g class="tbf-glow" transform="translate(${ctx.hx(lake)},${ctx.hy(lake)})"><title>The lake is fishing</title><polygon points="${Art.hexPoints(ctx.S - 4)}" class="tbf-glow-hex"/></g>`;
+      for (const v of T.hexes[lake].v) out.top += catchAt(v);
+    }
+    return out;
+  }
+
+  function targets(st, d, me) {
+    const m = ui.mode;
+    if (!m || m.type !== 'tbf-road' || !myTurn(st, d, me)) return null;
+    const t = { verts: {}, edges: {}, hexes: {} };
+    for (const a of fishActs(st)) if (a.what === 'road') t.edges[a.e] = { ghost: true, label: 'Build your fish road here' };
+    t.onE = (e) => { const pay = m.pay; ui.mode = null; U.act({ t: 'fish', what: 'road', e, pay }); };
+    return t;
+  }
+
+  function banner(st, d, me) {
+    if (d.type === 'fish_swap') return { title: 'Seven fish tokens: swap one?', detail: 'Throw one token back and draw a new one, or keep what you have.' };
+    if (ui.mode && ui.mode.type === 'tbf-road' && myTurn(st, d, me)) {
+      return {
+        title: 'Fish road: click a glowing path',
+        detail: 'You pay ' + fishSum(ui.mode.pay || []) + ' fish when you place it. The usual road rules apply.',
+        btns: btn('Cancel', 'mode-off') + (d.type === 'main' ? btn('End turn', 'end', 'primary') : ''),
+      };
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------ standings and log
+  function standings(st, p) {
+    const pl = st.players[p];
+    if (!pl || !Array.isArray(pl.fish)) return '';
+    const mine = p === U.me;
+    const toks = pl.fish.map((v) => tok(mine ? v : 0, 16)).join('');
+    const boot = pl.boot ? `<span class="tbf-sboot" title="The old boot: ${esc(pl.name)} needs ${E().target(st, p)} points to win">${Art.awardSvg('oldBoot', 17)}<b>+1 to win</b></span>` : '';
+    if (!toks && !boot) return '';
+    return `<div class="tbf-srow" title="${mine ? 'Your fish tokens' : 'Fish tokens, face down'}">${toks}${boot}</div>`;
+  }
+  function logIcon(en, st, me) {
+    if (en.kind !== 'fish') return '';
+    if (en.boot) return `<span class="tbf-li">${tok('boot', 14)}</span>`;
+    if (en.spent) return `<span class="tbf-li">${en.spent.map((v) => tok(v, 14)).join('')}</span>`;
+    if (en.n) {
+      const vals = en.p === me ? drawnValues(en, me) : null;
+      return `<span class="tbf-li">${(vals || new Array(en.n).fill(0)).map((v) => tok(v, 14)).join('')}</span>`;
+    }
+    return '';
+  }
+  // the values of a catch, read from your own copy of the log line ("(2, 3 fish)")
+  function drawnValues(en, me) {
+    const s = en.secret && en.secret[me];
+    const m = s && /\(([\d, ]+) fish\)/.exec(s);
+    return m ? m[1].split(',').map((x) => parseInt(x, 10)).filter((x) => x > 0) : null;
+  }
+  function onLog(list, st, me) {
+    for (const en of list) {
+      if (en.kind !== 'fish') continue;
+      if (en.boot && en.q == null && en.p === me) U.toastHTML(`${tok('boot', 30)}<span>You fish up the old boot! It stays face up: you now need 1 more point to win. Hand it on later to someone with at least your points.</span>`, 'warn');
+      else if (en.boot && en.q == null) U.toastHTML(`${tok('boot', 30)}<span>${esc(U.nameOf(en.p))} fishes up the old boot.</span>`, '');
+      else if (en.boot && en.q === me) U.toastHTML(`${tok('boot', 30)}<span>${esc(U.nameOf(en.p))} hands you the old boot: you now need 1 more point to win.</span>`, 'warn');
+      else if (en.n && en.p === me) {
+        const vals = drawnValues(en, me) || [];
+        U.toastHTML(`<span class="tbf-trow">${vals.map((v) => tok(v, 30)).join('')}</span><span>You catch ${plural(vals.length, 'fish token')}: ${fishSum(vals)} fish.</span>`, 'good');
+      } else if (en.spent && en.p === me) {
+        U.toastHTML(`<span class="tbf-trow">${en.spent.map((v) => tok(v, 26)).join('')}</span><span>${esc(String(en.text).replace(U.nameOf(me) + ' spends', 'You spend'))}</span>`, '');
+      } else if (en.p === me && en.secret && en.secret[me] && /throws back/.test(en.secret[me])) {
+        U.toast(en.secret[me].replace(U.nameOf(me) + ' throws', 'You throw'), 'good');
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ input
+  const ACT = {
+    'tbf-open': (ds) => openPay(ds.what),
+    'tbf-tok'(ds) {
+      const m = ui.modal;
+      if (!m || m.type !== 'tbf-pay') return;
+      const i = parseInt(ds.i, 10);
+      m.sel = m.sel.includes(i) ? m.sel.filter((x) => x !== i) : m.sel.concat([i]);
+      ui.keepScroll = true;
+      U.render();
+    },
+    'tbf-cheap'() {
+      const m = ui.modal, st = U.state;
+      if (!m || m.type !== 'tbf-pay') return;
+      const pl = st.players[U.me];
+      m.sel = indicesFor(pl.fish, SC().bestPay(pl.fish, costOf(st, U.me, m.what)) || []);
+      ui.keepScroll = true;
+      U.render();
+    },
+    'tbf-target'(ds) { if (ui.modal && ui.modal.type === 'tbf-pay') { ui.modal.target = parseInt(ds.p, 10); ui.keepScroll = true; U.render(); } },
+    'tbf-res'(ds) { if (ui.modal && ui.modal.type === 'tbf-pay') { ui.modal.res = ds.k; ui.keepScroll = true; U.render(); } },
+    'tbf-go'() {
+      const m = ui.modal, st = U.state;
+      if (!m || m.type !== 'tbf-pay') return;
+      const pl = st.players[U.me];
+      const pay = m.sel.map((i) => pl.fish[i]).sort((a, b) => b - a);
+      if (!payState(pl.fish, m.sel, costOf(st, U.me, m.what)).ok) return;
+      ui.modal = null;
+      if (m.what === 'road') { ui.mode = { type: 'tbf-road', pay }; U.render(); return; }
+      const a = { t: 'fish', what: m.what, pay };
+      if (m.what === 'steal') a.target = m.target;
+      if (m.what === 'take') a.res = m.res;
+      U.act(a);
+    },
+    'tbf-swap'(ds) { U.act(ds.v === 'skip' ? { t: 'skip' } : { t: 'fish_swap', value: parseInt(ds.v, 10) }); },
+    'tbf-boot'(ds) { U.act({ t: 'give_boot', to: parseInt(ds.p, 10) }); },
+  };
+
+  U.scenarios.fishing = {
+    claims: ['fish', 'give_boot', 'fish_swap', 'tbf-road'],
+    botVerb: { fish_swap: 'is deciding whether to swap a fish token' },
+    layers,
+    panels: (st, me, d) => [{ id: 'tbf-fish', title: 'Fish', note: fishSum(st.players[me].fish) + ' fish' + (st.players[me].boot ? ' · old boot' : ''), html: fishPanel(st, me, d) }],
+    decisions: { fish_swap: swapModal },
+    modals: { 'tbf-pay': payModal },
+    targets, banner, standings, logIcon, onLog, ACT,
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+// ---- src/tb/ui/sc_rivers.js
+/* Traders & Barbarians — table plug-in for "Rivers of Catan" (TB.UI.scenarios.rivers).
+ * A Bridge cost card beside the others (2 brick + 1 wood, bridges left, +3 gold); in bridge mode the open
+ * river crossings joined to your network glow with a ghost bridge. A Wealth panel shows your coins, the
+ * Wealthiest Catanian (+1 VP) and Poor Catanian (−2 VP) tiles with their holders, everyone's gold, and how
+ * gold is earned. The tiles also sit on their holders' rows in the standings. Every gold gain pops up as a
+ * coin over the piece that earned it, and your own are announced. */
+(function (root) {
+  'use strict';
+  const TB = root.TB;
+  const U = TB && TB.UI;
+  if (!U || !TB.Art) return;
+  const Art = TB.Art;
+  const E = () => TB.E;
+  const SC = () => TB.SC.rivers;
+  const ui = U.ui, esc = U.esc, icon = Art.icon, btn = U.btn, plural = U.plural;
+  const G = TB.RIVER_GOLD || { settlement: 1, road: 1, bridge: 3, wealthiest: 1, poor: -2 };
+  const LIMIT = (TB.SC_LIMITS && TB.SC_LIMITS.rivers && TB.SC_LIMITS.rivers.bridges) || 3;
+
+  U.toastHTML = U.toastHTML || function (html, kind) {
+    const el = document.querySelector('#toast');
+    if (!el) return;
+    const t = document.createElement('div');
+    t.className = 'toast tb-rich ' + (kind || '');
+    t.innerHTML = html;
+    el.appendChild(t);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, 4200);
+    while (el.children.length > 4) el.firstChild.remove();
+  };
+  const coin = (n, size) => Art.standalone(Art.coin(n), 13, size, size, 'tbr-coin');
+  const myMain = (st, d, me) => d.type === 'main' && d.player === me && st.phase !== 'over';
+  const wealth = (st) => U.safe(() => SC().wealth(st), { wealthiest: null, poor: [] });
+  const bridgeCost = (st, me) => U.safe(() => E().cost(st, me, 'bridge'), TB.COST.bridge);
+  const spots = (st, me) => U.safe(() => SC().bridgeSpots(st, me), []);
+
+  // ------------------------------------------------------------ the bridge cost card
+  function bridgeWhy(st, me, d) {
+    const left = U.safe(() => E().pieces(st, me).bridges, 0);
+    if (!myMain(st, d, me)) return 'Only during your own turn, after rolling';
+    if (left <= 0) return 'All ' + LIMIT + ' of your bridges are built';
+    const c = bridgeCost(st, me);
+    if (!U.afford(st, me, c)) return 'Needs ' + U.listCards(c);
+    if (!spots(st, me).length) return 'No open bridge site touches your roads or buildings';
+    return '';
+  }
+  function builds(st, me, d) {
+    const left = U.safe(() => E().pieces(st, me).bridges, 0);
+    const why = bridgeWhy(st, me, d);
+    const on = ui.mode && ui.mode.type === 'tbr-bridge';
+    return `<button class="build tbr-build${on ? ' on' : ''}" data-act="mode" data-mode="tbr-bridge" ${why ? `aria-disabled="true" data-why="${esc('Bridge: ' + why.charAt(0).toLowerCase() + why.slice(1))}." title="${esc(why)}"` : 'title="Build a bridge over a river"'}>` +
+      `<span class="build-top">${icon('bridge')}<strong>Bridge</strong><em title="Bridges left">${left}/${LIMIT}</em></span>${U.costHTML(bridgeCost(st, me))}` +
+      `<span class="build-pts">0 VP · +${G.bridge} gold</span></button>`;
+  }
+
+  function targets(st, d, me) {
+    if (!ui.mode || ui.mode.type !== 'tbr-bridge' || !myMain(st, d, me)) return null;
+    const t = { verts: {}, edges: {}, hexes: {} };
+    if (U.afford(st, me, bridgeCost(st, me))) for (const e of spots(st, me)) t.edges[e] = { kind: 'tbr-site', label: 'Build a bridge here: +' + G.bridge + ' gold' };
+    t.onE = (e) => U.act({ t: 'build_bridge', e });
+    return t;
+  }
+  function banner(st, d, me) {
+    if (!ui.mode || ui.mode.type !== 'tbr-bridge' || !myMain(st, d, me)) return null;
+    return {
+      title: 'Build a bridge',
+      detail: 'Click a glowing river crossing joined to your road, bridge or building. A bridge pays ' + G.bridge + ' gold at once and counts as a road for Longest Road (but it is worth no points).',
+      btns: btn('Done', 'mode-off') + btn('End turn', 'end', 'primary', 'title="Shortcut: E"'),
+    };
+  }
+
+  // ------------------------------------------------------------ board: ghost bridges, gold pop-ups
+  function layers(ctx, st) {
+    const out = { edges: '', top: '' };
+    const d = U.safe(() => E().decision(st), {});
+    if (st === U.state && ui.mode && ui.mode.type === 'tbr-bridge' && myMain(st, d, U.me) && U.afford(st, U.me, bridgeCost(st, U.me))) {
+      const c = ctx.colorOf(U.me);
+      for (const e of spots(st, U.me)) {
+        out.edges += `<g class="tbr-ghost" transform="translate(${ctx.ex(e)},${ctx.ey(e)}) rotate(${ctx.f(ctx.edgeAngle(e))}) scale(${ctx.PK})">${Art.bridge(c)}</g>`;
+      }
+    }
+    const now = Date.now();
+    for (const fx of ui.tbrFx || []) {
+      if (st !== U.state || now - fx.at > 2600) continue;
+      const x = fx.e != null ? ctx.ex(fx.e) : ctx.vx(fx.v), y = fx.e != null ? ctx.ey(fx.e) : ctx.vy(fx.v);
+      out.top += `<g class="tbr-pop" transform="translate(${x},${+y - 14})"><g class="tbr-pop-in"><g transform="scale(.9)">${Art.coin(fx.n >= 3 ? 5 : 1)}</g><text x="14" y="5" class="tbr-pop-n">+${fx.n}</text></g></g>`;
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------ the wealth panel
+  function coinsArt(n) {
+    const fives = Math.floor(n / 5), ones = n % 5;
+    let s = '';
+    for (let i = 0; i < Math.min(fives, 6); i++) s += coin(5, 28);
+    for (let i = 0; i < ones; i++) s += coin(1, 24);
+    if (fives > 6) s += `<span class="muted small">+${(fives - 6) * 5}</span>`;
+    return s || '<span class="muted small">No coins yet.</span>';
+  }
+  function wealthPanel(st, me) {
+    const w = wealth(st);
+    const gold = st.players.map((p) => p.gold || 0);
+    const max = Math.max(1, ...gold);
+    const tile = (kind, holders, vp, none) =>
+      `<div class="tbr-tile${holders.length ? ' held' : ''}">${Art.awardSvg(kind, 46)}<div><strong>${kind === 'wealthiest' ? 'Wealthiest Catanian' : 'Poor Catanian'}</strong>` +
+      `<span class="tbr-vp ${vp < 0 ? 'tbr-neg' : 'tbr-pos'}">${vp > 0 ? '+' : '−'}${Math.abs(vp)} VP</span>` +
+      `<small>${holders.length ? holders.map((q) => U.pname(q)).join(', ') : none}</small></div></div>`;
+    let s = `<div class="tbr-purse"><div class="tbr-coins">${coinsArt(gold[me])}</div><p><b>${gold[me]}</b> gold <span class="muted small">· not part of your hand: never stolen, never lost to a 7</span></p></div>`;
+    s += `<div class="tbr-tiles">` + tile('wealthiest', w.wealthiest != null ? [w.wealthiest] : [], G.wealthiest, 'nobody: a tie for the most gold') +
+      tile('poor', w.poor, G.poor, 'nobody') + `</div>`;
+    s += `<p class="dlg-label">Gold at the table</p><ul class="tbr-race">` + st.players.slice().sort((a, b) => gold[b.id] - gold[a.id]).map((p) =>
+      `<li style="--pc:${U.colorOf(p.id).fill}"><span class="tbr-nm">${esc(p.name)}</span><span class="tbr-bar"><span style="width:${Math.round((gold[p.id] / max) * 100)}%"></span></span>` +
+      `<b>${gold[p.id]}</b>${w.wealthiest === p.id ? '<em class="tbr-pos" title="Wealthiest Catanian">+1</em>' : w.poor.includes(p.id) ? '<em class="tbr-neg" title="Poor Catanian">−2</em>' : '<em></em>'}</li>`).join('') + `</ul>`;
+    s += `<p class="dlg-label">Earning gold</p><ul class="tbr-earn">` +
+      `<li>${icon('settlement', 'sm')} settlement on a river hex corner <b>+${G.settlement}</b></li>` +
+      `<li>${icon('road', 'sm')} road along a river hex <b>+${G.road}</b></li>` +
+      `<li>${icon('bridge', 'sm')} bridge over a river <b>+${G.bridge}</b></li></ul>`;
+    return s;
+  }
+
+  function standings(st, p) {
+    const w = wealth(st);
+    let s = '';
+    if (w.wealthiest === p) s += `<span class="tbr-stile tbr-pos" title="Wealthiest Catanian: the most gold, +1 VP">${Art.awardSvg('wealthiest', 15)}Wealthiest +1 VP</span>`;
+    if (w.poor.includes(p)) s += `<span class="tbr-stile tbr-neg" title="Poor Catanian: the least gold (ties included), −2 VP">${Art.awardSvg('poor', 15)}Poor −2 VP</span>`;
+    const b = Object.keys(st.bridges || {}).filter((e) => st.bridges[e] === p).length;
+    if (b) s += `<span class="tbr-stile" title="Bridges built">${icon('bridge', 'sm')}${b}</span>`;
+    return s ? `<div class="tbr-srow">${s}</div>` : '';
+  }
+
+  function logIcon(en) {
+    if (en.kind === 'gain' && en.gold) return `<span class="tbr-li">${coin(en.gold >= 3 ? 5 : 1, 14)}</span>`;
+    return '';
+  }
+  function onLog(list, st, me) {
+    let at = null;
+    const fx = [];
+    for (const en of list) {
+      if (en.kind === 'build') at = { e: en.e, v: en.v };
+      if (en.kind !== 'gain' || !en.gold) continue;
+      if (at && (at.e != null || at.v != null)) fx.push(Object.assign({ n: en.gold, at: Date.now() }, at));
+      if (en.p === me) U.toastHTML(`<span class="tbf-trow">${coin(en.gold >= 3 ? 5 : 1, 28)}</span><span>+${en.gold} gold: ${esc(String(en.text).replace(/^.* receives \d+ gold for /, 'for ').replace(/\.$/, ''))}.</span>`, 'good');
+    }
+    ui.tbrFx = fx.length ? fx : (ui.tbrFx || []).filter((x) => Date.now() - x.at < 2600);
+    if (fx.length) setTimeout(() => { if (U.state && U.state.scenario === 'rivers') U.renderBoard(E().decision(U.state)); }, 2700);
+    // the Wealthiest / Poor tiles changing hands, as they concern you
+    const w = wealth(st);
+    const was = ui.tbrW;
+    ui.tbrW = { wealthiest: w.wealthiest, poor: w.poor.includes(me) };
+    if (was && st.phase !== 'setup') {
+      if (w.wealthiest === me && was.wealthiest !== me) U.toastHTML(`${Art.awardSvg('wealthiest', 26)}<span>You are the Wealthiest Catanian: +1 VP.</span>`, 'good');
+      else if (was.wealthiest === me && w.wealthiest !== me) U.toastHTML(`${Art.awardSvg('wealthiest', 26)}<span>You are no longer the Wealthiest Catanian.</span>`, 'warn');
+      if (ui.tbrW.poor && !was.poor) U.toastHTML(`${Art.awardSvg('poor', 26)}<span>You have the least gold: Poor Catanian, −2 VP.</span>`, 'warn');
+      else if (!ui.tbrW.poor && was.poor) U.toastHTML(`${Art.awardSvg('poor', 26)}<span>You hand on the Poor Catanian tile: no more −2 VP.</span>`, 'good');
+    }
+  }
+
+  U.scenarios.rivers = {
+    claims: ['build_bridge', 'tbr-bridge'],
+    layers, builds, targets, banner, standings, logIcon, onLog,
+    panels(st, me) {
+      const w = wealth(st);
+      const note = w.wealthiest === me ? 'Wealthiest · +1 VP' : w.poor.includes(me) ? 'Poor · −2 VP' : plural(st.players[me].gold || 0, 'coin');
+      return [{ id: 'tbr-wealth', title: 'Wealth', note: esc(note), html: wealthPanel(st, me) }];
+    },
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+// ---- src/tb/ui/sc_traders.js
+/* Traders & Barbarians — table plug-in for the "Traders & Barbarians" scenario (TB.UI.scenarios.traders).
+ *
+ * What it adds to the table (see the plug-in API in the header of app.js):
+ * - the board: a face-down commodity stack beside each commodity hex with its count and what the hex wants;
+ *   every wagon with its level and a cargo badge (yours ringed while it moves); during your wagon move each
+ *   next corner you can reach with its cost (movement points, the gold a rival road costs, the +2 of a
+ *   barbarian), the corners too dear for what is left, and a die badge on each barbarian you may try to drive
+ *   off (with your level's range);
+ * - every scenario decision: the end-of-turn wagon move (corners on the board; +2 MP for wheat once per turn,
+ *   drive-off and Stop on the banner), Swift Journey's second move, the delivery prompt with its value, and
+ *   barbarian moves after a 7, a Knight or a successful drive-off (pick the barbarian, then a free side; sides
+ *   with a rival's road show who would be robbed); the Catan-for-Two "spend your commodity to move a barbarian";
+ * - the Wagon panel (the wagon board with your level and cargo, the upgrade button with its cost, deliveries
+ *   and their points) and the Commodities panel (each hex: stack left, wants, provides; every wagon on the road);
+ * - a show card over the board for drive-off rolls and deliveries.
+ * CSS classes are prefixed tbt- (and the shared show card tbx-) and injected below. */
+(function (root) {
+  'use strict';
+  const TB = root.TB;
+  if (!TB || !TB.UI || !TB.Art) return;
+  const U = TB.UI, Art = TB.Art;
+  const E = () => TB.E;
+  const M = () => TB.SC && TB.SC.traders;
+  const ui = U.ui;
+  const esc = U.esc, plural = U.plural, btn = U.btn, icon = Art.icon;
+  const doc = root.document;
+  const W = TB.WAGON, MV = TB.WAGON_MOVE;
+  const KEYS = ['quarry', 'glassworks', 'ccastle'];
+  const PLACE = { quarry: 'Quarry', glassworks: 'Glassworks', ccastle: 'Castle' };
+  const PROVIDES = { quarry: ['sand', 'marble'], glassworks: ['glass', 'tools'], ccastle: ['tools', 'sand'] };
+  const CN = (c) => TB.COMMODITY_LABEL[c] || c;
+  const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+  const dieSVG = U.tbDieSVG || function (n, size) {
+    return `<svg class="tbb-die white" viewBox="-12 -12 24 24" width="${size}" height="${size}" role="img" aria-label="die showing ${n}"><rect x="-11" y="-11" width="22" height="22" rx="5" class="tbb-die-face"/>` +
+      (PIPS[n] || []).map(([x, y]) => `<circle cx="${x * 5.6}" cy="${y * 5.6}" r="2.3" class="tbb-die-pip"/>`).join('') + `</svg>`;
+  };
+  const mini = (inner, box, px) => Art.standalone(inner, box, px, px);
+  const comIcon = (c, px) => mini(Art.commodity(c), 15, px || 22);
+  const range = (lv) => { const r = W.driveOff[lv - 1]; return !r.length ? 'none' : r.length === 1 ? String(r[0]) : r[0] + '–' + r[r.length - 1]; };
+  const keyOfHex = (st, h) => KEYS.find((k) => st.layout.commodity[k] === h);
+  const wantedAt = (c) => KEYS.filter((k) => TB.WANTS[k].includes(c));
+  const S = (ui.tbt = ui.tbt || { from: null, key: '' });
+  function syncKey(st, d) {
+    const key = d.type + ':' + d.player + ':' + (d.reason || '') + ':' + st.turn + ':' + (ui.mode ? ui.mode.type : '');
+    if (S.key !== key) { S.key = key; S.from = null; }
+  }
+
+  // ------------------------------------------------------------ show card (drive-offs and deliveries)
+  const show = { q: [], cur: null, timer: null, lastN: -1, state: null };
+  function showEl() {
+    if (!doc) return null;
+    let el = doc.getElementById('tbt-show');
+    if (!el) {
+      const wrap = doc.getElementById('board-wrap');
+      if (!wrap) return null;
+      el = doc.createElement('div');
+      el.id = 'tbt-show';
+      el.className = 'tbx-show tbt-show';
+      el.setAttribute('aria-live', 'polite');
+      wrap.appendChild(el);
+    }
+    return el;
+  }
+  function drawShow() {
+    const el = showEl();
+    if (!el) return;
+    el.hidden = !show.cur;
+    el.innerHTML = show.cur ? `<div class="tbx-card ${show.cur.cls || ''}"><button class="tbx-x" data-act="tbt-show-x" aria-label="Close">×</button>${show.cur.html}</div>` : '';
+  }
+  function nextShow() {
+    clearTimeout(show.timer);
+    show.cur = show.q.shift() || null;
+    drawShow();
+    if (show.cur) show.timer = setTimeout(nextShow, show.cur.ms || 4200);
+  }
+  function pushShow(item) {
+    show.q.push(item);
+    if (show.q.length > 3) show.q.splice(0, show.q.length - 3);
+    if (!show.cur) nextShow();
+  }
+  function scan(st) {
+    if (!st || st !== U.state || st.scenario !== 'traders') return;
+    const log = st.log || [];
+    const last = log.length ? log[log.length - 1].n : -1;
+    if (show.state !== st || last < show.lastN) { show.state = st; show.lastN = last; return; }
+    if (last === show.lastN) return;
+    let from = log.length;
+    while (from > 0 && log[from - 1].n > show.lastN) from--;
+    show.lastN = last;
+    for (const en of log.slice(from)) {
+      const you = en.p === U.me;
+      if (en.kind === 'drive_off') {
+        const lv = st.players[en.p] ? st.players[en.p].wagon.level : 1;
+        const html = `<div class="tbx-head">${dieSVG(en.die, 34)}<div><strong>${you ? 'You roll' : esc(U.nameOf(en.p)) + ' rolls'} ${en.die}: ${en.ok ? 'the barbarian flees!' : 'it stands its ground.'}</strong>` +
+          `<span>Drive-off range at wagon level ${lv}: ${range(lv)}. ${en.ok ? (you ? 'Choose a free side for it (no card is stolen).' : 'They move it to a free side.') : 'Each barbarian can be tried once a turn.'}</span></div></div>`;
+        pushShow({ html, cls: en.ok ? 'good' : 'attack', ms: 3600 });
+      } else if (en.kind === 'deliver') {
+        const html = `<div class="tbx-head">${comIcon(en.token, 34)}<div><strong>${you ? 'You deliver' : esc(U.nameOf(en.p)) + ' delivers'} ${esc(CN(en.token).toLowerCase())}</strong>` +
+          `<span>to the ${esc(PLACE[keyOfHex(st, en.hex)] || 'commodity hex').toLowerCase()}: +1 victory point and +${en.gold} gold.</span></div></div>`;
+        pushShow({ html, cls: 'good', ms: 3600 });
+      } else if (en.kind === 'commodity' && you) {
+        const w = wantedAt(en.token).map((k) => PLACE[k]).join(' or ');
+        U.toast('You load ' + CN(en.token).toLowerCase() + '. It is wanted at the ' + w + '.', 'good');
+      } else if (en.kind === 'upgrade' && !you) {
+        U.toast(U.nameOf(en.p) + ' upgrades their wagon to level ' + en.level + '.', '');
+      } else if (en.kind === 'wagon' && en.paidTo === U.me && !you) {
+        U.toast(U.nameOf(en.p) + '\'s wagon uses your road: +1 gold for you.', 'good');
+      } else if (en.kind === 'barbarian' && !you && en.to != null) {
+        const q = st.roads[en.to];
+        if (q === U.me) U.toast(U.nameOf(en.p) + ' moves a barbarian onto your road.', 'warn');
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ helpers for the wagon move
+  function stepsInfo(st, d) {
+    const m = M(), p = d.player, T = U.topo();
+    const w = st.players[p].wagon;
+    const out = [];
+    for (const e of T.verts[w.v].edges) {
+      const c = U.safe(() => m.stepCost(st, p, e), null);
+      if (!c) continue;
+      const ed = T.edges[e];
+      const to = ed.a === w.v ? ed.b : ed.a;
+      const ok = c.mp <= d.mp && c.gold <= (st.players[p].gold || 0);
+      out.push({ e, to, mp: c.mp, gold: c.gold, owner: c.owner, barb: st.barbarians.includes(e), ok, plaza: T.verts[to].plaza != null });
+    }
+    return out;
+  }
+  function stepLabel(st, s) {
+    const bits = [plural(s.mp, 'movement point')];
+    if (s.gold) bits.push(s.gold + ' gold to ' + (s.owner >= st.players.length ? 'the neutral road (supply / rival)' : U.nameOf(s.owner)));
+    if (s.barb) bits.push('includes +' + MV.barbarian + ' for the barbarian');
+    if (s.owner === U.me) bits.push('your road');
+    return 'Drive here: ' + bits.join(', ') + (s.plaza ? '. A plaza: the move ends here (deliver and collect)' : '');
+  }
+
+  // ------------------------------------------------------------ board layers
+  function layers(ctx, st) {
+    scan(st);
+    const f = ctx.f, S0 = ctx.S, PK = ctx.PK, T = ctx.T;
+    let marks = '', edges = '', pieces = '', top = '';
+    const d = E().decision(st);
+    const mine = d.player === U.me && st.phase !== 'over';
+    // commodity stacks beside their hexes
+    for (const k of KEYS) {
+      const h = st.layout.commodity[k];
+      if (h == null || !T.hexes[h]) continue;
+      const hx = T.hexes[h];
+      const l = Math.hypot(hx.x, hx.y) || 1;
+      const ux = hx.x / l, uy = hx.y / l;
+      const x = +ctx.hx(h) + ux * 96, y = +ctx.hy(h) + uy * 96;
+      const n = (st.stacks && st.stacks[k] ? st.stacks[k].length : 0);
+      const wants = TB.WANTS[k];
+      const ww = wants.length * 17 + 6;
+      pieces += `<g class="tbt-stack" transform="translate(${f(x)},${f(y)}) scale(1.25)"><title>${esc(PLACE[k])}: ${n} commodity tokens left (${PROVIDES[k].map(CN).join(' and ')}). It wants ${wants.map(CN).join(' and ')}: deliver here for 1 point and gold.</title>` +
+        `<g transform="translate(0 -8)">${Art.commodityBack(k)}</g><g transform="translate(14 -24)"><circle r="9"/><text y="3.6" text-anchor="middle">${n}</text></g>` +
+        `<g transform="translate(0 22)"><rect x="${f(-ww / 2 - 18)}" y="-9" width="${f(ww + 18)}" height="18" rx="9" class="tbt-wants"/><text x="${f(-ww / 2 - 13)}" y="3.4" class="tbt-wl">wants</text>` +
+        wants.map((c, i) => `<g transform="translate(${f(-ww / 2 + 12 + i * 17 + 10)},0) scale(.5)">${Art.commodity(c)}</g>`).join('') + `</g></g>`;
+    }
+    // wagons: level and cargo badges
+    const moving = mine && d.type === 'wagon';
+    st.players.forEach((pl, p) => {
+      const w = pl.wagon;
+      if (!w || w.v == null || w.v < 0 || !T.verts[w.v]) return;
+      const same = st.players.filter((q, i) => i < p && q.wagon && q.wagon.v === w.v).length;
+      const busy = st.buildings[w.v] ? 1 : 0;
+      const x = +ctx.vx(w.v) + same * 11 + busy * 15, y = +ctx.vy(w.v) - same * 7 + busy * 13 - 4;
+      const ring = moving && p === U.me ? `<circle r="21" class="tbt-ring"/>` : '';
+      pieces += `<g class="piece tbt-wagon" transform="translate(${f(x)},${f(y)})"><title>${esc(pl.name)}'s wagon: level ${w.level}${w.cargo ? ', carrying ' + CN(w.cargo).toLowerCase() : ', empty'}</title>${ring}<g transform="scale(${f(PK * 0.92)})">${Art.wagon(U.colorOf(p))}</g>` +
+        `<g transform="translate(-15 -14)" class="tbt-lv"><circle r="7"/><text y="3.4" text-anchor="middle">${w.level}</text></g>` +
+        (w.cargo ? `<g transform="translate(14 -20) scale(.6)">${Art.commodity(w.cargo)}</g>` : '') + `</g>`;
+    });
+    if (mine && d.type === 'wagon') {
+      const w = st.players[U.me].wagon;
+      for (const s of stepsInfo(st, d)) {
+        const x = +ctx.vx(s.to), y = +ctx.vy(s.to);
+        if (s.ok) edges += `<line x1="${ctx.vx(w.v)}" y1="${ctx.vy(w.v)}" x2="${f(x)}" y2="${f(y)}" class="tbt-path${s.barb ? ' barb' : ''}"/>`;
+        if (s.ok && s.gold) top += `<g class="tbt-fee" transform="translate(${f(x + 14)},${f(y - 13)})"><title>1 gold to the road's owner</title><circle r="8" style="fill:${U.colorOf(s.owner).fill}"/><text y="3.4" text-anchor="middle">+1g</text></g>`;
+        if (!s.ok) top += `<g class="tbt-cant" transform="translate(${f(x)},${f(y)})"><title>Needs ${s.mp} movement points${s.gold ? ' and 1 gold' : ''}: too many for what is left</title><circle r="10"/><text y="3.6" text-anchor="middle">${s.mp}</text></g>`;
+      }
+      // barbarians you may try to drive off
+      const offs = U.safe(() => M().driveOffs(st, U.me), []);
+      for (const e of offs) top += `<g class="tbt-drive" transform="translate(${f(+ctx.ex(e) + 15)},${f(+ctx.ey(e) - 17)})"><title>Drive off: roll ${range(w.level)}</title><rect x="-13" y="-8" width="26" height="16" rx="4"/><text y="3.6" text-anchor="middle">${range(w.level)}</text></g>`;
+    }
+    if (mine && S.from != null && st.barbarians.includes(S.from)) top += `<circle cx="${ctx.ex(S.from)}" cy="${ctx.ey(S.from)}" r="19" class="tbt-sel"/>`;
+    // moving a barbarian: roads whose owner would be robbed
+    if (mine && d.type === 'move_barbarian' && d.reason !== 'drive_off' && (S.from != null || d.from != null)) {
+      for (const e of U.safe(() => M().freeEdges(st, false), [])) {
+        const q = st.roads[e];
+        if (q == null || q === U.me || q >= st.players.length || !U.handSize(st, q)) continue;
+        top += `<g class="tbt-rob" transform="translate(${f(+ctx.ex(e))},${f(+ctx.ey(e) - 15)})"><title>Rob ${esc(U.nameOf(q))}</title><rect x="-14" y="-7" width="28" height="14" rx="7" style="fill:${U.colorOf(q).fill}"/><text y="3.4" text-anchor="middle">rob</text></g>`;
+      }
+    }
+    return { marks, edges, pieces, top, hide: ['wagons'] };
+  }
+
+  // ------------------------------------------------------------ board targets
+  function barbTargets(st, d, me, opts) {
+    // opts: list of {from, to}; pick a barbarian, then a free side
+    const t = { verts: {}, edges: {}, hexes: {} };
+    const froms = Array.from(new Set(opts.map((o) => o.from)));
+    if (froms.length === 1) S.from = froms[0];
+    if (S.from != null && !froms.includes(S.from)) S.from = null;
+    if (S.from == null) {
+      for (const e of froms) t.edges[e] = { kind: 'danger', label: 'Pick up this barbarian' };
+      t.onE = (e) => { if (froms.includes(e)) { S.from = e; U.render(); } };
+      return t;
+    }
+    const tos = opts.filter((o) => o.from === S.from);
+    for (const o of tos) {
+      const q = st.roads[o.to];
+      const rob = d.reason !== 'drive_off' && d.type !== 'main' && q != null && q !== me && q < st.players.length && U.handSize(st, q) > 0;
+      t.edges[o.to] = { kind: rob ? 'tbt-robe' : '', label: 'Move the barbarian here' + (rob ? ': you rob ' + U.nameOf(q) : q != null && q < st.players.length && q !== me ? ' (' + U.nameOf(q) + ' has no cards to take)' : ''), ghost: false, color: rob ? U.colorOf(q) : undefined };
+    }
+    for (const e of froms) if (e !== S.from) t.edges[e] = { kind: 'danger', label: 'Pick up this barbarian instead' };
+    t.onE = (e) => {
+      const o = tos.find((x) => x.to === e);
+      if (o) { U.act(Object.assign({}, o)).then((ok) => { if (ok) { S.from = null; if (ui.mode && ui.mode.type === 'commodity_barbarian') ui.mode = null; U.render(); } }); return; }
+      if (froms.includes(e)) { S.from = e; U.render(); }
+    };
+    return t;
+  }
+  function targets(st, d, me) {
+    const m = M();
+    if (!m || d.player !== me) return null;
+    syncKey(st, d);
+    if (d.type === 'wagon') {
+      const t = { verts: {}, edges: {}, hexes: {} };
+      const steps = stepsInfo(st, d).filter((s) => s.ok);
+      for (const s of steps) t.verts[s.to] = { text: s.mp, kind: s.plaza ? 'gold' : s.barb ? 'danger' : '', label: stepLabel(st, s) };
+      const offs = U.safe(() => m.driveOffs(st, me), []);
+      for (const e of offs) t.edges[e] = { kind: 'danger', label: 'Try to drive off this barbarian: roll ' + range(st.players[me].wagon.level) };
+      t.onV = (v) => { const s = steps.find((x) => x.to === v); if (s) U.act({ t: 'wagon_step', e: s.e }); };
+      t.onE = (e) => { if (offs.includes(e)) U.act({ t: 'drive_off', e }); };
+      return t;
+    }
+    if (d.type === 'move_barbarian') return barbTargets(st, d, me, U.safe(() => m.barbarianMoves(st, d), []));
+    if (d.type === 'main' && ui.mode && ui.mode.type === 'commodity_barbarian') {
+      const opts = U.safe(() => E().actions(st), []).filter((a) => a.t === 'commodity_barbarian');
+      if (!opts.length) { ui.mode = null; return null; }
+      return barbTargets(st, d, me, opts.map((a) => ({ t: a.t, from: a.from, to: a.to })));
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------ banner
+  function banner(st, d, me) {
+    if (d.player !== me) return null;
+    const m = M();
+    const pl = st.players[me];
+    if (d.type === 'wagon') {
+      const w = pl.wagon;
+      const steps = stepsInfo(st, d);
+      const can = steps.filter((s) => s.ok).length;
+      const wheatWhy = st.flags.sc.wheat ? 'You have already fed the oxen this turn.' : !(pl.hand.wheat > 0) ? 'You have no wheat.' : '';
+      const offs = U.safe(() => m.driveOffs(st, me), []);
+      let btns = btn(icon('wheat', 'sm') + ' +' + MV.wheatBonus + ' MP for 1 wheat', 'tbt-wheat', 'small', wheatWhy ? `aria-disabled="true" data-why="${esc(wheatWhy)}"` : '');
+      btns += offs.map((e) => btn('Drive off (' + range(w.level) + ')', 'tbt-drive', 'small', `data-e="${e}"`)).join('');
+      btns += btn(can ? 'Stop here' : 'Done', 'tbt-stop', 'primary');
+      const title = (d.moves > 1 ? (d.move === 1 ? 'Swift Journey: first wagon move' : 'Swift Journey: second wagon move') : 'Move your wagon') + ' · ' + d.mp + ' MP left';
+      const cargo = w.cargo ? `Carrying ${comIcon(w.cargo, 16)}<b>${esc(CN(w.cargo).toLowerCase())}</b> for the ${wantedAt(w.cargo).map((k) => PLACE[k]).join(' or ')} (+1 VP, +${W.value[w.level - 1]} gold). ` : 'Empty: a plaza loads a commodity. ';
+      const how = can ? `<span title="Own road ${MV.own}, open path ${MV.plain}, a rival road ${MV.rival} + 1 gold to its owner, a barbarian +${MV.barbarian}">Click a corner; the number is what it costs (own road ${MV.own}, path ${MV.plain}, rival road ${MV.rival} + 1 gold, barbarian +${MV.barbarian}). A plaza ends the move.</span>` : 'No corner is in reach with the points left.';
+      const drive = offs.length ? ' A barbarian is beside you: try to drive it off.' : '';
+      return { title, detail: cargo + how + drive, btns };
+    }
+    if (d.type === 'move_barbarian') {
+      const why = d.reason === 'seven' ? 'A 7 came up: move one barbarian to a side without one. If a rival\'s road is there, you take 1 random card from them.'
+        : d.reason === 'knight' ? 'Knight: move one barbarian to a side without one. If a rival\'s road is there, you take 1 random card from them.'
+          : 'The barbarian flees: put it on any side without a barbarian. Nobody is robbed.';
+      const step = S.from == null && d.from == null ? ' Click a barbarian (red), then a glowing side.' : ' Click a glowing side; "rob" tags show whose road it is.';
+      return { title: d.reason === 'drive_off' ? 'Drive the barbarian away' : d.reason === 'knight' ? 'Knight: move a barbarian' : 'Move a barbarian', detail: why + step, btns: S.from != null && d.from == null ? btn('Back', 'tbt-back', 'small') : '' };
+    }
+    if (d.type === 'main' && ui.mode && ui.mode.type === 'commodity_barbarian') {
+      return { title: 'Spend your commodity: move a barbarian', detail: 'Catan for Two: your ' + CN(pl.wagon.cargo || '').toLowerCase() + ' token leaves the game. ' + (S.from == null ? 'Click a barbarian, then a side with no road and no barbarian.' : 'Now click a side with no road and no barbarian. Nobody is robbed.'),
+        btns: (S.from != null ? btn('Back', 'tbt-back', 'small') : '') + btn('Cancel', 'mode-off') };
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------ dialogs
+  const decisions = {
+    wagon: () => null,
+    move_barbarian: () => null,
+    deliver(d, st, me) {
+      const w = st.players[me].wagon;
+      const g = W.value[w.level - 1];
+      const n = st.stacks[d.key] ? st.stacks[d.key].length : 0;
+      return {
+        title: 'Deliver to the ' + esc(PLACE[d.key]) + '?', peekable: true,
+        body: `<div class="tbt-deliver">${mini(Art.commodity(w.cargo), 15, 64)}<div><p>The ${esc(PLACE[d.key].toLowerCase())} wants your <b>${esc(CN(w.cargo).toLowerCase())}</b>. Deliver it for <b>1 victory point</b> and <b>${g} gold</b> (your wagon is level ${w.level}).</p>` +
+          `<p class="muted">Afterwards you load the next token from its stack (${n} left: ${PROVIDES[d.key].map(CN).join(' or ').toLowerCase()}). Keep it to deliver it somewhere else instead.</p></div></div>`,
+        actions: btn('Keep it', 'tbt-deliver', '', 'data-yes="0"') + btn('Deliver: +1 VP, +' + g + ' gold', 'tbt-deliver', 'primary', 'data-yes="1"'),
+      };
+    },
+  };
+
+  // ------------------------------------------------------------ panels
+  function upgradeInfo(st, me, d) {
+    const pl = st.players[me];
+    const lv = pl.wagon.level;
+    if (lv >= W.mp.length) return { cost: null, why: 'Your wagon is fully upgraded.' };
+    const cost = W.upgrade[lv - 1];
+    const ok = U.safe(() => E().actions(st), []).some((a) => a.t === 'upgrade_wagon');
+    let why = '';
+    if (!ok) why = d.player !== me || d.type !== 'main' ? 'Upgrade on your turn, after rolling.' : !U.afford(st, me, cost) ? 'You need ' + U.listCards(cost) + '.' : 'You cannot upgrade right now.';
+    return { cost, why };
+  }
+  function panels(st, me, d) {
+    const pl = st.players[me];
+    const w = pl.wagon;
+    const lv = w.level;
+    const up = upgradeInfo(st, me, d);
+    const delivered = pl.delivered || 0;
+    let html = `<div class="tbt-wb">${Art.wagonBoard(lv, { cargo: w.cargo, width: 560 })}</div>` +
+      `<div class="tbt-facts"><span><b>${W.mp[lv - 1]}</b> movement points</span><span>drive off on <b>${range(lv)}</b></span><span>delivery pays <b>${W.value[lv - 1]}</b> gold</span></div>`;
+    if (up.cost) {
+      html += `<div class="tbt-up"><button class="btn${up.why ? '' : ' primary'}" data-act="tbt-upgrade" ${up.why ? `aria-disabled="true" data-why="${esc(up.why)}"` : ''}>Upgrade to level ${lv + 1} ${U.costHTML(up.cost)}</button>` +
+        `<span class="muted small">Level ${lv + 1}: ${W.mp[lv]} MP, drive off on ${range(lv + 1)}, deliveries pay ${W.value[lv]} gold${lv + 1 === W.mp.length ? ', and 1 victory point' : ''}.</span></div>`;
+    } else html += `<p class="tbt-top">${icon('star', 'sm')} Fully upgraded: <b>1 victory point</b>.</p>`;
+    html += `<div class="tbt-cargo"><span class="tbt-lab">Cargo</span>` + (w.cargo
+      ? `${comIcon(w.cargo, 26)}<span><b>${esc(CN(w.cargo))}</b>: wanted at the ${wantedAt(w.cargo).map((k) => PLACE[k]).join(' or ')}.</span>`
+      : `<span class="muted">Empty. Drive into a plaza to load a token.</span>`) + `</div>`;
+    html += `<div class="tbt-cargo"><span class="tbt-lab">Delivered</span><span class="tbt-dots">${'<i></i>'.repeat(Math.min(delivered, 12))}</span><span><b>${delivered}</b> = ${plural(delivered, 'point')}</span></div>`;
+    // the commodity hexes
+    let rows = '';
+    for (const k of KEYS) {
+      const n = st.stacks && st.stacks[k] ? st.stacks[k].length : 0;
+      rows += `<li><span class="tbt-cb">${mini(Art.commodityBack(k), 17, 30)}<b>${n}</b></span><span class="tbt-cn"><b>${PLACE[k]}</b><span class="muted small">gives ${PROVIDES[k].map((c) => comIcon(c, 16)).join('')}</span></span>` +
+        `<span class="tbt-cw"><span class="muted small">wants</span>${TB.WANTS[k].map((c) => comIcon(c, 22)).join('')}</span></li>`;
+    }
+    let wag = '';
+    for (const p of st.players) {
+      const x = p.wagon;
+      wag += `<li><span class="dot" style="--pc:${U.colorOf(p.id).fill}"></span><b>${esc(p.name)}</b><span class="muted small">level ${x.level}</span>${x.cargo ? comIcon(x.cargo, 18) : '<span class="muted small">empty</span>'}<span class="muted small">${plural(p.delivered || 0, 'delivery', 'deliveries')}</span></li>`;
+    }
+    const com = `<ul class="tbt-hexes">${rows}</ul><p class="dlg-label">Wagons on the road</p><ul class="tbt-wagons">${wag}</ul>`;
+    return [
+      { id: 'tbt-wagon', title: 'Your wagon', note: 'level ' + lv + ' · ' + plural(delivered + (lv >= W.mp.length ? W.topVp : 0), 'point'), html },
+      { id: 'tbt-commodities', title: 'Commodities', note: 'deliver for 1 VP + gold', html: com },
+    ];
+  }
+
+  function actions(st, me, d) {
+    if (d.player !== me || (d.type !== 'main' && d.type !== 'preroll')) return [];
+    const out = [];
+    if (d.type === 'main') {
+      const up = upgradeInfo(st, me, d);
+      if (up.cost) out.push({ label: 'Upgrade wagon to level ' + (st.players[me].wagon.level + 1), icon: 'wagon', run: upgrade, why: up.why });
+    }
+    if (st.variants.two) {
+      const ok = U.safe(() => E().actions(st), []).some((a) => a.t === 'commodity_barbarian');
+      const pl = st.players[me];
+      out.push({ label: 'Spend commodity: move a barbarian', icon: 'barbarian', run: () => { ui.mode = { type: 'commodity_barbarian' }; S.from = null; U.render(); },
+        why: ok ? '' : !pl.wagon.cargo ? 'You need a commodity token on your wagon.' : st.flags && st.flags.tokens ? 'You have already used a trade-token action this turn.' : d.type !== 'main' ? 'Roll first.' : 'No barbarian can move right now.' });
+    }
+    return out;
+  }
+  function upgrade() {
+    const lv = U.state.players[U.me].wagon.level;
+    U.act({ t: 'upgrade_wagon' }).then((ok) => { if (ok) U.toast('Your wagon is now level ' + (lv + 1) + ': ' + W.mp[lv] + ' movement points' + (lv + 1 === W.mp.length ? ', and 1 victory point' : '') + '.', 'good'); });
+  }
+
+  const ACT = {
+    'tbt-upgrade': upgrade,
+    'tbt-wheat': () => U.act({ t: 'wagon_wheat' }),
+    'tbt-stop': () => U.act({ t: 'wagon_stop' }),
+    'tbt-drive': (ds) => U.act({ t: 'drive_off', e: parseInt(ds.e, 10) }),
+    'tbt-deliver': (ds) => U.act({ t: 'deliver', yes: ds.yes === '1' }),
+    'tbt-back': () => { S.from = null; U.render(); },
+    'tbt-show-x': () => nextShow(),
+  };
+
+  U.scenarios.traders = {
+    claims: ['upgrade_wagon', 'commodity_barbarian', 'move_barbarian', 'wagon', 'deliver', 'wagon_step', 'wagon_wheat', 'drive_off', 'wagon_stop'],
+    botVerb: { wagon: 'is driving their wagon', deliver: 'is delivering a commodity', move_barbarian: 'is moving a barbarian' },
+    layers, targets, banner, decisions, panels, actions, ACT,
+  };
+
+  if (doc) {
+    doc.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || !U.state || U.state.scenario !== 'traders') return;
+      if (show.cur) nextShow();
+      if (!ui.modal && S.from != null) { S.from = null; U.render(); }
+    });
+    const css = `
+.tbx-show { position: absolute; left: 10px; top: 10px; z-index: 3; max-width: min(380px, calc(100% - 20px)); pointer-events: none; }
+.tbx-show[hidden] { display: none; }
+.tbx-card { position: relative; pointer-events: auto; background: rgba(252, 248, 240, 0.97); color: #2a231b; border: 1px solid #a99c7c; border-radius: 12px; padding: 9px 30px 9px 11px; box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 13px; line-height: 1.3; animation: tbx-in .35s ease-out 1; }
+.tbx-card.good { border-left: 5px solid #2e8b3e; }
+.tbx-card.attack { border-left: 5px solid #b3202d; }
+.tbx-x { position: absolute; right: 4px; top: 3px; width: 26px; height: 26px; border: 0; background: transparent; font-size: 20px; line-height: 1; color: #66594a; cursor: pointer; border-radius: 6px; }
+.tbx-head { display: flex; gap: 8px; align-items: center; }
+.tbx-head strong { display: block; font-family: var(--font-display); font-size: 15px; }
+.tbx-head span { font-size: 12.5px; color: #66594a; }
+@keyframes tbx-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.tbb-die .tbb-die-face { fill: #fffdf6; stroke: #5a4426; stroke-width: 1.2; }
+.tbb-die .tbb-die-pip { fill: #2a231b; }
+.tbt-stack { pointer-events: auto; }
+.tbt-stack > g > circle { fill: #2b2118; stroke: #f4e2b4; stroke-width: 1.2; }
+.tbt-stack text { font: 800 10px var(--font-display); fill: #fff; }
+.tbt-wants { fill: rgba(252, 248, 240, .94); stroke: #6b4a26; stroke-width: 1; }
+.tbt-stack .tbt-wl { font: 700 8px var(--font-body); fill: #6b4a26; }
+.tbt-lv circle { fill: #2b2118; stroke: #fff; stroke-width: 1.2; }
+.tbt-lv text { font: 800 9px var(--font-display); fill: #ffd45a; }
+.tbt-ring { fill: rgba(255, 212, 90, .3); stroke: #ffd45a; stroke-width: 3; }
+.tbt-path { stroke: #ffd45a; stroke-width: 4; stroke-dasharray: 5 5; stroke-linecap: round; pointer-events: none; opacity: .95; }
+.tbt-path.barb { stroke: #ff5468; }
+.tbt-fee, .tbt-cant, .tbt-drive, .tbt-rob, .tbt-sel { pointer-events: none; }
+.tbt-fee circle { stroke: #fff; stroke-width: 1.3; }
+.tbt-fee text { font: 800 7.5px var(--font-display); fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.6); stroke-width: 2px; }
+.tbt-cant circle { fill: rgba(40, 40, 40, .55); stroke: rgba(255,255,255,.6); stroke-width: 1.2; stroke-dasharray: 2 2; }
+.tbt-cant text { font: 700 10px var(--font-display); fill: rgba(255,255,255,.8); }
+.tbt-drive rect { fill: #d8342c; stroke: #fff; stroke-width: 1.3; }
+.tbt-drive text { font: 800 9.5px var(--font-display); fill: #ffe08a; }
+.tbt-rob rect { stroke: #fff; stroke-width: 1.2; }
+.tbt-rob text { font: 800 8px var(--font-display); fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.55); stroke-width: 2px; }
+.tbt-sel { fill: rgba(255, 84, 104, .25); stroke: #ff5468; stroke-width: 3; }
+.tgt-e.tbt-robe .tgt-line { stroke: rgba(255, 212, 90, .95); stroke-width: 9; }
+.tbt-mp { display: inline-block; padding: 0 8px; border-radius: 99px; background: #9a4a22; color: #fff; font-size: 13px; vertical-align: 1px; }
+.tbt-wb svg { width: 100%; height: auto; display: block; }
+.tbt-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--ink-2); margin: 4px 0 6px; }
+.tbt-facts b { color: var(--ink); }
+.tbt-up { display: grid; gap: 4px; justify-items: start; margin-bottom: 6px; }
+.tbt-up .btn { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tbt-top { margin: 2px 0 6px; font-size: 13px; }
+.tbt-cargo { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 0; border-top: 1px dashed var(--line); }
+.tbt-cargo > span:last-child { flex: 1; min-width: 0; }
+.tbt-lab { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); min-width: 70px; }
+.tbt-dots { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+.tbt-dots i { width: 12px; height: 12px; border-radius: 3px; background: #e9b93a; border: 1px solid #7a5608; }
+.tbt-hexes, .tbt-wagons { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tbt-hexes li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); }
+.tbt-cb { display: inline-flex; align-items: center; gap: 2px; }
+.tbt-cb b { font: 800 16px/1 var(--font-display); }
+.tbt-cn { display: grid; min-width: 0; }
+.tbt-cn .muted { display: flex; align-items: center; gap: 2px; }
+.tbt-cw { display: inline-flex; align-items: center; gap: 2px; }
+.tbt-wagons li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.tbt-wagons .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pc); border: 1.5px solid rgba(0,0,0,.5); }
+.tbt-deliver { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.tbt-deliver p { margin: 0 0 6px; }
+@media (max-width: 640px) {
+  .tbx-show { left: 6px; top: 6px; max-width: calc(100% - 12px); }
+  .tbx-card { font-size: 12px; padding: 7px 28px 7px 8px; }
+}
+`;
+    if (!doc.getElementById('tbx-style-traders')) {
+      const el = doc.createElement('style');
+      el.id = 'tbx-style-traders';
+      el.textContent = css;
+      doc.head.appendChild(el);
+    }
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 TB.UI.init();
