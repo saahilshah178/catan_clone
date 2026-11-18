@@ -52,10 +52,13 @@
  *   rivalDist, roadPlans, longRoad, copyValue, leastUseful, mostUseful, swapGain, bankPlan, etaRounds,
  *   hexStakes, robberOptions, actions(ctx), lookahead(ctx, a) (one-step simulated gain, points), generic(ctx, d)
  *   (the fallback chooser), have(ctx, k), holds(ctx, cards), goldValue(ctx), coin(ctx, key), rand(ctx).
- * Without a plug-in every scenario action / decision is answered by H.generic: a one-step look-ahead over
- * E.actions (gain in points, cards, gold, pieces; harm to rivals), preferring productive moves; in the action
- * phase a scenario action is only taken when it clearly gains something. Bots never throw: any error falls
- * back to a legal action.
+ * Without a plug-in every scenario action / decision is answered by H.generic: a look-ahead over E.actions on
+ * copies of the state (gain in points, cards, gold, pieces placed, numeric progress fields of my player record
+ * such as wagon level or deliveries, a cargo picked up; harm to rivals), following the same decision a few steps
+ * further when it keeps coming back to me (wagon or knight moves), preferring a move to a pass, and among equal
+ * moves the spot picked least often so far (a wandering piece explores). In the action phase a scenario action is
+ * taken when it clearly gains something, or when spare cards (a fat hand, nothing left to build) can buy progress.
+ * Bots never throw: any error falls back to a legal action (TB.Bots.stats counts errors and fallbacks).
  */
 (function (root) {
   'use strict';

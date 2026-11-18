@@ -20,6 +20,22 @@
   const TCOL = ['#e0b23a', '#4fa3d6', '#d9719a'];
   const D = 180 / Math.PI;
 
+  U.toastHTML = U.toastHTML || function (html, kind) {
+    const el = document.querySelector('#toast');
+    if (!el) return;
+    const t = document.createElement('div');
+    t.className = 'toast tb-rich ' + (kind || '');
+    t.innerHTML = html;
+    el.appendChild(t);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, 4200);
+    while (el.children.length > 4) el.firstChild.remove();
+  };
+  // a log line about you, told to you ("Wren holds ... and chooses" -> "You hold ... and choose")
+  const toYou = (text, me) => {
+    const n = U.nameOf(me);
+    if (text.indexOf(n + ' ') !== 0) return text;
+    return 'You' + text.slice(n.length).replace(/^ holds /, ' hold ').replace(/^ has /, ' have ').replace(' and chooses ', ' and choose ');
+  };
   const wagonSvg = (size, rot) => Art.standalone(Art.tradeWagon(rot || 0), 26, size, size, 'tbc-wagon-svg');
   const spotsFor = (st, d) => U.safe(() => SC().wagonSpots(st, d && d.type === 'train_place' ? d.exclude : null), []);
   const wagonEdgesAt = (st, v) => U.safe(() => SC().wagonEdgesAt(st, v), 0);
@@ -200,7 +216,7 @@
       };
     }
     if (d.type === 'train_place') {
-      const why = lastWhy(st).replace(U.nameOf(me) + ' has', 'You have').replace(U.nameOf(me) + ' holds', 'You hold');
+      const why = toYou(lastWhy(st), me);
       const many = d.count > 1;
       return {
         title: many ? 'Place 2 wagons' : 'Place the wagon',
@@ -261,7 +277,7 @@
   function onLog(list, st, me) {
     for (const en of list) {
       if (en.kind === 'vote' && en.votes == null && en.train == null && en.text) {
-        U.toastHTML(`${wagonSvg(28)}<span>${esc(en.text.replace(U.nameOf(me) + ' holds', 'You hold').replace(U.nameOf(me) + ' has', 'You have'))}</span>`, en.p === me ? 'good' : '');
+        U.toastHTML(`${wagonSvg(28)}<span>${esc(toYou(en.text, me))}</span>`, en.p === me ? 'good' : '');
       } else if (en.kind === 'build' && en.piece === 'wagon') {
         U.toastHTML(`${wagonSvg(28)}<span>${en.p != null ? esc(en.p === me ? 'You add' : U.nameOf(en.p) + ' adds') : 'The vote adds'} a wagon to merchant train ${en.train + 1}.</span>`, '');
       } else if (en.kind === 'info' && en.train != null) U.toast(en.text, '');

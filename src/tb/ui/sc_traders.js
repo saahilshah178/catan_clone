@@ -386,10 +386,10 @@
     const css = `
 .tbx-show { position: absolute; left: 10px; top: 10px; z-index: 3; max-width: min(380px, calc(100% - 20px)); pointer-events: none; }
 .tbx-show[hidden] { display: none; }
-.tbx-card { position: relative; pointer-events: auto; background: rgba(252, 248, 240, 0.97); color: #2a231b; border: 1px solid #a99c7c; border-radius: 12px; padding: 9px 30px 9px 11px; box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 13px; line-height: 1.3; animation: tbx-in .35s ease-out 1; }
+.tbx-card { position: relative; pointer-events: none; background: rgba(252, 248, 240, 0.97); color: #2a231b; border: 1px solid #a99c7c; border-radius: 12px; padding: 9px 30px 9px 11px; box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 13px; line-height: 1.3; animation: tbx-in .35s ease-out 1; }
 .tbx-card.good { border-left: 5px solid #2e8b3e; }
 .tbx-card.attack { border-left: 5px solid #b3202d; }
-.tbx-x { position: absolute; right: 4px; top: 3px; width: 26px; height: 26px; border: 0; background: transparent; font-size: 20px; line-height: 1; color: #66594a; cursor: pointer; border-radius: 6px; }
+.tbx-x { pointer-events: auto; position: absolute; right: 4px; top: 3px; width: 26px; height: 26px; border: 0; background: transparent; font-size: 20px; line-height: 1; color: #66594a; cursor: pointer; border-radius: 6px; }
 .tbx-head { display: flex; gap: 8px; align-items: center; }
 .tbx-head strong { display: block; font-family: var(--font-display); font-size: 15px; }
 .tbx-head span { font-size: 12.5px; color: #66594a; }

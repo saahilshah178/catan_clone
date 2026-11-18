@@ -6521,10 +6521,13 @@ p.small, .muted.small { font-size: 12px; }
  *   rivalDist, roadPlans, longRoad, copyValue, leastUseful, mostUseful, swapGain, bankPlan, etaRounds,
  *   hexStakes, robberOptions, actions(ctx), lookahead(ctx, a) (one-step simulated gain, points), generic(ctx, d)
  *   (the fallback chooser), have(ctx, k), holds(ctx, cards), goldValue(ctx), coin(ctx, key), rand(ctx).
- * Without a plug-in every scenario action / decision is answered by H.generic: a one-step look-ahead over
- * E.actions (gain in points, cards, gold, pieces; harm to rivals), preferring productive moves; in the action
- * phase a scenario action is only taken when it clearly gains something. Bots never throw: any error falls
- * back to a legal action.
+ * Without a plug-in every scenario action / decision is answered by H.generic: a look-ahead over E.actions on
+ * copies of the state (gain in points, cards, gold, pieces placed, numeric progress fields of my player record
+ * such as wagon level or deliveries, a cargo picked up; harm to rivals), following the same decision a few steps
+ * further when it keeps coming back to me (wagon or knight moves), preferring a move to a pass, and among equal
+ * moves the spot picked least often so far (a wandering piece explores). In the action phase a scenario action is
+ * taken when it clearly gains something, or when spare cards (a fat hand, nothing left to build) can buy progress.
+ * Bots never throw: any error falls back to a legal action (TB.Bots.stats counts errors and fallbacks).
  */
 (function (root) {
   'use strict';
@@ -13059,7 +13062,8 @@ p.small, .muted.small { font-size: 12px; }
     if (show.cur) show.timer = setTimeout(() => nextShow(true), show.cur.ms || 5600);
     if (redraw && U.state && U.state.scenario === 'barbarians') U.safe(() => U.renderBoard(E().decision(U.state)), null);
   }
-  function pushShow(item) {
+  function pushShow(item, now) {
+    if (now) { show.q = [item]; nextShow(false); return; }
     show.q.push(item);
     if (show.q.length > 3) show.q.splice(0, show.q.length - 3);
     if (!show.cur) nextShow(false);
@@ -13140,7 +13144,7 @@ p.small, .muted.small { font-size: 12px; }
       if (!group) return;
       const hexes = {};
       for (const r of group.rolls) hexes[r.hex] = 1;
-      pushShow({ html: attackHTML(group, st), hexes, cls: 'attack', ms: 2400 + group.rolls.length * 900 });
+      pushShow({ html: attackHTML(group, st), hexes, cls: 'attack', ms: 2400 + group.rolls.length * 900 }, !!(group.by && group.by.p === U.me));
       for (const h of group.conquered) if (h != null) U.toast('The barbarians conquer the ' + hexName(h) + '!', 'warn');
       group = null;
     };
@@ -13158,7 +13162,7 @@ p.small, .muted.small { font-size: 12px; }
       }
       flush();
       if (en.kind === 'dev' && en.card && TB.DEV[en.card] && ['capture', 'knighthood', 'swift_knight', 'treason'].includes(en.card)) {
-        if (en.p === U.me) pushShow({ html: devHTML(en), cls: 'dev', ms: 4200 });
+        if (en.p === U.me) pushShow({ html: devHTML(en), cls: 'dev', ms: 4200 }, true);
         else U.toast(U.nameOf(en.p) + ' draws ' + (TB.DEV[en.card].name || en.card) + '.', '');
       }
       if (en.kind === 'barbarian' && en.p !== U.me && en.to === -1) U.toast(U.nameOf(en.p) + ' captures a barbarian on the ' + hexName(en.from) + '.', '');
@@ -13170,7 +13174,8 @@ p.small, .muted.small { font-size: 12px; }
     if (battles.length) {
       const hexes = {};
       for (const b of battles) hexes[b.hex] = 1;
-      pushShow({ html: battleHTML(st, battles), hexes, cls: 'battle', ms: 4000 + battles.length * 2200 });
+      const mineToo = battles.some((b) => b.edges.some((e) => st.knights[e] === U.me) || b.prisoners.some((x) => x.p === U.me) || b.losses.some((x) => x.p === U.me) || b.gold.some((x) => x.p === U.me));
+      pushShow({ html: battleHTML(st, battles), hexes, cls: 'battle', ms: 4000 + battles.length * 2200 }, mineToo);
     }
   }
   // the latest turn's battles, read back from the log, for the panel
@@ -13287,7 +13292,7 @@ p.small, .muted.small { font-size: 12px; }
           for (const h of froms) if (h >= 0 && h !== S.from && !t.hexes[h]) t.hexes[h] = { kind: 'danger', label: 'Take the barbarian from the ' + hexName(h) + ' instead', text: 'from' };
           t.onH = (h) => {
             const a = opts.find((o) => o.from === S.from && o.to === h);
-            if (a) { U.act({ t: t2, from: a.from, to: a.to }).then((ok) => { if (ok) S.from = null; }); return; }
+            if (a) { U.act({ t: t2, from: a.from, to: a.to }); return; }
             if (froms.includes(h)) { S.from = h; U.render(); }
           };
         }
@@ -13306,7 +13311,8 @@ p.small, .muted.small { font-size: 12px; }
           if (x) {
             const a = { t: 'knight_move', from: S.sel, to: e };
             if (x.wheat) a.wheat = true;
-            U.act(a).then((ok) => { if (ok) S.sel = null; });
+            S.sel = null;
+            U.act(a);
             return;
           }
           if (mv.includes(e)) { S.sel = e; U.render(); }
@@ -13437,7 +13443,7 @@ p.small, .muted.small { font-size: 12px; }
   }
 
   const ACT = {
-    'tbb-done': () => U.act({ t: 'knights_done' }).then((ok) => { if (ok) S.sel = null; }),
+    'tbb-done': () => { S.sel = null; U.act({ t: 'knights_done' }); },
     'tbb-back': () => { S.sel = null; S.from = null; U.render(); },
     'tbb-show-x': () => nextShow(true),
     'tbb-hl'(ds) { const h = parseInt(ds.h, 10); S.hl = S.hl === h ? null : h; U.render(); },
@@ -13458,11 +13464,11 @@ p.small, .muted.small { font-size: 12px; }
     const css = `
 .tbx-show { position: absolute; left: 10px; top: 10px; z-index: 3; max-width: min(380px, calc(100% - 20px)); pointer-events: none; }
 .tbx-show[hidden] { display: none; }
-.tbx-card { position: relative; pointer-events: auto; background: rgba(252, 248, 240, 0.97); color: #2a231b; border: 1px solid #a99c7c; border-radius: 12px; padding: 9px 30px 9px 11px; box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 13px; line-height: 1.3; max-height: 60vh; overflow: auto; animation: tbx-in .35s ease-out 1; }
+.tbx-card { position: relative; pointer-events: none; background: rgba(252, 248, 240, 0.97); color: #2a231b; border: 1px solid #a99c7c; border-radius: 12px; padding: 9px 30px 9px 11px; box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 13px; line-height: 1.3; max-height: 60vh; overflow: auto; animation: tbx-in .35s ease-out 1; }
 .tbx-card.attack { border-left: 5px solid #b3202d; }
 .tbx-card.battle { border-left: 5px solid #6a3b8a; }
 .tbx-card.dev { border-left: 5px solid #8a4a22; }
-.tbx-x { position: absolute; right: 4px; top: 3px; width: 26px; height: 26px; border: 0; background: transparent; font-size: 20px; line-height: 1; color: #66594a; cursor: pointer; border-radius: 6px; }
+.tbx-x { pointer-events: auto; position: absolute; right: 4px; top: 3px; width: 26px; height: 26px; border: 0; background: transparent; font-size: 20px; line-height: 1; color: #66594a; cursor: pointer; border-radius: 6px; }
 .tbx-x:hover { background: rgba(0,0,0,.08); }
 .tbx-head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
 .tbx-head strong { display: block; font-family: var(--font-display); font-size: 15px; }
@@ -13585,6 +13591,22 @@ p.small, .muted.small { font-size: 12px; }
   const TCOL = ['#e0b23a', '#4fa3d6', '#d9719a'];
   const D = 180 / Math.PI;
 
+  U.toastHTML = U.toastHTML || function (html, kind) {
+    const el = document.querySelector('#toast');
+    if (!el) return;
+    const t = document.createElement('div');
+    t.className = 'toast tb-rich ' + (kind || '');
+    t.innerHTML = html;
+    el.appendChild(t);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, 4200);
+    while (el.children.length > 4) el.firstChild.remove();
+  };
+  // a log line about you, told to you ("Wren holds ... and chooses" -> "You hold ... and choose")
+  const toYou = (text, me) => {
+    const n = U.nameOf(me);
+    if (text.indexOf(n + ' ') !== 0) return text;
+    return 'You' + text.slice(n.length).replace(/^ holds /, ' hold ').replace(/^ has /, ' have ').replace(' and chooses ', ' and choose ');
+  };
   const wagonSvg = (size, rot) => Art.standalone(Art.tradeWagon(rot || 0), 26, size, size, 'tbc-wagon-svg');
   const spotsFor = (st, d) => U.safe(() => SC().wagonSpots(st, d && d.type === 'train_place' ? d.exclude : null), []);
   const wagonEdgesAt = (st, v) => U.safe(() => SC().wagonEdgesAt(st, v), 0);
@@ -13765,7 +13787,7 @@ p.small, .muted.small { font-size: 12px; }
       };
     }
     if (d.type === 'train_place') {
-      const why = lastWhy(st).replace(U.nameOf(me) + ' has', 'You have').replace(U.nameOf(me) + ' holds', 'You hold');
+      const why = toYou(lastWhy(st), me);
       const many = d.count > 1;
       return {
         title: many ? 'Place 2 wagons' : 'Place the wagon',
@@ -13826,7 +13848,7 @@ p.small, .muted.small { font-size: 12px; }
   function onLog(list, st, me) {
     for (const en of list) {
       if (en.kind === 'vote' && en.votes == null && en.train == null && en.text) {
-        U.toastHTML(`${wagonSvg(28)}<span>${esc(en.text.replace(U.nameOf(me) + ' holds', 'You hold').replace(U.nameOf(me) + ' has', 'You have'))}</span>`, en.p === me ? 'good' : '');
+        U.toastHTML(`${wagonSvg(28)}<span>${esc(toYou(en.text, me))}</span>`, en.p === me ? 'good' : '');
       } else if (en.kind === 'build' && en.piece === 'wagon') {
         U.toastHTML(`${wagonSvg(28)}<span>${en.p != null ? esc(en.p === me ? 'You add' : U.nameOf(en.p) + ' adds') : 'The vote adds'} a wagon to merchant train ${en.train + 1}.</span>`, '');
       } else if (en.kind === 'info' && en.train != null) U.toast(en.text, '');
@@ -14770,10 +14792,10 @@ p.small, .muted.small { font-size: 12px; }
     const css = `
 .tbx-show { position: absolute; left: 10px; top: 10px; z-index: 3; max-width: min(380px, calc(100% - 20px)); pointer-events: none; }
 .tbx-show[hidden] { display: none; }
-.tbx-card { position: relative; pointer-events: auto; background: rgba(252, 248, 240, 0.97); color: #2a231b; border: 1px solid #a99c7c; border-radius: 12px; padding: 9px 30px 9px 11px; box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 13px; line-height: 1.3; animation: tbx-in .35s ease-out 1; }
+.tbx-card { position: relative; pointer-events: none; background: rgba(252, 248, 240, 0.97); color: #2a231b; border: 1px solid #a99c7c; border-radius: 12px; padding: 9px 30px 9px 11px; box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 13px; line-height: 1.3; animation: tbx-in .35s ease-out 1; }
 .tbx-card.good { border-left: 5px solid #2e8b3e; }
 .tbx-card.attack { border-left: 5px solid #b3202d; }
-.tbx-x { position: absolute; right: 4px; top: 3px; width: 26px; height: 26px; border: 0; background: transparent; font-size: 20px; line-height: 1; color: #66594a; cursor: pointer; border-radius: 6px; }
+.tbx-x { pointer-events: auto; position: absolute; right: 4px; top: 3px; width: 26px; height: 26px; border: 0; background: transparent; font-size: 20px; line-height: 1; color: #66594a; cursor: pointer; border-radius: 6px; }
 .tbx-head { display: flex; gap: 8px; align-items: center; }
 .tbx-head strong { display: block; font-family: var(--font-display); font-size: 15px; }
 .tbx-head span { font-size: 12.5px; color: #66594a; }
