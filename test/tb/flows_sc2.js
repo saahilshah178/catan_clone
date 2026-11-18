@@ -115,14 +115,14 @@ const SHOTS = process.env.SHOTS || '';
   const atk = await ev((s) => {
     const st = TB.UI.state;
     return {
-      rows: document.querySelectorAll('#tbb-show .tbb-rolls li').length, dice: document.querySelectorAll('#tbb-show .tbb-die').length,
+      rows: document.querySelectorAll('#tbb-show .tbb-rolls li').length, dice: document.querySelectorAll('#tbb-show .tbb-die.barb').length,
       head: (document.querySelector('#tbb-show strong') || {}).textContent, conq: !!st.hexes[s.victim].conquered,
       ribbon: document.querySelectorAll('#board .tbb-ribbon').length, tipped: document.querySelectorAll('#board .piece.conquered').length,
       barbs: document.querySelectorAll('#board .tbb-barb').length, total: st.hexes.reduce((n, h) => n + (h.barbarians || 0), 0),
       log: st.log.filter((e) => e.kind === 'attack').length, toast: Array.from(document.querySelectorAll('#toast .toast')).map((t) => t.textContent).join(' | '),
     };
   }, setup);
-  note('a city build sets off a barbarian attack shown step by step: three rolls with their dice, the landings and the conquest',
+  note('a city build sets off a barbarian attack shown step by step: three rolls with their own (black) dice, apart from the tray\'s red and yellow, the landings and the conquest',
     atk.rows === 3 && atk.dice === 6 && /Barbarian attack/.test(atk.head) && atk.conq && atk.log === 3 && /conquer/.test(atk.toast), JSON.stringify(atk));
   note('barbarians stand on their coastal hexes (one figure each, count badges); the conquered hex is marked and its lone building tipped over',
     atk.barbs === atk.total && atk.ribbon >= 1 && (setup.lone == null || atk.tipped >= 1), JSON.stringify(atk));
@@ -221,8 +221,18 @@ const SHOTS = process.env.SHOTS || '';
   const still = (await dec()).type;
   // the castle knight: pick it, read the distances, move it 1-3 sides away
   await go(`#board [data-e="${kset.castle}"]`);
-  const dist = await ev(() => ({ labels: Array.from(document.querySelectorAll('#board .tbb-dist text')).map((t) => +t.textContent), wheat: document.querySelectorAll('#board .tbb-dist.wheat').length, tg: Array.from(document.querySelectorAll('#board .tgt-e.tbb-go')).map((x) => +x.dataset.e) }));
+  const dist = await ev(() => ({ dot: Math.max(...Array.from(document.querySelectorAll('#board .tbb-dist circle')).map((c) => c.getBoundingClientRect().width)), labels: Array.from(document.querySelectorAll('#board .tbb-dist text')).map((t) => +t.textContent), wheat: document.querySelectorAll('#board .tbb-dist.wheat').length, tg: Array.from(document.querySelectorAll('#board .tgt-e.tbb-go')).map((x) => +x.dataset.e) }));
   await shot('ba-knights-1360');
+  // a burst of toasts: at most three on show, at the foot of the screen, clear of the banner
+  const tz = await ev(() => {
+    for (let i = 0; i < 6; i++) TB.UI.toast('Toast number ' + i + '.', i % 2 ? 'good' : '');
+    TB.UI.toast('Toast number 5.', 'good'); // the same words again: no new toast
+    const list = Array.from(document.querySelectorAll('#toast .toast:not(.out)'));
+    const bn = document.querySelector('#banner').getBoundingClientRect();
+    return { n: list.length, last: list.length ? list[list.length - 1].textContent : '', clear: list.every((t) => t.getBoundingClientRect().top > bn.bottom) };
+  });
+  note('toasts: at most three on show, newest last, a repeat refreshes instead of stacking, none over the banner', tz.n === 3 && /5\./.test(tz.last) && tz.clear, JSON.stringify(tz));
+  await ev(() => { document.querySelector('#toast').innerHTML = ''; });
   await page.keyboard.press('Escape');
   const escCleared = await ev(() => TB.UI.ui.tbb.sel == null);
   await go(`#board [data-e="${kset.castle}"]`);
@@ -230,8 +240,8 @@ const SHOTS = process.env.SHOTS || '';
   await go(`#board [data-e="${castleTo}"]`);
   const k2 = await ev((k) => ({ moved: TB.UI.state.knights[k.castle] == null, d: TB.E.decision(TB.UI.state).type, must: document.querySelectorAll('#board .tbb-badge.must').length, done: document.querySelectorAll('#board .tbb-badge.done').length }), kset);
   note('end of turn: knights to move glow, the castle knight is flagged and must move (Done refused), distances are shown, Esc drops the choice',
-    k1.d.type === 'knights' && /Move your knights/.test(k1.title) && /must move/.test(k1.doneWhy) && k1.must === 1 && still === 'knights' && dist.labels.length > 3 && dist.labels.every((x) => x >= 1 && x <= 5) && dist.wheat > 0 && escCleared && k2.moved && k2.must === 0 && k2.done === 1,
-    JSON.stringify({ k1, still, dist: { n: dist.labels.length, wheat: dist.wheat }, escCleared, k2 }));
+    k1.d.type === 'knights' && /Move your knights/.test(k1.title) && /must move/.test(k1.doneWhy) && k1.must === 1 && still === 'knights' && dist.labels.length > 3 && dist.labels.every((x) => x >= 1 && x <= 5) && dist.wheat > 0 && dist.dot <= 16 && escCleared && k2.moved && k2.must === 0 && k2.done === 1,
+    JSON.stringify({ k1, still, dist: { n: dist.labels.length, wheat: dist.wheat, dot: dist.dot }, escCleared, k2 }));
   // the far knight with wheat: a gold (4-5 sides) destination
   await go(`#board [data-e="${kset.far}"]`);
   const wt = await ev(() => +document.querySelector('#board .tgt-e.tbb-wheat').dataset.e);
@@ -363,6 +373,13 @@ const SHOTS = process.env.SHOTS || '';
   await play2({ t: 'wagon_step', e: pathE }, await dec());
   const dl = await ev(() => ({ d: TB.E.decision(TB.UI.state), title: (document.querySelector('#dlg-title') || {}).textContent, btn: (document.querySelector('.dialog [data-act="tbt-deliver"][data-yes="1"]') || {}).textContent, art: !!document.querySelector('.dialog .tbt-deliver svg') }));
   await shot('tr-deliver-1360');
+  // Esc steps the delivery question aside to look at the board (the banner names it); the pill brings it back
+  await page.keyboard.press('Escape');
+  const pk = await ev(() => ({ dialog: !!document.querySelector('.dialog'), pill: (document.querySelector('.peek-pill') || {}).textContent || '', banner: document.querySelector('#banner strong').textContent, d: TB.E.decision(TB.UI.state).type }));
+  await go('.peek-pill');
+  const back = await ev(() => (document.querySelector('#dlg-title') || {}).textContent || '');
+  note('Esc on the delivery question shows the board ("Back to" pill, the banner names the choice); the pill brings it back',
+    !pk.dialog && /Back to: Deliver/.test(pk.pill) && /Deliver/.test(pk.banner) && pk.d === 'deliver' && /Deliver/.test(back), JSON.stringify({ pk, back }));
   const before = await ev(() => ({ gold: TB.UI.state.players[0].gold, del: TB.UI.state.players[0].delivered, cargo: TB.UI.state.players[0].wagon.cargo }));
   await go('.dialog [data-act="tbt-deliver"][data-yes="1"]');
   const after = await ev(() => ({ gold: TB.UI.state.players[0].gold, del: TB.UI.state.players[0].delivered, cargo: TB.UI.state.players[0].wagon.cargo, d: TB.E.decision(TB.UI.state), title: document.querySelector('#banner strong').textContent, show: (document.querySelector('#tbt-show .tbx-card') || {}).textContent || '' }));

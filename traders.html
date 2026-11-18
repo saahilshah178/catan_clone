@@ -14496,6 +14496,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     if (sub) sub.textContent = (TB.SCENARIO_NAMES[st.scenario] || 'Base game') + variantWords(st);
     U.renderModal(d);
     if (dialogShown() !== ui.bannerSaw) $('#banner').innerHTML = bannerHTML(d); // the banner speaks of the dialog now on show
+    // a greyed control says why on hover too, not only when clicked
+    for (const el of document.querySelectorAll('[data-why]:not([title])')) el.title = el.dataset.why;
   };
   function variantWords(st) {
     const v = st.variants || {};
@@ -16568,7 +16570,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         `<span class="tbb-ck">${dots || '<span class="muted" title="No knights on its sides">–</span>'}</span>` +
         `<span class="tbb-cv${hs.conquered && !win ? ' bad' : ''}">${win ? 'battle won' : hs.conquered ? 'conquered' : n && kn.length ? 'need ' + (n + 1 - kn.length) + ' more' : ''}</span></li>`;
     }
-    html += `<p class="dlg-label tbb-h">Coast watch</p><p class="muted small">Clockwise from the castle, the order of the battles. Knights must outnumber the barbarians on a hex. ${st.barbSupply} barbarians left in the supply.</p><ul class="tbb-coast">${rows}</ul>`;
+    html += `<p class="dlg-label tbb-h">Coast watch</p><p class="muted small">Clockwise from the castle, the order of the battles. Knights must outnumber the barbarians on a hex. Every settlement or city built sets off an attack: 3 rolls, and a barbarian lands on the coastal hex of each number (3 conquer it). ${st.barbSupply} barbarians left in the supply.</p><ul class="tbb-coast">${rows}</ul>`;
     const lb = lastBattles(st);
     if (lb && lb.list.length) html += `<p class="dlg-label tbb-h">Last battle · turn ${lb.turn}</p>` + lb.list.map((b) => battleRows(st, b)).join('');
     return [{ id: 'tbb-knights', title: 'Knights and barbarians', note: plural(vp, 'point') + ' from prisoners', html }];

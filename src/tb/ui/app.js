@@ -1350,6 +1350,8 @@
     if (sub) sub.textContent = (TB.SCENARIO_NAMES[st.scenario] || 'Base game') + variantWords(st);
     U.renderModal(d);
     if (dialogShown() !== ui.bannerSaw) $('#banner').innerHTML = bannerHTML(d); // the banner speaks of the dialog now on show
+    // a greyed control says why on hover too, not only when clicked
+    for (const el of document.querySelectorAll('[data-why]:not([title])')) el.title = el.dataset.why;
   };
   function variantWords(st) {
     const v = st.variants || {};

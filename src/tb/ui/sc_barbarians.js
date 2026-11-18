@@ -479,7 +479,7 @@
         `<span class="tbb-ck">${dots || '<span class="muted" title="No knights on its sides">–</span>'}</span>` +
         `<span class="tbb-cv${hs.conquered && !win ? ' bad' : ''}">${win ? 'battle won' : hs.conquered ? 'conquered' : n && kn.length ? 'need ' + (n + 1 - kn.length) + ' more' : ''}</span></li>`;
     }
-    html += `<p class="dlg-label tbb-h">Coast watch</p><p class="muted small">Clockwise from the castle, the order of the battles. Knights must outnumber the barbarians on a hex. ${st.barbSupply} barbarians left in the supply.</p><ul class="tbb-coast">${rows}</ul>`;
+    html += `<p class="dlg-label tbb-h">Coast watch</p><p class="muted small">Clockwise from the castle, the order of the battles. Knights must outnumber the barbarians on a hex. Every settlement or city built sets off an attack: 3 rolls, and a barbarian lands on the coastal hex of each number (3 conquer it). ${st.barbSupply} barbarians left in the supply.</p><ul class="tbb-coast">${rows}</ul>`;
     const lb = lastBattles(st);
     if (lb && lb.list.length) html += `<p class="dlg-label tbb-h">Last battle · turn ${lb.turn}</p>` + lb.list.map((b) => battleRows(st, b)).join('');
     return [{ id: 'tbb-knights', title: 'Knights and barbarians', note: plural(vp, 'point') + ' from prisoners', html }];
