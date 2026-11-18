@@ -2,7 +2,7 @@
  *
  * What it adds to the generic planner (src/tb/ai/bots.js):
  * - Corners by the water: a corner on a fishing ground or the lake is worth its expected fish tokens per roll
- *   (a token is about 1.8 fish, roughly three quarters of a resource card), in setup, settling and cities.
+ *   (a token is about 1.8 fish, roughly four fifths of a resource card), in setup, settling and cities.
  * - Spending fish (hard / medium): take the one resource that completes a build (4), a free road where the
  *   planner wants one (5, towards a site or the Longest Road), a development card (7), a steal from the leader
  *   when the tokens pile up (3), and taking the robber off the board when it blocks your hexes (2, before the

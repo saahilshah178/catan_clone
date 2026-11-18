@@ -20,6 +20,9 @@ require('../src/tb/core/sc_traders.js');
 // the bots, then their scenario plug-ins (TB.Bots.scenarios[id])
 require('../src/tb/ai/bots.js');
 require('../src/tb/ai/sc_barbarians.js');
+require('../src/tb/ai/sc_caravans.js');
+require('../src/tb/ai/sc_fishing.js');
+require('../src/tb/ai/sc_rivers.js');
 require('../src/tb/ai/sc_traders.js');
 
 // Bot plug-ins (src/tb/ai/sc_*.js) are still being written, so none is listed literally yet: load
