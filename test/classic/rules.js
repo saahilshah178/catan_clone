@@ -1696,51 +1696,40 @@ test('several players accept: the proposer chooses whom to trade with, or calls 
   E.apply(st, { t: 'choose_trade' });
   eq(hand(st, 0), { wood: 1 }, 'no pick means the proposer calls it off');
 });
-test('a counter-offer comes back to the proposer, who may take it or leave it', () => {
+test('there are no counter-offers: an asked player can only accept or decline', () => {
   const st = blank();
   setHand(st, 0, { wood: 2 }); setHand(st, 1, { brick: 1, ore: 1 });
   E.apply(st, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { brick: 1 } });
-  E.apply(st, { t: 'respond', accept: false, counter: { give: { wood: 2 }, get: { ore: 1 } } });
-  const d = E.decision(st);
-  eq([d.type, d.player], ['trade_choose', 0]);
-  eq(d.options, [{ player: 1, give: { wood: 2 }, get: { ore: 1 }, counter: true }]);
-  E.apply(st, { t: 'choose_trade', pick: 0 });
-  eq([hand(st, 0), hand(st, 1)], [{ ore: 1 }, { brick: 1, wood: 2 }]);
-  // declined counter
-  const st2 = blank();
-  setHand(st2, 0, { wood: 2 }); setHand(st2, 1, { brick: 1, ore: 1 });
-  E.apply(st2, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { brick: 1 } });
-  E.apply(st2, { t: 'respond', accept: false, counter: { give: { wood: 2 }, get: { ore: 1 } } });
-  E.apply(st2, { t: 'choose_trade', pick: -1 });
-  eq([hand(st2, 0), hand(st2, 1)], [{ wood: 2 }, { brick: 1, ore: 1 }]);
-});
-test('counter-offers follow the same rules: no like-for-like, no gifts, the responder must hold their side', () => {
-  const st = blank();
-  setHand(st, 0, { wood: 2 }); setHand(st, 1, { brick: 1, ore: 1 });
-  E.apply(st, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { brick: 1 } });
-  refuses(st, { t: 'respond', accept: false, counter: { give: { wood: 1 }, get: { wood: 1 } } });
-  refuses(st, { t: 'respond', accept: false, counter: { give: { wood: 1 }, get: {} } });
-  refuses(st, { t: 'respond', accept: false, counter: { give: { wood: 1 }, get: { ore: 2 } } }, 'responder lacks the ore');
+  refuses(st, { t: 'respond', accept: false, counter: { give: { wood: 2 }, get: { ore: 1 } } }, 'counter refused');
+  refuses(st, { t: 'respond', accept: true, counter: { give: { wood: 1 }, get: { brick: 1 } } }, 'counter refused even with accept');
   refuses(st, { t: 'offer_trade', to: 2, give: { wood: 1 }, get: { brick: 1 } }, 'a response is awaited');
   refuses(st, { t: 'roll' });
-  // asking the proposer for more than they hold is allowed (their hand is hidden) and simply comes to nothing
-  const st3 = E.clone(st, false); st3.log = [];
-  E.apply(st3, { t: 'respond', accept: false, counter: { give: { wood: 3 }, get: { ore: 1 } } });
-  eq(E.decision(st3).type, 'main', 'an unpayable counter is dropped');
-  eq([hand(st3, 0), hand(st3, 1)], [{ wood: 2 }, { brick: 1, ore: 1 }]);
+  E.apply(st, { t: 'respond', accept: false });
+  eq(E.decision(st).type, 'main', 'a decline ends the offer; the proposer may make a new one');
+  E.apply(st, { t: 'offer_trade', to: 1, give: { wood: 2 }, get: { ore: 1 } });
+  E.apply(st, { t: 'respond', accept: true });
+  eq([hand(st, 0), hand(st, 1)], [{ ore: 1 }, { brick: 1, wood: 2 }]);
 });
-test('in an offer to everyone, counters and accepts are collected before the proposer chooses', () => {
+test('in an offer to everyone, every answer is collected; with several acceptances the proposer chooses', () => {
   const st = blank();
-  setHand(st, 0, { wood: 2 }); setHand(st, 1, { brick: 1 }); setHand(st, 2, { ore: 1 }); setHand(st, 3, { brick: 1 });
+  setHand(st, 0, { wood: 2 }); setHand(st, 1, { brick: 1 }); setHand(st, 2, { brick: 1 }); setHand(st, 3, { ore: 1 });
   E.apply(st, { t: 'offer_trade', to: 'all', give: { wood: 1 }, get: { brick: 1 } });
   E.apply(st, { t: 'respond', accept: true });
-  E.apply(st, { t: 'respond', accept: false, counter: { give: { wood: 2 }, get: { ore: 1 } } });
+  E.apply(st, { t: 'respond', accept: true });
   E.apply(st, { t: 'respond', accept: false });
   const d = E.decision(st);
   eq(d.type, 'trade_choose');
-  eq(d.options.map((o) => [o.player, o.counter]), [[1, false], [2, true]]);
+  eq(d.options, [{ player: 1, give: { wood: 1 }, get: { brick: 1 } }, { player: 2, give: { wood: 1 }, get: { brick: 1 } }]);
   E.apply(st, { t: 'choose_trade', pick: 1 });
-  eq([hand(st, 0), hand(st, 2)], [{ ore: 1 }, { wood: 2 }]);
+  eq([hand(st, 0), hand(st, 1), hand(st, 2)], [{ wood: 1, brick: 1 }, { brick: 1 }, { wood: 1 }]);
+  // a single acceptance among everyone goes straight through
+  const st2 = blank();
+  setHand(st2, 0, { wood: 1 }); setHand(st2, 2, { brick: 1 });
+  E.apply(st2, { t: 'offer_trade', to: 'all', give: { wood: 1 }, get: { brick: 1 } });
+  E.apply(st2, { t: 'respond', accept: false });
+  E.apply(st2, { t: 'respond', accept: true });
+  E.apply(st2, { t: 'respond', accept: false });
+  eq([E.decision(st2).type, hand(st2, 0), hand(st2, 2)], ['main', { brick: 1 }, { wood: 1 }]);
 });
 test('offers to a chosen subset of players only ask those players', () => {
   const st = blank();

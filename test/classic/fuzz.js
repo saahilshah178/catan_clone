@@ -181,7 +181,7 @@ const junk = [
   { t: 'bank_trade' }, { t: 'bank_trade', give: 'wood', get: 'wood' }, { t: 'bank_trade', give: {}, get: [] }, { t: 'bank_trade', give: 'x', get: 'y' },
   { t: 'offer_trade' }, { t: 'offer_trade', to: 'everyone', give: { wood: 1 }, get: { ore: 1 } }, { t: 'offer_trade', to: { a: 1 }, give: { wood: 1 }, get: { ore: 1 } },
   { t: 'offer_trade', to: 1, give: null, get: null }, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { wood: 1 } }, { t: 'offer_trade', to: [0, 1, 2, 3], give: { wood: 'a' }, get: { ore: 1 } },
-  { t: 'respond' }, { t: 'respond', accept: true, counter: 5 }, { t: 'respond', accept: false, counter: { give: null, get: null } },
+  { t: 'respond' }, { t: 'respond', accept: true, counter: 5 }, { t: 'respond', accept: false, counter: { give: null, get: null } }, { t: 'respond', accept: true, counter: {} },
   { t: 'respond', accept: false, counter: { give: { wood: 1 }, get: { wood: 1 } } }, { t: 'choose_trade', pick: 99 }, { t: 'choose_trade', pick: 'z' },
   { t: 'play' }, { t: 'play', card: 'victory_point' }, { t: 'play', card: 'monopoly' }, { t: 'play', card: 'monopoly', res: [] }, { t: 'play', card: 'year_of_plenty', res: 'wood' },
   { t: 'play', card: 'year_of_plenty', res: ['wood'] }, { t: 'play', card: 'year_of_plenty', res: [{}, null] }, { t: 'play', card: '__proto__' },
