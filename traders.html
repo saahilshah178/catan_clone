@@ -3098,7 +3098,7 @@ p.small, .muted.small { font-size: 12px; }
   E.isNeutral = isNeutral;
 
   function log(state, text, extra) {
-    const entry = Object.assign({ n: state.seq++, turn: state.turn, text }, extra || {});
+    const entry = Object.assign({ turn: state.turn, text }, extra || {}, { n: state.seq++ }); // n last: an extra can never overwrite the sequence number
     if (state.log) state.log.push(entry);
     return entry;
   }
@@ -5768,7 +5768,7 @@ p.small, .muted.small { font-size: 12px; }
     if (!got.length) return;
     const sec = {};
     sec[p] = K.name(state, p) + ' draws ' + K.plural(got.length, 'fish token') + ' (' + got.join(', ') + ' fish)' + (why || '') + '.';
-    K.log(state, K.name(state, p) + ' draws ' + K.plural(got.length, 'fish token') + (why || '') + '.', { kind: 'fish', p, n: got.length, secret: sec });
+    K.log(state, K.name(state, p) + ' draws ' + K.plural(got.length, 'fish token') + (why || '') + '.', { kind: 'fish', p, count: got.length, secret: sec });
   }
   /* Draw for the queued players in order. Stops with a fish_swap decision when someone at 7 tokens may swap. */
   function drawQueue(state, queue) {
@@ -9340,6 +9340,8 @@ p.small, .muted.small { font-size: 12px; }
   const H = Bots.H;
   const mod = () => TB.SC.caravans;
   const VR = TB.VOTE_RES || ['wool', 'wheat'];
+  const TUNE = (root.process && root.process.env && root.process.env.TBTUNE) || ''; // TEMP
+  const off = (c, k) => c.L.id === 'hard' && TUNE.includes(k); // TEMP
   const pname = (st, q) => (st.players[q] ? st.players[q].name : 'a neutral player');
   const isSeat = (c, q) => q != null && q >= 0 && q < c.P;
 
@@ -9379,7 +9381,7 @@ p.small, .muted.small { font-size: 12px; }
     for (const x of [from, to]) if (cnt[x] < 2 && cnt[x] + 1 >= 2) add(x, 10, true);
     const goesOn = !merge && (st.wagonsLeft || 0) > 1;
     if (goesOn) {
-      if (cnt[to] === 0) add(to, 5.5, false);
+      if (cnt[to] === 0) add(to, TUNE.includes('fut3') ? 3 : TUNE.includes('fut8') ? 8 : 5.5, false);
       for (const e2 of T.verts[to].edges) {
         if (e2 === spot.e || st.wagons[e2] != null) continue;
         const y = otherEnd(c, e2, to);
@@ -9427,7 +9429,7 @@ p.small, .muted.small { font-size: 12px; }
   function util(c, spot) {
     const ef = effects(c, spot);
     const st = c.state, p = c.p;
-    const k = c.L.id === 'hard' ? 0.35 : c.L.id === 'medium' ? 0.2 : 0;
+    const k = c.L.id === 'hard' ? (TUNE.includes('k0') ? 0 : TUNE.includes('k7') ? 0.7 : 0.35) : c.L.id === 'medium' ? 0.2 : 0;
     let u = ef.W[p] + ef.lr;
     if (ef.vp[p] && c.myVp + ef.vp[p] >= c.target) u += st.cur === p ? 1000 : 200;
     for (const q of c.rivals) {
@@ -9475,7 +9477,7 @@ p.small, .muted.small { font-size: 12px; }
     const st = c.state, p = c.p, v = st.vote;
     const spots = mod().wagonSpots(st);
     const zero = { a: { t: 'bid', wool: 0, wheat: 0 }, why: 'Bid nothing: the wagon is not worth your wool and wheat.' };
-    if (!spots.length || !v) return zero;
+    if (!spots.length || !v || off(c, 'nobid')) return zero;
     const order = E.orderFrom(st, st.cur).filter((q) => isSeat(c, q));
     const idx = order.indexOf(p);
     const prevQ = order.slice(0, idx), later = order.slice(idx + 1);
@@ -9512,7 +9514,7 @@ p.small, .muted.small { font-size: 12px; }
       for (const k of VR) if (hh[k] > 0) { const x = H.copyValue(c, k, hh[k]); if (x < bv) { bv = x; bk = k; } }
       if (!bk) break;
       hh[bk]--; picks.push(bk);
-      cost += 0.55 * bv + 0.9;
+      cost += off(c, 'bidhi') ? 0.8 * bv + 1.5 : off(c, 'bidlo') ? 0.4 * bv + 0.5 : 0.55 * bv + 0.9;
       costs.push(cost);
     }
     const lastBidder = !later.length;
@@ -9687,7 +9689,9 @@ p.small, .muted.small { font-size: 12px; }
   const RES = TB.RES;
   const lc = (k) => (TB.LABEL[k] || k).toLowerCase();
   const mod = () => TB.SC.fishing;
-  const TOKEN_CARD = 0.7; // a fish token is worth about this many resource cards
+  const TUNE = (root.process && root.process.env && root.process.env.TBTUNE) || ''; // TEMP
+  const off = (c, k) => c.L.id === 'hard' && TUNE.includes(k); // TEMP
+  const TOKEN_CARD = TUNE.includes('fw5') ? 0.5 : TUNE.includes('fw9') ? 0.9 : TUNE.includes('fw12') ? 1.2 : 0.7; // a fish token is worth about this many resource cards
   const sum = (a) => a.reduce((s, x) => s + x, 0);
   const pname = (st, q) => (st.players[q] ? st.players[q].name : 'a neutral player');
 
@@ -9846,7 +9850,7 @@ p.small, .muted.small { font-size: 12px; }
     }
 
     // a development card
-    if (total >= 7 && st.devDeck.length > 0) {
+    if (total >= 7 && st.devDeck.length > 0 && !off(c, 'nodev')) {
       const g = c.goals.find((x) => x.kind === 'dev');
       const pf = payFor(c, 'dev', fish);
       if (g && pf) {
@@ -9867,7 +9871,7 @@ p.small, .muted.small { font-size: 12px; }
     }
 
     // steal from the leader when the tokens pile up
-    if (total >= 3 && (fish.length >= TB.FISH_MAX - 1 || total >= 12)) {
+    if (total >= 3 && (fish.length >= TB.FISH_MAX - 1 || total >= 12) && !off(c, 'nosteal')) {
       const pf = payFor(c, 'steal', fish);
       if (pf) {
         let bq = -1, bs = -Infinity;
@@ -9882,7 +9886,7 @@ p.small, .muted.small { font-size: 12px; }
     }
 
     // the robber on my hexes
-    const rr = removeRobber(c);
+    const rr = off(c, 'norob') ? null : removeRobber(c);
     if (rr) out.push(rr);
 
     // tokens at the cap: turn fish into a useful card rather than waste the next catch
@@ -10018,6 +10022,8 @@ p.small, .muted.small { font-size: 12px; }
   const G = TB.RIVER_GOLD;
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
   const lc = (k) => (TB.LABEL[k] || k).toLowerCase();
+  const TUNE = (root.process && root.process.env && root.process.env.TBTUNE) || ''; // TEMP
+  const off = (c, k) => c.L.id === 'hard' && TUNE.includes(k); // TEMP
 
   // ---------------------------------------------------------------- gold standing
   /* Wealthiest / Poor points of every seat for a gold list. */
@@ -10051,7 +10057,7 @@ p.small, .muted.small { font-size: 12px; }
 
   function goldValue(c) {
     const base = c.L.id === 'easy' ? 1.2 : 1.1;
-    if (c.L.id === 'easy') return base;
+    if (c.L.id === 'easy' || off(c, 'nogv')) return base;
     const lose2 = -standDelta(c, c.gold - TB.GOLD_FOR_RESOURCE);
     const extra = Math.max(0, lose2) / TB.GOLD_FOR_RESOURCE * urgency(c) * (c.L.id === 'hard' ? 1 : 0.6);
     return base + Math.min(4, extra);
@@ -10060,7 +10066,7 @@ p.small, .muted.small { font-size: 12px; }
   /* Spare cards into gold when that changes the standing (hard / medium). */
   function standingBuys(c) {
     const st = c.state;
-    if (!c.myTurn || !c.coins) return null;
+    if (!c.myTurn || !c.coins || off(c, 'nobuy')) return null;
     H.prepare(c);
     const h = Object.assign({}, c.hand);
     const got = (c.mem && c.mem.got) || {};
@@ -10171,7 +10177,7 @@ p.small, .muted.small { font-size: 12px; }
   function bridgeGoals(c) {
     const st = c.state;
     const spots = mod().bridgeSpots(st, c.p);
-    if (!spots.length) return [];
+    if (!spots.length || off(c, 'nobridge')) return [];
     let best = null;
     for (const e of spots) {
       const br = bridgeReach(c, e);
@@ -10191,7 +10197,7 @@ p.small, .muted.small { font-size: 12px; }
   function riverRoadGoal(c) {
     const st = c.state;
     const g = c.roadGoal;
-    if (!g || mod().riverEdge(st, g.a.e)) return [];
+    if (!g || mod().riverEdge(st, g.a.e) || off(c, 'noriverroad')) return [];
     const pl = H.plans(c)[0];
     if (!pl || pl.e !== g.a.e) return [];
     const spots = E.roadSpots(st, c.p).filter((e) => e !== g.a.e && mod().riverEdge(st, e));
@@ -10262,7 +10268,7 @@ p.small, .muted.small { font-size: 12px; }
         if (d.type === 'main' && !(c.mem.scActs > 0)) return easyMain(c);
         return null;
       }
-      if (d.type === 'setup_road') return setupRoad(c, d);
+      if (d.type === 'setup_road' && !off(c, 'nosetup')) return setupRoad(c, d);
       return null;
     },
     goals(c) {
@@ -10275,7 +10281,7 @@ p.small, .muted.small { font-size: 12px; }
       return out;
     },
     goldValue,
-    spotValue: (c, v) => (mod().riverVertex(c.state, v) ? goldPts(c, G.settlement) : 0),
+    spotValue: (c, v) => (!off(c, 'nospot') && mod().riverVertex(c.state, v) ? goldPts(c, G.settlement) : 0),
     setupValue: (c, v) => (mod().riverVertex(c.state, v) ? (c.L.id === 'hard' ? 1.5 : 1) : 0),
     describe(state, a) {
       if (a.t === 'build_bridge') return 'Build a bridge (' + G.bridge + ' gold)';
@@ -15275,6 +15281,8 @@ p.small, .muted.small { font-size: 12px; }
       `<p class="muted small">${en.bought ? 'Bought and played at once.' : 'Drawn again for free and played.'}</p></div></div>`;
   }
 
+  // how many prisoners a 'prisoners' log entry hands out (read from its text: its own n field is the log's sequence number)
+  const prisonerCount = (en) => { const m = /takes (\d+) prisoner/.exec(en.text || ''); return m ? +m[1] : 1; };
   /* Read the log since the last look: attacks after a build, dev cards bought, battles at the end of a turn. */
   function parseBattles(st, entries) {
     const out = [];
@@ -15287,7 +15295,7 @@ p.small, .muted.small { font-size: 12px; }
         continue;
       }
       if (!b) continue;
-      if (en.kind === 'prisoners') b.prisoners.push({ p: en.p, n: en.n });
+      if (en.kind === 'prisoners') b.prisoners.push({ p: en.p, n: prisonerCount(en) });
       else if (en.kind === 'info' && /Tie-break/.test(en.text)) b.ties.push(en.text);
       else if (en.kind === 'gain' && en.gold) b.gold.push({ p: en.p, gold: en.gold, loss: /fallen/.test(en.text) });
       else if (en.kind === 'liberate') b.liberated = true;
@@ -15298,9 +15306,9 @@ p.small, .muted.small { font-size: 12px; }
     void T;
     return out;
   }
-  /* The log entries added since the last look. Entries are found by their sequence number `n`; a few log
-   * entries carry a field of their own called n (e.g. 'prisoners' {n: count}) that hides it, so those are
-   * judged by the entry before them. */
+  /* The log entries added since the last look. Entries are found by their sequence number `n`; in saves from
+   * before the log kept n safe, a 'prisoners' entry's own count overwrote it, so those are judged by the entry
+   * before them. */
   function freshEntries(show, st) {
     const log = st.log || [];
     const seqNow = st.seq || 0;
@@ -15347,7 +15355,7 @@ p.small, .muted.small { font-size: 12px; }
       }
       if (en.kind === 'barbarian' && en.p !== U.me && en.to === -1) U.toast(U.nameOf(en.p) + ' captures a barbarian on the ' + hexName(en.from) + '.', '');
       if (en.kind === 'knight_loss' && en.p === U.me) U.toast('You lose a knight and take ' + TB.KNIGHT_LOSS_GOLD + ' gold.', 'warn');
-      if (en.kind === 'prisoners' && en.p === U.me) U.toast('You take ' + plural(en.n, 'prisoner') + '.', 'good');
+      if (en.kind === 'prisoners' && en.p === U.me) U.toast('You take ' + plural(prisonerCount(en), 'prisoner') + '.', 'good');
     });
     flush();
     const battles = parseBattles(st, fresh);
@@ -16678,9 +16686,9 @@ p.small, .muted.small { font-size: 12px; }
     if (show.q.length > 3) show.q.splice(0, show.q.length - 3);
     if (!show.cur) nextShow();
   }
-  /* The log entries added since the last look. Entries are found by their sequence number `n`; a few log
-   * entries carry a field of their own called n (e.g. 'prisoners' {n: count}) that hides it, so those are
-   * judged by the entry before them. */
+  /* The log entries added since the last look. Entries are found by their sequence number `n`; in saves from
+   * before the log kept n safe, a 'prisoners' entry's own count overwrote it, so those are judged by the entry
+   * before them. */
   function freshEntries(show, st) {
     const log = st.log || [];
     const seqNow = st.seq || 0;

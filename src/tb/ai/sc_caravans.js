@@ -25,6 +25,8 @@
   const H = Bots.H;
   const mod = () => TB.SC.caravans;
   const VR = TB.VOTE_RES || ['wool', 'wheat'];
+  const TUNE = (root.process && root.process.env && root.process.env.TBTUNE) || ''; // TEMP
+  const off = (c, k) => c.L.id === 'hard' && TUNE.includes(k); // TEMP
   const pname = (st, q) => (st.players[q] ? st.players[q].name : 'a neutral player');
   const isSeat = (c, q) => q != null && q >= 0 && q < c.P;
 
@@ -64,7 +66,7 @@
     for (const x of [from, to]) if (cnt[x] < 2 && cnt[x] + 1 >= 2) add(x, 10, true);
     const goesOn = !merge && (st.wagonsLeft || 0) > 1;
     if (goesOn) {
-      if (cnt[to] === 0) add(to, 5.5, false);
+      if (cnt[to] === 0) add(to, TUNE.includes('fut3') ? 3 : TUNE.includes('fut8') ? 8 : 5.5, false);
       for (const e2 of T.verts[to].edges) {
         if (e2 === spot.e || st.wagons[e2] != null) continue;
         const y = otherEnd(c, e2, to);
@@ -112,7 +114,7 @@
   function util(c, spot) {
     const ef = effects(c, spot);
     const st = c.state, p = c.p;
-    const k = c.L.id === 'hard' ? 0.35 : c.L.id === 'medium' ? 0.2 : 0;
+    const k = c.L.id === 'hard' ? (TUNE.includes('k0') ? 0 : TUNE.includes('k7') ? 0.7 : 0.35) : c.L.id === 'medium' ? 0.2 : 0;
     let u = ef.W[p] + ef.lr;
     if (ef.vp[p] && c.myVp + ef.vp[p] >= c.target) u += st.cur === p ? 1000 : 200;
     for (const q of c.rivals) {
@@ -160,7 +162,7 @@
     const st = c.state, p = c.p, v = st.vote;
     const spots = mod().wagonSpots(st);
     const zero = { a: { t: 'bid', wool: 0, wheat: 0 }, why: 'Bid nothing: the wagon is not worth your wool and wheat.' };
-    if (!spots.length || !v) return zero;
+    if (!spots.length || !v || off(c, 'nobid')) return zero;
     const order = E.orderFrom(st, st.cur).filter((q) => isSeat(c, q));
     const idx = order.indexOf(p);
     const prevQ = order.slice(0, idx), later = order.slice(idx + 1);
@@ -197,7 +199,7 @@
       for (const k of VR) if (hh[k] > 0) { const x = H.copyValue(c, k, hh[k]); if (x < bv) { bv = x; bk = k; } }
       if (!bk) break;
       hh[bk]--; picks.push(bk);
-      cost += 0.55 * bv + 0.9;
+      cost += off(c, 'bidhi') ? 0.8 * bv + 1.5 : off(c, 'bidlo') ? 0.4 * bv + 0.5 : 0.55 * bv + 0.9;
       costs.push(cost);
     }
     const lastBidder = !later.length;

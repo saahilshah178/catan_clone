@@ -151,6 +151,8 @@
       `<p class="muted small">${en.bought ? 'Bought and played at once.' : 'Drawn again for free and played.'}</p></div></div>`;
   }
 
+  // how many prisoners a 'prisoners' log entry hands out (read from its text: its own n field is the log's sequence number)
+  const prisonerCount = (en) => { const m = /takes (\d+) prisoner/.exec(en.text || ''); return m ? +m[1] : 1; };
   /* Read the log since the last look: attacks after a build, dev cards bought, battles at the end of a turn. */
   function parseBattles(st, entries) {
     const out = [];
@@ -163,7 +165,7 @@
         continue;
       }
       if (!b) continue;
-      if (en.kind === 'prisoners') b.prisoners.push({ p: en.p, n: en.n });
+      if (en.kind === 'prisoners') b.prisoners.push({ p: en.p, n: prisonerCount(en) });
       else if (en.kind === 'info' && /Tie-break/.test(en.text)) b.ties.push(en.text);
       else if (en.kind === 'gain' && en.gold) b.gold.push({ p: en.p, gold: en.gold, loss: /fallen/.test(en.text) });
       else if (en.kind === 'liberate') b.liberated = true;
@@ -174,9 +176,9 @@
     void T;
     return out;
   }
-  /* The log entries added since the last look. Entries are found by their sequence number `n`; a few log
-   * entries carry a field of their own called n (e.g. 'prisoners' {n: count}) that hides it, so those are
-   * judged by the entry before them. */
+  /* The log entries added since the last look. Entries are found by their sequence number `n`; in saves from
+   * before the log kept n safe, a 'prisoners' entry's own count overwrote it, so those are judged by the entry
+   * before them. */
   function freshEntries(show, st) {
     const log = st.log || [];
     const seqNow = st.seq || 0;
@@ -223,7 +225,7 @@
       }
       if (en.kind === 'barbarian' && en.p !== U.me && en.to === -1) U.toast(U.nameOf(en.p) + ' captures a barbarian on the ' + hexName(en.from) + '.', '');
       if (en.kind === 'knight_loss' && en.p === U.me) U.toast('You lose a knight and take ' + TB.KNIGHT_LOSS_GOLD + ' gold.', 'warn');
-      if (en.kind === 'prisoners' && en.p === U.me) U.toast('You take ' + plural(en.n, 'prisoner') + '.', 'good');
+      if (en.kind === 'prisoners' && en.p === U.me) U.toast('You take ' + plural(prisonerCount(en), 'prisoner') + '.', 'good');
     });
     flush();
     const battles = parseBattles(st, fresh);

@@ -78,9 +78,9 @@
     if (show.q.length > 3) show.q.splice(0, show.q.length - 3);
     if (!show.cur) nextShow();
   }
-  /* The log entries added since the last look. Entries are found by their sequence number `n`; a few log
-   * entries carry a field of their own called n (e.g. 'prisoners' {n: count}) that hides it, so those are
-   * judged by the entry before them. */
+  /* The log entries added since the last look. Entries are found by their sequence number `n`; in saves from
+   * before the log kept n safe, a 'prisoners' entry's own count overwrote it, so those are judged by the entry
+   * before them. */
   function freshEntries(show, st) {
     const log = st.log || [];
     const seqNow = st.seq || 0;

@@ -25,7 +25,9 @@
   const RES = TB.RES;
   const lc = (k) => (TB.LABEL[k] || k).toLowerCase();
   const mod = () => TB.SC.fishing;
-  const TOKEN_CARD = 0.7; // a fish token is worth about this many resource cards
+  const TUNE = (root.process && root.process.env && root.process.env.TBTUNE) || ''; // TEMP
+  const off = (c, k) => c.L.id === 'hard' && TUNE.includes(k); // TEMP
+  const TOKEN_CARD = TUNE.includes('fw5') ? 0.5 : TUNE.includes('fw9') ? 0.9 : TUNE.includes('fw12') ? 1.2 : 0.7; // a fish token is worth about this many resource cards
   const sum = (a) => a.reduce((s, x) => s + x, 0);
   const pname = (st, q) => (st.players[q] ? st.players[q].name : 'a neutral player');
 
@@ -184,7 +186,7 @@
     }
 
     // a development card
-    if (total >= 7 && st.devDeck.length > 0) {
+    if (total >= 7 && st.devDeck.length > 0 && !off(c, 'nodev')) {
       const g = c.goals.find((x) => x.kind === 'dev');
       const pf = payFor(c, 'dev', fish);
       if (g && pf) {
@@ -205,7 +207,7 @@
     }
 
     // steal from the leader when the tokens pile up
-    if (total >= 3 && (fish.length >= TB.FISH_MAX - 1 || total >= 12)) {
+    if (total >= 3 && (fish.length >= TB.FISH_MAX - 1 || total >= 12) && !off(c, 'nosteal')) {
       const pf = payFor(c, 'steal', fish);
       if (pf) {
         let bq = -1, bs = -Infinity;
@@ -220,7 +222,7 @@
     }
 
     // the robber on my hexes
-    const rr = removeRobber(c);
+    const rr = off(c, 'norob') ? null : removeRobber(c);
     if (rr) out.push(rr);
 
     // tokens at the cap: turn fish into a useful card rather than waste the next catch
