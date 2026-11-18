@@ -7,9 +7,11 @@
 //                                  (no server there, so it alone switches online play off)
 //   dist/seafarers-artifact.html — Saltwind Isles without the document shell (online play off, as above)
 //   dist/classic-artifact.html   — Oakhaven without the document shell (it has no online play at all)
-//   public/                      — copies of the four pages, the only thing a static host (Vercel) serves
+//   traders.html                 — Traders & Barbarians, the scenarios and variants for the classic game
+//   dist/traders-artifact.html   — Traders & Barbarians without the document shell (online play off)
+//   public/                      — copies of the five pages, the only thing a static host (Vercel) serves
 // Usage: node build.mjs
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -132,15 +134,57 @@ ${clJs}
 CL.UI.init();
 </script>`;
 
+// ------------------------------------------------------------ Traders & Barbarians
+// scenario rules (src/tb/core/sc_*.js), their bots (src/tb/ai/sc_*.js) and their table plug-ins
+// (src/tb/ui/sc_*.js) are picked up when present, in name order
+const scFiles = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((n) => /^sc_.*\.js$/.test(n)).sort().map((n) => dir + '/' + n) : []);
+const tbScripts = [
+  'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
+  'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
+  'src/classic/core/topology.js',
+  'src/classic/core/cards.js',
+  'src/classic/core/boardgen.js', // CL.GRID, CL.boardInfo, CL.spiralOrder, the fairness checks
+  'src/tb/core/topology.js',
+  'src/tb/core/cards.js',
+  'src/tb/core/boardgen.js',
+  'src/tb/core/engine.js',
+  ...scFiles('src/tb/core'),
+  'src/tb/ai/bots.js',
+  ...scFiles('src/tb/ai'),
+  'src/classic/ui/art.js', // CL.Art: the sea frame, number discs, icons
+  'src/tb/ui/art.js',
+  'src/tb/ui/board.js',
+  'src/tb/ui/rules.js',
+  'src/tb/ui/app.js',
+  'src/tb/ui/net.js',
+  'src/tb/ui/dialogs.js',
+  ...scFiles('src/tb/ui'),
+];
+const tbReady = existsSync(join(root, 'src/tb/ui/page.html')) && existsSync(join(root, 'src/tb/ui/app.js'));
+const tbJs = bundle(tbScripts);
+const tbCss = tbReady ? read('src/ui/styles.css') + '\n' + read('src/tb/ui/styles.css') : '';
+const tbPage = tbReady ? read('src/tb/ui/page.html') : '';
+const tbHead = (extraCss) => `<title>Traders &amp; Barbarians</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+${fonts}
+<style>
+${tbCss}${extraCss}</style>`;
+// `flags`: the artifact has no server behind it and hides online play
+const tbBody = (flags, page) => `${page}
+<script>
+${flags}${tbJs}
+TB.UI.init();
+</script>`;
+
 // ------------------------------------------------------------ the main menu
-const menuJs = bundle(['src/ui/art.js', 'src/sf/ui/art.js', 'src/menu/menu.js']);
+const menuJs = bundle(['src/ui/art.js', 'src/sf/ui/art.js', 'src/classic/ui/art.js', 'src/tb/ui/art.js', 'src/menu/menu.js']);
 const menuCss = read('src/ui/styles.css') + '\n' + read('src/menu/menu.css');
 const menuPage = read('src/menu/page.html');
 // an invite link to an online room (?room=CODE) goes to its game's page before anything draws: Saltwind
 // Isles invites say game=seafarers, anything else is Cities & Knights (whose page sends a code of the
 // other game on to the right page once the server has said which it is)
 const forward = `<script>
-(function () { var q = location.search; if (/[?&]room=/i.test(q)) location.replace((/[?&]game=seafarers(&|$)/i.test(q) ? 'seafarers.html' : 'cities.html') + q + location.hash); })();
+(function () { var q = location.search; if (/[?&]room=/i.test(q)) location.replace((/[?&]game=seafarers(&|$)/i.test(q) ? 'seafarers.html' : /[?&]game=traders(&|$)/i.test(q) ? 'traders.html' : 'cities.html') + q + location.hash); })();
 </script>`;
 const menuHtml = doc(
   `<title>Catan — choose a game</title>
@@ -176,9 +220,14 @@ if (clReady) {
   out('classic.html', doc(clHead(MENU_CSS), clBody(clPage.replace(/<!--menu-->/g, MENU_LINK))));
   built.push('classic.html');
 }
+if (tbReady) {
+  out('dist/traders-artifact.html', `${tbHead('')}\n${tbBody('window.BH_NO_ONLINE = true;\n', tbPage.replace(/<!--menu-->/g, ''))}\n`);
+  out('traders.html', doc(tbHead(MENU_CSS), tbBody('', tbPage.replace(/<!--menu-->/g, MENU_LINK))));
+  built.push('traders.html');
+}
 out('index.html', menuHtml);
 console.log(
   'built ' + built.join(', ') + ' (also in public/), dist/artifact.html' + (sfReady ? ', dist/seafarers-artifact.html' : '') +
-  (clReady ? ', dist/classic-artifact.html' : '') +
-  ' (' + Math.round(ckJs.length / 1024) + ' KB + ' + Math.round(sfJs.length / 1024) + ' KB + ' + Math.round(clJs.length / 1024) + ' KB of script)'
+  (clReady ? ', dist/classic-artifact.html' : '') + (tbReady ? ', dist/traders-artifact.html' : '') +
+  ' (' + Math.round(ckJs.length / 1024) + ' KB + ' + Math.round(sfJs.length / 1024) + ' KB + ' + Math.round(clJs.length / 1024) + ' KB + ' + Math.round(tbJs.length / 1024) + ' KB of script)'
 );

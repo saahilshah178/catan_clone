@@ -1,4 +1,4 @@
-/* Main menu: paints a little scene for each of the three games and says whether a saved game is waiting. */
+/* Main menu: paints a little scene for each of the four games and says whether a saved game is waiting. */
 (function (root) {
   'use strict';
   const BH = root.BH;
@@ -97,6 +97,51 @@
     return s + `</g>`;
   }
 
+  // Traders & Barbarians: a corner of the island in its frame — the quarry with its paths and plaza, a
+  // covered wagon on its way there, a barbarian on a path, a road and a city
+  function tradersScene() {
+    const TA = root.TB && root.TB.Art;
+    if (!TA) return '';
+    const C = Art.COLORS;
+    const k = 0.62;
+    const hexes = [];
+    for (let r = -2; r <= 2; r++) for (let q = -2; q <= 2; q++) {
+      const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(-q - r));
+      if (ring <= 2) hexes.push({ q, r, ring, x: W * (q + r / 2), y: 1.5 * S * r });
+    }
+    const terr = { '0,0': 'fields', '1,-1': 'quarry', '1,0': 'forest', '0,1': 'pasture', '-1,1': 'hills', '-1,0': 'mountains', '0,-1': 'pasture' };
+    const nums = { '0,0': 6, '1,0': 9, '0,1': 4, '-1,1': 10, '-1,0': 5, '0,-1': 3 };
+    const vtx = (h, c) => ({ x: h.x + Math.cos((60 * c - 30) * Math.PI / 180) * S, y: h.y + Math.sin((60 * c - 30) * Math.PI / 180) * S });
+    let s = TA.defs() + `<rect x="-400" y="-300" width="800" height="600" fill="#1d5a73"/><g transform="scale(${k})">`;
+    for (const h of hexes) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 10)}" class="cl-rim"/>`);
+    for (const h of hexes) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 4)}" class="cl-rim-in"/>`);
+    for (const h of hexes) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 1)}" class="cl-water"/>`);
+    hexes.forEach((h, i) => { if (h.ring === 2) s += at(h.x, h.y, TA.tile('sea', 600 + i * 7)); });
+    const land = hexes.filter((h) => h.ring < 2);
+    for (const h of land) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 8)}" class="foam"/>`);
+    for (const h of land) s += at(h.x, h.y, `<polygon points="${Art.hexPoints(S + 3)}" class="shore"/>`);
+    land.forEach((h, i) => {
+      const key = h.q + ',' + h.r, n = nums[key];
+      s += at(h.x, h.y, TA.tile(terr[key], 80 + i * 9, terr[key] === 'quarry' ? { paths: [1, 2, 3] } : null) + (n ? TA.disc(n) : ''));
+    });
+    // X markers on the quarry's coast
+    const qh = land.find((h) => h.q === 1 && h.r === -1);
+    for (const c of [4, 5, 0]) s += at(qh.x + Math.cos(c * Math.PI / 3) * S * 0.866, qh.y + Math.sin(c * Math.PI / 3) * S * 0.866, TA.xMarker());
+    // a road from the city towards the quarry, the wagon at its end
+    const centre = land.find((h) => h.q === 0 && h.r === 0);
+    const a = vtx(centre, 4), b = vtx(centre, 5), c2 = vtx(centre, 0);
+    const road = `M${a.x + 9} ${a.y - 5}L${b.x - 9} ${b.y + 5}`;
+    s += `<path d="${road}" stroke="${C.crimson.line}" stroke-width="13" stroke-linecap="round"/><path d="${road}" stroke="${C.crimson.fill}" stroke-width="9" stroke-linecap="round"/>`;
+    s += at(a.x, a.y, `<g transform="scale(1.4)">${Art.city(C.crimson)}</g>`);
+    s += at(c2.x - 4, c2.y - 6, `<g transform="scale(1.35)">${TA.wagon(C.crimson)}</g>`);
+    // a barbarian on the path between the fields and the pasture below
+    const bm = { x: centre.x + Math.cos(2 * Math.PI / 3) * S * 0.866, y: centre.y + Math.sin(2 * Math.PI / 3) * S * 0.866 };
+    s += at(bm.x, bm.y, `<g transform="scale(1.45)">${TA.barbarian()}</g>`);
+    const v3 = vtx(land.find((h) => h.q === -1 && h.r === 1), 0);
+    s += at(v3.x, v3.y, `<g transform="scale(1.4)">${Art.settlement(C.azure)}</g>`);
+    return s + `</g>`;
+  }
+
   function note(id, html, cls) {
     const el = document.getElementById(id);
     if (!el || !html) return;
@@ -112,6 +157,7 @@
     try { document.getElementById('vig-cl').innerHTML = classicScene(); } catch (err) { console.error(err); }
     try { document.getElementById('vig-ck').innerHTML = citiesScene(); } catch (err) { console.error(err); }
     try { document.getElementById('vig-sf').innerHTML = seaScene(); } catch (err) { console.error(err); }
+    try { const el = document.getElementById('vig-tb'); if (el) el.innerHTML = tradersScene(); } catch (err) { console.error(err); }
 
     const cl = get('oakhaven.save');
     if (live(cl) && cl.game === 'classic') {
@@ -126,6 +172,17 @@
     } else if (live(ck)) {
       note('save-ck', 'Continue saved game: ' + (ck.phase === 'setup' ? 'setting up' : 'turn ' + (ck.turn || 1)) + ' against ' + rivals(ck) + '.');
       document.getElementById('go-ck-label').textContent = 'Continue Cities & Knights';
+    }
+    const TBN = { base: 'Base game', fishing: 'Fishing on Catan', rivers: 'Rivers of Catan', caravans: 'Merchant Trains', barbarians: 'Barbarian Attack', traders: 'Traders & Barbarians' };
+    const tbRoom = get('traders.room');
+    const tb = get('traders.save');
+    if (tbRoom && tbRoom.code) {
+      note('save-tb', 'You have a seat in online room <b>' + esc(tbRoom.code) + '</b>. Open the game to rejoin it.', 'room');
+      document.getElementById('go-tb-label').textContent = 'Rejoin room ' + tbRoom.code;
+    } else if (live(tb) && tb.game === 'traders') {
+      const where = TBN[tb.scenario] || 'Traders & Barbarians';
+      note('save-tb', 'Continue saved game: ' + esc(where) + ', ' + (tb.phase === 'setup' ? 'setting up' : 'turn ' + (tb.turn || 1)) + ' against ' + rivals(tb) + '.');
+      document.getElementById('go-tb-label').textContent = 'Continue Traders & Barbarians';
     }
     const sfRoom = get('saltwind.room');
     const sf = get('saltwind.save');

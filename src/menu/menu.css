@@ -1,4 +1,4 @@
-/* The main menu: two games side by side, each a big card with a little painted scene. */
+/* The main menu: four games, two by two, each a big card with a little painted scene. */
 .menu {
   max-width: 1080px; margin: 0 auto; min-height: 100vh; min-height: 100dvh;
   padding-block: max(28px, env(safe-area-inset-top, 0px)) 32px;
@@ -10,7 +10,14 @@
 .menu-top .crest { width: 46px; height: 51px; }
 .menu-top h1 { font-size: clamp(26px, 4vw, 36px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.05; }
 .menu-top p { color: var(--ink-2); font-size: 15px; margin-top: 4px; max-width: 60ch; }
-.games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+@media (min-width: 1240px) { .menu { max-width: 1320px; } .games { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 901px) and (max-width: 1239px) {
+  /* two by two: picture beside the words, so four cards fit the screen */
+  .game { position: relative; grid-template-rows: none; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); min-height: 230px; }
+  .game .vig { position: absolute; left: 0; top: 0; width: 47.4%; height: 100%; aspect-ratio: auto; border-bottom: 0; border-right: 6px solid #6b4a2b; }
+  .game .game-text { grid-column: 2; }
+}
 @media (max-width: 900px) {
   .games { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   /* one game per row: picture beside the words while there is room for both */
