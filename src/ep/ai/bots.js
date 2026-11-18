@@ -12,11 +12,13 @@
  *
  * Levels:
  *   easy    picks at random among its few best ideas, buys only what it can pay for with at most one
- *           conversion, sometimes ends a phase early, never offers trades and rarely accepts one, settles on
+ *           conversion, sometimes ends a phase early, nnow and then offers a trade that completes a build, rarely accepts one, settles on
  *           any spot, places the pirate at random beside a victim.
- *   medium  the full planner with a little noise, cautious card valuation, one trade offer a turn.
- *   hard    the planner without noise: up to six offers a turn (1:1, sweetened 2:1, card+gold, gold), and
- *           never to a player about to win; turns spare piles into missing cards; values mission progress
+ *   medium  the full planner with a little noise and a cautious card valuation.
+ *   Offers (all levels): at most one a turn, only when that one card completes a build this turn (no gold buy
+ *   or 3:1 can supply it), never repeating an offer made in the last three rounds (easy: 15% of those times).
+ *   hard    the planner without noise: its one offer a turn may be sweetened (2:1, card+gold, gold) and never
+ *           goes to a player about to win; turns spare piles into missing cards; values mission progress
  *           between VP thresholds and the bonus tiles (taking one from a leader counts extra); pirate and
  *           steals weighted by each rival's threat; refuses trades that feed the leader.
  *
@@ -53,7 +55,7 @@
       id: 'easy', easy: true,
       noise: 0.6, pick: 3, // picks at random among its top `pick` ideas
       pipV: 0.9, cardV: 2.2, disc: 0.7, smooth: 3, exploreV: 6, plan: 0, idle: 0.3,
-      offers: 0, accept: 0.1, tradeMargin: 0, refuseGap: 0, deepPirate: false, buyMove: false,
+      offers: 1, offerP: 0.15, accept: 0.1, tradeMargin: 0, refuseGap: 0, deepPirate: false, buyMove: false,
       bankOk: false, goldSave: 99, chase: 0.5, settleAccept: 0.5, coastSetup: 0, setupNoise: 6,
       ship2: 11, ship3: 5, crewFarm: 9, crewLair: 6, settlerF: 0.75, port: 5,
     },
@@ -68,8 +70,8 @@
     hard: {
       id: 'hard',
       noise: 0, pick: 1,
-      pipV: 1.4, cardV: 2.2, disc: 0.8, smooth: 8, exploreV: 5, plan: 1, idle: 0,
-      offers: 6, accept: 1, tradeMargin: 0.3, refuseGap: 3, deepPirate: true, buyMove: true,
+      pipV: 1.4, cardV: 2.2, disc: 0.8, smooth: 6, exploreV: 7, plan: 1, idle: 0,
+      offers: 1, accept: 1, tradeMargin: 0.3, refuseGap: 3, deepPirate: true, buyMove: true,
       bankOk: true, goldSave: 3, chase: 1, settleAccept: 0.85, coastSetup: 3, setupNoise: 0,
       ship2: 11, ship3: 10, crewFarm: 9, crewLair: 9, settlerF: 0.9, port: 5,
       tileW: 1, defend: 1, progress: true, setupW: false, race: false, smartOffer: false,
@@ -96,30 +98,46 @@
   // ---------------------------------------------------------------- per-turn memory
   const MEM = new Map();
   const memKey = (state, p) => (state.seed != null ? 's' + (state.seed >>> 0) : 'a' + (state.artSeed | 0)) + ':' + state.turn + ':' + p;
+  // offers made in earlier turns of this game (so a declined offer is not repeated for a few rounds)
+  const RECENT = new Map();
+  const gameKey = (state, p) => (state.seed != null ? 's' + (state.seed >>> 0) : 'a' + (state.artSeed | 0)) + ':' + p;
   function getMem(state, p, create) {
     const k = memKey(state, p);
     let m = MEM.get(k);
     if (m && state.seq != null && state.seq < m.seq) { MEM.delete(k); m = null; }
     if (!m) {
-      m = { offers: [], gave: {}, got: {}, seq: state.seq || 0 };
+      const prev = RECENT.get(gameKey(state, p)) || [];
+      m = { offers: [], gave: {}, got: {}, seq: state.seq || 0, recent: prev.filter((x) => x[1] <= state.turn && x[1] > state.turn - 3 * state.players.length) };
       if (create) {
         MEM.set(k, m);
         if (MEM.size > 80) MEM.delete(MEM.keys().next().value);
       }
     }
+    if (!m.recent) m.recent = [];
     return m;
   }
+  /* The notes for p's current turn (offers and bank trades made, and the offers of the last few rounds).
+   * `key` is the state or {seed, turn} / {artSeed, turn}. */
   Bots.saveMem = function (key, p) {
     const m = MEM.get(memKey(key, p));
     return m ? JSON.parse(JSON.stringify(m)) : null;
   };
   Bots.loadMem = function (state, p, m) {
-    if (m && typeof m === 'object') MEM.set(memKey(state, p), JSON.parse(JSON.stringify(m)));
+    if (!m || typeof m !== 'object') return;
+    const c = JSON.parse(JSON.stringify(m));
+    MEM.set(memKey(state, p), c);
+    if (Array.isArray(c.recent)) RECENT.set(gameKey(state, p), c.recent.slice());
   };
   function note(mem, d, a, state) {
     mem.seq = state.seq || 0;
     if (!a || d.type !== 'action') return;
-    if (a.type === 'offer_trade') mem.offers.push(JSON.stringify([a.give, a.get, a.to]));
+    if (a.type === 'offer_trade') {
+      mem.offers.push(JSON.stringify([a.give, a.get, a.to]));
+      mem.recent.push([JSON.stringify([a.give, a.get]), state.turn]);
+      const gk = gameKey(state, d.p);
+      RECENT.set(gk, mem.recent.slice());
+      if (RECENT.size > 200) RECENT.delete(RECENT.keys().next().value);
+    }
     if (a.type === 'bank_trade') { mem.gave[a.give] = 1; mem.got[a.get] = 1; }
   }
 
@@ -945,7 +963,8 @@
         const x = pool[BH.randInt(c.box, pool.length)];
         return x.plan.steps.length ? { a: x.plan.steps[0], why: convWhy(c, x.plan.steps[0], x.g) } : { a: x.g.a, why: x.g.why };
       }
-      return handCare(c) || end;
+      const o = goals.length && goals[0].value > 0 ? makeOffer(c, goals[0]) : null;
+      return o || handCare(c) || end;
     }
     // the best goal overall, charging the not-yet-affordable for the cards still missing
     let top = null, ts = -Infinity;
@@ -1019,43 +1038,44 @@
     }
     return null;
   }
-  function makeOffer(c, top) {
+  /* At most one offer a turn, and only one that completes `goal` right now (it lacks exactly one card that
+   * no gold buy or 3:1 trade can supply). An offer made in the last three rounds is not repeated. */
+  function makeOffer(c, goal) {
     const st = c.state, L = c.L;
-    const made = c.mem ? c.mem.offers.length : 0;
-    if (!L.offers || st.flags.offers >= L.offers || made >= L.offers) return null;
-    const miss = [];
-    for (const r of RES) if ((top.cost[r] || 0) > (c.hand[r] || 0)) miss.push(r);
-    const nMiss = missingCount(c, top.cost);
-    if (!miss.length || nMiss > (L.id === 'hard' ? 3 : 2)) return null;
+    if (!L.offers || st.flags.offers >= L.offers || (c.mem && c.mem.offers.length >= L.offers)) return null;
+    if (!c.mem && st.flags.offers) return null;
+    if (missingCount(c, goal.cost) !== 1) return null;
+    if (L.offerP != null && BH.rand(c.box) >= L.offerP) return null;
+    const r = RES.find((k) => (goal.cost[k] || 0) > (c.hand[k] || 0));
     const { need } = cardWorth(c);
-    const keep = (r) => Math.max(need[r], top.cost[r] || 0);
-    let spare = RES.filter((r) => (c.hand[r] || 0) > keep(r)).sort((a, b) => (c.hand[b] - keep(b)) - (c.hand[a] - keep(a)));
-    if (L.smartOffer) {
-      // rivals want most what they do not produce: offer that first
-      const rp = {};
-      for (const r of RES) rp[r] = 0;
-      for (let q = 0; q < c.P; q++) if (q !== c.p) { const pp = E.pips(st, q); for (const r of RES) rp[r] += pp[r]; }
-      spare = spare.sort((a, b) => rp[a] - rp[b] || (c.hand[b] - keep(b)) - (c.hand[a] - keep(a)));
-    }
+    const room = (k) => (c.hand[k] || 0) - (goal.cost[k] || 0); // cards of k the goal leaves over
+    const spare = RES.filter((k) => k !== r && room(k) >= 1).sort((a, b) => (room(b) - need[b]) - (room(a) - need[a]) || c.resW[a] - c.resW[b]);
     const tries = [];
-    for (const g of spare) for (const r of miss) tries.push({ give: { [g]: 1 }, get: { [r]: 1 } });
+    for (const g of spare) tries.push({ give: { [g]: 1 }, get: { [r]: 1 } });
     if (L.id === 'hard') {
-      // sweeten: two spare cards, or a spare card and a gold, for the missing one
-      for (const g of spare) if ((c.hand[g] || 0) - keep(g) >= 2) for (const r of miss) tries.push({ give: { [g]: 2 }, get: { [r]: 1 } });
-      if (c.gold >= 1) for (const g of spare) for (const r of miss) tries.push({ give: { [g]: 1, gold: 1 }, get: { [r]: 1 } });
-      if (c.gold >= 2) for (const r of miss) tries.push({ give: { gold: 2 }, get: { [r]: 1 } });
-      if (c.gold >= 3) for (const r of miss) tries.push({ give: { gold: 3 }, get: { [r]: 1 } });
+      // sweeten: two spare cards, or a spare card and a gold, or gold alone
+      for (const g of spare) if (room(g) >= 2) tries.push({ give: { [g]: 2 }, get: { [r]: 1 } });
+      if (c.gold >= 1) for (const g of spare) tries.push({ give: { [g]: 1, gold: 1 }, get: { [r]: 1 } });
+      if (c.gold >= 2) tries.push({ give: { gold: 2 }, get: { [r]: 1 } });
+      if (c.gold >= 3) tries.push({ give: { gold: 3 }, get: { [r]: 1 } });
     }
-    // nobody about to win gets a card from me: ask the others one by one instead of everyone
+    // nobody about to win gets a card from me: then ask the likeliest other player alone
     const danger = c.vp.some((v, q) => q !== c.p && v >= c.target - L.refuseGap);
-    const to = danger ? c.vp.map((v, q) => q).filter((q) => q !== c.p && c.vp[q] < c.target - L.refuseGap) : ['all'];
-    for (const t of tries) {
-      for (const q of to) {
-        const key = JSON.stringify([t.give, t.get, q]);
-        if (c.mem && c.mem.offers.includes(key)) continue;
-        if (!c.mem && made) return null;
-        return { a: { type: 'offer_trade', to: q, give: t.give, get: t.get }, why: 'Offer ' + cardsText(t.give) + ' for ' + cardsText(t.get) + (q === 'all' ? '' : ' to ' + pname(st, q)) + ': that card gets you closer to ' + goalName(top) + '.' };
+    let to = 'all';
+    if (danger) {
+      let best = -1, bp = -1;
+      for (let q = 0; q < c.P; q++) {
+        if (q === c.p || c.vp[q] >= c.target - L.refuseGap || E.handSize(st, q) === 0) continue;
+        const pp = E.pips(st, q)[r];
+        if (pp > bp) { bp = pp; best = q; }
       }
+      if (best < 0) return null;
+      to = best;
+    }
+    const recent = c.mem ? c.mem.recent.map((x) => x[0]) : [];
+    for (const t of tries) {
+      if (recent.includes(JSON.stringify([t.give, t.get]))) continue;
+      return { a: { type: 'offer_trade', to, give: t.give, get: t.get }, why: 'Offer ' + cardsText(t.give) + ' for ' + cardsText(t.get) + (to === 'all' ? '' : ' to ' + pname(st, to)) + ': that one card completes ' + goalName(goal) + ' this turn.' };
     }
     return null;
   }
