@@ -1,6 +1,6 @@
-# Oakhaven, Cities & Knights, and Saltwind Isles
+# Oakhaven, Cities & Knights, Saltwind Isles, and Traders & Barbarians
 
-Three single-player hex-island strategy games for the browser, each against three computer rivals.
+Four single-player hex-island strategy games for the browser, each against computer rivals.
 
 - **Oakhaven**, the classic island game: the base game's rules, complete and exact (the 2020 fifth
   edition), on an original island with original art. Settle, trade and build to 10 points. Made for
@@ -10,17 +10,23 @@ Three single-player hex-island strategy games for the browser, each against thre
 - **Saltwind Isles** (Ships & Shoals), the seafaring game: build roads on land and ships at sea,
   settle distant islands for bonus points, pan gold fields, push into the mist and dodge the pirate.
   Four scenarios, including a fresh random archipelago every game.
+- **Traders & Barbarians**: the expansion of that name for the classic game (2025 edition), complete.
+  Four variants that mix freely with everything (Friendly Robber, Harbors with the Strongest Ports
+  tile, the 37-card event deck in place of the dice, and Catan for Two with neutral players and trade
+  tokens) and five scenarios: Fishing on Catan, Rivers of Catan, Merchant Trains, Barbarian Attack and
+  Traders & Barbarians itself. Play against three bots (one with two players).
 
 The artwork is original. None of the games is affiliated with, endorsed by, or a reproduction of any
 published game.
 
 ## Play
 
-Open `index.html` in a browser: it is the main menu, and shows when a saved game of any of the three is
+Open `index.html` in a browser: it is the main menu, and shows when a saved game of any of the four is
 waiting. Each game is also a single file you can open directly: `classic.html` for Oakhaven,
-`cities.html` for Cities & Knights, `seafarers.html` for Saltwind Isles. There is nothing to install. An invite link to an online room
+`cities.html` for Cities & Knights, `seafarers.html` for Saltwind Isles, `traders.html` for Traders &
+Barbarians. There is nothing to install. An invite link to an online room
 (`?room=CODE`) on the menu goes straight on to its game: Saltwind Isles invites carry `&game=seafarers`,
-anything else opens Cities & Knights.
+Traders & Barbarians invites `&game=traders`, anything else opens Cities & Knights.
 
 Oakhaven:
 
@@ -62,6 +68,37 @@ Saltwind Isles:
 - Shortcuts: R roll, E end turn, T trade, H hint, D road, S ship, B settlement, C city, V buy a
   development card, M move a ship. The game saves itself after every move.
 
+Traders & Barbarians:
+
+- **New game**: the scenario (Base game, Fishing on Catan, Rivers of Catan, Merchant Trains,
+  Barbarian Attack, Traders & Barbarians), any mix of the variants (Friendly Robber, Harbors, Event
+  cards, Two players), each rival Easy, Medium or Hard, the island (shuffle terrain, number discs in
+  the spiral or at random, harbors, keep it fair; whatever a scenario fixes in place stays fixed),
+  points to win (the scenario's own target by default, +1 with Harbors) and a live preview.
+- The table has everything the box has: the event card with its picture and the deck count, fish
+  tokens and the fish actions card, coins with the Wealthiest and Poor tiles, bridges, the merchant
+  train ballot, knights, barbarians and the battle report, the wagon board with its cube, commodity
+  stacks and deliveries, neutral pieces and trade tokens with two players.
+- **How to play** covers the base game, every variant and scenario in plain words, the card lists with
+  their counts (event deck by number, each development deck, fish and commodity tokens, the wagon
+  board) and a strategy primer per scenario. **Hint** asks the hard bot what it would do and why.
+- The game saves itself after every move, and it has online rooms like the others.
+
+## What is in the box (Traders & Barbarians)
+
+| | |
+|---|---|
+| Variants | Friendly Robber; Harbors (Strongest Ports, 2 VP); event deck (36 numbered cards + New Year); Catan for Two (2 neutral colours, 20 trade tokens) |
+| Fishing on Catan | lake hex (2, 3, 11, 12), 6 fishing grounds (4, 5, 6, 8, 9, 10), 30 tokens: 11 one-fish, 10 two-fish, 8 three-fish, 1 old boot |
+| Rivers of Catan | a 3-hex and a 4-hex river with swamps, 7 bridge sites, 3 bridges each, 100 gold in coins, Wealthiest (+1) and Poor (−2) tiles |
+| Merchant Trains | watering hole, 22 wagons, 3 train starts |
+| Barbarian Attack | castle hex, 36 barbarians, 6 knights each, 26 cards (4 Capture, 14 Knighthood, 4 Swift Knight, 4 Treason) |
+| Traders & Barbarians | quarry, glassworks and castle commodity hexes, 36 commodity tokens, a wagon and wagon board each, 3 barbarians, 25 cards (16 Knight, 3 Road Building, 3 Swift Journey, 3 Victory Point) |
+
+The event deck's production numbers follow the dice. The numbers carried by Conflict, Tournament, Good
+Neighbors and Helpful Neighbor could not be confirmed from a source and are a best reconstruction
+(see `src/tb/core/cards.js`); every other card is as printed.
+
 ## What is in the box (Oakhaven)
 
 | | |
@@ -86,11 +123,12 @@ Saltwind Isles:
 
 ## Play online
 
-Both games have online rooms. On the hosted site, **Play online** creates a room with a
+Cities & Knights, Saltwind Isles and Traders & Barbarians have online rooms. On the hosted site, **Play online** creates a room with a
 five-character code. Friends open the invite link, or the game on their own devices and enter the
 code, and take a seat. The host fills the remaining seats with bots (easy, medium or hard) or leaves
 them open, so any mix of people and bots up to four works, and picks the options: in Saltwind Isles
-the scenario too, with the real chart shown in the lobby (Deal again for another). If someone drops
+the scenario too, with the real chart shown in the lobby (Deal again for another); in Traders &
+Barbarians the scenario and variants, with the dealt island shown (two seats with Catan for Two). If someone drops
 out the host can hand their seat to a bot, or reopen it for a friend.
 
 A room plays the game it was created in. A code typed into the other game's page sends you on to
@@ -127,8 +165,9 @@ integration sets. Without them the site still works and Play online says it is n
 ## Develop
 
 Plain JavaScript, no dependencies, no bundler. Sources live in `src/`; `build.mjs` generates
-`index.html` (the menu), `classic.html`, `cities.html`, `seafarers.html`, copies of all four in `public/`, and
-`dist/artifact.html`, `dist/seafarers-artifact.html` plus `dist/classic-artifact.html` for hosts that add their own page shell.
+`index.html` (the menu), `classic.html`, `cities.html`, `seafarers.html`, `traders.html`, copies of all five in
+`public/`, and `dist/artifact.html`, `dist/seafarers-artifact.html`, `dist/classic-artifact.html` plus
+`dist/traders-artifact.html` for hosts that add their own page shell.
 
 ```bash
 node build.mjs
@@ -174,6 +213,22 @@ node test/classic/sim.js 100 hard,medium,medium,easy
 node test/classic/flows.js 3
 ```
 
+```bash
+node test/tb/rules.js
+```
+
+```bash
+node test/tb/fuzz.js 60
+```
+
+```bash
+node test/tb/sim.js 40 hard,medium,medium,easy traders all
+```
+
+```bash
+node test/tb/flows.js
+```
+
 | Path | What it holds |
 |---|---|
 | `src/core/topology.js` | Hex geometry: hexes, intersections, edges, coast, port slots |
@@ -185,7 +240,7 @@ node test/classic/flows.js 3
 | `server/core.js`, `server/sfcore.js` | The two game cores loaded into Node for the room server |
 | `server/store.js` | Room storage: memory for local play, Upstash Redis when deployed |
 | `api/room.js` | The Vercel function that exposes the room server |
-| `server/dev.js` | Local server: the three pages plus the room endpoint in one process |
+| `server/dev.js` | Local server: the game pages plus the room endpoint in one process |
 | `src/menu/` | The main menu page (`index.html`): a painted card per game and any saved game |
 | `src/classic/core/` | Oakhaven rules: hex geometry, constants and the 25-card deck (`cards.js`), the island in its sea frame with spiral or random discs (`boardgen.js`), the engine `CL.E` |
 | `src/classic/ai/bots.js` | Oakhaven bots (easy, medium, hard) and the hint advisor |
@@ -207,3 +262,12 @@ node test/classic/flows.js 3
 | `test/sim.js` | Bot-versus-bot tournaments |
 | `test/flows.js` | Scripted click-through of every build, knight order, trade and progress card in headless Chromium (needs Playwright) |
 | `test/monkey.js` | Random clicking on the real page; `--advisor` plays the human seat from the Hint button |
+| `src/tb/DESIGN.md` | Traders & Barbarians design notes: layouts in board coordinates, state, scenario hooks, UI plug-ins |
+| `src/tb/core/` | Traders & Barbarians rules: geometry with commodity-hex plazas, constants and decks, the six islands, the engine `TB.E` with every variant, and one module per scenario (`sc_fishing.js`, `sc_rivers.js`, `sc_caravans.js`, `sc_barbarians.js`, `sc_traders.js`) |
+| `src/tb/ai/` | Traders & Barbarians bots (easy, medium, hard) and hint advisor, with a plug-in per scenario |
+| `src/tb/ui/` | Traders & Barbarians artwork, board, table, dialogs, rulebook, online play (`net.js`) and a UI plug-in per scenario |
+| `server/tbcore.js` | The Traders & Barbarians core loaded into Node for the room server |
+| `test/tb/rules.js`, `test/tb/sc_*.js`, `test/tb/fuzz.js` | Rule scenarios for the core, variants and each scenario, and random-play fuzzing of every combination |
+| `test/tb/sim.js` | Traders & Barbarians bot tournaments for any scenario and variants |
+| `test/tb/rooms.js`, `test/tb/online.js` | Room server tests (every scenario and variant, two-seat rooms, privacy) and several browsers in one room |
+| `test/tb/flows.js`, `test/tb/flows_sc1.js`, `test/tb/flows_sc2.js` | Whole games and every scenario's actions played through the page by clicks (needs Playwright) |
