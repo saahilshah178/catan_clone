@@ -8,7 +8,17 @@
  *   EP.Bots.saveMem(key, p) / loadMem(state, p, mem)
  *                                      carry the per-turn notes (offers and bank trades made this turn)
  *                                      between processes; `key` is the state or {seed, turn} (or {artSeed, turn})
- *   EP.Bots.PROFILE, EP.Bots.stats
+ *   EP.Bots.PROFILE, EP.Bots.stats, EP.Bots._internals (planner pieces, for tests and tuning)
+ *
+ * Levels:
+ *   easy    picks at random among its few best ideas, buys only what it can pay for with at most one
+ *           conversion, sometimes ends a phase early, never offers trades and rarely accepts one, settles on
+ *           any spot, places the pirate at random beside a victim.
+ *   medium  the full planner with a little noise, cautious card valuation, one trade offer a turn.
+ *   hard    the planner without noise: up to six offers a turn (1:1, sweetened 2:1, card+gold, gold), and
+ *           never to a player about to win; turns spare piles into missing cards; values mission progress
+ *           between VP thresholds and the bonus tiles (taking one from a leader counts extra); pirate and
+ *           steals weighted by each rival's threat; refuses trades that feed the leader.
  *
  * The level comes from state.players[p].bot ('easy' | 'medium' | 'hard'; anything else plays as hard).
  *
@@ -42,24 +52,27 @@
     easy: {
       id: 'easy', easy: true,
       noise: 0.6, pick: 3, // picks at random among its top `pick` ideas
-      pipV: 0.9, cardV: 2.2, disc: 0.7, smooth: 1, exploreV: 6, plan: 0, idle: 0.3,
+      pipV: 0.9, cardV: 2.2, disc: 0.7, smooth: 3, exploreV: 6, plan: 0, idle: 0.3,
       offers: 0, accept: 0.1, tradeMargin: 0, refuseGap: 0, deepPirate: false, buyMove: false,
       bankOk: false, goldSave: 99, chase: 0.5, settleAccept: 0.5, coastSetup: 0, setupNoise: 6,
+      ship2: 11, ship3: 5, crewFarm: 9, crewLair: 6, settlerF: 0.75, port: 5,
     },
     medium: {
       id: 'medium',
       noise: 0.15, pick: 1,
-      pipV: 1.2, cardV: 2.2, disc: 0.75, smooth: 2, exploreV: 7, plan: 0.5, idle: 0,
+      pipV: 1.2, cardV: 2.75, disc: 0.75, smooth: 4, exploreV: 7, plan: 0.5, idle: 0,
       offers: 1, accept: 1, tradeMargin: 0.5, refuseGap: 2, deepPirate: false, buyMove: true,
       bankOk: true, goldSave: 4, chase: 1, settleAccept: 0.75, coastSetup: 2, setupNoise: 1.5,
+      ship2: 11, ship3: 5, crewFarm: 9, crewLair: 6, settlerF: 0.75, port: 5,
     },
     hard: {
       id: 'hard',
       noise: 0, pick: 1,
-      pipV: 1.4, cardV: 2.2, disc: 0.8, smooth: 3, exploreV: 8, plan: 1, idle: 0,
-      offers: 3, accept: 1, tradeMargin: 1, refuseGap: 3, deepPirate: true, buyMove: true,
+      pipV: 1.4, cardV: 2.2, disc: 0.8, smooth: 8, exploreV: 5, plan: 1, idle: 0,
+      offers: 6, accept: 1, tradeMargin: 0.3, refuseGap: 3, deepPirate: true, buyMove: true,
       bankOk: true, goldSave: 3, chase: 1, settleAccept: 0.85, coastSetup: 3, setupNoise: 0,
-      tileW: 1, defend: 1, progress: true, setupW: true,
+      ship2: 11, ship3: 10, crewFarm: 9, crewLair: 9, settlerF: 0.9, port: 5,
+      tileW: 1, defend: 1, progress: true, setupW: false, race: false, smartOffer: false,
     },
   };
   Bots.PROFILE = PROFILE;
@@ -106,7 +119,7 @@
   function note(mem, d, a, state) {
     mem.seq = state.seq || 0;
     if (!a || d.type !== 'action') return;
-    if (a.type === 'offer_trade') mem.offers.push(JSON.stringify([a.give, a.get]));
+    if (a.type === 'offer_trade') mem.offers.push(JSON.stringify([a.give, a.get, a.to]));
     if (a.type === 'bank_trade') { mem.gave[a.give] = 1; mem.got[a.get] = 1; }
   }
 
@@ -157,7 +170,8 @@
     const pips = E.pips(state, p);
     c.rate = pips;
     c.resW = {};
-    for (const r of RES) c.resW[r] = BASE_W[r] * (1 + 0.5 * clamp(1 - pips[r] / 5, 0, 1));
+    const sc = L.scarce == null ? 0.5 : L.scarce;
+    for (const r of RES) c.resW[r] = BASE_W[r] * (1 + sc * clamp(1 - pips[r] / 5, 0, 1)) / (1 + sc / 2);
     c.goldV = 0.42 * c.cardV;
     c.handSize = E.handSize(state, p);
     // threat: how dangerous each rival is (used by the pirate, trades and tile races)
@@ -362,16 +376,17 @@
     });
     // fetch cargo waiting at home, or go home to be loaded
     if (c.myHarbors.length && !(fish + spice)) {
-      let v = 0;
-      let why = '';
+      let v = 0, why = '';
+      const at = [];
+      const demand = crewDemand(c);
       for (const hv of c.myHarbors) {
         const hc = st.buildings[hv].cargo;
-        if (hc.includes('settler') && used === 0 && settleSpots(c).length) { v = Math.max(v, 0.7 * settleSpots(c)[0].value); why = 'settler'; }
-        if (hc.includes('crew') && free >= 1 && !s.cargo.includes('settler')) { v = Math.max(v, 6); why = why || 'crew'; }
+        if (hc.includes('settler') && used === 0 && settleSpots(c).length) { v = Math.max(v, 0.7 * settleSpots(c)[0].value); why = 'settler'; at.push(hv); }
+        else if (hc.includes('crew') && free >= 1 && !s.cargo.includes('settler') && demand + crews > 0) { v = Math.max(v, 6); why = why || 'crew'; at.push(hv); }
       }
-      if (!v && !s.cargo.includes('settler') && crewDemand(c) > crews && c.pieces.crews > 0) { v = 3.5; why = 'reload'; }
+      if (!v && !s.cargo.includes('settler') && demand > crews && c.pieces.crews > 0) { v = 3.5; why = 'reload'; }
       if (!v && !s.cargo.length && c.pieces.settlers > 0 && settleSpots(c).length && settleSpots(c)[0].value > 14) { v = 3; why = 'reload'; }
-      if (v) jobs.push({ kind: 'home', goals: seaEdgesAtVerts(c, c.myHarbors), value: v, key: 'home' + s.id, what: why });
+      if (v) jobs.push({ kind: 'home', goals: seaEdgesAtVerts(c, at.length ? at : c.myHarbors), value: v, key: 'home' + s.id, what: why });
     }
     // explore: reveals hexes (a card or 2 gold each) and finds new targets
     if (c.hiddenFrac > 0 && !(fish + spice)) {
@@ -415,6 +430,17 @@
     return 1 + Math.ceil((d - avail) / c.baseMP);
   }
 
+  // fewest edges any rival's empty ship needs to reach one of the goal edges
+  function rivalReach(c, goals) {
+    if (!c._rivalDist) {
+      c._rivalDist = [];
+      for (const s of c.state.ships) if (s.p !== c.p && !s.cargo.length) c._rivalDist.push(bfsFrom(c, s.e));
+    }
+    let m = Infinity;
+    for (const d of c._rivalDist) for (const g of goals) if (d[g] >= 0 && d[g] < m) m = d[g];
+    return m;
+  }
+
   /* The best job for each of my ships (greedy assignment, one ship per target). */
   function assignJobs(c) {
     if (c._assign) return c._assign;
@@ -427,7 +453,9 @@
         for (const g of j.goals) if (dist[g] >= 0 && (best < 0 || dist[g] < best)) best = dist[g];
         if (best < 0) continue;
         const eta = etaOf(c, s, best);
-        const score = j.value * Math.pow(L.disc, eta) - 0.15 * best + noise(c, L.noise * 3);
+        let score = j.value * Math.pow(L.disc, eta) - 0.15 * best + noise(c, L.noise * 3);
+        // a haul a rival's empty ship reaches first is not worth the trip
+        if (L.race && j.kind === 'fish' && rivalReach(c, j.goals) < best) score *= 0.3;
         cand.push({ s, j, d: best, eta, score });
       }
     }
@@ -580,7 +608,7 @@
     const pc = c.pieces;
     // harbor upgrades: +1 VP net, plus a new port
     for (const v of E.harborUpgradeSpots(st, p)) {
-      const port = c.myHarbors.length < 2 ? 5 : 2;
+      const port = c.myHarbors.length < 2 ? L.port : 2;
       goals.push({ key: 'harbor', a: { type: 'build_harbor', v }, cost: COST.harbor, value: 10 + port + 0.3 * vertexValue(c, v, true),
         why: 'Upgrade a coastal settlement to a harbor settlement: +1 victory point (2 instead of 1)' + (c.myHarbors.length < 2 ? ' and a second port for building ships, crews and settlers' : '') + '.' });
     }
@@ -603,7 +631,7 @@
       const opts = E.shipBuildOptions(st, p);
       const e = opts.length ? bestShipEdge(c, opts) : null;
       if (e) {
-        let v = nShips === 0 ? 22 : nShips === 1 ? 11 : 5;
+        let v = nShips === 0 ? 22 : nShips === 1 ? L.ship2 : L.ship3;
         if (c.myShips.every((s) => s.cargo.includes('settler') || s.cargo.includes('fish'))) v += 4;
         if (c.myHarbors.some((hv) => st.buildings[hv].cargo.length)) v += 4;
         if (c.hiddenFrac < 0.15 && nShips >= 2) v -= 3;
@@ -617,11 +645,9 @@
       const o = bestPlace(c, E.crewTargets(st, p), 'crew');
       if (o) {
         const farms = c._crewFarms;
-        let v = farms ? 9 : 6;
+        let v = farms ? L.crewFarm : L.crewLair;
         if (nShips === 0) v -= 3;
-        goals.push({ key: 'crew', a: Object.assign({ type: 'build_crew' }, o), cost: COST.crew, value: v,
-          why: farms ? 'Build a crew: a crew on a spice farm gives you its ability and a spice sack to deliver.' : 'Build a crew: crews landed on a pirate lair capture it (three crews in all) and move you up the Pirate Lairs track.' });
-      }
+        goals.push({ key: 'crew', a: Object.assign({ type: 'build_crew' }, o), cost: COST.crew, value: v, why: crewWhy(c, o) });      }
     }
     // settlers for good settle spots
     if (pc.settlers > 0 && pc.settlements > 0) {
@@ -632,7 +658,7 @@
       if (!travelling && spots.length) {
         const o = bestPlace(c, E.settlerTargets(st, p), 'settler');
         if (o) {
-          const v = spots[0].value * 0.75 - (nShips === 0 ? 4 : 0) - (o.to.ship == null ? 2 : 0);
+          const v = spots[0].value * L.settlerF - (nShips === 0 ? 4 : 0) - (o.to.ship == null ? 2 : 0);
           goals.push({ key: 'settler', a: Object.assign({ type: 'build_settler' }, o), cost: COST.settler, value: v,
             why: 'Build a settler: a ship can carry it to a free spot on new land and found a settlement there.' });
         }
@@ -641,6 +667,24 @@
     for (const g of goals) g.score = g.value - costPts(c, g.cost) + noise(c, L.noise * 4);
     goals.sort((a, b) => b.score - a.score);
     return (c._goals = goals);
+  }
+
+  function crewWhy(c, o) {
+    const st = c.state;
+    let lair = -1, most = 0;
+    st.hexes.forEach((x, h) => { if (!x.hidden && x.lair && !x.lair.captured && x.lair.crews.length > most && x.lair.crews.length < EP.LAIR_CREWS) { most = x.lair.crews.length; lair = h; } });
+    let crewsAboard = 0;
+    if (o.to.ship != null) crewsAboard = cnt(E.ship(st, o.to.ship).cargo, 'crew');
+    const where = o.to.ship != null ? 'on your ship' : 'at your harbor settlement';
+    if (c._crewFarms) {
+      return 'Build a crew ' + where + ': landed on a spice farm it gives you the farm\'s ability for the rest of the game and lets you load a spice sack to deliver.';
+    }
+    if (lair >= 0) {
+      const need = EP.LAIR_CREWS - most;
+      const mine = crewsAboard + 1;
+      return 'Build a crew ' + where + ': a pirate lair already holds ' + plural(most, 'crew') + ', and ' + (mine >= need ? (need === 1 ? 'one more' : 'your ' + mine + ' crews') + ' will capture it' : 'every crew there brings it closer to capture') + ' (gold and a step on the Pirate Lairs track for everyone with a crew there).';
+    }
+    return 'Build a crew ' + where + ': three crews landed on a pirate lair capture it, and each player with a crew there moves up the Pirate Lairs track.';
   }
 
   /* Card wishes: how much I want one more / one fewer card of each kind. */
@@ -672,7 +716,7 @@
     let best = null, bs = -Infinity;
     const scored = [];
     for (const v of spots) {
-      let s = setupProd(c, v, {});
+      let s = setupProd(c, v, {}) + (c.L.partner ? c.L.partner * bestPartner(c, v) : 0);
       let df = 99, da = 99;
       for (const e of c.T.verts[v].edges) {
         if (!c.sea[e]) continue;
@@ -738,17 +782,32 @@
   }
   // production of a starting spot, in weighted pips; resources the player already has count less
   function setupProd(c, v, have) {
-    const st = c.state;
+    const st = c.state, L = c.L;
     let s = 0;
     const kinds = {};
     for (const h of c.T.verts[v].hexes) {
       const x = st.hexes[h];
       const r = TERRAIN[x.terrain] && TERRAIN[x.terrain].res;
       if (!r || !x.num) continue;
-      s += PIPS[x.num] * (c.L.setupW ? SETUP_W[r] : BASE_W[r]) * (have[r] ? 0.85 : 1.2);
-      kinds[r] = 1;
+      s += PIPS[x.num] * (L.setupW ? SETUP_W[r] : L.flatW ? 1 : BASE_W[r]) * (have[r] ? (L.setupDup || 0.85) : 1.2);
+      if (!have[r]) kinds[r] = 1;
     }
-    return s + (c.L.setupW ? 1 : 0.5) * Object.keys(kinds).length;
+    return s + (L.setupDiv == null ? 0.5 : L.setupDiv) * Object.keys(kinds).length;
+  }
+  // the best settlement spot left on the starting island to go with a harbor at v (hard looks ahead)
+  function bestPartner(c, v) {
+    const st = c.state;
+    const have = {};
+    for (const h of c.T.verts[v].hexes) { const r = TERRAIN[st.hexes[h].terrain] && TERRAIN[st.hexes[h].terrain].res; if (r) have[r] = 1; }
+    const scores = [];
+    for (const u of E.startVerts(st)) {
+      if (u === v || st.buildings[u] || c.T.verts[u].adj.some((w) => st.buildings[w] || w === v)) continue;
+      if (!E.vertexBuildable(st, u, c.p)) continue;
+      scores.push(setupProd(c, u, have) + (E.isCoastal(st, u) ? c.L.coastSetup : 0));
+    }
+    scores.sort((a, b) => b - a);
+    // rivals pick before my settlement: expect roughly the (players)th best spot to be left
+    return scores.length ? scores[Math.min(scores.length - 1, Math.max(0, c.P - 2))] : 0;
   }
   function hexList(c, v) {
     const parts = [];
@@ -907,7 +966,10 @@
     }
     // nothing buyable: try a player trade toward the top goal, then spend spare gold on it
     if (top && top.score > 0) {
-      const o = makeOffer(c, top);
+      let o = makeOffer(c, top);
+      if (!o && L.smartOffer) {
+        for (const g of goals.slice(0, 4)) if (g !== top && g.score > 0 && (o = makeOffer(c, g))) break;
+      }
       if (o) return o;
       if (L.progress && missingCount(c, top.cost) <= 2) {
         // turn a pile of spare cards into what the top goal lacks
@@ -959,20 +1021,41 @@
   }
   function makeOffer(c, top) {
     const st = c.state, L = c.L;
-    if (!L.offers || st.flags.offers >= L.offers || (c.mem && c.mem.offers.length >= L.offers)) return null;
+    const made = c.mem ? c.mem.offers.length : 0;
+    if (!L.offers || st.flags.offers >= L.offers || made >= L.offers) return null;
     const miss = [];
     for (const r of RES) if ((top.cost[r] || 0) > (c.hand[r] || 0)) miss.push(r);
-    if (!miss.length || missingCount(c, top.cost) > 2) return null;
+    const nMiss = missingCount(c, top.cost);
+    if (!miss.length || nMiss > (L.id === 'hard' ? 3 : 2)) return null;
     const { need } = cardWorth(c);
-    const spare = RES.filter((r) => (c.hand[r] || 0) > Math.max(need[r], top.cost[r] || 0)).sort((a, b) => (c.hand[b] - need[b]) - (c.hand[a] - need[a]));
+    const keep = (r) => Math.max(need[r], top.cost[r] || 0);
+    let spare = RES.filter((r) => (c.hand[r] || 0) > keep(r)).sort((a, b) => (c.hand[b] - keep(b)) - (c.hand[a] - keep(a)));
+    if (L.smartOffer) {
+      // rivals want most what they do not produce: offer that first
+      const rp = {};
+      for (const r of RES) rp[r] = 0;
+      for (let q = 0; q < c.P; q++) if (q !== c.p) { const pp = E.pips(st, q); for (const r of RES) rp[r] += pp[r]; }
+      spare = spare.sort((a, b) => rp[a] - rp[b] || (c.hand[b] - keep(b)) - (c.hand[a] - keep(a)));
+    }
     const tries = [];
     for (const g of spare) for (const r of miss) tries.push({ give: { [g]: 1 }, get: { [r]: 1 } });
-    if (L.id === 'hard' && c.gold >= 2 && st.flags.goldBuys >= EP.MAX_GOLD_BUYS) for (const r of miss) tries.push({ give: { gold: 2 }, get: { [r]: 1 } });
+    if (L.id === 'hard') {
+      // sweeten: two spare cards, or a spare card and a gold, for the missing one
+      for (const g of spare) if ((c.hand[g] || 0) - keep(g) >= 2) for (const r of miss) tries.push({ give: { [g]: 2 }, get: { [r]: 1 } });
+      if (c.gold >= 1) for (const g of spare) for (const r of miss) tries.push({ give: { [g]: 1, gold: 1 }, get: { [r]: 1 } });
+      if (c.gold >= 2) for (const r of miss) tries.push({ give: { gold: 2 }, get: { [r]: 1 } });
+      if (c.gold >= 3) for (const r of miss) tries.push({ give: { gold: 3 }, get: { [r]: 1 } });
+    }
+    // nobody about to win gets a card from me: ask the others one by one instead of everyone
+    const danger = c.vp.some((v, q) => q !== c.p && v >= c.target - L.refuseGap);
+    const to = danger ? c.vp.map((v, q) => q).filter((q) => q !== c.p && c.vp[q] < c.target - L.refuseGap) : ['all'];
     for (const t of tries) {
-      const key = JSON.stringify([t.give, t.get]);
-      if (c.mem && c.mem.offers.includes(key)) continue;
-      // offering to everyone: the first to accept trades (no point asking a player about to win, but we cannot exclude them from 'all')
-      return { a: { type: 'offer_trade', to: 'all', give: t.give, get: t.get }, why: 'Offer ' + cardsText(t.give) + ' for ' + cardsText(t.get) + ': that card completes ' + goalName(top) + '.' };
+      for (const q of to) {
+        const key = JSON.stringify([t.give, t.get, q]);
+        if (c.mem && c.mem.offers.includes(key)) continue;
+        if (!c.mem && made) return null;
+        return { a: { type: 'offer_trade', to: q, give: t.give, get: t.get }, why: 'Offer ' + cardsText(t.give) + ' for ' + cardsText(t.get) + (q === 'all' ? '' : ' to ' + pname(st, q)) + ': that card gets you closer to ' + goalName(top) + '.' };
+      }
     }
     return null;
   }
@@ -999,7 +1082,7 @@
         for (const a of se) { const v = vertexValue(c, a.v); if (v > pv) { pv = v; pick = a; } }
         const target = job && job.j.kind === 'settle' && se.some((a) => a.v === job.j.v);
         const accept = L.easy ? BH.rand(c.box) < 0.7 : (target || pv >= L.settleAccept * best || c.myVp + 1 >= c.target);
-        if (pick && accept) return { a: target ? se.find((a) => a.v === job.j.v) : pick, why: 'Put your settler ashore here: a new settlement (+1 victory point) on ' + hexList(c, pick.v).replace('it collects ', '') + '.' };
+        if (pick && accept) return { a: target ? se.find((a) => a.v === job.j.v) : pick, why: 'Put your settler ashore here: a new settlement (+1 victory point)' + (/collects/.test(hexList(c, pick.v)) ? ' collecting ' + hexList(c, pick.v).replace('it collects ', '') : ' on the coast') + '.' };
       }
       const cf = by('crew_to_farm');
       if (cf.length) {
@@ -1205,6 +1288,8 @@
   }
 
   // ---------------------------------------------------------------- public API
+  // internals, for tests and tuning
+  Bots._internals = { makeCtx, assignJobs, shipJobs, actionGoals, bfsFrom, PROFILE };
   Bots.decide = function (state, p, level) {
     const d = E.decision(state);
     if (!d || d.type === 'over') return null;
