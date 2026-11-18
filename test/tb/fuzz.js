@@ -253,7 +253,9 @@ for (let g = 0; g < games; g++) {
   const state = E.newGame({
     seed: 9000 + g, players: defs, scenario: conf.scenario, variants: conf.variants, strictPhases: g % 7 === 5,
     // an unregistered scenario plays base rules, so it gets the base target (its own can be out of reach)
-    target: TB.SC[conf.scenario] ? undefined : TB.TARGET + (conf.variants.harbors ? 1 : 0),
+    // random play in two-player Traders & Barbarians rarely reaches 13 (no wagon planning, the board fills with
+    // neutral roads), so that one configuration is played to 11
+    target: TB.SC[conf.scenario] ? (conf.name === 'traders+two' ? 11 : undefined) : TB.TARGET + (conf.variants.harbors ? 1 : 0),
     board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle, numberMode: mode, fair: g % 6 !== 5 },
   });
   let devTotal = state.devDeck.length;

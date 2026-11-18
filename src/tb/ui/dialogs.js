@@ -1,0 +1,616 @@
+/* Traders & Barbarians — dialogs: forced decisions (discards, robbing, every event card decision, Catan for
+ * Two's give-back), trading (bank, harbors, gold, other players, both ways), development cards, the generic
+ * chooser, new game (scenario, variants, rivals, island options, live preview), rules and final scores. */
+(function (root) {
+  'use strict';
+  const TB = root.TB;
+  const Art = TB.Art, Board = TB.Board, U = TB.UI;
+  const E = () => TB.E;
+  const RES = TB.RES, LABEL = TB.LABEL;
+  const ui = U.ui, esc = U.esc, icon = Art.icon, btn = U.btn, ACT = U.ACT, low = U.low, plural = U.plural;
+  const $ = (s) => document.querySelector(s);
+  const KEYS = () => (U.state && U.state.coins ? RES.concat(['gold']) : RES);
+  const sum = (o, keys) => (keys || RES).reduce((n, k) => n + ((o && o[k]) || 0), 0);
+  const clean = (o) => { const r = {}; for (const k of KEYS()) if (o && o[k] > 0) r[k] = o[k]; return r; };
+  const has = (k) => (k === 'gold' ? U.state.players[U.me].gold || 0 : U.state.players[U.me].hand[k] || 0);
+
+  const chipBtn = (k, n, act, extra, sub) =>
+    `<button class="chip pickable r-${k}" data-act="${act}" data-k="${k}" ${extra || ''} title="${LABEL[k] || k}">${icon(k)}<b>${n}</b><span>${sub || LABEL[k] || k}</span></button>`;
+  const cardsLine = (o) => {
+    let s = '';
+    for (const k of RES.concat(['gold'])) if (o && o[k]) s += `<span class="chip r-${k} mini" title="${LABEL[k]}">${icon(k)}<b>${o[k]}</b><span>${LABEL[k]}</span></span>`;
+    return `<div class="chips">${s || '<span class="muted">nothing</span>'}</div>`;
+  };
+  U.cardsLine = cardsLine;
+  const inline = (o) => RES.concat(['gold']).filter((k) => o && o[k]).map((k) => `<span class="ic-n">${icon(k, 'sm')}${o[k]} ${low(k)}</span>`).join(', ') || 'nothing';
+  U.inline = inline;
+
+  // pick `count` cards out of `pool` into ui.pick (a hand to discard from, or the bank to take from)
+  function picker(pool, count, verb, poolName) {
+    const n = sum(ui.pick);
+    let avail = '', chosen = '';
+    for (const k of RES) {
+      const left = (pool[k] || 0) - (ui.pick[k] || 0);
+      if (pool[k] > 0) avail += chipBtn(k, left, 'pick-add', left > 0 && n < count ? '' : 'disabled');
+      if (ui.pick[k]) chosen += chipBtn(k, ui.pick[k], 'pick-del');
+    }
+    return (
+      `<p class="dlg-label">${poolName || 'Your hand'}</p><div class="chips">${avail || '<span class="muted">Nothing to choose from.</span>'}</div>` +
+      `<p class="dlg-label">${verb} <b>${n}</b> of ${count}</p><div class="chips chosen">${chosen || '<span class="muted">Click cards above to choose them.</span>'}</div>`
+    );
+  }
+  U.picker = picker;
+
+  /* Two-sided offer editor: what you hand over (from your hand, gold too when the game has coins) and
+   * what you ask for. `o` is { give, get } from YOUR side; `pre` prefixes the data-act names. */
+  function offerEditor(o, pre, locked) {
+    let give = '', give2 = '', want = '', want2 = '';
+    for (const k of KEYS()) {
+      const hk = has(k);
+      const left = hk - (o.give[k] || 0);
+      if (hk > 0) give += chipBtn(k, left, pre + '-give-add', !locked && left > 0 && !o.get[k] ? '' : 'disabled');
+      if (o.give[k]) give2 += chipBtn(k, o.give[k], pre + '-give-del', locked ? 'disabled' : '');
+      want += chipBtn(k, o.get[k] || 0, pre + '-want-add', locked || o.give[k] ? 'disabled' : '');
+      if (o.get[k]) want2 += chipBtn(k, o.get[k], pre + '-want-del', locked ? 'disabled' : '');
+    }
+    return `<div class="offer-grid"><div><p class="dlg-label">Your hand: click to give</p><div class="chips">${give || '<span class="muted">You hold no cards.</span>'}</div>` +
+      `<p class="dlg-label">You give <b>${sum(o.give, KEYS())}</b></p><div class="chips chosen">${give2 || '<span class="muted">nothing yet</span>'}</div></div>` +
+      `<div><p class="dlg-label">Click what you want in return</p><div class="chips">${want}</div>` +
+      `<p class="dlg-label">You ask for <b>${sum(o.get, KEYS())}</b></p><div class="chips chosen">${want2 || '<span class="muted">nothing yet</span>'}</div></div></div>`;
+  }
+
+  // ------------------------------------------------------------ the generic chooser
+  /* Buttons for a list of actions: one per action, described in plain words. Used for any decision or
+   * action the table has no dialog of its own for, so a game can always be played to the end. */
+  function chooserBody(list, note) {
+    U.ui.chooseList = list;
+    return (note ? `<p>${note}</p>` : '') + `<div class="choices gen-choices">` +
+      list.map((a, i) => `<button class="choice gen" data-act="gen-pick" data-i="${i}">${esc(U.describe(a))}</button>`).join('') + `</div>`;
+  }
+  function genericDecisionModal(d) {
+    const st = U.state;
+    const list = U.genericActions();
+    const title = U.humanize(d.type);
+    if (!list.length) {
+      return {
+        title, peekable: true,
+        body: `<p>This decision has no ready-made choices to list. The game can make a legal choice for you.</p>`,
+        actions: btn('Let the game choose', 'gen-random', 'primary'),
+      };
+    }
+    // every choice is a spot on the board: leave the board clear, the banner lists them on request
+    if (list.every(U.locOf) && !(ui.modal && ui.modal.type === 'choose')) return null;
+    const extra = Object.keys(d).filter((k) => !['type', 'player'].includes(k) && typeof d[k] !== 'object').map((k) => esc(U.humanize(k)) + ': ' + esc(String(d[k]))).join(' · ');
+    return {
+      title, peekable: true,
+      body: chooserBody(list, (extra ? `<span class="muted">${extra}</span><br>` : '') + 'Choose one.' + (list.some(U.locOf) ? ' Choices on the board can also be clicked there (View board).' : '')) +
+        (st.coins ? '' : ''),
+      actions: list.length > 6 ? btn('Let the game choose', 'gen-random') : '',
+    };
+  }
+  function chooseModal(m) {
+    return { title: esc(m.title || 'Choose'), body: chooserBody(m.list, m.note || 'Choose one.'), actions: btn('Cancel', 'close-modal') };
+  }
+
+  // ------------------------------------------------------------ forced decisions
+  function decisionModal(d) {
+    const st = U.state, me = U.me, pl = st.players[me];
+    const key = d.type + ':' + st.seq;
+    if (ui.pickKey !== key) { ui.pick = {}; ui.pickKey = key; ui.peek = false; }
+    const P = U.plug();
+    if (P.decisions && P.decisions[d.type]) return U.safe(() => P.decisions[d.type](d, st, me), null);
+    switch (d.type) {
+      case 'discard':
+        return {
+          title: 'Discard ' + plural(d.count, 'card'), peekable: true,
+          body: `<p>A 7 came up and you hold ${U.handSize(st, me)} cards, more than ${TB.HAND_LIMIT}, so half of them (rounded down) go back to the bank. You choose which.</p>` + picker(pl.hand, d.count, 'Discarding'),
+          actions: btn('Discard', 'submit-discard', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
+        };
+      case 'steal': {
+        const why = d.reason === 'conflict' ? 'Conflict: as the strongest army you take 1 random card from a player of your choice.'
+          : d.reason === 'trade_advantage' ? 'Trade Advantage: as holder of the Longest Road you take 1 random card from a player of your choice.'
+            : 'More than one player has a building beside the robber. Pick one: you take a random card from their hand without looking.';
+        return {
+          title: 'Whom do you rob?', peekable: true,
+          body: `<p>${why}</p><div class="choices">` +
+            d.options.map((q) => `<button class="choice" data-act="steal" data-p="${q}">${U.pname(q)}<span class="muted">${plural(U.handSize(st, q), 'card')} in hand · ${U.visibleVP(st, q)} points showing</span></button>`).join('') + `</div>`,
+        };
+      }
+      case 'trade_response': return responseModal(d);
+      case 'trade_choose': {
+        const rows = d.options.map((o, i) => {
+          const verb = o.counter ? 'counters' : 'accepts';
+          return `<div class="reply ${o.counter ? 'counter' : 'yes'}"><div class="reply-who">${U.pname(o.player)} <span class="muted">${verb}</span></div>` +
+            `<div class="reply-deal"><span>You give ${inline(o.give)}</span><span>You get ${inline(o.get)}</span></div>` +
+            btn('Trade with ' + esc(U.nameOf(o.player)), 'choose-trade', 'small primary', `data-i="${i}"`) + `</div>`;
+        }).join('');
+        return {
+          title: 'Answers to your offer', peekable: true,
+          body: `<p>Your offer was ${inline(st.trade ? st.trade.give : {})} for ${inline(st.trade ? st.trade.get : {})}. Pick one answer to trade, or call it off. A counter-offer is their proposal: you decide.</p><div class="replies">${rows}</div>` +
+            repliesHTML(true),
+          actions: btn('Call it off', 'choose-trade', '', 'data-i="-1"'),
+        };
+      }
+      case 'event_pick': {
+        const ev = TB.EVENTS[d.ev] || { name: 'Event', text: '' };
+        return {
+          title: esc(ev.name) + ': take 1 resource', peekable: true,
+          body: `<div class="ev-inline">${Art.eventArt(d.ev, 160, 80)}<p>${esc(ev.text)}</p></div><p class="dlg-label">The bank</p><div class="chips">` +
+            RES.map((k) => chipBtn(k, st.bank[k], 'ev-pick', st.bank[k] > 0 ? '' : 'disabled', 'Take ' + low(k))).join('') + `</div>`,
+        };
+      }
+      case 'event_give':
+        return {
+          title: 'Good Neighbors: give 1 card to ' + esc(U.nameOf(d.to)), peekable: true,
+          body: `<div class="ev-inline">${Art.eventArt('good_neighbors', 160, 80)}<p>${esc(TB.EVENTS.good_neighbors.text)} Everyone chooses at the same time; the cards change hands once all have chosen.</p></div>` +
+            `<p class="dlg-label">Your hand: click the card to give</p><div class="chips">` +
+            RES.filter((k) => pl.hand[k] > 0).map((k) => chipBtn(k, pl.hand[k], 'ev-give', '', 'Give ' + low(k))).join('') + `</div>`,
+        };
+      case 'helpful_give': {
+        if (ui.helpTo == null || !d.options.includes(ui.helpTo)) ui.helpTo = d.options[0];
+        return {
+          title: 'Helpful Neighbor: give 1 card away', peekable: true,
+          body: `<div class="ev-inline">${Art.eventArt('helpful_neighbor', 160, 80)}<p>${esc(TB.EVENTS.helpful_neighbor.text)} You are among the leaders, so you give.</p></div>` +
+            `<p class="dlg-label">To whom</p><div class="choices row">` +
+            d.options.map((q) => `<button class="choice${ui.helpTo === q ? ' on' : ''}" data-act="help-to" data-p="${q}">${U.pname(q)}<span class="muted">${U.visibleVP(st, q)} points showing</span></button>`).join('') + `</div>` +
+            `<p class="dlg-label">Your hand: click the card to give</p><div class="chips">` +
+            RES.filter((k) => pl.hand[k] > 0).map((k) => chipBtn(k, pl.hand[k], 'help-give', '', 'Give ' + low(k))).join('') + `</div>`,
+        };
+      }
+      case 'forced_give':
+        return {
+          title: 'Forced Trade: give ' + plural(d.count, 'card') + ' back', peekable: true,
+          body: `<p>You took 2 random cards from ${U.pname(d.to)}. Now give ${plural(d.count, 'card')} of your choice back (any cards, even the ones you just took).</p>` + picker(pl.hand, d.count, 'Giving back'),
+          actions: btn('Give them', 'submit-forced', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
+        };
+    }
+    if (U.isGenericDecision(d)) return genericDecisionModal(d);
+    return null;
+  }
+
+  // a rival's offer to you: accept, decline, or counter with cards of your own choosing
+  function responseModal(d) {
+    const st = U.state, me = U.me;
+    const can = Object.keys(d.get).every((k) => has(k) >= d.get[k]);
+    const many = d.to && d.to.length > 1;
+    const from = U.nameOf(d.from);
+    if (!ui.counter || ui.counter.offer !== d.offer) ui.counter = { offer: d.offer, open: false, give: {}, get: {} };
+    const c = ui.counter;
+    let body = `<div class="deal"><div><p class="dlg-label">${esc(from)} gives you</p>${cardsLine(d.give)}</div><div class="deal-arrow">${icon('swap')}</div>` +
+      `<div><p class="dlg-label">and wants from you</p>${cardsLine(d.get)}</div></div>` +
+      (can ? '' : `<p class="warnline">You do not hold what they are asking for, but you can counter.</p>`) +
+      `<p class="muted">${many ? 'They asked everyone at the table. If more than one player says yes, ' + esc(from) + ' chooses. ' : ''}${esc(from)} has ${U.visibleVP(st, d.from)} points showing and ${plural(U.handSize(st, d.from), 'card')} in hand. You hold ${plural(U.handSize(st, me), 'card')}.</p>`;
+    let actions = btn('Decline', 'respond', '', 'data-ok="0"') + btn('Counter-offer…', 'counter-open', c.open ? 'on' : '') + btn('Accept', 'respond', 'primary', 'data-ok="1"' + (can ? '' : ' disabled'));
+    if (c.open) {
+      body += `<div class="counterbox"><p><b>Your counter-offer.</b> Change what you give and what you ask for; ${esc(from)} then accepts or turns it down.</p>` +
+        offerEditor({ give: c.give, get: c.get }, 'co') + `</div>`;
+      const ok = sum(c.give, KEYS()) > 0 && sum(c.get, KEYS()) > 0;
+      actions = btn('Decline', 'respond', '', 'data-ok="0"') + btn('Back', 'counter-open') + btn('Send counter-offer', 'counter-send', 'primary', ok ? '' : 'disabled');
+    }
+    return { title: esc(from) + ' offers you a trade', peekable: true, body, actions, cls: c.open ? 'wide' : '' };
+  }
+
+  // ------------------------------------------------------------ development cards
+  function devModal(m) {
+    const st = U.state, me = U.me;
+    const C = U.safe(() => E().devDef(st, m.card), null) || { name: m.card, text: '' };
+    const n = sum(ui.pick);
+    if (m.card === 'year_of_plenty') {
+      return {
+        title: 'Play Year of Plenty',
+        body: `<p class="cardtext">${esc(C.text)}</p>` + picker(st.bank, 2, 'Taking', 'The bank') + `<p class="muted">Two of the same kind are fine.</p>`,
+        actions: btn('Cancel', 'close-modal') + btn('Take them', 'dev-yop', 'primary', n === 2 ? '' : 'disabled'),
+      };
+    }
+    if (m.card === 'monopoly') {
+      const others = st.players.filter((p) => p.id !== me);
+      return {
+        title: 'Play Monopoly',
+        body: `<p class="cardtext">${esc(C.text)}</p><div class="chips">` + RES.map((k) => chipBtn(k, st.players[me].hand[k], 'dev-mono', '', 'Name ' + low(k))).join('') +
+          `</div><p class="muted">The number on each is how many you hold. Between them the others hold ${others.reduce((x, p) => x + U.handSize(st, p.id), 0)} cards, but you cannot see which.</p>`,
+        actions: btn('Cancel', 'close-modal'),
+      };
+    }
+    // any other card with several ways to play it
+    const opts = U.safe(() => E().playOptions(st, me, m.card), []);
+    const list = opts.map((o) => Object.assign({ t: 'play', card: m.card }, o));
+    return { title: 'Play ' + esc(C.name), body: `<p class="cardtext">${esc(C.text)}</p>` + chooserBody(list, 'Choose how to play it.'), actions: btn('Cancel', 'close-modal') };
+  }
+  U.playDev = function (card) {
+    const why = U.devWhy(card);
+    if (why) { U.toast(why, 'err'); return; }
+    ui.mode = null;
+    ui.hint = null;
+    const opts = U.safe(() => E().playOptions(U.state, U.me, card), []);
+    if (card === 'year_of_plenty' || card === 'monopoly' || opts.length > 1 || (opts.length === 1 && Object.keys(opts[0]).length)) {
+      ui.pick = {};
+      ui.pickKey = 'dev';
+      ui.modal = { type: 'dev', card };
+      U.render();
+      return;
+    }
+    U.act({ t: 'play', card }); // knight: then move the robber; road building: then place two roads
+  };
+
+  // ------------------------------------------------------------ trading
+  const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, sent: null });
+
+  /* What has happened to your latest offer, read back from the log. */
+  function repliesFor(t) {
+    const st = U.state, me = U.me;
+    if (!t || !t.sent) return [];
+    const out = [];
+    let started = false;
+    for (const en of st.log) {
+      if (en.n < t.sent.n) continue;
+      if (en.kind === 'offer' && en.p === me) { if (started) break; started = true; continue; }
+      if (!started || en.kind !== 'trade' || en.p !== me || en.bank) continue;
+      const who = en.q != null ? U.pname(en.q) : '';
+      if (en.reply === 'accept') out.push({ cls: 'yes', text: who + ' would take it.' });
+      else if (en.reply === 'counter') out.push({ cls: 'counter', text: who + ' counters: you give ' + inline(en.give) + ', you get ' + inline(en.get) + '.' });
+      else if (en.accepted && en.q != null) out.push({ cls: 'done', text: 'Traded with ' + who + ': you gave ' + inline(en.give) + ' and got ' + inline(en.get) + '.' });
+      else if (!en.accepted && en.q != null) out.push({ cls: 'no', text: who + ' declines.' });
+      else if (/calls the trade off/.test(en.text)) out.push({ cls: 'no', text: 'You called the trade off.' });
+      else out.push({ cls: 'no', text: 'Nobody takes the offer.' });
+    }
+    return out;
+  }
+  function repliesHTML(inChoose) {
+    const list = repliesFor(ui.trade);
+    if (!list.length) return '';
+    return `<p class="dlg-label">${inChoose ? 'Every answer' : 'Answers to your last offer'}</p><ul class="trade-msgs">` + list.map((m) => `<li class="${m.cls}">${m.text}</li>`).join('') + `</ul>`;
+  }
+
+  function tradeModal() {
+    const st = U.state, me = U.me, E_ = E();
+    const t = ui.trade;
+    const h = st.players[me].hand;
+    let body = `<div class="tabs" role="tablist">` +
+      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Bank and harbors</button>` +
+      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">${st.players.length > 2 ? 'Other players' : esc(U.nameOf(1 - me))}</button></div>`;
+    let actions = '';
+    const open = U.safe(() => E_.canTrade(st, me), false);
+    if (t.tab === 'bank') {
+      const ratio = t.give ? E_.tradeRatio(st, me, t.give) : 0;
+      body += `<p class="dlg-label">You give (your rate for each)</p><div class="chips">` + RES.map((k) => {
+        const r = E_.tradeRatio(st, me, k);
+        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
+      }).join('') + `</div><p class="dlg-label">You take 1</p><div class="chips">` + RES.map((k) =>
+        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}: ${st.bank[k]} left in the bank">${icon(k)}<b>${st.bank[k]}</b><span>in bank</span></button>`).join('') +
+        (st.coins ? `<button class="chip pickable r-gold${t.get === 'gold' ? ' on' : ''}" data-act="bank-get" data-k="gold" title="Buy 1 gold at your rate">${icon('gold')}<b>${st.players[me].gold || 0}</b><span>gold</span></button>` : '') + `</div>`;
+      const ports = Object.keys(U.safe(() => E_.ports(st, me), {}) || {});
+      const list = ports.length ? ports.map((p) => (p === 'any' ? '3:1 on anything' : '2:1 ' + low(p))).join(', ') : 'none yet';
+      body += `<p class="muted">The bank always swaps 4 cards of one kind for 1 of your choice. A settlement or city on a harbor improves that: a 3:1 harbor for any kind, a 2:1 harbor for its own resource. Your harbors: ${list}.` +
+        (st.coins ? ` Gold: buy 1 at the same rate, or pay ${TB.GOLD_FOR_RESOURCE} gold for a resource in the Gold panel.` : '') + `</p>`;
+      const ready = t.give && t.get && h[t.give] >= ratio && open;
+      const what = t.get === 'gold' ? 'gold' : t.get ? low(t.get) : '';
+      actions = btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${what}` : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
+    } else {
+      const g = sum(t.og, KEYS()), w = sum(t.ow, KEYS());
+      body += offerEditor({ give: t.og, get: t.ow }, 'tr', !open);
+      const ok = g > 0 && w > 0 && open;
+      const rivals = st.players.filter((p) => p.id !== me);
+      body += `<div class="askrow">` + rivals.map((p) =>
+        btn('Offer to ' + esc(p.name) + ` <span class="muted">${plural(U.handSize(st, p.id), 'card')}</span>`, 'tr-ask', 'small' + (rivals.length === 1 ? ' primary' : ''), `data-p="${p.id}"` + (ok ? '' : ' disabled'))).join('') +
+        (rivals.length > 1 ? btn('Offer to everyone', 'tr-ask', 'small primary', 'data-p="all"' + (ok ? '' : ' disabled')) : '') + `</div>`;
+      body += repliesHTML(false);
+      body += `<p class="muted">Each player you ask says yes, no, or makes a counter-offer. If several say yes, or anyone counters, you choose.${st.coins ? ' Gold may be part of a deal.' : ''}</p>`;
+      actions = btn('Done', 'close-modal');
+    }
+    if (!open) body = `<p class="warnline">Trading is over for this turn.</p>` + body;
+    return { title: 'Trade', body, actions, cls: 'wide' };
+  }
+
+  U.offerTrade = function (a) {
+    const t = ui.trade || (ui.trade = newTrade());
+    t.sent = { n: U.state.seq };
+    U.act({ t: 'offer_trade', to: a.to, give: clean(a.give || {}), get: clean(a.get || {}) }).then((ok) => {
+      if (!ok) return;
+      const r = repliesFor(t);
+      const last = r[r.length - 1];
+      if (last && !(ui.modal && ui.modal.type === 'trade')) U.toast(last.text.replace(/<[^>]+>/g, ''), last.cls === 'done' ? 'good' : '');
+    });
+  };
+
+  // ------------------------------------------------------------ new game
+  const previewCache = {};
+  // board options a scenario fixes (and why)
+  const FIXED = {
+    barbarians: { numberMode: 'Barbarian Attack prints its numbers on the island; tick Shuffle the numbers to deal them at random instead (red numbers never touch).' },
+  };
+  U.FIXED = FIXED;
+  function newModal(m) {
+    const s = U.settings;
+    const v = s.variants;
+    const scen = s.scenario;
+    const fixed = FIXED[scen] || {};
+    const colors = Object.keys(Art.COLORS);
+    const key = [m.seed, scen, v.two, s.shuffleTiles, s.shuffleNumbers, s.numberMode, s.shufflePorts, s.fair].join(':');
+    if (!previewCache[key]) {
+      let svg = '', vb = '0 0 100 70';
+      try {
+        const tmp = E().newGame(U.newGameOptions(m.seed));
+        vb = Board.viewBox(tmp).str;
+        svg = Board.render(tmp, { letters: s.numberMode !== 'random' && !fixed.numberMode });
+      } catch (err) { console.error(err); svg = ''; }
+      previewCache[key] = { svg, vb };
+    }
+    const pv = previewCache[key];
+    const check = (k, label, note, dis) => `<label class="check${dis ? ' off' : ''}"><input type="checkbox" id="ng-${k.replace('.', '-')}" data-bind="${k}" ${(k.startsWith('v.') ? v[k.slice(2)] : s[k]) ? 'checked' : ''} ${dis ? 'disabled' : ''}><span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span></label>`;
+    const sel = (i, name) => `<label class="rival"><span>${name || U.BOT_NAMES[i]}</span><select id="ng-l${i}" data-bind="level" data-i="${i}">` +
+      ['easy', 'medium', 'hard'].map((l) => `<option value="${l}" ${s.levels[i] === l ? 'selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('') + `</select></label>`;
+    const mode = s.numberMode === 'random' ? 'random' : 'spiral';
+    const nm = (id, name, note) => `<button class="choice nmode${mode === id && !fixed.numberMode ? ' on' : ''}" data-act="ng-nums" data-m="${id}" aria-pressed="${mode === id}" ${fixed.numberMode ? 'disabled' : ''}><strong>${name}</strong><span class="muted">${note}</span></button>`;
+    const sc = (id) => `<button class="choice scen${scen === id ? ' on' : ''}" data-act="ng-scen" data-s="${id}" aria-pressed="${scen === id}"><span class="scen-ic">${icon({ base: 'oak', fishing: 'fish', rivers: 'bridge', caravans: 'train', barbarians: 'barbarian', traders: 'wagon' }[id] || 'star')}</span><span class="scen-txt"><strong>${esc(TB.SCENARIO_NAMES[id])}</strong><span class="muted">${esc(U.SCENARIO_NOTES[id])}</span></span><em class="scen-vp">${TB.TARGETS[id]} VP</em></button>`;
+    const dflt = U.defaultTarget(scen, v);
+    const targets = [8, 9, 10, 11, 12, 13, 14, 15, 16];
+    const body =
+      `<div class="ng tb-ng"><div class="ng-form">` +
+      `<div class="field f-scen"><span>Scenario</span><div class="choices scens">${TB.SCENARIOS.map(sc).join('')}</div></div>` +
+      `<div class="field f-var"><span>Variants</span>` +
+      check('v.friendlyRobber', 'Friendly robber', 'The robber leaves alone anyone with 2 points or fewer.') +
+      check('v.harbors', 'Harbors (Strongest Ports)', 'Buildings on harbors score toward a 2-point card; you play to 1 point more.') +
+      check('v.events', 'Event cards', 'A deck of event cards replaces the dice; each card has a number and something happening.') +
+      check('v.two', 'Two players', 'You against one rival, with two neutral colours you build for. Two productions a turn, trade tokens.') + `</div>` +
+      `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
+      `<div class="field"><span>Your colour</span><div class="swatches">` +
+      colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
+      (v.two
+        ? `<div class="field"><span>Your rival</span><div class="rivals">${sel(0)}</div><p class="muted small">The two neutral players (grey and green) are built by you and your rival.</p></div>`
+        : `<div class="field"><span>Your three rivals</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
+        `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>`) +
+      `<div class="field f-island"><span>The island</span>` +
+      check('shuffleTiles', 'Shuffle the terrain', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
+      check('shuffleNumbers', 'Shuffle the numbers', 'Off: the number discs always go down the same way.') +
+      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (A–R)', 'Laid round from a corner towards the centre, skipping hexes without a disc.')}` +
+      nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
+      (fixed.numberMode ? `<p class="muted small">${esc(fixed.numberMode)}</p>` : '') +
+      check('shufflePorts', 'Shuffle the harbors', '') +
+      check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and over-rich corners.') + `</div>` +
+      `<div class="field f-late"><span>Rules</span>` +
+      `<label class="field inline"><span>Points to win</span><select id="ng-target" data-bind="target">` +
+      `<option value="0" ${!s.target ? 'selected' : ''}>Scenario default (${dflt})</option>` +
+      targets.map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}</option>`).join('') + `</select></label>` +
+      check('strictPhases', 'Strict turn order', 'Trade first, then build: once you build or buy, no more trading that turn.') + `</div>` +
+      `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
+      `<p class="scen-now"><b>${esc(TB.SCENARIO_NAMES[scen])}</b>: ${esc(U.SCENARIO_NOTES[scen])} First to ${s.target || dflt} points.</p>` +
+      `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
+    const intro = m.first ? `<p class="intro">Five scenarios and four variants for the classic island game. Pick one, gather wood, brick, wool, wheat and ore, and race your rivals to victory. New to it? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
+    return {
+      title: m.first ? 'Welcome to Traders &amp; Barbarians' : 'New game', body: intro + body, cls: 'wide',
+      actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + (U.canOnline() ? btn('Play online with friends', 'open-online') : '') + btn('Start game', 'ng-start', 'primary'),
+    };
+  }
+
+  // ------------------------------------------------------------ final scores
+  function overModal() {
+    const st = U.state, E_ = E();
+    const w = st.winner != null ? st.winner : st.cur;
+    const rows = st.players.slice().sort((a, b) => E_.vp(st, b.id) - E_.vp(st, a.id)).map((p) => {
+      const v = U.safe(() => E_.vpBreakdown(st, p.id), {});
+      const names = U.vpNames(st, p.id);
+      const items = (v.items || []).reduce((n, it) => n + it.vp, 0);
+      return `<tr class="${p.id === w ? 'win' : ''}"><td>${U.pname(p.id)}${p.bot ? ` <span class="muted">${U.LEVEL_LABEL[p.bot] || p.bot}</span>` : ''}` +
+        (names.length ? `<div class="vpreveal">${names.map((n) => `<span class="tag gold">${icon('star', 'sm')} ${esc(n)}</span>`).join(' ')}</div>` : '') +
+        ((v.items || []).length ? `<div class="vpline">${v.items.map((it) => esc(it.label || it.id) + ' ' + (it.vp >= 0 ? '+' : '') + it.vp).join(' · ')}</div>` : '') + `</td>` +
+        [v.settlements, v.cities, (v.road || 0) + (v.army || 0) + (v.ports || 0), items, v.vpCards].map((n) => `<td class="num">${n || '·'}</td>`).join('') + `<td class="num total">${E_.vp(st, p.id)}</td></tr>`;
+    }).join('');
+    const body =
+      `<p>${w === U.me ? 'The island is yours.' : esc(U.nameOf(w)) + ' reached ' + E_.target(st, w) + ' points first, on their own turn.'} The game took ${st.turn} turns. Every hidden victory point card is now turned face up.</p>` +
+      `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Awards</th><th class="num">Scenario</th><th class="num">VP cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return { title: w === U.me ? 'You win' : esc(U.nameOf(w)) + ' wins', body, actions: btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary'), locked: true, cls: 'wide' };
+  }
+
+  function confirmModal(m) {
+    return { title: esc(m.title), body: `<p>${esc(m.text)}</p>`, actions: btn(esc(m.no || 'Cancel'), 'close-modal') + btn(esc(m.yes || 'OK'), 'confirm-yes', 'primary') };
+  }
+  U.confirm = function (o) {
+    const under = ui.modal && ui.modal.type !== 'confirm' ? ui.modal : null;
+    ui.modal = Object.assign({ type: 'confirm', back: under }, o);
+    U.render();
+  };
+
+  function rulesModal(m) {
+    const tabs = TB.Rules.TABS;
+    const body = `<div class="tabs rules-tabs" role="tablist">` + tabs.map((t) => `<button role="tab" class="${m.tab === t.id ? 'on' : ''}" data-act="rules-tab" data-tab="${t.id}">${t.name}</button>`).join('') + `</div>` +
+      `<div class="rules">${TB.Rules.html(m.tab)}</div>`;
+    return { title: 'How to play Traders &amp; Barbarians', body, actions: btn('Close', 'close-modal', 'primary'), cls: 'wide tall' };
+  }
+
+  // ------------------------------------------------------------ render
+  U.renderModal = function (d) {
+    const st = U.state;
+    const rootEl = $('#modal-root');
+    const M = ui.modal;
+    const Net = TB.Net;
+    const gate = U.net.on && Net && Net.gateModal ? Net.gateModal() : null; // online: rejoining or in the lobby
+    let m = null;
+    if (gate) m = gate;
+    else if (M && M.type === 'confirm') m = confirmModal(M);
+    else if (M && M.type === 'new') m = newModal(M);
+    else if (M && M.type === 'online' && Net && Net.onlineModal) m = Net.onlineModal(M);
+    else if (st.phase === 'over' && !ui.overSeen) m = overModal();
+    else if (M && M.type === 'rules') m = rulesModal(M);
+    else if (M && M.type === 'room' && Net && Net.roomModal) m = Net.roomModal(M);
+    else if (M && M.type === 'choose') m = chooseModal(M);
+    else if (d.player === U.me && st.phase !== 'over') { m = decisionModal(d); if (m) { m.decision = true; m.locked = true; } }
+    if (!m && M) {
+      if (M.type === 'trade') m = tradeModal();
+      else if (M.type === 'dev') m = devModal(M);
+    }
+    const put = (html) => {
+      if (html === ui.modalHTML && !ui.modalFresh) return false;
+      const at = document.activeElement;
+      const keep = at && at.id && at.tagName === 'INPUT' && at.type === 'text' && rootEl.contains(at)
+        ? { id: at.id, value: at.value, a: at.selectionStart, b: at.selectionEnd } : null;
+      rootEl.innerHTML = html;
+      if (keep) {
+        const el = document.getElementById(keep.id);
+        if (el) {
+          if (!ui.modalFresh) el.value = keep.value;
+          el.focus();
+          try { el.setSelectionRange(Math.min(keep.a, el.value.length), Math.min(keep.b, el.value.length)); } catch (err) { /* not a text field after all */ }
+        }
+      }
+      ui.modalHTML = html;
+      ui.modalFresh = false;
+      return true;
+    };
+    if (!m) { put(''); return; }
+    if (m.peekable && ui.peek) {
+      put(`<button class="peek-pill" data-act="unpeek">Back to: ${m.title}</button>`);
+      return;
+    }
+    const prev = rootEl.querySelector('.dlg-body');
+    const scroll = prev ? prev.scrollTop : 0;
+    const head = m.locked
+      ? `<span class="dlg-tools">${m.decision ? btn(icon('bulb', 'sm') + ' Hint', 'hint', 'small') : ''}${m.peekable ? btn('View board', 'peek', 'small') : ''}</span>`
+      : `<button class="x" data-act="close-modal" aria-label="Close">×</button>`;
+    if (m.decision && ui.hint) {
+      m.body = `<div class="hintbox">${icon('bulb')}<p>${esc(ui.hint.text)}</p>` + (ui.hint.action ? btn('Do it', 'hint-do', 'small primary') : '') + `</div>` + m.body;
+    }
+    const fresh = put(
+      `<div class="scrim" data-act="scrim" data-locked="${m.locked ? 1 : 0}"><div class="dialog ${m.cls || ''}" role="dialog" aria-modal="true" aria-labelledby="dlg-title">` +
+      `<div class="dlg-head"><h2 id="dlg-title">${m.title}</h2>${head}</div><div class="dlg-body">${m.body}</div>` +
+      (m.actions ? `<div class="dlg-actions">${m.actions}</div>` : '') + `</div></div>`);
+    const now = rootEl.querySelector('.dlg-body');
+    if (fresh && now && scroll && (ui.keepScroll || m.keepScroll)) now.scrollTop = scroll;
+    if (now && ui.scrollEnd) now.scrollTop = now.scrollHeight;
+    ui.keepScroll = false;
+    ui.scrollEnd = false;
+  };
+  U.freshModal = function () { ui.modalFresh = true; };
+
+  // ------------------------------------------------------------ handlers
+  const closeModal = () => { ui.modal = ui.modal && ui.modal.back ? ui.modal.back : null; U.render(); U.schedule(); };
+  function readName() {
+    const el = $('#ng-name');
+    if (el) U.settings.name = el.value.trim() || 'Player';
+  }
+  const bump = (o, k, n) => { o[k] = (o[k] || 0) + n; if (o[k] <= 0) delete o[k]; ui.keepScroll = true; U.render(); };
+  Object.assign(ACT, {
+    'close-modal': closeModal,
+    scrim(ds, el, ev) { if (ev.target === el && ds.locked !== '1') closeModal(); },
+    'confirm-yes'() { const m = ui.modal; ui.modal = null; if (m && m.run) m.run(); else U.render(); },
+    peek() { ui.peek = true; U.render(); },
+    unpeek() { ui.peek = false; U.render(); },
+    'open-new'() {
+      ui.modal = { type: 'new', seed: Math.floor(Math.random() * 4294967296) };
+      clearTimeout(ui.timer);
+      U.render();
+    },
+    'open-rules'() { ui.modal = { type: 'rules', tab: TB.Rules.tabFor(U.state) }; clearTimeout(ui.timer); U.render(); },
+    'open-rules-first'() { readName(); ui.modal = { type: 'rules', tab: TB.Rules.tabFor({ scenario: U.settings.scenario, variants: U.settings.variants }), back: ui.modal }; U.render(); },
+    'rules-tab'(ds) { ui.modal.tab = ds.tab; U.render(); const b = $('.dlg-body'); if (b) b.scrollTop = 0; },
+    'open-trade'() {
+      ui.mode = null;
+      const tab = ui.trade ? ui.trade.tab : 'bank';
+      ui.trade = Object.assign(newTrade(), { tab });
+      ui.modal = { type: 'trade' };
+      U.render();
+    },
+    'show-over'() { ui.overSeen = false; U.render(); },
+    'close-over'() { ui.overSeen = true; U.render(); },
+
+    'pick-add'(ds) { bump(ui.pick, ds.k, 1); },
+    'pick-del'(ds) { bump(ui.pick, ds.k, -1); },
+    'submit-discard': () => U.act({ t: 'discard', cards: clean(ui.pick) }),
+    'submit-forced': () => U.act({ t: 'give', cards: clean(ui.pick) }),
+    steal: (ds) => U.act({ t: 'steal', target: parseInt(ds.p, 10) }),
+    'ev-pick': (ds) => U.act({ t: 'pick', res: ds.k }),
+    'ev-give': (ds) => U.act({ t: 'give', res: ds.k }),
+    'help-to'(ds) { ui.helpTo = parseInt(ds.p, 10); U.render(); },
+    'help-give': (ds) => U.act({ t: 'give', res: ds.k, to: ui.helpTo }),
+    'gen-pick'(ds) {
+      const list = ui.chooseList || [];
+      const a = list[parseInt(ds.i, 10)];
+      if (!a) return;
+      if (ui.modal && ui.modal.type === 'choose') ui.modal = null;
+      if (ui.modal && ui.modal.type === 'dev') ui.modal = null;
+      U.act(a);
+    },
+    'gen-random'() { U.act(E().randomAction(U.state, { rng: (Date.now() >>> 0) || 1 })); },
+    respond: (ds) => { ui.counter = null; U.act({ t: 'respond', accept: ds.ok === '1' }); },
+    'counter-open'() {
+      const d = E().decision(U.state);
+      const c = ui.counter;
+      if (!c) return;
+      c.open = !c.open;
+      // start from their offer, seen from your side: you give what they asked for, you ask for what they offered
+      if (c.open && !sum(c.give, KEYS()) && !sum(c.get, KEYS())) {
+        for (const k of KEYS()) if (d.get[k]) { const n = Math.min(d.get[k], has(k)); if (n) c.give[k] = n; }
+        c.get = Object.assign({}, d.give);
+      }
+      U.render();
+    },
+    'co-give-add'(ds) { bump(ui.counter.give, ds.k, 1); },
+    'co-give-del'(ds) { bump(ui.counter.give, ds.k, -1); },
+    'co-want-add'(ds) { bump(ui.counter.get, ds.k, 1); },
+    'co-want-del'(ds) { bump(ui.counter.get, ds.k, -1); },
+    'counter-send'() {
+      const c = ui.counter, st = U.state;
+      const d = E().decision(st);
+      if (!c || d.type !== 'trade_response') return;
+      const counter = { give: clean(c.get), get: clean(c.give) };
+      ui.myCounter = { from: d.from, n: st.seq };
+      U.act({ t: 'respond', accept: false, counter }).then((ok) => { if (ok) ui.counter = null; else ui.myCounter = null; });
+    },
+    'choose-trade'(ds) { U.act({ t: 'choose_trade', pick: parseInt(ds.i, 10) }); },
+
+    'play-dev': (ds) => U.playDev(ds.card),
+    'dev-yop'() {
+      const res = [];
+      for (const k of RES) for (let i = 0; i < (ui.pick[k] || 0); i++) res.push(k);
+      ui.modal = null;
+      U.act({ t: 'play', card: 'year_of_plenty', res });
+    },
+    'dev-mono'(ds) { ui.modal = null; U.act({ t: 'play', card: 'monopoly', res: ds.k }); },
+
+    'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
+    'bank-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
+    'bank-get'(ds) { ui.trade.get = ds.k; U.render(); },
+    'bank-trade'() {
+      const t = ui.trade;
+      const a = t.get === 'gold' ? { t: 'buy_gold', give: t.give } : { t: 'bank_trade', give: t.give, get: t.get };
+      const ratio = E().tradeRatio(U.state, U.me, t.give);
+      U.act(a).then((ok) => {
+        const st = U.state;
+        if (ok) U.toast('You trade ' + ratio + ' ' + low(t.give) + ' to the bank for 1 ' + low(t.get) + '.', 'good');
+        if (ok && t.give && st.players[U.me].hand[t.give] < E().tradeRatio(st, U.me, t.give)) { t.give = null; U.render(); }
+      });
+    },
+    'tr-give-add'(ds) { bump(ui.trade.og, ds.k, 1); },
+    'tr-give-del'(ds) { bump(ui.trade.og, ds.k, -1); },
+    'tr-want-add'(ds) { bump(ui.trade.ow, ds.k, 1); },
+    'tr-want-del'(ds) { bump(ui.trade.ow, ds.k, -1); },
+    'tr-ask'(ds) {
+      const t = ui.trade;
+      const to = ds.p === 'all' ? 'all' : parseInt(ds.p, 10);
+      t.sent = { n: U.state.seq };
+      ui.keepScroll = true;
+      ui.scrollEnd = true;
+      U.act({ t: 'offer_trade', to, give: clean(t.og), get: clean(t.ow) }).then((ok) => {
+        if (!ok) { t.sent = null; return; }
+        if (repliesFor(t).some((r) => r.cls === 'done')) { t.og = {}; t.ow = {}; U.render(); }
+      });
+    },
+
+    'ng-scen'(ds) { readName(); U.settings.scenario = ds.s; ui.keepScroll = true; U.render(); },
+    'ng-color'(ds) { readName(); U.settings.color = ds.c; ui.keepScroll = true; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l]; ui.keepScroll = true; U.render(); },
+    'ng-nums'(ds) { readName(); U.settings.numberMode = ds.m; ui.keepScroll = true; U.render(); },
+    'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); ui.keepScroll = true; U.render(); },
+    'ng-start'() { readName(); const seed = ui.modal.seed; ui.modal = null; U.newGame(seed); },
+  });
+
+  U.onBind = function (el) {
+    const s = U.settings, k = el.dataset.bind;
+    if (k === 'level') s.levels[parseInt(el.dataset.i, 10)] = el.value;
+    else if (k === 'target') s.target = parseInt(el.value, 10) || 0;
+    else if (k.startsWith('v.')) s.variants[k.slice(2)] = el.checked;
+    else s[k] = el.checked;
+    readName();
+    ui.keepScroll = true;
+    U.render();
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

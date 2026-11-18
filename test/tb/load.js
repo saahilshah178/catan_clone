@@ -13,4 +13,8 @@ for (const f of files) require(src(f));
 const scDir = src('tb/core');
 if (!globalThis.TB_CORE_ONLY) for (const f of fs.readdirSync(scDir).filter((n) => /^sc_.*\.js$/.test(n)).sort()) require(path.join(scDir, f));
 if (process.env.TB_BOTS && fs.existsSync(src('tb/ai/bots.js'))) require(src('tb/ai/bots.js'));
+// scenario plug-ins for the bots (src/tb/ai/sc_*.js), in name order, after the bots
+if (process.env.TB_BOTS && globalThis.TB && globalThis.TB.Bots && fs.existsSync(src('tb/ai'))) {
+  for (const f of fs.readdirSync(src('tb/ai')).filter((n) => /^sc_.*\.js$/.test(n)).sort()) require(path.join(src('tb/ai'), f));
+}
 module.exports = globalThis.TB;
