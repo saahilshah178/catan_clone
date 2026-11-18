@@ -1,6 +1,6 @@
-/* The main menu: four games, two by two, each a big card with a little painted scene. */
+/* The main menu: five games side by side (three then two on medium screens), each a big card with a little painted scene. */
 .menu {
-  max-width: 1080px; margin: 0 auto; min-height: 100vh; min-height: 100dvh;
+  max-width: 1320px; margin: 0 auto; min-height: 100vh; min-height: 100dvh;
   padding-block: max(28px, env(safe-area-inset-top, 0px)) 32px;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -10,16 +10,17 @@
 .menu-top .crest { width: 46px; height: 51px; }
 .menu-top h1 { font-size: clamp(26px, 4vw, 36px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.05; }
 .menu-top p { color: var(--ink-2); font-size: 15px; margin-top: 4px; max-width: 60ch; }
-.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-@media (min-width: 1240px) { .menu { max-width: 1320px; } .games { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (min-width: 901px) and (max-width: 1239px) {
-  /* two by two: picture beside the words, so four cards fit the screen */
-  .game { position: relative; grid-template-rows: none; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); min-height: 230px; }
-  .game .vig { position: absolute; left: 0; top: 0; width: 47.4%; height: 100%; aspect-ratio: auto; border-bottom: 0; border-right: 6px solid #6b4a2b; }
-  .game .game-text { grid-column: 2; }
+.games { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+@media (min-width: 1240px) { .menu { max-width: 1480px; } .game h2 { font-size: 25px; } .blurb { font-size: 14px; } }
+/* medium screens: three cards on the first row, the last two centred beneath them */
+@media (max-width: 1239px) and (min-width: 901px) {
+  .games { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; }
+  .game { grid-column: span 2; }
+  .game:nth-child(4) { grid-column: 2 / span 2; }
 }
 @media (max-width: 900px) {
   .games { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .game, .game:nth-child(4) { grid-column: auto; }
   /* one game per row: picture beside the words while there is room for both */
   .game { grid-template-rows: none; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); }
   .game .vig { height: 100%; aspect-ratio: auto; min-height: 184px; border-bottom: 0; border-right: 6px solid #6b4a2b; }
@@ -58,3 +59,19 @@
 .vig .cl-disc-bg { fill: #f5ead0; stroke: #5b4426; stroke-width: 2; }
 .vig .cl-disc-num { font: 800 17px var(--font-display); fill: #23201a; }
 .vig .cl-disc-num.hot { fill: #c3202d; font-size: 19px; }
+.ep-swell, .ep-mist { transform-box: fill-box; }
+@media (prefers-reduced-motion: no-preference) {
+  .ep-swell { animation: sf-swell 6s ease-in-out infinite; }
+}
+.vig .ep-disc-edge { fill: #5b4426; }
+.vig .ep-disc-bg { fill: #f5ead0; }
+.vig .ep-disc-rim { fill: none; stroke: rgba(91, 68, 38, 0.35); stroke-width: 1; }
+.vig .ep-disc-num { font: 800 16.5px var(--font-display); fill: #23201a; }
+.vig .ep-dot { fill: #23201a; }
+.vig .ep-badge-t { font: 800 11px var(--font-display); fill: #23201a; }
+.vig .ep-badge-q { font: 800 9px var(--font-display); fill: #23201a; }
+.vig .ep-badge-c { font: 800 6.5px var(--font-display); fill: #7a5200; }
+.vig .ep-region { fill: none; stroke-width: 3.2; stroke-dasharray: 9 5; stroke-linecap: round; }
+.vig .ep-region-under { fill: none; stroke: rgba(10, 20, 26, 0.55); stroke-width: 6; stroke-linecap: round; }
+.vig .ep-region.parrot { stroke: #5fd08a; }
+.vig .ep-slot { fill: rgba(255, 245, 220, 0.18); stroke: rgba(255, 245, 220, 0.85); stroke-width: 1.5; stroke-dasharray: 3 2.4; }

@@ -96,7 +96,7 @@
       <p>Before you roll you may play one development card, such as a Knight to chase the robber off your hex.</p>
       <h3>2. Trade</h3>
       <ul>
-        <li><b>With the other players (domestic trade).</b> Say what you want and what you will give; the others may accept, refuse or make counter-proposals, and you pick the deal you like. Any number of cards on either side, as often as you like. Only the player whose turn it is trades: the others may not trade among themselves.</li>
+        <li><b>With the other players (domestic trade).</b> Say what you want and what you will give; each player you ask accepts or declines, and if several accept you pick whom to trade with. To haggle, you (the player whose turn it is) make a new offer. Any number of cards on either side, as often as you like. Only the player whose turn it is trades: the others may not trade among themselves.</li>
         <li><b>With the bank (maritime trade).</b> Any time on your turn, hand the bank <b>4</b> cards of one kind for <b>1</b> card of your choice. A settlement or city on a <b>3:1 harbor</b> lets you trade 3 matching cards for 1; on a <b>2:1 harbor</b>, 2 cards of that harbor's resource for 1 card of any kind.</li>
         <li>You may not give cards away, trade development cards, or swap a card for the same kind (2 wool for 1 wool).</li>
       </ul>
@@ -201,7 +201,7 @@
       <h3>Trading</h3>
       <ul>
         <li>Trade with players who are behind; be stingy with the leader. The bots think the same way about you.</li>
-        <li>Ask everyone at once, then pick the best answer. A counter-offer tells you what the other player really needs.</li>
+        <li>Ask everyone at once, then pick whom to trade with. If nobody accepts, try a new offer: a decline tells you what the other players do not want to part with.</li>
         <li>A 1-for-1 trade with a rival is far better than 4-for-1 with the bank. Try the table first, then your harbors, then the bank.</li>
         <li>Count what rivals collect (the log shows every roll): before a Monopoly, name the resource the others have been hoarding.</li>
       </ul>`,

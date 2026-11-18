@@ -373,11 +373,13 @@ test('two-player neutral spots: bottom corner of (1,-2) and top corner of (-1,2)
 
 // ================================================================== the base game is the classic game
 console.log('base game = classic');
-test('lockstep: random games on the base scenario make exactly the same moves and states as the classic engine', () => {
+test('lockstep: random games on the base scenario reach exactly the same states as the classic engine (trading without counter-offers)', () => {
   const fields = ['buildings', 'roads', 'robber', 'devDeck', 'bank', 'phase', 'cur', 'turn', 'pending', 'rolls', 'largestArmy', 'longestRoad', 'winner', 'rng', 'dice', 'trade', 'setup', 'roadLen'];
   const pf = ['hand', 'dev', 'devNew', 'vpCards', 'knights', 'played'];
+  // trade answers here carry `counter: false` (this game still has counter-offers); the classic engine's do not
+  const plain = (f, v) => (f === 'pending' && Array.isArray(v) ? v.map((d) => (d.options ? Object.assign({}, d, { options: d.options.map((o) => { const x = Object.assign({}, o); if (x.counter === false) delete x.counter; return x; }) }) : d)) : v);
   const cmp = (a, b, where) => {
-    for (const f of fields) if (canon(a[f]) !== canon(b[f])) throw new Error('field ' + f + ' differs ' + where + ': ' + canon(a[f]).slice(0, 200) + ' vs ' + canon(b[f]).slice(0, 200));
+    for (const f of fields) if (canon(plain(f, a[f])) !== canon(plain(f, b[f]))) throw new Error('field ' + f + ' differs ' + where + ': ' + canon(a[f]).slice(0, 200) + ' vs ' + canon(b[f]).slice(0, 200));
     a.players.forEach((pl, i) => { for (const f of pf) if (canon(pl[f]) !== canon(b.players[i][f])) throw new Error('player ' + i + ' ' + f + ' differs ' + where); });
   };
   for (const g of [0, 1, 2, 3]) {
@@ -385,10 +387,11 @@ test('lockstep: random games on the base scenario make exactly the same moves an
     const c = CL.E.newGame(o), t = E.newGame(o);
     eq(t.game, 'traders');
     cmp(c, t, 'at start');
-    const b1 = { rng: 77 + g }, b2 = { rng: 77 + g };
+    const b1 = { rng: 77 + g };
     for (let n = 0; n < 4000 && c.phase !== 'over'; n++) {
-      const a1 = CL.E.randomAction(c, b1), a2 = E.randomAction(t, b2);
-      eq(a2, a1, 'same random action at ' + n);
+      // the classic engine dropped counter-offers; this game keeps them, so both play the classic engine's
+      // random move (never a counter) and must then agree on everything
+      const a1 = CL.E.randomAction(c, b1), a2 = JSON.parse(JSON.stringify(a1));
       eq(canon(E.actions(t)), canon(CL.E.actions(c)), 'same action list at ' + n);
       CL.E.apply(c, a1); E.apply(t, a2);
       cmp(c, t, 'after action ' + n + ' ' + JSON.stringify(a1));

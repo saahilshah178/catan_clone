@@ -5,16 +5,19 @@
 //
 // ops: health, create, join, poll, seat, me, opts, start, act, tick, hint, leave, rematch
 //
-// A room plays one of three games, fixed when it is created: `cities` (Cities & Knights, the
+// A room plays one of five games, fixed when it is created: `cities` (Cities & Knights, the
 // default, and what every room stored before there was a choice plays), `seafarers` (Saltwind
-// Isles) or `traders` (Traders & Barbarians). Everything that differs between them goes through
-// GAMES below. A room has 4 seats, except a Traders & Barbarians room set for two players, which
-// has 2 (the host's options add and remove the last two seats in the lobby).
+// Isles), `classic` (Oakhaven, the classic island game), `explorers` (Corsair Reach) or `traders`
+// (Traders & Barbarians). Everything that differs between them goes through GAMES below. A room has
+// 4 seats, except a Traders & Barbarians room set for two players, which has 2 (the host's options
+// add and remove the last two seats in the lobby).
 'use strict';
 
 const crypto = require('crypto');
 const BH = require('./core.js');
 const SF = require('./sfcore.js');
+const CL = require('./clcore.js');
+const EP = require('./epcore.js');
 const TB = require('./tbcore.js');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I: codes get read out loud
@@ -23,7 +26,7 @@ const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud'];
 const LEVELS = ['easy', 'medium', 'hard'];
 const LOG_KEEP = 200;
 const MAX_WAIT = 20; // seconds a poll may be held open
-const TITLE = { cities: 'Cities & Knights', seafarers: 'Saltwind Isles', traders: 'Traders & Barbarians' };
+const TITLE = { cities: 'Cities & Knights', seafarers: 'Saltwind Isles', classic: 'Oakhaven', explorers: 'Corsair Reach', traders: 'Traders & Barbarians' };
 
 class Fail extends Error {
   constructor(reason, message, status, extra) { super(message); this.reason = reason; this.status = status || 400; this.extra = extra || null; }
@@ -106,6 +109,113 @@ const GAMES = {
     migrate: () => false,
   },
 
+  // Oakhaven deals its island in the lobby too, so the host sees it (and can deal again) before
+  // starting; as above the seed stays here and the art variation is drawn apart from it. Several
+  // people can be asked one offer: each answers in turn (a bot inside the request, a person from
+  // their own page), then the one who asked chooses when more than one accepts.
+  classic: {
+    id: 'classic',
+    E: CL.E,
+    botNames: ['Alder', 'Wren', 'Osric', 'Maud'],
+    defaultOpts: () => ({ shuffleTiles: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 10, strictPhases: false }),
+    cleanOpts(o, base) {
+      const out = Object.assign({}, base);
+      if (o && typeof o === 'object') {
+        bool(o, out, ['shuffleTiles', 'shufflePorts', 'fair', 'strictPhases']);
+        if (o.numberMode === 'spiral' || o.numberMode === 'random') out.numberMode = o.numberMode;
+        if (Number.isInteger(o.target) && o.target >= 8 && o.target <= 15) out.target = o.target;
+      }
+      return out;
+    },
+    deal(room, before, again) {
+      const o = room.opts;
+      if (!again && room.deal && before && ['shuffleTiles', 'numberMode', 'shufflePorts', 'fair'].every((k) => before[k] === o[k])) return;
+      const seed = randomU32();
+      const st = clGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
+      const preview = CL.E.viewFor(st, -1);
+      const art = randomU32() % 9973;
+      room.deal = { seed, art, id: randomU32() };
+      room.preview = { grid: preview.grid, hexes: preview.hexes, ports: preview.ports, robber: preview.robber, numberMode: preview.numberMode, players: [], artSeed: art, deal: room.deal.id };
+    },
+    newGame(room, players) {
+      if (!room.deal) this.deal(room, null, true);
+      const st = clGame(room.opts, room.deal.seed, players);
+      st.artSeed = room.deal.art;
+      room.deal = null;
+      room.preview = null;
+      return st;
+    },
+    // the bot who made an offer chooses among the acceptances inside the request too
+    quick: ['trade_response', 'trade_choose'],
+    // a discard is told to the one who made it; the cards stay off everyone else's log
+    view(st, seat) {
+      const v = CL.E.viewFor(st, seat);
+      for (const en of v.log) if (en.kind === 'discard' && en.p !== seat) delete en.cards;
+      return v;
+    },
+    choose: (st, p) => CL.Bots.decide(st, p),
+    // the bots key their notes by the art seed (a view has no seed) and the turn
+    saveMem: (st, p, turn) => CL.Bots.saveMem({ artSeed: st.artSeed, seed: st.seed, turn }, p),
+    loadMem: (st, p, m) => CL.Bots.loadMem(st, p, m),
+    advise(st, p) { const h = CL.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
+    migrate: () => false,
+  },
+  // Corsair Reach also deals in the lobby. Its unexplored hexes hold nothing in the state (what
+  // lies under them is drawn from the region bags when a ship gets there), and the lobby gets only
+  // the chart from E.viewFor(state, -1): never the bags, the lair stack, the seed or the dice.
+  explorers: {
+    id: 'explorers',
+    E: EP.E,
+    botNames: ['Anouk', 'Bram', 'Caspian', 'Delphine'],
+    defaultOpts: () => ({ target: 17, shuffleTiles: true, shuffleNumbers: false, fair: true }),
+    cleanOpts(o, base) {
+      const out = Object.assign({}, base);
+      if (o && typeof o === 'object') {
+        bool(o, out, EP_BOARD_KEYS);
+        if (Number.isInteger(o.target) && o.target >= 12 && o.target <= 20) out.target = o.target;
+      }
+      return out;
+    },
+    deal(room, before, again) {
+      const o = room.opts;
+      if (!again && room.deal && before && EP_BOARD_KEYS.every((k) => before[k] === o[k])) return;
+      const seed = randomU32();
+      const st = epGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
+      const v = EP.E.viewFor(st, -1);
+      const art = randomU32() % 9973;
+      room.deal = { seed, art, id: randomU32() };
+      const none = () => ({ lairs: [], fish: [], spice: [] });
+      room.preview = {
+        game: 'explorers', grid: v.grid, hexes: v.hexes, council: v.council, target: v.target,
+        buildings: v.buildings, roads: v.roads, ships: [], pirate: null, supply: v.supply,
+        missions: none(), missionAt: none(), phase: 'setup', players: [], artSeed: art, deal: room.deal.id,
+      };
+    },
+    newGame(room, players) {
+      if (!room.deal) this.deal(room, null, true);
+      const st = epGame(room.opts, room.deal.seed, players);
+      st.artSeed = room.deal.art;
+      room.deal = null;
+      room.preview = null;
+      return st;
+    },
+    // `fixed` dice are honoured by the engine (for tests): a client may never choose its own dice
+    clean(a) {
+      if (!a || typeof a !== 'object' || Array.isArray(a)) return a;
+      const out = Object.assign({}, a);
+      delete out.fixed;
+      if (typeof out.t !== 'string' && typeof out.type === 'string') out.t = out.type;
+      if (typeof out.type !== 'string' && typeof out.t === 'string') out.type = out.t;
+      return out;
+    },
+    // what a bot does when its own choice fails: finish the step it is in
+    safe: (d) => (d.type === 'roll' ? { t: 'roll' } : d.type === 'action' ? { t: 'end_actions' } : d.type === 'movement' ? { t: 'end_turn' } : null),
+    choose: (st, p, level) => EP.Bots.decide(st, p, level),
+    saveMem: (st, p, turn) => EP.Bots.saveMem({ seed: st.seed, turn }, p),
+    loadMem: (st, p, m) => EP.Bots.loadMem(st, p, m),
+    advise(st, p) { const h = EP.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
+    migrate: () => false,
+  },
   // Traders & Barbarians: one of six scenarios plus four variants. Like Saltwind Isles it deals the
   // island in the lobby (the seed stays here; the lobby gets the board as an onlooker sees it, with
   // an art variation drawn apart from the seed). Catan for Two (variants.two) is a 2-seat room.
@@ -176,9 +286,23 @@ function sfGame(o, seed, players) {
     board: { shuffleTiles: o.shuffleTiles, shuffleNumbers: o.shuffleNumbers, shufflePorts: o.shufflePorts, fair: o.fair },
   });
 }
+function clGame(o, seed, players) {
+  return CL.E.newGame({
+    seed, players, target: o.target || CL.TARGET, strictPhases: !!o.strictPhases,
+    board: { shuffleTiles: o.shuffleTiles, shuffleNumbers: true, numberMode: o.numberMode === 'random' ? 'random' : 'spiral', shufflePorts: o.shufflePorts, fair: o.fair },
+  });
+}
+const EP_BOARD_KEYS = ['shuffleTiles', 'shuffleNumbers', 'fair'];
+function epGame(o, seed, players) {
+  return EP.E.newGame({
+    seed, players, target: o.target,
+    board: { shuffleTiles: o.shuffleTiles, shuffleNumbers: o.shuffleNumbers, fair: o.fair },
+  });
+}
 const gameOf = (room) => GAMES[room && room.game] || GAMES.cities;
-const asked = (g) => (g === 'seafarers' || g === 'traders' ? g : 'cities'); // what a request says it plays (old clients say nothing)
-// a code that belongs to the other game: say which, so the page can send the player there
+// what a request says it plays (old clients, and the Cities & Knights page, say nothing)
+const asked = (g) => (g === 'seafarers' || g === 'classic' || g === 'explorers' || g === 'traders' ? g : 'cities');
+// a code that belongs to another game: say which, so the page can send the player there
 function sameGame(room, b) {
   const G = gameOf(room);
   need(asked(b.game) === G.id, 'wrong_game', 'Room ' + room.code + ' is a ' + TITLE[G.id] + ' game.', 409, { game: G.id });
@@ -257,7 +381,7 @@ function viewOf(room, seat, online) {
       return o;
     }),
     opts: room.opts,
-    state: room.state ? G.E.viewFor(room.state, seat) : null,
+    state: room.state ? (G.view ? G.view(room.state, seat) : G.E.viewFor(room.state, seat)) : null,
   };
   if (room.phase === 'lobby' && room.preview) view.preview = room.preview;
   return view;
@@ -298,11 +422,12 @@ function botStep(room) {
   if (room.mem && room.mem.turn === turn && room.mem.by[p]) G.loadMem(st, p, room.mem.by[p]);
   let a = null;
   try { a = G.choose(st, p, level); } catch (err) { a = null; }
+  if (a && G.clean) a = G.clean(a);
   let ok = false;
   if (a) { try { ok = E.tryApply(st, a).ok; } catch (err) { ok = false; } }
   if (!ok) {
     const box = { rng: (st.seq * 7919 + 13) | 0 };
-    const safe = d.type === 'main' ? { t: 'end_turn' } : d.type === 'preroll' ? { t: 'roll' } : E.randomAction(st, box);
+    const safe = (G.safe && G.safe(d)) || (d.type === 'main' ? { t: 'end_turn' } : d.type === 'preroll' ? { t: 'roll' } : E.randomAction(st, box));
     let r = { ok: false };
     try { r = E.tryApply(st, safe); } catch (err) { /* fall through */ }
     if (!r.ok) E.apply(st, E.randomAction(st, box));
@@ -314,9 +439,10 @@ function botStep(room) {
 const botWaiting = (room) => room.phase === 'playing' && room.state.phase !== 'over' && isBot(room.seats[gameOf(room).E.decision(room.state).player]);
 function settle(room) {
   // a bot answers a trade offer at once, so the reply comes back with the offer
-  const E = gameOf(room).E;
+  const G = gameOf(room), E = G.E;
+  const quick = G.quick || ['trade_response'];
   let n = 0;
-  while (botWaiting(room) && E.decision(room.state).type === 'trade_response' && n++ < 8) botStep(room);
+  while (botWaiting(room) && quick.includes(E.decision(room.state).type) && n++ < 8) botStep(room);
   if (room.state.phase === 'over') room.phase = 'over';
 }
 
@@ -493,9 +619,9 @@ const OPS = {
     const { room } = await mutate(store, code, (room) => {
       me = mustSit(room, b.token);
       need(room.phase === 'playing' && room.state, 'rule', 'The game is not in progress.');
-      const E = gameOf(room).E;
+      const G = gameOf(room), E = G.E;
       need(E.decision(room.state).player === me, 'rule', 'It is not your move.');
-      applyChecked(E, room.state, b.action);
+      applyChecked(E, room.state, G.clean ? G.clean(b.action) : b.action);
       settle(room);
     });
     return { ok: true, view: viewOf(room, me, null) };
@@ -527,6 +653,7 @@ const OPS = {
     if (room.phase !== 'playing' || G.E.decision(room.state).player !== me) return { ok: true, hint: null };
     let hint = null;
     try { hint = G.advise(room.state, me); } catch (err) { hint = null; }
+    if (hint && hint.action && G.clean) hint.action = G.clean(hint.action);
     return { ok: true, hint: hint ? { action: hint.action, text: hint.text } : null };
   },
 

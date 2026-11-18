@@ -18,7 +18,7 @@
   const HOLD = 15;                     // seconds the server may hold a poll open
   const STALL = 4000;                  // a bot left waiting this long gets a nudge from anyone
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-  const PAGES = { cities: 'cities.html', traders: 'traders.html' }; // where a room of another game is played
+  const PAGES = { cities: 'cities.html', classic: 'classic.html', explorers: 'explorers.html', traders: 'traders.html' }; // where a room of another game is played
   const NOT_SET_UP = 'Online play is not set up on this server yet.';
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -265,7 +265,7 @@
   function goPlay(game, code, name) {
     const page = PAGES[game];
     if (!page || !code) return false;
-    location.assign(page + '?room=' + encodeURIComponent(code) + (name ? '&name=' + encodeURIComponent(name) : ''));
+    location.assign(page + '?room=' + encodeURIComponent(code) + '&game=' + game + (name ? '&name=' + encodeURIComponent(name) : ''));
     return true;
   }
   function sit(code, token, seat, name) {
@@ -340,7 +340,7 @@
   Net.boot = function () {
     const s = store.get(KEY);
     const q = query();
-    // an invite to a Cities & Knights room that came here: on to its own page
+    // an invite to a room of another game that came here: on to its own page
     if (q.room && q.game && q.game !== GAME && goPlay(q.game, q.room, q.name)) return;
     const seated = !!(s && typeof s.code === 'string' && typeof s.token === 'string' && Number.isInteger(s.seat));
     if (seated && (!q.room || q.room === s.code)) { resume(s); return; }
@@ -524,7 +524,7 @@
         enter(r, m.name);
         return;
       }
-      // the code belongs to a Cities & Knights room: play it there
+      // the code belongs to a room of another game: play it there
       if (joining && r.reason === 'wrong_game' && goPlay(r.game, body.code, m.name)) return;
       m.err = entryError(r, joining);
       if (ui.modal === m) { U.freshModal(); U.render(); }
