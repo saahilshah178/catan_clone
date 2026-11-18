@@ -218,3 +218,40 @@ Drive off: stop on a corner touching a barbarian edge, roll a die; in range → 
 once per barbarian per turn. Dev cards: Knight (move a barbarian to a free edge; on a road → steal from its
 owner), Road Building (2 free roads), Swift Journey (a second wagon move this turn), Victory Point. Second setup
 placement is a city (1 card per hex); your wagon starts on its corner.
+
+## 7. Core engine and scenario hooks (as built; engine.js has the full reference in its top comment)
+
+Load order: `src/core/boardgen.js`, `src/classic/core/{topology,cards,boardgen}.js` (the board generator reuses
+`CL.GRID`, `CL.boardInfo`, `CL.spiralOrder` and the fairness checks), then `src/tb/core/{topology,cards,boardgen,engine}.js`,
+then the `src/tb/core/sc_*.js` modules. Tests: `test/tb/load.js` loads all of that (set `globalThis.TB_CORE_ONLY` to skip
+the modules); `node test/tb/rules.js`, `node test/tb/fuzz.js [games] [maxActions] [filter] [only]`.
+
+**Board** — `TB.generateBoard(box, scenario, opts)`; the state keeps `grid`, `extras` ({plazas}), `hexes`, `ports`,
+`robber`, `layout` (all static scenario geometry: see the top of boardgen.js — fish grounds with vertices, lake,
+rivers/riverFlow/bridgeSites/swamps/twelve, wateringHole/trainStarts, castle/coastal/inner/coastOrder/castleEdges/
+barbarianStart, commodity/plazas/xEdges/barbarianStarts, neutralSpots, coast). `hexes[h].nums` lists every number a hex
+produces on (lake, the rivers 12+2 hex); always read numbers with `E.hexNums(hx)`. Barbarian Attack starts with
+`hexes[h].barbarians = 1` on the 12 and 2 hexes; Traders' barbarian edges are only in `layout.barbarianStarts` (the
+module copies them into its own state). Edge orientation: every edge has `orient` 0 (e0/e3), 1 (e1/e4), 2 (e2/e5).
+Note: on screen (y down) e1/e4 slope like "/" and e2/e5 like "\" — §2 has the glyphs swapped; the classes are right.
+
+**State additions** — `variants`, `layout`, `extras`, `devDiscard`, `neutrals`, `strongestPorts`, `coins`,
+`diceTurn` (this turn's rolls/cards), `steps` (automatic step queue), `eventDeck` (top first), `event`, `damaged`
+({edge: true}), `tokenSupply`, `gifts` (Good Neighbors, transient), `diceQueue`/`dieQueue` (fixed dice for tests);
+players get `gold` (always) and `tradeTokens` (two players). Awards stay classic-shaped: `largestArmy`,
+`longestRoad`, `strongestPorts` (`E.awards(state)` returns all three). `flags.sc` is a per-turn scratch object for
+modules (reset every turn), `flags.goldBuys`, `flags.tokens`, `flags.knightTokens`.
+
+**Neutrals (Catan for Two)** — `players` holds only the 2 seats; neutrals are ids 2 and 3 (`players.length + i`),
+described by `state.neutrals = [{id, name, color}]`. Their pieces use those ids in `buildings`/`roads`;
+`E.seats(state)` = [0,1,2,3]; `roadLen` has one entry per seat; `E.isNeutral(state, p)`.
+
+**Module API** (`TB.SC[id]`, every member optional; helpers in `TB.E.K`): config `target, devDeck, dev, devImmediate,
+devReshuffle, robber, largestArmy, longestRoad, gold, startGold, tradeTokens, limits`; hooks `layout, init, setupKind,
+canSettle, canCity, canRoad, edgePiece, roadWeight, roadSig, cost, onBuild, hexBlocked, production, afterProduce,
+reroll, seven, robberOk, desertHex, onRobber, eventEffect, tokenRobber, tradeTokens, buildingActive, vp, targetFor,
+pieces, turnStart, endTurn, viewFor`; tables `actions {t: {phases, apply, list, random?}}`, `decisions {type: {apply,
+list, random?, auto?}}`, `steps {k: fn}`. Handlers must validate (K.need) before changing anything: a refused action
+must leave the state untouched. Every module action must be listed by `list` and every module decision must have a
+`list` (or `random`) so bots and the fuzz test can always answer. Development cards removed from play for good go
+to `state.devAside` (the fuzz test counts deck + hands + played + devDiscard + devAside).

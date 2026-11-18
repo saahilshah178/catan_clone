@@ -92,7 +92,8 @@
  *   production(state, sum, gains)          after the core yield is computed -> edit gains[p] in place
  *   afterProduce(state, sum)               after resources are paid out -> extra producers (fish)
  *   reroll(state, sum, a, b)               each dice roll -> true: roll again (traders 2 and 12)
- *   seven(state, p, reason)                a 7 (reason 'roll'), after discards are queued -> true: handled
+ *   seven(state, p, reason)                a 7 (reason 'roll', or 'event' for a Robber Attacks card), after the
+ *                                          discards are queued -> true: handled
  *                                          (push your own decisions), else the robber moves
  *   robberOk(state, h)                     robber hexes -> false forbids;  desertHex(state) -> where "the desert" is
  *                                          (-1 = off the board) for Robber Flees, friendly fallback, token Move Robber
@@ -1185,7 +1186,7 @@
 
   // ---------------------------------------------------------------- dice, events and production
   function produce(state, sum) {
-    if (sum === 7) return resolveSeven(state, state.cur, 'roll');
+    if (sum === 7) return resolveSeven(state, state.cur, state.variants.events ? 'event' : 'roll');
     const epidemic = !!(state.variants.events && state.event && state.event.ev === 'epidemic');
     const gains = E.production(state, sum, { epidemic });
     // bank shortage: if the bank cannot pay everyone a resource, nobody gets it, unless only one
