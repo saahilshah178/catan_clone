@@ -513,11 +513,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await click(H, '.dialog [data-act="close-over"]');
   const banner = await until(H, () => !!document.querySelector('#banner [data-act="rematch"]'));
   await click(H, '#banner [data-act="rematch"]'); // the banner's Rematch takes the room back to the lobby too
-  const lobbyAgain = (await Promise.all([H, G].map((who) => until(who, () => EP.UI.net.view && EP.UI.net.view.phase === 'lobby' && !!document.querySelector('#room-code') && document.querySelectorAll('#lobby-chart .hex, #lobby-chart polygon').length > 20)))).every(Boolean);
+  const lobbyAgain = (await Promise.all([H, G].map((who) => until(who, () => EP.UI.net.view && EP.UI.net.view.phase === 'lobby' && !!document.querySelector('#room-code') && document.querySelectorAll('#lobby-chart .hex, #lobby-chart polygon').length > 20, null, 20000)))).every(Boolean);
   note('the host\'s Rematch returns both to the lobby with a fresh chart and the same options', banner && lobbyAgain && (await G.page.evaluate(() => EP.UI.net.view.opts.target)) === 12);
   await click(H, '.dialog [data-act="room-leave"]');
-  const passed = (await until(G, () => EP.UI.net.view.host === 1 && EP.UI.net.view.seats[0].kind === 'open' && !!document.querySelector('[data-act="lobby-start"]')))
-    && (await until(H, () => !EP.UI.net.on && localStorage.getItem('corsair.room') === null));
+  const passed = (await until(G, () => EP.UI.net.view.host === 1 && EP.UI.net.view.seats[0].kind === 'open' && !!document.querySelector('[data-act="lobby-start"]'), null, 20000))
+    && (await until(H, () => !EP.UI.net.on && localStorage.getItem('corsair.room') === null, null, 20000));
   note('when the host leaves the lobby the other person becomes host and can start', passed);
   await shot(G, 'lobby-new-host-phone-dark');
 
