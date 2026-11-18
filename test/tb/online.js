@@ -111,7 +111,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // One step of play by this page, as a person would: Hint (answered by the server), then "Do it"; if the
   // hint has nothing to press, or its move was refused, the dialog's own buttons, the board, or a random choice.
-  const OWN = ['submit-discard', 'submit-forced', 'steal', 'respond', 'ev-pick', 'ev-give', 'help-give', 'choose-trade', 'gen-pick', 'skip', 'roll', 'end'];
+  const OWN = ['submit-discard', 'submit-forced', 'steal', 'respond', 'ev-pick', 'ev-give', 'help-give', 'choose-trade', 'gen-pick', 'tbc-bid', 'skip', 'roll', 'end'];
   async function move(who) {
     const s = await snap(who);
     if (s.busy || s.over || (s.on && s.phase !== 'playing') || !s.mine) return null;
@@ -140,6 +140,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       if ((await has(who, sel)) && (await click(who, sel))) { await idle(who); return act; }
     }
     if ((await has(who, '.dialog [data-act="gen-random"]')) && (await click(who, '.dialog [data-act="gen-random"]'))) { await idle(who); return 'random'; }
+    // a scenario dialog of its own: its main button
+    if ((await has(who, '.dialog .dlg-actions .btn.primary')) && (await click(who, '.dialog .dlg-actions .btn.primary'))) { await idle(who); return 'primary'; }
     if ((await has(who, '#board .tgt')) && (await click(who, '#board .tgt'))) { await idle(who); if (await has(who, '.dialog [data-act="gen-pick"]')) await click(who, '.dialog [data-act="gen-pick"]'); await idle(who); return 'board'; }
     // last resort: the server's own idea of a legal move, sent through the page's U.act
     await who.page.evaluate(() => { const st = TB.UI.state; const a = TB.E.randomAction(st, { rng: (Date.now() >>> 0) || 1 }); if (a) TB.UI.act(a); });
@@ -153,7 +155,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const now = s.turn + ':' + (s.turn ? '' : s.pieces) + ':' + s.v;
       if (await done(s)) return { ok: true, turn: s.turn };
       if (now !== mark) { mark = now; at = Date.now(); }
-      else if (Date.now() - at > 25000) return { ok: false, why: 'stuck at turn ' + s.turn + ' on ' + s.type + ' by seat ' + s.who + (s.over ? ' (game over)' : '') };
+      else if (Date.now() - at > 25000) {
+        const look = await people[0].page.evaluate(() => JSON.stringify({ hint: TB.UI.ui.hint, title: (document.querySelector('#dlg-title') || {}).textContent, toast: document.querySelector('#toast').textContent, banner: document.querySelector('#banner').textContent.slice(0, 200) }));
+        return { ok: false, why: 'stuck at turn ' + s.turn + ' on ' + s.type + ' by seat ' + s.who + (s.over ? ' (game over)' : '') + ' ' + look };
+      }
       if (errors.length) return { ok: false, why: 'page error' };
       for (const who of people) {
         if (before && (await before(who))) continue;
@@ -418,7 +423,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await third.page.fill('#on-code', code);
   await click(third, '[data-act="on-join"]');
   await third.page.waitForSelector('#room-code');
-  await H.page.check('#ro-two');
+  await H.page.click('#ro-two');
   const refusedTwo = (await until(H, () => /Remove the extra players/.test(document.querySelector('#toast').textContent))) && (await H.page.evaluate(() => TB.UI.net.view.seats.length === 4 && !document.querySelector('#ro-two').checked));
   note('with three people seated the host cannot switch to two players: told why, the box stays off', refusedTwo);
   await click(third, '.dialog [data-act="room-leave"]');

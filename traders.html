@@ -8718,7 +8718,8 @@ p.small, .muted.small { font-size: 12px; }
  *                  side shared by two coastal hexes counts for both, many knights on one hex count less each)
  * Decisions: knight moves (hard: a greedy plan that brings exactly the knights needed to outnumber the
  *   barbarians on the hex worth most, wheat for a 4-5 side move only when it wins an expulsion, castle knights
- *   always moved; medium: the same without wheat; easy: one knight at a time towards barbarians), Knighthood /
+ *   always moved; medium: one knight at a time, no wheat, less weight on standing well for later turns;
+ *   easy: one knight at a time towards barbarians; medium and easy also feel the attack cost of building less), Knighthood /
  *   Swift Knight placement (the side from which the knight reaches the best spot / the best spot), Capture
  *   (frees my most valuable hex, liberates a conquered one, keeps an odd prisoner count in mind), Treason and
  *   the Catan-for-Two barbarian token (off my hexes, onto rivals' hexes, and onto hexes my knights can clear now).
@@ -8973,7 +8974,7 @@ p.small, .muted.small { font-size: 12px; }
     let wheat = c.hand.wheat || 0;
     H.prepare(c);
     const wheatCost = () => Math.max(2, H.copyValue(c, 'wheat', wheat));
-    const allowWheat = L === 'hard' || (L === 'medium' && H.coin(c, 'kw') < 0.5);
+    const allowWheat = L === 'hard';
     const posW = L === 'hard' ? 1 : 0.6;
     const score = () => evalKnights(c, kOwner, bi.barbs, { posW }).total;
     let cur = score();
@@ -8998,7 +8999,7 @@ p.small, .muted.small { font-size: 12px; }
         }
       }
       // two knights together onto one hex (to outnumber its barbarians)
-      if (movable.length >= 2) {
+      if (movable.length >= 2 && L === 'hard') {
         for (const h of bi.coastal) {
           const n = bi.barbs[h];
           if (n < 1) continue;
@@ -9253,7 +9254,7 @@ p.small, .muted.small { font-size: 12px; }
       }
       if (allCoast) s -= 10 * pr * 0.6;
       // the attack this build sets off
-      s += attackCost(c);
+      s += attackCost(c) * (lvl(c) === 'hard' ? 1 : 0.4);
       return s;
     },
 
@@ -9261,7 +9262,7 @@ p.small, .muted.small { font-size: 12px; }
       const bi = info(c);
       let s = 0;
       for (const h of c.T.verts[v].hexes) if (bi.isCoast[h] && H.hexRes(c, h)) s -= risk(c, h, bi.barbs[h]) * rawPips(c, h) * c.pipV;
-      return s + attackCost(c);
+      return s + attackCost(c) * (lvl(c) === 'hard' ? 1 : 0.4);
     },
 
     setupValue(c, v, d) {
@@ -9343,8 +9344,6 @@ p.small, .muted.small { font-size: 12px; }
   const H = Bots.H;
   const mod = () => TB.SC.caravans;
   const VR = TB.VOTE_RES || ['wool', 'wheat'];
-  const TUNE = (root.process && root.process.env && root.process.env.TBTUNE) || ''; // TEMP
-  const off = (c, k) => c.L.id === 'hard' && TUNE.includes(k); // TEMP
   const pname = (st, q) => (st.players[q] ? st.players[q].name : 'a neutral player');
   const isSeat = (c, q) => q != null && q >= 0 && q < c.P;
 
@@ -9384,7 +9383,7 @@ p.small, .muted.small { font-size: 12px; }
     for (const x of [from, to]) if (cnt[x] < 2 && cnt[x] + 1 >= 2) add(x, 10, true);
     const goesOn = !merge && (st.wagonsLeft || 0) > 1;
     if (goesOn) {
-      if (cnt[to] === 0) add(to, TUNE.includes('fut2') ? 2 : TUNE.includes('fut4') ? 4 : 3, false);
+      if (cnt[to] === 0) add(to, 3, false);
       for (const e2 of T.verts[to].edges) {
         if (e2 === spot.e || st.wagons[e2] != null) continue;
         const y = otherEnd(c, e2, to);
@@ -9432,7 +9431,7 @@ p.small, .muted.small { font-size: 12px; }
   function util(c, spot) {
     const ef = effects(c, spot);
     const st = c.state, p = c.p;
-    const k = c.L.id === 'hard' ? (TUNE.includes('k0') ? 0 : TUNE.includes('k7') ? 0.7 : 0.35) : c.L.id === 'medium' ? 0.2 : 0;
+    const k = c.L.id === 'hard' ? 0.15 : c.L.id === 'medium' ? 0.1 : 0;
     let u = ef.W[p] + ef.lr;
     if (ef.vp[p] && c.myVp + ef.vp[p] >= c.target) u += st.cur === p ? 1000 : 200;
     for (const q of c.rivals) {
@@ -9480,7 +9479,7 @@ p.small, .muted.small { font-size: 12px; }
     const st = c.state, p = c.p, v = st.vote;
     const spots = mod().wagonSpots(st);
     const zero = { a: { t: 'bid', wool: 0, wheat: 0 }, why: 'Bid nothing: the wagon is not worth your wool and wheat.' };
-    if (!spots.length || !v || off(c, 'nobid')) return zero;
+    if (!spots.length || !v) return zero;
     const order = E.orderFrom(st, st.cur).filter((q) => isSeat(c, q));
     const idx = order.indexOf(p);
     const prevQ = order.slice(0, idx), later = order.slice(idx + 1);
@@ -9517,7 +9516,7 @@ p.small, .muted.small { font-size: 12px; }
       for (const k of VR) if (hh[k] > 0) { const x = H.copyValue(c, k, hh[k]); if (x < bv) { bv = x; bk = k; } }
       if (!bk) break;
       hh[bk]--; picks.push(bk);
-      cost += off(c, 'bidhi') ? 0.8 * bv + 1.5 : off(c, 'bidlo') ? 0.4 * bv + 0.5 : 0.55 * bv + 0.9;
+      cost += hard ? 0.8 * bv + 1.5 : 0.55 * bv + 0.9;
       costs.push(cost);
     }
     const lastBidder = !later.length;
@@ -9529,8 +9528,8 @@ p.small, .muted.small { font-size: 12px; }
       else if (n > others) P = lastBidder ? 1 : hard ? 0.85 : 0.7;
       else if (n > Math.max(maxPrev, maxLater)) P = lastBidder ? 0.75 : 0.5;
       else P = 0;
-      const mg = TUNE.includes('mg9') ? 9 : TUNE.includes('mg12') ? 12 : 6;
-      const ev = P * gain - costs[n] - (!hard && n > 0 && (gain < mg || (TUNE.includes('m1') && n > (lastBidder ? 2 : 1))) ? 99 : 0);
+      // medium bids only when about a point is at stake, and a card (two as the last bidder) at most
+      const ev = P * gain - costs[n] - (!hard && n > 0 && (gain < 12 || n > (lastBidder ? 2 : 1)) ? 99 : 0);
       if (ev > bev + 0.01) { bev = ev; bn = n; }
     }
     if (bn === 0) {
@@ -9607,7 +9606,6 @@ p.small, .muted.small { font-size: 12px; }
   /* Worth of a voting round to me (a settlement or a city earns one). */
   function voteBonus(c) {
     if (c.sc.vb != null) return c.sc.vb;
-    if (TUNE.includes('Xvb')) return (c.sc.vb = 0);
     let vb = 0;
     const spots = live(c) ? mod().wagonSpots(c.state) : [];
     if (spots.length) {
@@ -9618,19 +9616,19 @@ p.small, .muted.small { font-size: 12px; }
     return (c.sc.vb = vb);
   }
   function spotValue(c, v) {
-    if (c.L.id === 'easy' || TUNE.includes('Xspot')) return 0;
+    if (c.L.id === 'easy') return 0;
     const cnt = wagonCount(c);
     let s = 0;
     if (cnt[v] >= 2) s += 10;
-    else if (cnt[v] === 1 && heads(c).has(v)) s += 5;
+    else if (cnt[v] === 1 && heads(c).has(v)) s += 7;
     else if (cnt[v] === 0) {
-      for (const h of heads(c)) if (c.T.verts[v].adj.includes(h)) { s += 1.2; break; }
+      for (const h of heads(c)) if (c.T.verts[v].adj.includes(h)) { s += 2.5; break; }
     }
     if (!c.setup) s += voteBonus(c);
     return c.L.id === 'hard' ? s : 0.7 * s;
   }
   function setupValue(c, v) {
-    if (c.L.id === 'easy' || TUNE.includes('Xsetup')) return 0;
+    if (c.L.id === 'easy') return 0;
     const st = c.state;
     let s = 0;
     for (const ts of st.layout.trainStarts || []) {
@@ -9671,7 +9669,7 @@ p.small, .muted.small { font-size: 12px; }
  *
  * What it adds to the generic planner (src/tb/ai/bots.js):
  * - Corners by the water: a corner on a fishing ground or the lake is worth its expected fish tokens per roll
- *   (a token is about 1.8 fish, roughly three quarters of a resource card), in setup, settling and cities.
+ *   (a token is about 1.8 fish, roughly four fifths of a resource card), in setup, settling and cities.
  * - Spending fish (hard / medium): take the one resource that completes a build (4), a free road where the
  *   planner wants one (5, towards a site or the Longest Road), a development card (7), a steal from the leader
  *   when the tokens pile up (3), and taking the robber off the board when it blocks your hexes (2, before the
@@ -9694,9 +9692,7 @@ p.small, .muted.small { font-size: 12px; }
   const RES = TB.RES;
   const lc = (k) => (TB.LABEL[k] || k).toLowerCase();
   const mod = () => TB.SC.fishing;
-  const TUNE = (root.process && root.process.env && root.process.env.TBTUNE) || ''; // TEMP
-  const off = (c, k) => c.L.id === 'hard' && TUNE.includes(k); // TEMP
-  const TOKEN_CARD = TUNE.includes('fw5') ? 0.5 : TUNE.includes('fw9') ? 0.9 : TUNE.includes('fw12') ? 1.2 : 0.7; // a fish token is worth about this many resource cards
+  const TOKEN_CARD = 0.8; // a fish token is worth about this many resource cards (hard; medium 0.55)
   const sum = (a) => a.reduce((s, x) => s + x, 0);
   const pname = (st, q) => (st.players[q] ? st.players[q].name : 'a neutral player');
 
@@ -9855,7 +9851,7 @@ p.small, .muted.small { font-size: 12px; }
     }
 
     // a development card
-    if (total >= 7 && st.devDeck.length > 0 && !off(c, 'nodev')) {
+    if (total >= 7 && st.devDeck.length > 0) {
       const g = c.goals.find((x) => x.kind === 'dev');
       const pf = payFor(c, 'dev', fish);
       if (g && pf) {
@@ -9876,7 +9872,7 @@ p.small, .muted.small { font-size: 12px; }
     }
 
     // steal from the leader when the tokens pile up
-    if (total >= 3 && (fish.length >= TB.FISH_MAX - 1 || total >= 12) && !off(c, 'nosteal')) {
+    if (total >= 3 && (fish.length >= TB.FISH_MAX - 1 || total >= 12)) {
       const pf = payFor(c, 'steal', fish);
       if (pf) {
         let bq = -1, bs = -Infinity;
@@ -9891,7 +9887,7 @@ p.small, .muted.small { font-size: 12px; }
     }
 
     // the robber on my hexes
-    const rr = off(c, 'norob') ? null : removeRobber(c);
+    const rr = removeRobber(c);
     if (rr) out.push(rr);
 
     // tokens at the cap: turn fish into a useful card rather than waste the next catch
@@ -10027,8 +10023,6 @@ p.small, .muted.small { font-size: 12px; }
   const G = TB.RIVER_GOLD;
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
   const lc = (k) => (TB.LABEL[k] || k).toLowerCase();
-  const TUNE = (root.process && root.process.env && root.process.env.TBTUNE) || ''; // TEMP
-  const off = (c, k) => c.L.id === 'hard' && TUNE.includes(k); // TEMP
 
   // ---------------------------------------------------------------- gold standing
   /* Wealthiest / Poor points of every seat for a gold list. */
@@ -10062,7 +10056,7 @@ p.small, .muted.small { font-size: 12px; }
 
   function goldValue(c) {
     const base = c.L.id === 'easy' ? 1.2 : 1.1;
-    if (c.L.id === 'easy' || off(c, 'nogv')) return base;
+    if (c.L.id === 'easy') return base;
     const lose2 = -standDelta(c, c.gold - TB.GOLD_FOR_RESOURCE);
     const extra = Math.max(0, lose2) / TB.GOLD_FOR_RESOURCE * urgency(c) * (c.L.id === 'hard' ? 1 : 0.6);
     return base + Math.min(4, extra);
@@ -10071,7 +10065,7 @@ p.small, .muted.small { font-size: 12px; }
   /* Spare cards into gold when that changes the standing (hard / medium). */
   function standingBuys(c) {
     const st = c.state;
-    if (!c.myTurn || !c.coins || off(c, 'nobuy')) return null;
+    if (!c.myTurn || !c.coins) return null;
     H.prepare(c);
     const h = Object.assign({}, c.hand);
     const got = (c.mem && c.mem.got) || {};
@@ -10182,7 +10176,7 @@ p.small, .muted.small { font-size: 12px; }
   function bridgeGoals(c) {
     const st = c.state;
     const spots = mod().bridgeSpots(st, c.p);
-    if (!spots.length || off(c, 'nobridge')) return [];
+    if (!spots.length) return [];
     let best = null;
     for (const e of spots) {
       const br = bridgeReach(c, e);
@@ -10202,7 +10196,7 @@ p.small, .muted.small { font-size: 12px; }
   function riverRoadGoal(c) {
     const st = c.state;
     const g = c.roadGoal;
-    if (!g || mod().riverEdge(st, g.a.e) || off(c, 'noriverroad')) return [];
+    if (!g || mod().riverEdge(st, g.a.e)) return [];
     const pl = H.plans(c)[0];
     if (!pl || pl.e !== g.a.e) return [];
     const spots = E.roadSpots(st, c.p).filter((e) => e !== g.a.e && mod().riverEdge(st, e));
@@ -10273,7 +10267,7 @@ p.small, .muted.small { font-size: 12px; }
         if (d.type === 'main' && !(c.mem.scActs > 0)) return easyMain(c);
         return null;
       }
-      if (d.type === 'setup_road' && !off(c, 'nosetup')) return setupRoad(c, d);
+      if (d.type === 'setup_road') return setupRoad(c, d);
       return null;
     },
     goals(c) {
@@ -10286,7 +10280,7 @@ p.small, .muted.small { font-size: 12px; }
       return out;
     },
     goldValue,
-    spotValue: (c, v) => (!off(c, 'nospot') && mod().riverVertex(c.state, v) ? goldPts(c, G.settlement) : 0),
+    spotValue: (c, v) => (mod().riverVertex(c.state, v) ? goldPts(c, G.settlement) : 0),
     setupValue: (c, v) => (mod().riverVertex(c.state, v) ? (c.L.id === 'hard' ? 1.5 : 1) : 0),
     describe(state, a) {
       if (a.t === 'build_bridge') return 'Build a bridge (' + G.bridge + ' gold)';
@@ -10320,8 +10314,10 @@ p.small, .muted.small { font-size: 12px; }
  *   Knight for the Largest Army race and to move a barbarian off our route onto a rival's route or road
  *   (stealing from the road's owner). 7s, Knights and drive-offs share the barbarian placement scorer.
  * Gold: worth a little more while low (it pays rival roads), a little less when plentiful (2 gold buy a card).
- * Easy: the same route finder without wheat or route roads; upgrades now and then. Medium: everything but the
- * finer timing (wheat only to finish a trip, Swift Journey only to finish a delivery). */
+ * Easy: a stack picked at random (kept for the trip), drive-offs now and then, no wheat or route roads, upgrades
+ * now and then. Medium: roughly the nearest stack, routes planned as if no barbarian stood in the way, drive-offs
+ * only against a barbarian on the very next side, no wheat, Swift Journey only to finish a delivery, a flat price
+ * for every upgrade, no roads just for the wagon, barbarians placed for the steal and its own route only. */
 (function (root) {
   'use strict';
   const TB = root.TB;
@@ -10335,7 +10331,7 @@ p.small, .muted.small { font-size: 12px; }
   const cname = (k) => (TB.COMMODITY_LABEL[k] || k).toLowerCase();
   const M = () => TB.SC.traders;
   const INF = 1e9;
-  const TUNE = { upg: 1, road: 1, rl: 0.9, dev: 1, after: 0.8, rivw: 0.5, myw: 1 };
+  const TUNE = { upg: 1, road: 1, rl: 0.9, dev: 1.8, after: 0.8, rivw: 0.5, myw: 1 };
   // where each commodity goes
   const DEST = {};
   for (const k of KEYS) for (const c of TB.WANTS[k]) DEST[c] = k;
@@ -10358,6 +10354,8 @@ p.small, .muted.small { font-size: 12px; }
       const x = M().stepCost(st, q, e);
       if (!x) { mp[e] = -1; continue; }
       mp[e] = x.mp; gold[e] = x.gold;
+      // the medium bot does not plan around barbarians (it finds out when it gets there)
+      if (q === c.p && lvl(c) === 'medium' && st.barbarians.includes(e)) mp[e] -= TB.WAGON_MOVE.barbarian;
     }
     return (c.sc.costs[q] = { mp, gold });
   }
@@ -10500,11 +10498,22 @@ p.small, .muted.small { font-size: 12px; }
         after += mpDist(c, q, v).dist[to]; n++;
       }
       after = n ? after / n / full : 3;
-      // the beginner and the medium bot just head for the nearest stack
-      const s = r.tt[v] + r.uu[v] / (full + 1) + (opts.noAfter || (q === c.p && lvl(c) !== 'hard') ? 0 : TUNE.after * after);
+      let s = r.tt[v] + r.uu[v] / (full + 1);
+      if (q === c.p && lvl(c) === 'easy') s = 10 * steady(c, k); // the beginner picks a stack and sticks to it
+      else if (q === c.p && lvl(c) === 'medium') s += 1.6 * steady(c, k); // the nearest stack, roughly
+      else if (!opts.noAfter) s += TUNE.after * after;
       if (!best || s < best.s) best = { key: k, v, path: pathTo(c, r, v), t: r.tt[v], u: r.uu[v], turns: turnsOf(r.tt[v]), load: 'pickup', r, bk, s };
     }
     return best;
+  }
+
+  /* A number in [0, 1) that stays the same for the whole trip (per player, delivery count and stack). */
+  function steady(c, k) {
+    const st = c.state;
+    let t = ((c.p + 1) * 73856093) ^ ((st.players[c.p].delivered + 1) * 19349663) ^ ((KEYS.indexOf(k) + 1) * 83492791) ^ ((st.artSeed || 0) * 2654435761);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
   // ------------------------------------------------------------------ valuations
@@ -10525,11 +10534,6 @@ p.small, .muted.small { font-size: 12px; }
     // the current trip is under way: count it from where the wagon stands
     return left / roundsPerDelivery(c, level, extraOwn);
   }
-  /* Points of one delivery for me right now (VP, gold at this level, near the end the win). */
-  function deliveryPoints(c, level) {
-    return 10 + 0.8 * H.goldValue(c) * W.value[level - 1];
-  }
-
   function upgradeGoal(c) {
     const st = c.state, pl = c.pl, w = pl.wagon;
     if (!w || w.level >= W.mp.length) return null;
@@ -10540,7 +10544,8 @@ p.small, .muted.small { font-size: 12px; }
     let value = 10 * (d1 - d0) + 0.8 * gv * (W.value[l] * d1 - W.value[l - 1] * d0);
     value += 1.2 * (W.driveOff[l].length - W.driveOff[l - 1].length);
     if (l + 1 === W.mp.length) value += 10 * W.topVp + H.winBonus(c, W.topVp);
-    if (lvl(c) === 'medium') value *= 0.9;
+    // the medium bot prices every upgrade the same (and the last one's point)
+    if (lvl(c) === 'medium') value = 6 + (l + 1 === W.mp.length ? 10 * W.topVp + H.winBonus(c, W.topVp) : 0);
     if (lvl(c) === 'hard') value *= TUNE.upg;
     const why = l + 1 === W.mp.length
       ? 'Upgrade your wagon to the last column: a victory point, the most gold per delivery and the best chance to drive off barbarians.'
@@ -10655,7 +10660,14 @@ p.small, .muted.small { font-size: 12px; }
     const L = lvl(c);
     // drive off a barbarian beside the wagon: free, and a success moves it where it hurts a rival
     const offs = M().driveOffs(st, p);
-    if (offs.length && (L !== 'easy' || H.coin(c, 'drive' + st.seq) < 0.6)) {
+    let offOk = offs.length > 0 && (L === 'hard' || (L === 'easy' && H.coin(c, 'drive' + st.seq) < 0.4));
+    if (offs.length && L === 'medium') {
+      // only a barbarian on the very next side of the route
+      const t0 = trip(c, p, d);
+      offOk = !!(t0 && t0.path.length && offs.includes(t0.path[0]));
+      if (offOk) offs.splice(0, offs.length, t0.path[0]);
+    }
+    if (offOk) {
       const myW = myRouteWeights(c);
       let e = offs[0];
       for (const x of offs) if ((myW.get(x) || 0) > (myW.get(e) || 0)) e = x;
@@ -10670,7 +10682,7 @@ p.small, .muted.small { font-size: 12px; }
     const where = PLACE[tr.key];
     const goal = tr.load === 'deliver' ? 'deliver your ' + cname(w.cargo) + ' at the ' + where : 'pick up a commodity at the ' + where;
     // wheat: +2 MP once per turn
-    if (!st.flags.sc.wheat && pl.hand.wheat > 0 && L !== 'easy') {
+    if (!st.flags.sc.wheat && pl.hand.wheat > 0 && L === 'hard') {
       const bk = tr.bk.budgets.slice();
       bk[0] += TB.WAGON_MOVE.wheatBonus;
       const tw = trip(c, p, d, { budgets: bk, now: tr.bk.now });
@@ -10681,7 +10693,6 @@ p.small, .muted.small { font-size: 12px; }
         if (finishNow && tr.load === 'deliver') gain = 6 + (c.myVp + 1 >= c.target ? 1000 : 0);
         else if (finishNow) gain = 3.5;
         else if (saved > 0) gain = 2.5 * saved;
-        if (L === 'medium' && !finishNow) gain = 0;
         H.prepare(c);
         const wcost = H.copyValue(c, 'wheat', pl.hand.wheat);
         if (gain > wcost) {
@@ -10767,7 +10778,7 @@ p.small, .muted.small { font-size: 12px; }
           return b ? { a: b.a, why: b.why } : null;
         }
         case 'free_road': {
-          if (L === 'easy') return null;
+          if (L !== 'hard') return null;
           const rr = routeRoads(c, 'free');
           if (!rr.length) return null;
           H.prepare(c);
@@ -10794,11 +10805,11 @@ p.small, .muted.small { font-size: 12px; }
       const out = [];
       const g = upgradeGoal(c);
       if (g && g.value > 0) out.push(g);
-      if (lvl(c) !== 'easy' && c.pieces.roads > 0) {
+      if (lvl(c) === 'hard' && c.pieces.roads > 0) {
         const rr = routeRoads(c);
         if (rr.length) {
           const best = rr[0];
-          out.push({ key: 'wagonroad', kind: 'road', cost: E.cost(c.state, c.p, 'road'), value: best.value * (lvl(c) === 'hard' ? TUNE.road : 0.8), a: { t: 'build_road', e: best.e }, why: best.why });
+          out.push({ key: 'wagonroad', kind: 'road', cost: E.cost(c.state, c.p, 'road'), value: best.value * TUNE.road, a: { t: 'build_road', e: best.e }, why: best.why });
         }
       }
       if (c.state.devDeck.length) {

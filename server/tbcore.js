@@ -25,17 +25,7 @@ require('../src/tb/ai/sc_fishing.js');
 require('../src/tb/ai/sc_rivers.js');
 require('../src/tb/ai/sc_traders.js');
 
-// Bot plug-ins (src/tb/ai/sc_*.js) are still being written, so none is listed literally yet: load
-// whatever is in the folder, in name order, after any listed above. vercel.json ships src/tb/** with
-// the function, so these files are there even though the bundler cannot trace them. Once the plug-ins
-// exist, list each one above as require('../src/tb/ai/sc_<id>.js') (a second require is a no-op).
-(function loadBotPlugins() {
-  const fs = require('fs');
-  const path = require('path');
-  const dir = path.join(__dirname, '..', 'src', 'tb', 'ai');
-  let names = [];
-  try { names = fs.readdirSync(dir); } catch (err) { return; }
-  for (const n of names.filter((f) => /^sc_[a-z0-9_]+\.js$/.test(f)).sort()) require(path.join(dir, n));
-})();
+// Every scenario module and bot plug-in is listed above with a literal path so the bundler can trace it;
+// a new one must be added here too.
 
 module.exports = globalThis.TB;

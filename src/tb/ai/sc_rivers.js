@@ -47,8 +47,7 @@
   }
   /* How much the standing counts now: it keeps changing, but it decides the final score. */
   function urgency(c) {
-    const lo = c.two && (root.process && root.process.env.TBTUNE || '').includes('u2') ? 0.75 : 0.4; // TEMP
-    if (c.sc.urg == null) c.sc.urg = lo + (1 - lo) * clamp((c.maxVp - 4) / Math.max(1, c.target - 6), 0, 1);
+    if (c.sc.urg == null) c.sc.urg = 0.4 + 0.6 * clamp((c.maxVp - 4) / Math.max(1, c.target - 6), 0, 1);
     return c.sc.urg;
   }
   /* Points of gaining n gold now. */
