@@ -265,7 +265,7 @@ const SHOTS = process.env.SHOTS || '';
     }
     return ev(() => {
       const st = TB.UI.state;
-      return { over: st.phase === 'over', winner: st.winner, turn: st.turn, vp: st.players.map((p) => TB.E.vp(st, p.id)), dialog: document.querySelector('#dlg-title') && document.querySelector('#dlg-title').textContent, reveal: document.querySelectorAll('.vpreveal .tag').length, vpCards: st.players.reduce((n, p) => n + p.vpCards, 0) };
+      return { over: st.phase === 'over', winner: st.winner, turn: st.turn, vp: st.players.map((p) => TB.E.vp(st, p.id)), dialog: document.querySelector('#dlg-title') && document.querySelector('#dlg-title').textContent, reveal: Array.from(document.querySelectorAll('.vpreveal .tag')).reduce((n, x) => n + (parseInt((x.textContent.match(/×\s*(\d+)/) || [])[1], 10) || 1), 0), vpCards: st.players.reduce((n, p) => n + p.vpCards, 0) };
     }).then((r) => Object.assign(r, { moves, refused }));
   }
 

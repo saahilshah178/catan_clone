@@ -393,7 +393,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const overUi = await Promise.all([H, G].map((who) => who.page.evaluate(() => ({
     title: (document.querySelector('#dlg-title') || {}).textContent, rematch: !!document.querySelector('.dialog [data-act="room-rematch"]'),
     leave: !!document.querySelector('.dialog [data-act="room-leave"]'), fresh: !!document.querySelector('.dialog [data-act="open-new"]'),
-    adds: (() => { const st = CL.UI.state; return CL.E.vp(st, st.winner) >= st.target; })(), reveal: document.querySelectorAll('.dialog .vpreveal .tag').length,
+    adds: (() => { const st = CL.UI.state; return CL.E.vp(st, st.winner) >= st.target; })(), reveal: Array.from(document.querySelectorAll('.dialog .vpreveal .tag')).reduce((n, x) => n + (parseInt((x.textContent.match(/×\s*(\d+)/) || [])[1], 10) || 1), 0),
   }))));
   await shot(G, 'online-over-guest-phone-dark');
   note('game over: final scores (hidden point cards turned up) offer "Back to lobby" to the host only and "Leave room" to everyone',

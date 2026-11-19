@@ -170,7 +170,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
     }
     return ev(() => {
       const st = CL.UI.state;
-      return { over: st.phase === 'over', winner: st.winner, turn: st.turn, vp: st.players.map((p) => CL.E.vp(st, p.id)), dialog: document.querySelector('#dlg-title') && document.querySelector('#dlg-title').textContent, reveal: document.querySelectorAll('.vpreveal .tag').length, vpCards: st.players.reduce((n, p) => n + p.vpCards, 0) };
+      return { over: st.phase === 'over', winner: st.winner, turn: st.turn, vp: st.players.map((p) => CL.E.vp(st, p.id)), dialog: document.querySelector('#dlg-title') && document.querySelector('#dlg-title').textContent, reveal: Array.from(document.querySelectorAll('.vpreveal .tag')).reduce((n, x) => n + (parseInt((x.textContent.match(/×\s*(\d+)/) || [])[1], 10) || 1), 0), vpCards: st.players.reduce((n, p) => n + p.vpCards, 0) };
     }).then((r) => Object.assign(r, { moves }));
   }
 
@@ -446,7 +446,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
     CL.UI.ui.overSeen = false; CL.UI.ui.modalHTML = ''; CL.UI.render();
   });
   const over = await ev(() => ({ t: document.querySelector('#dlg-title').textContent, tags: Array.from(document.querySelectorAll('.vpreveal .tag')).map((x) => x.textContent.trim()) }));
-  note('the game-over sheet reveals every victory point card by name', /wins/.test(over.t) && over.tags.length === 3 && new Set(over.tags).size === 3, JSON.stringify(over));
+  note('the game-over sheet reveals hidden victory point cards', /wins/.test(over.t) && over.tags.length === 2 && over.tags.every((t) => /Victory Point/.test(t)), JSON.stringify(over));
   await go('.dialog [data-act="close-over"]');
 
   // rules: every tab
