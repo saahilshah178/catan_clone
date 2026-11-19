@@ -1,9 +1,9 @@
-/* Corsair Reach — the table: game loop, board targets, banner, phase bar and the side panels.
+/* Explorers & Pirates — the table: game loop, board targets, banner, phase bar and the side panels.
  *
  * EP.UI (U) holds the game in U.state and the seat of this browser in U.me. Every move goes through
  * U.act(action): locally the engine applies it at once; when an online client (src/ep/ui/net.js,
  * EP.Net) has taken over (U.net.on), U.act hands the move to EP.Net.act and the server answers with
- * a new view. The seams an online client uses are the same as Saltwind Isles':
+ * a new view. The seams an online client uses are the same as Seafarers':
  *   U.net {on, solo, view, v, code}   room state (net.js adds its own fields)
  *   U.canOnline()                     true when EP.Net exists and the page is served (not file:, not an artifact)
  *   EP.Net.boot()                     called at the end of U.boot when online play is possible
@@ -62,7 +62,7 @@
   U.LEVEL_LABEL = LEVEL_LABEL;
 
   // ------------------------------------------------------------ storage
-  const SAVE = 'corsair.save', SETTINGS = 'corsair.settings';
+  const SAVE = 'explorers.save', SETTINGS = 'explorers.settings';
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window: play on without saving */ } },
@@ -70,7 +70,7 @@
   };
   // the bots keep short notes for the turn under way (offers already made, trades already done);
   // they are saved with the game so a reload mid-turn does not make a bot repeat itself
-  const MEMKEY = 'corsair.botmem';
+  const MEMKEY = 'explorers.botmem';
   function save() {
     store.set(SETTINGS, U.settings);
     if (!U.state || net.on) return; // an online game lives on the server
@@ -273,7 +273,7 @@
     if (saved) Object.assign(U.settings, saved);
     if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!EP.E || !EP.E.newGame) {
-      $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Corsair Reach has no engine yet.</span></div></div>`;
+      $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Explorers & Pirates has no engine yet.</span></div></div>`;
       return;
     }
     const st = store.get(SAVE);
@@ -780,7 +780,7 @@
     let title = '', detail = '', btns = '', extra = '';
     if (st.phase === 'over') {
       const w = st.winner != null ? st.winner : d.p;
-      title = esc(st.players[w].name) + (w === me ? ' — the Reach is yours' : ' wins the Reach');
+      title = esc(st.players[w].name) + (w === me ? ' — Catan is yours' : ' wins Catan');
       detail = 'Final score ' + E_.vp(st, w) + ' victory points after ' + st.turn + ' turns.';
       btns = btn('Final scores', 'show-over') + btn('Rematch', 'rematch') + btn('New game', 'open-new', 'primary');
     } else if (!mine) {
@@ -970,8 +970,8 @@
       }).join('');
       prod = `<p class="dlg-label">This roll</p><ul class="prod">${prod}</ul>`;
     }
-    const bank = RES.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the bank: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('') +
-      `<span class="bk" title="Fish hauls left in the supply: ${st.supply.fish}">${icon('fish', 'sm')}${st.supply.fish}</span>`;
+    const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
+      `<span class="bk" title="Fish hauls left in the supply: ${st.cargo.fish}">${icon('fish', 'sm')}${st.cargo.fish}</span>`;
     let hist = '';
     const rolls = st.rolls || [];
     const total = rolls.reduce((x, y) => x + (y || 0), 0);
@@ -991,7 +991,7 @@
       cube('red', a, 'First die: ' + a, 0) + cube('yellow', b, 'Second die: ' + b, 40) +
       `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Total">${d ? a + b : ''}</span></div>` +
       `<p class="tray-cap">${cap}</p>` + prod +
-      `<div class="bank ep-bank" aria-label="Cards left in the bank">${bank}</div>` + hist
+      `<div class="supply ep-supply" aria-label="Cards left in the supply">${bank}</div>` + hist
     );
   }
 

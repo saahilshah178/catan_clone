@@ -1,4 +1,4 @@
-/* Saltwind Isles — board renderer. Produces one SVG string for any scenario's chart from the game
+/* Seafarers — board renderer. Produces one SVG string for any scenario's chart from the game
  * state plus a "view" (click targets, selection, hint marks, freshly placed pieces). */
 (function (root) {
   'use strict';
@@ -73,7 +73,7 @@
     const cx = mx + nx * 30, cy = my + ny * 30;
     const va = T.verts[e.a], vb = T.verts[e.b];
     const ratio = p.type === 'any' ? '3:1' : '2:1';
-    const text = p.type === 'any' ? '3:1 harbor: trade any 3 matching cards for 1' : label(p.type) + ' harbor: trade 2 ' + label(p.type).toLowerCase() + ' for 1';
+    const text = p.type === 'any' ? '3:1 port: trade any 3 matching cards for 1' : label(p.type) + ' port: trade 2 ' + label(p.type).toLowerCase() + ' for 1';
     let s = `<g class="port"><title>${esc(text + '. Build a settlement or city on either end of this edge to use it.')}</title>`;
     s += `<path d="M${f(va.x * S)} ${f(va.y * S)}L${f(cx)} ${f(cy)}L${f(vb.x * S)} ${f(vb.y * S)}" class="pier"/>`;
     s += `<g transform="translate(${f(cx)},${f(cy)}) scale(${PK})"><rect x="-15" y="-15" width="30" height="30" rx="8" class="port-sign"/>`;

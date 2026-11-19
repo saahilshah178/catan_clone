@@ -8,7 +8,7 @@
   const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const S = Art.R;
   const W = Math.sqrt(3) * S; // hex width
-  const SCENARIOS = { outer_isles: 'The Outer Isles', scattered: 'Scattered Isles', mist: 'Sea of Mist', random: 'Random Archipelago' };
+  const SCENARIOS = { outer_isles: 'Heading for New Shores', scattered: 'The Four Islands', mist: 'The Fog Islands', random: 'Random Archipelago' };
 
   // a patch of hexes, rows -2..2, centred on 0,0; `land` maps "row,col" to a terrain
   function cells() {
@@ -59,7 +59,7 @@
     return s + `</g>`;
   }
 
-  // Oakhaven: a little island in its sea frame — a wooden rim, the water, seven land hexes with their
+  // Catan: a little island in its sea frame — a wooden rim, the water, seven land hexes with their
   // number discs, a road between a settlement and a city, and the robber on the desert
   function classicScene() {
     const A = (root.SF && root.SF.Art) || null;
@@ -97,7 +97,7 @@
     return s + `</g>`;
   }
 
-  // Corsair Reach: the edge of the unknown — a gold field held by a pirate lair with crews ashore, a spice
+  // Explorers & Pirates: the edge of the unknown — a gold field held by a pirate lair with crews ashore, a spice
   // farm, a fish shoal with a haul, the misty parrot waters beyond, a ship carrying crews and a pirate ship
   function explorersScene() {
     const A = (root.EP && root.EP.Art) || null;
@@ -141,7 +141,7 @@
     s += at(sp.x, sp.y + 31, `<g transform="scale(1.4)">${A.crew(C.ivory)}</g>`);
     s += at(fl.x, fl.y, A.disc(8));
     s += at(fi.x, fi.y, A.shoalBadge(2) + `<g transform="translate(0,6) scale(1.45)">${A.fishHaul()}</g>`);
-    // a harbor on the gold field's shore, a ship with crews heading east, the pirate out on the water
+    // a port on the gold field's shore, a ship with crews heading east, the pirate out on the water
     s += at(g.x, g.y - S, `<g transform="scale(1.4)">${A.harbor(C.crimson)}</g>`);
     s += at(g.x + W / 2, g.y + 2, `<g transform="scale(1.5)">${A.ship(C.crimson, { cargo: ['crew', 'crew'] })}</g>`);
     s += at(pir.x, pir.y + 8, `<g transform="scale(1.5)">${A.pirate(C.onyx)}</g>`);
@@ -211,17 +211,17 @@
     try { document.getElementById('vig-ep').innerHTML = explorersScene(); } catch (err) { console.error(err); }
     try { const el = document.getElementById('vig-tb'); if (el) el.innerHTML = tradersScene(); } catch (err) { console.error(err); }
 
-    const clRoom = get('oakhaven.room');
-    const cl = get('oakhaven.save');
+    const clRoom = get('classic.room');
+    const cl = get('classic.save');
     if (clRoom && clRoom.code) {
       note('save-cl', 'You have a seat in online room <b>' + esc(clRoom.code) + '</b>. Open the game to rejoin it.', 'room');
       document.getElementById('go-cl-label').textContent = 'Rejoin room ' + clRoom.code;
     } else if (live(cl) && cl.game === 'classic') {
       note('save-cl', 'Continue saved game: ' + (cl.phase === 'setup' ? 'setting up' : 'turn ' + (cl.turn || 1)) + ' against ' + rivals(cl) + '.');
-      document.getElementById('go-cl-label').textContent = 'Continue Oakhaven';
+      document.getElementById('go-cl-label').textContent = 'Continue Catan';
     }
-    const room = get('brackenhold.room');
-    const ck = get('brackenhold.save');
+    const room = get('cities.room');
+    const ck = get('cities.save');
     if (room && room.code) {
       note('save-ck', 'You have a seat in online room <b>' + esc(room.code) + '</b>. Open the game to rejoin it.', 'room');
       document.getElementById('go-ck-label').textContent = 'Rejoin room ' + room.code;
@@ -240,24 +240,24 @@
       note('save-tb', 'Continue saved game: ' + esc(where) + ', ' + (tb.phase === 'setup' ? 'setting up' : 'turn ' + (tb.turn || 1)) + ' against ' + rivals(tb) + '.');
       document.getElementById('go-tb-label').textContent = 'Continue Traders & Barbarians';
     }
-    const sfRoom = get('saltwind.room');
-    const sf = get('saltwind.save');
+    const sfRoom = get('seafarers.room');
+    const sf = get('seafarers.save');
     if (sfRoom && sfRoom.code) {
       note('save-sf', 'You have a seat in online room <b>' + esc(sfRoom.code) + '</b>. Open the game to rejoin it.', 'room');
       document.getElementById('go-sf-label').textContent = 'Rejoin room ' + sfRoom.code;
     } else if (live(sf)) {
-      const where = SCENARIOS[sf.scenario] || 'Saltwind Isles';
+      const where = SCENARIOS[sf.scenario] || 'Seafarers';
       note('save-sf', 'Continue saved game: ' + esc(where) + ', ' + (sf.phase === 'setup' ? 'setting up' : 'turn ' + (sf.turn || 1)) + ' against ' + rivals(sf) + '.');
-      document.getElementById('go-sf-label').textContent = 'Continue Saltwind Isles';
+      document.getElementById('go-sf-label').textContent = 'Continue Seafarers';
     }
-    const epRoom = get('corsair.room');
-    const ep = get('corsair.save');
+    const epRoom = get('explorers.room');
+    const ep = get('explorers.save');
     if (epRoom && epRoom.code) {
       note('save-ep', 'You have a seat in online room <b>' + esc(epRoom.code) + '</b>. Open the game to rejoin it.', 'room');
       document.getElementById('go-ep-label').textContent = 'Rejoin room ' + epRoom.code;
     } else if (live(ep) && ep.game === 'explorers') {
       note('save-ep', 'Continue saved game: ' + (ep.phase === 'setup' ? 'setting up' : 'turn ' + (ep.turn || 1)) + ' against ' + rivals(ep) + '.');
-      document.getElementById('go-ep-label').textContent = 'Continue Corsair Reach';
+      document.getElementById('go-ep-label').textContent = 'Continue Explorers & Pirates';
     }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

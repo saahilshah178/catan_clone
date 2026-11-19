@@ -35,7 +35,7 @@
     if (st.scenario && st.scenario !== 'base' && R.TABS.some((t) => t.id === st.scenario)) return st.scenario;
     const v = st.variants || {};
     if (v.two) return 'two';
-    if (v.friendlyRobber || v.harbors || v.events) return 'variants';
+    if (v.friendlyRobber || v.ports || v.events) return 'variants';
     return 'basics';
   };
 
@@ -48,7 +48,7 @@
     basics: () => `
       <p class="lede"><b>Traders &amp; Barbarians</b> adds five scenarios and four ways to vary the classic island game. Every one of them is built on the same base rules, recapped here. Pick a scenario in <i>New game</i>; the tabs above explain each.</p>
       <h3>The island</h3>
-      <p>Nineteen land hexes sit inside a frame of 18 sea hexes with 9 harbors: 4 forest (${icon('wood', 'sm')} wood), 3 hills (${icon('brick', 'sm')} brick), 4 pasture (${icon('wool', 'sm')} wool), 4 fields (${icon('wheat', 'sm')} wheat), 3 mountains (${icon('ore', 'sm')} ore) and 1 desert. Each producing hex carries a number disc from 2 to 12 (no 7). The scenarios swap some of these hexes for new ones.</p>
+      <p>Nineteen land hexes sit inside a frame of 18 sea hexes with 9 ports. There are 4 forest (${icon('wood', 'sm')} wood), 3 hills (${icon('brick', 'sm')} brick), 4 pasture (${icon('wool', 'sm')} wool), 4 fields (${icon('wheat', 'sm')} wheat), 3 mountains (${icon('ore', 'sm')} ore) and 1 desert. Each producing hex carries a number disc from 2 to 12 (no 7). The scenarios swap some of these hexes for new ones.</p>
       <h3>Setting up</h3>
       <ol class="rsteps">
         <li>Everyone rolls; the highest roll places first.</li>
@@ -59,7 +59,7 @@
       <h3>Your turn</h3>
       <ol class="rsteps">
         <li><b>Roll</b> (or, with the event cards, reveal a card). Every hex showing that number pays: 1 card per settlement on its corners, 2 per city. A hex with the robber on it pays nothing.</li>
-        <li><b>Trade</b> with the other players (any deal both sides agree to) or with the bank at 4:1, 3:1 at a general harbor, 2:1 at a harbor of that resource.</li>
+        <li><b>Trade</b> with the other players (any deal both sides agree to) or with the supply at 4:1, 3:1 at a general port, 2:1 at a port of that resource.</li>
         <li><b>Build</b> as much as you can pay for, then end your turn.</li>
       </ol>
       <table class="rt"><thead><tr><th>Build</th><th>Cost</th><th>Notes</th></tr></thead><tbody>
@@ -69,16 +69,16 @@
         <tr><td>${icon('devcard', 'sm')} Development card</td><td>${cost(C.dev)}</td><td>A Knight, a hidden point, or a one-off bonus. One played per turn, never on the turn you bought it.</td></tr>
       </tbody></table>
       <h3>A 7, the robber and knights</h3>
-      <p>On a 7 nobody produces. Anyone holding more than ${TB.HAND_LIMIT} cards gives back half (rounded down). Then the roller moves the robber to another land hex and takes a random card from a player with a building beside it. A Knight card does the same without the discards and counts toward the <b>Largest Army</b> (3 knights or more, and more than anyone: 2 points). The <b>Longest Road</b> (5 or more in one line, the longest on the island) is also worth 2 points.</p>
+      <p>On a 7 nobody produces. Anyone holding more than ${TB.HAND_LIMIT} cards gives back half (rounded down). Then the roller moves the robber to another land hex and takes a random card from a player with a building beside it. A Knight card does the same without the discards and counts toward the <b>Largest Army</b> (3 knights or more, and more than anyone: 2 points). The <b>Longest Route</b> (5 or more in one line, the longest on the island) is also worth 2 points.</p>
       <h3>Winning</h3>
-      <p>Reach the target on your own turn: ${T.base} points in the base game. Each scenario sets its own target (shown in <i>New game</i>), and the harbors variant adds 1.</p>
+      <p>Reach the target on your own turn: ${T.base} points in the base game. Each scenario sets its own target (shown in <i>New game</i>), and the ports variant adds 1.</p>
       <table class="rt"><thead><tr><th>Scenario</th><th class="num">Points to win</th><th>No longer used</th></tr></thead><tbody>
         <tr><td>${name('base')}</td><td class="num">${T.base}</td><td>–</td></tr>
         <tr><td>${name('fishing')}</td><td class="num">${T.fishing}</td><td>the desert (replaced by the lake); the holder of the old boot needs 1 more</td></tr>
         <tr><td>${name('rivers')}</td><td class="num">${T.rivers}</td><td>the desert (the two swamps produce nothing instead)</td></tr>
         <tr><td>${name('caravans')}</td><td class="num">${T.caravans}</td><td>the desert (replaced by the watering hole)</td></tr>
         <tr><td>${name('barbarians')}</td><td class="num">${T.barbarians}</td><td>the robber, the base development cards, Largest Army</td></tr>
-        <tr><td>${name('traders')}</td><td class="num">${T.traders}</td><td>the robber, the base development cards, Longest Road, the 2 and 12 discs</td></tr>
+        <tr><td>${name('traders')}</td><td class="num">${T.traders}</td><td>the robber, the base development cards, Longest Route, the 2 and 12 discs</td></tr>
       </tbody></table>`,
 
     variants: () => `
@@ -86,7 +86,7 @@
       <h3>Friendly robber</h3>
       <p>The robber leaves the small fry alone. It may not be moved to a hex that touches a building of anyone with <b>2 points or fewer</b> (points everyone can see; hidden victory point cards do not count), and those players cannot be robbed. If no hex is left, the robber goes back to the desert, and you may rob someone there who has more than 2 points. On the board, the protected hexes show a blue shield while you move the robber.</p>
       <h3>Harbors (Strongest Ports)</h3>
-      <p>Buildings on harbors earn a special card. Each settlement on a harbor corner counts 1 and each city 2. The first player to reach <b>3</b> takes the <b>Strongest Ports</b> card, worth <b>2 points</b>; anyone who later has strictly more takes it over. You play to <b>1 point more</b> than usual.</p>
+      <p>Buildings on ports earn a special card. Each settlement on a port corner counts 1 and each city 2. The first player to reach <b>3</b> takes the <b>Strongest Ports</b> card, worth <b>2 points</b>; anyone who later has strictly more takes it over. You play to <b>1 point more</b> than usual.</p>
       <div class="tokrow"><figure>${Art.awardSvg('strongestPorts', 64)}<figcaption>Strongest Ports</figcaption></figure></div>
       <h3>Event cards</h3>
       <p>The dice are put away. Each turn you reveal the top card of the event deck: its <b>number</b> is the roll, and its <b>event</b> happens first. The 36 cards follow the dice odds exactly (one 2, two 3s, … six 7s, … one 12), so over a deck every number turns up as often as it should, but no more.</p>
@@ -97,7 +97,7 @@
       <table class="rt cardlist"><thead><tr><th>Event</th><th>What happens</th></tr></thead><tbody>
         ${Object.keys(TB.EVENTS).map((id) => `<tr><td>${TB.EVENTS[id].name}</td><td>${TB.EVENTS[id].text}</td></tr>`).join('')}
       </tbody></table>
-      <p>Earthquake damage: tip the road over. A damaged road still counts for Longest Road but blocks your road building until repaired, and nobody may settle at its ends. With the earthquake and the other decisions, the table asks you in a dialog or lights up the board. The full deck by number is in <i>Card lists</i>. With Barbarian Attack and Traders &amp; Barbarians, which have no robber, the robber events do the scenario's version of a 7 or nothing.</p>`,
+      <p>Earthquake damage: tip the road over. A damaged road still counts for Longest Route but blocks your road building until repaired, and nobody may settle at its ends. With the earthquake and the other decisions, the table asks you in a dialog or lights up the board. The full deck by number is in <i>Card lists</i>. With Barbarian Attack and Traders &amp; Barbarians, which have no robber, the robber events do the scenario's version of a 7 or nothing.</p>`,
 
     two: () => `
       <p class="lede"><b>Catan for Two</b>: you against one rival, with two imaginary <b>neutral</b> players whose pieces you both build. It works with every scenario.</p>
@@ -105,7 +105,7 @@
       <ul>
         <li>Each neutral player starts with one settlement on a fixed corner (bottom of the top-row centre hex and top of the bottom-row centre hex).</li>
         <li><b>Every road you build</b> (bought or free) lets you build one free road for a neutral player of your choice, joined to that neutral's network. <b>Every settlement you build</b> gives a free neutral settlement; if no neutral has a legal corner, a road instead. Use them to wall your rival off.</li>
-        <li>Neutral settlements never produce. A neutral road can hold the Longest Road (and take it from you).</li>
+        <li>Neutral settlements never produce. A neutral road can hold the Longest Route (and take it from you).</li>
       </ul>
       <h3>Two productions a turn</h3>
       <p>Roll twice each turn and produce for both totals. If the second roll equals the first, roll it again. With the event cards, simply reveal two cards.</p>
@@ -136,7 +136,7 @@
       <table class="rt"><thead><tr><th class="num">Fish</th><th>Buys</th></tr></thead><tbody>
         <tr><td class="num">${TB.FISH_COST.remove_robber}</td><td>Take the robber off the board.</td></tr>
         <tr><td class="num">${TB.FISH_COST.steal}</td><td>Take 1 random resource from a player of your choice.</td></tr>
-        <tr><td class="num">${TB.FISH_COST.take}</td><td>Take 1 resource of your choice from the bank.</td></tr>
+        <tr><td class="num">${TB.FISH_COST.take}</td><td>Take 1 resource of your choice from the supply.</td></tr>
         <tr><td class="num">${TB.FISH_COST.road}</td><td>Build a road for free.</td></tr>
         <tr><td class="num">${TB.FISH_COST.dev}</td><td>Draw a development card for free.</td></tr>
       </tbody></table>
@@ -154,12 +154,12 @@
       </ul>
       <h3>Bridges and gold</h3>
       <ul>
-        <li>A <b>bridge</b> costs ${cost(C.bridge)}, is worth no points, and works like a road for connecting and for the Longest Road. You have 3. It must join your own road or building, and Road Building cannot place one.</li>
+        <li>A <b>bridge</b> costs ${cost(C.bridge)}, is worth no points, and works like a road for connecting and for the Longest Route. You have 3. It must join your own road or building, and Road Building cannot place one.</li>
         <li>You earn gold when you build by the rivers: <b>1</b> for a settlement on a corner of a river hex, <b>1</b> for a road along a river hex (in the setup too), <b>3</b> for a bridge.</li>
       </ul>
       <h3>Using gold</h3>
       <ul>
-        <li>Buy 1 gold for the cards you would pay the bank for one card (4, or your harbor rate).</li>
+        <li>Buy 1 gold for the cards you would pay the supply for one card (4, or your port rate).</li>
         <li>Pay <b>2 gold</b> for any 1 resource, up to <b>twice</b> a turn.</li>
         <li>Offer gold in trades with other players.</li>
         <li>Gold is not a card: it does not count for the hand limit and cannot be robbed or taken by Monopoly.</li>
@@ -178,12 +178,12 @@
       <h3>Placing wagons</h3>
       <ul>
         <li>If you built at least one settlement or city in your turn, a <b>vote</b> is held at its end. Everyone secretly bids any number of wool and wheat cards and names where the next wagon should go.</li>
-        <li>The player who bid more than all the others together chooses. Otherwise the place named most often wins; on a tie, the biggest bidder's choice; then yours. The bid cards are paid to the bank.</li>
+        <li>The player who bid more than all the others together chooses. Otherwise the place named most often wins; on a tie, the biggest bidder's choice; then yours. The bid cards are paid to the supply.</li>
         <li>A wagon may only extend a train at its head: trains never branch. When a train reaches another, they merge and that train ends. There are ${TB.CARAVAN_WAGONS} wagons.</li>
       </ul>
       <h3>What wagons do</h3>
       <ul>
-        <li>A wagon on one of your roads makes that road count <b>1 longer</b> for the Longest Road.</li>
+        <li>A wagon on one of your roads makes that road count <b>1 longer</b> for the Longest Route.</li>
         <li>Each of your settlements or cities with wagons on at least <b>2</b> of the paths at its corner earns <b>1 point</b>.</li>
       </ul>`,
 
@@ -198,7 +198,7 @@
       <h3>Barbarian attacks</h3>
       <ul>
         <li>Each time you build a settlement or city on your turn, the barbarians attack: roll the dice three times, re-rolling 7s and numbers already rolled. A barbarian lands on the coastal hex of each number (at most 3 per hex).</li>
-        <li>A hex with <b>3</b> barbarians is <b>conquered</b>: its disc turns face down, it stops producing, and nothing may be built on its sides or corners. A building that touches only conquered hexes (and the sea) is conquered too: it scores nothing and loses its harbor.</li>
+        <li>A hex with <b>3</b> barbarians is <b>conquered</b>: its disc turns face down, it stops producing, and nothing may be built on its sides or corners. A building that touches only conquered hexes (and the sea) is conquered too: it scores nothing and loses its port.</li>
         <li>On a <b>7</b> the usual discards happen, but instead of the robber you take 1 random card from a player of your choice.</li>
       </ul>
       <h3>Knights</h3>
@@ -219,7 +219,7 @@
       <h3>The island</h3>
       <ul>
         <li>Three <b>commodity hexes</b> take corners of the island: the <b>quarry</b> (top right), the <b>castle</b> (left) and the <b>glassworks</b> (bottom). Each has paths from four of its corners to a <b>plaza</b> in its centre, and red X markers on its coast where no road may go. Nobody may settle on a plaza.</li>
-        <li>No robber and no Longest Road; 2s and 12s are re-rolled, and the 2 and 12 discs are out. Three <b>barbarians</b> stand on paths in the middle of the island.</li>
+        <li>No robber and no Longest Route; 2s and 12s are re-rolled, and the 2 and 12 discs are out. Three <b>barbarians</b> stand on paths in the middle of the island.</li>
         <li>Everyone starts with <b>5 gold</b>. Your <b>second</b> setup building is a <b>city</b>, and your wagon starts on its corner.</li>
       </ul>
       <h3>Goods</h3>
@@ -247,7 +247,7 @@
       <h3>Barbarians and the 7</h3>
       <p>On a 7, after the discards, move one barbarian to a path without one. If one of your rivals has a road there, take 1 random card from that player. The Knight cards of this scenario do the same and count toward the Largest Army.</p>
       <table class="rt cardlist"><tbody>${devRow('traders')}</tbody></table>
-      <p>The victory point cards are named ${TB.VP_NAMES_TRADERS.join(', ')}. Gold works as in Rivers (without Wealthiest or Poor).</p>
+      <p>Gold works as in Rivers (without Wealthiest or Poor).</p>
       <div class="tokrow">${['sand', 'marble', 'glass', 'tools'].map((k) => `<figure>${sa(Art.commodity(k), 17, 44)}<figcaption>${TB.COMMODITY_LABEL[k]}</figcaption></figure>`).join('')}</div>`,
 
     cards: () => {
@@ -297,7 +297,7 @@
       <h3>Variants</h3>
       <ul>
         <li><b>Friendly robber:</b> a slow start is protected, so a strong economy in the first turns matters a little less; once you pass 2 points, you are fair game.</li>
-        <li><b>Harbors:</b> two harbor cities give Strongest Ports on their own. A 2:1 harbor next to your best producer pays twice.</li>
+        <li><b>Ports:</b> two port cities give Strongest Ports on their own. A 2:1 port next to your best producer pays twice.</li>
         <li><b>Event cards:</b> the deck remembers. After two 6s have gone, count on them less until New Year.</li>
         <li><b>Two players:</b> use neutral roads and settlements to cut your rival off; save tokens for a Forced Trade when they hoard what you need.</li>
       </ul>
@@ -306,7 +306,7 @@
       <h3>${name('rivers')}</h3>
       <ul><li>Roads and settlements along the rivers pay gold straight away; a bridge pays 3. Being poorest costs 2 points, so never let your gold run dry.</li><li>Gold buys exactly what you lack, twice a turn: it is a flexible second hand that cannot be robbed.</li></ul>
       <h3>${name('caravans')}</h3>
-      <ul><li>Build where the trains will go: settlements beside two wagon paths score an extra point. Bid in the vote when the train's next wagon decides your point.</li><li>Wagons lengthen roads they sit on: they swing the Longest Road.</li></ul>
+      <ul><li>Build where the trains will go: settlements beside two wagon paths score an extra point. Bid in the vote when the train's next wagon decides your point.</li><li>Wagons lengthen roads they sit on: they swing the Longest Route.</li></ul>
       <h3>${name('barbarians')}</h3>
       <ul><li>Every building invites an attack, possibly on your own coast. Inner hexes are safe from conquest.</li><li>Buy knights early, gather them on threatened coasts and strike together: prisoners are points, and losses pay gold.</li></ul>
       <h3>${name('traders')}</h3>

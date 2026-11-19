@@ -72,7 +72,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
     if (d.type === 'discard') return { t: 'discard', cards: E.sampleCards(st.players[0].hand, d.count, box) };
     if (!list.length) return null;
     if (d.type === 'main') {
-      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 8, build_road: 6, play: 6, bank_trade: 1.5, end_turn: 4, buy_gold: 0.6, gold_for_resource: 2, fish: 6, give_boot: 3, build_bridge: 20 };
+      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 8, build_road: 6, play: 6, supply_trade: 1.5, end_turn: 4, buy_gold: 0.6, gold_for_resource: 2, fish: 6, give_boot: 3, build_bridge: 20 };
       let tot = 0;
       for (const a of list) if (a.t !== 'offer_trade') tot += Wt[a.t] || 2;
       let x = r() * tot;
@@ -104,7 +104,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
       case 'gold_for_resource': return go(`#coins [data-act="gold-res"][data-k="${a.get}"]`);
       case 'play': {
         await go(`[data-act="play-dev"][data-card="${a.card}"]`);
-        if (a.card === 'year_of_plenty') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
+        if (a.card === 'invention') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
         if (a.card === 'monopoly') return go(`[data-act="dev-mono"][data-k="${a.res}"]`);
         if (await ev(() => !!(TB.UI.ui.modal && TB.UI.ui.modal.type === 'dev'))) return pickListed(a);
         return true;
@@ -113,11 +113,11 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
       case 'steal': return go(`.dialog [data-act="steal"][data-p="${a.target}"]`);
       case 'discard': await pickCards(a.cards); return go('[data-act="submit-discard"]');
       case 'respond': return go(`.dialog [data-act="respond"][data-ok="${a.accept ? 1 : 0}"]`);
-      case 'bank_trade':
+      case 'supply_trade':
         await go('[data-act="open-trade"]');
-        await go(`.dialog [data-act="bank-give"][data-k="${a.give}"]`);
-        await go(`.dialog [data-act="bank-get"][data-k="${a.get}"]`);
-        await go('.dialog [data-act="bank-trade"]');
+        await go(`.dialog [data-act="supply-give"][data-k="${a.give}"]`);
+        await go(`.dialog [data-act="supply-get"][data-k="${a.get}"]`);
+        await go('.dialog [data-act="supply-trade"]');
         return go('.dialog [data-act="close-modal"]');
     }
     used['generic:' + a.t] = (used['generic:' + a.t] || 0) + 1;
@@ -125,7 +125,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   }
   const waitMine = () => page.waitForFunction(() => { const st = TB.UI.state; return st.phase === 'over' || TB.E.decision(st).player === 0; }, null, { timeout: 60000 });
 
-  const NOV = { friendlyRobber: false, harbors: false, events: false, two: false };
+  const NOV = { friendlyRobber: false, ports: false, events: false, two: false };
   async function playGame(seed, scenario, maxTurns) {
     await ev(([seed, scenario, NOV]) => {
       const U = TB.UI;
@@ -164,7 +164,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
     const U = TB.UI, E = TB.E;
     document.querySelector('#toast').innerHTML = '';
     U.ui.modal = null;
-    Object.assign(U.settings, { speed: 'instant', strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario, variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, opts.variants || {}) });
+    Object.assign(U.settings, { speed: 'instant', strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario, variants: Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, opts.variants || {}) });
     U.newGame(opts.seed || 99);
     clearTimeout(U.ui.timer);
     const st = U.state, box = { rng: 5 };
@@ -177,7 +177,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
       E.apply(st, a);
     }
     const me = st.players[0];
-    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(0, Math.min(want, st.bank[k])); st.bank[k] -= m; me.hand[k] += m; }
+    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(0, Math.min(want, st.supply[k])); st.supply[k] -= m; me.hand[k] += m; }
     U.ui.logN = st.seq - 1; U.ui.mode = null; U.ui.modalHTML = null; U.render();
     return E.decision(st).type;
   }, opts);
@@ -349,7 +349,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   await shot('sc1-trains-coming');
   note('after building: "a wagon is coming" in the panel, the banner and the standings', coming.panel && /Wagon vote/.test(coming.banner) && coming.tag, JSON.stringify(coming));
   // rivals hold no wool or wheat: they cannot bid, so our bid is a majority
-  await ev(() => { const st = TB.UI.state; for (const q of [1, 2, 3]) { st.bank.wool += st.players[q].hand.wool; st.bank.wheat += st.players[q].hand.wheat; st.players[q].hand.wool = 0; st.players[q].hand.wheat = 0; } });
+  await ev(() => { const st = TB.UI.state; for (const q of [1, 2, 3]) { st.supply.wool += st.players[q].hand.wool; st.supply.wheat += st.players[q].hand.wheat; st.players[q].hand.wool = 0; st.players[q].hand.wheat = 0; } });
   await go('#banner [data-act="end"]');
   const bal = await ev(() => ({ t: (document.querySelector('#dlg-title') || {}).textContent, steps: document.querySelectorAll('.dialog [data-act="tbc-step"]').length, bids: document.querySelectorAll('.dialog .tbc-bids li').length }));
   await shot('sc1-trains-ballot');

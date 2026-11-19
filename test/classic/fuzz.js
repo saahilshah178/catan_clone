@@ -1,4 +1,4 @@
-// Oakhaven (classic island game) random-play fuzz test: random legal actions over many seeds, in both
+// Catan (classic island game) random-play fuzz test: random legal actions over many seeds, in both
 // number modes, with and without strict phases and for three or four players, checking the rules'
 // invariants after every single action. Loads only the rules engine, never the bots.
 // Usage: node test/classic/fuzz.js [games] [maxActions]
@@ -36,15 +36,15 @@ function check(state, where) {
   const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
   const topo = E.topo(state);
   const n = state.players.length;
-  // cards: 19 of each resource in the bank and hands together
+  // cards: 19 of each resource in the supply and hands together
   for (const r of RES) {
-    let total = state.bank[r];
-    if (state.bank[r] < 0) bad('negative bank ' + r);
+    let total = state.supply[r];
+    if (state.supply[r] < 0) bad('negative bank ' + r);
     for (const p of state.players) {
       if (!Number.isInteger(p.hand[r]) || p.hand[r] < 0) bad('bad hand ' + r);
       total += p.hand[r];
     }
-    if (total !== CL.BANK_START[r]) bad('card count drift for ' + r + ': ' + total);
+    if (total !== CL.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + total);
   }
   // development cards: deck + hands + this turn's + played (knights, progress) + victory point cards = 25
   let dev = state.devDeck.length;
@@ -93,7 +93,7 @@ function check(state, where) {
     let vp = pl.vpCards;
     for (const b of state.buildings) if (b && b.p === pl.id) vp += b.type === 'city' ? 2 : 1;
     if (state.largestArmy === pl.id) vp += 2;
-    if (state.longestRoad === pl.id) vp += 2;
+    if (state.longestRoute === pl.id) vp += 2;
     if (vp !== E.vp(state, pl.id)) bad('vp mismatch for ' + pl.id);
     if (E.publicVp(state, pl.id) !== vp - pl.vpCards) bad('public vp');
   }
@@ -110,7 +110,7 @@ function check(state, where) {
     if (k < CL.ARMY_MIN) bad('army holder below 3');
     if (k !== mk) bad('army holder is not (tied for) the largest');
   } else if (mk >= CL.ARMY_MIN) bad('nobody holds the army although a player has ' + mk + ' knights');
-  // Longest Road: cached lengths must be right (checked whenever the roads or buildings changed)
+  // Longest Route: cached lengths must be right (checked whenever the roads or buildings changed)
   const sig = state.roads.join() + '|' + state.buildings.map((b) => (b ? b.p + b.type[0] : '')).join();
   if (sig !== state._sig) {
     for (const pl of state.players) {
@@ -122,10 +122,10 @@ function check(state, where) {
   }
   const lens = state.roadLen;
   const max = Math.max.apply(null, lens);
-  if (state.longestRoad != null) {
-    if (lens[state.longestRoad] < CL.ROAD_MIN) bad('road holder below 5');
-    if (lens[state.longestRoad] !== max) bad('road holder is not (tied for) the longest');
-  } else if (max >= CL.ROAD_MIN && lens.filter((l) => l === max).length === 1) bad('a sole longest road of ' + max + ' holds no card');
+  if (state.longestRoute != null) {
+    if (lens[state.longestRoute] < CL.ROAD_MIN) bad('road holder below 5');
+    if (lens[state.longestRoute] !== max) bad('road holder is not (tied for) the longest');
+  } else if (max >= CL.ROAD_MIN && lens.filter((l) => l === max).length === 1) bad('a sole longest route of ' + max + ' holds no card');
   // decisions and pending queue
   const d = E.decision(state);
   if (state.phase !== 'over' && !(d.player >= 0 && d.player < n)) bad('decision has no player: ' + JSON.stringify(d));
@@ -178,13 +178,13 @@ const junk = [
   { t: 'build_road', e: -1 }, { t: 'build_road', e: 99999 }, { t: 'build_settlement', v: null }, { t: 'build_city', v: {} },
   { t: 'move_robber', hex: -1 }, { t: 'move_robber', hex: 1.5 }, { t: 'steal', target: 'a' }, { t: 'steal' },
   { t: 'discard' }, { t: 'discard', cards: null }, { t: 'discard', cards: { wood: -1 } }, { t: 'discard', cards: { gold: 1 } }, { t: 'discard', cards: { wood: 1.5 } },
-  { t: 'bank_trade' }, { t: 'bank_trade', give: 'wood', get: 'wood' }, { t: 'bank_trade', give: {}, get: [] }, { t: 'bank_trade', give: 'x', get: 'y' },
+  { t: 'supply_trade' }, { t: 'supply_trade', give: 'wood', get: 'wood' }, { t: 'supply_trade', give: {}, get: [] }, { t: 'supply_trade', give: 'x', get: 'y' },
   { t: 'offer_trade' }, { t: 'offer_trade', to: 'everyone', give: { wood: 1 }, get: { ore: 1 } }, { t: 'offer_trade', to: { a: 1 }, give: { wood: 1 }, get: { ore: 1 } },
   { t: 'offer_trade', to: 1, give: null, get: null }, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { wood: 1 } }, { t: 'offer_trade', to: [0, 1, 2, 3], give: { wood: 'a' }, get: { ore: 1 } },
   { t: 'respond' }, { t: 'respond', accept: true, counter: 5 }, { t: 'respond', accept: false, counter: { give: null, get: null } }, { t: 'respond', accept: true, counter: {} },
   { t: 'respond', accept: false, counter: { give: { wood: 1 }, get: { wood: 1 } } }, { t: 'choose_trade', pick: 99 }, { t: 'choose_trade', pick: 'z' },
-  { t: 'play' }, { t: 'play', card: 'victory_point' }, { t: 'play', card: 'monopoly' }, { t: 'play', card: 'monopoly', res: [] }, { t: 'play', card: 'year_of_plenty', res: 'wood' },
-  { t: 'play', card: 'year_of_plenty', res: ['wood'] }, { t: 'play', card: 'year_of_plenty', res: [{}, null] }, { t: 'play', card: '__proto__' },
+  { t: 'play' }, { t: 'play', card: 'victory_point' }, { t: 'play', card: 'monopoly' }, { t: 'play', card: 'monopoly', res: [] }, { t: 'play', card: 'invention', res: 'wood' },
+  { t: 'play', card: 'invention', res: ['wood'] }, { t: 'play', card: 'invention', res: [{}, null] }, { t: 'play', card: '__proto__' },
   { t: 'skip' }, { t: 'roll', fixed: [9, 9] }, { t: 'roll', fixed: 'ab' },
 ];
 
@@ -251,13 +251,13 @@ for (let g = 0; g < games; g++) {
   robbed += state.log.filter((l) => l.kind === 'robber').length;
   trades += state.log.filter((l) => l.kind === 'trade' && l.accepted).length;
   awards.army += state.largestArmy != null ? 1 : 0;
-  awards.road += state.longestRoad != null ? 1 : 0;
+  awards.road += state.longestRoute != null ? 1 : 0;
   const m = (byMode[mode] = byMode[mode] || { games: 0, finished: 0 });
   m.games++;
   if (state.phase === 'over') { finished++; m.finished++; }
 }
 console.log(`${games} games, ${totalActions} actions, ${finished} finished, avg ${(turns / games).toFixed(0)} turns, ${sevens} sevens, ${robbed} robber moves, ${trades} player trades (${tradeOffers} offers), ${probes} refused probes, ${Date.now() - t0} ms`);
-console.log('  ' + Object.keys(byMode).map((k) => k + ': ' + byMode[k].finished + '/' + byMode[k].games + ' finished').join(', ') + `; games ending with Largest Army ${awards.army}, Longest Road ${awards.road}`);
+console.log('  ' + Object.keys(byMode).map((k) => k + ': ' + byMode[k].finished + '/' + byMode[k].games + ' finished').join(', ') + `; games ending with Largest Army ${awards.army}, Longest Route ${awards.road}`);
 console.log(Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join('  '));
 if (finished < games) {
   console.error('FAILED: ' + (games - finished) + ' game(s) did not terminate within ' + maxActions + ' actions');

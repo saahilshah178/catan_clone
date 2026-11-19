@@ -1,4 +1,4 @@
-// Loads the Saltwind Isles browser scripts into Node's global scope and returns the SF namespace.
+// Loads the Seafarers browser scripts into Node's global scope and returns the SF namespace.
 const path = require('path');
 const files = [
   'core/boardgen.js', // shared: BH.rand, BH.randInt, BH.shuffle, BH.PIPS

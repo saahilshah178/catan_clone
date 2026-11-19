@@ -1,4 +1,4 @@
-/* Corsair Reach (the explorers & pirates game) — constants: terrains, costs, piece limits, the supply,
+/* Explorers & Pirates (the explorers & pirates game) — constants: terrains, costs, piece limits, the supply,
  * the two unexplored regions' contents, spice farm abilities and the three mission tracks.
  * Everything here follows the explorers & pirates rulebook (final scenario, 3-4 players). */
 (function (root) {
@@ -20,7 +20,7 @@
     spice: { name: 'Spice Farm', res: null, land: true },    // build on it only once your crew is there
     fish: { name: 'Fish Shoal', res: null, land: false, sea: true },
     sea: { name: 'Sea', res: null, land: false, sea: true },
-    council: { name: 'Council Isle', res: null, land: false }, // neither land nor sea: deliveries only
+    council: { name: 'Council of Catan', res: null, land: false }, // neither land nor sea: deliveries only
   };
   EP.RES_TERRAIN = { wood: 'forest', brick: 'hills', wool: 'pasture', wheat: 'fields', ore: 'mountains' };
   EP.TERRAIN_RES = { forest: 'wood', hills: 'brick', pasture: 'wool', fields: 'wheat', mountains: 'ore' };
@@ -37,7 +37,7 @@
 
   // pieces each player owns (cities and the robber are not used)
   EP.LIMITS = { roads: 15, settlements: 5, harbors: 4, ships: 3, settlers: 2, crews: 9 };
-  EP.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
+  EP.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
   EP.START_GOLD = 2;
   EP.FISH_HAULS = 6;
   EP.SPICE_SACKS = 24;
@@ -58,7 +58,7 @@
   // the two unexplored regions (17 hexes each in the box; one sea hex per region goes back, leaving 16)
   EP.REGIONS = {
     parrot: {
-      name: 'Parrot waters',
+      name: 'Parrot hexes',
       tiles: ['hills', 'forest', 'pasture', 'fields', 'mountains', 'mountains', 'sea',
         'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
       shoals: [1, 2, 3],
@@ -67,7 +67,7 @@
       pirateBonus: 5,
     },
     goose: {
-      name: 'Goose waters',
+      name: 'Goose hexes',
       tiles: ['hills', 'forest', 'pasture', 'fields', 'fields', 'mountains', 'sea',
         'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
       shoals: [4, 5, 6],
@@ -89,8 +89,8 @@
   // the three mission tracks: victory points shown beside each space (index 0 is the start space)
   EP.MISSIONS = {
     lairs: { name: 'Pirate Lairs', tile: 'Greatest Pirate Scourge', vp: [0, 1, 1, 2, 2, 2, 3, 3] },
-    fish: { name: 'Fish for the Council', tile: 'Best Fisher', vp: [0, 1, 1, 2, 2, 2, 3, 3] },
-    spice: { name: 'Spices for the Council', tile: 'Greatest Spice Merchant', vp: [0, 1, 1, 2, 2, 3, 3] },
+    fish: { name: 'Fish for Catan', tile: 'Best Fisher', vp: [0, 1, 1, 2, 2, 2, 3, 3] },
+    spice: { name: 'Spices for Catan', tile: 'Greatest Spice Merchant', vp: [0, 1, 1, 2, 2, 3, 3] },
   };
   EP.MISSION_IDS = ['lairs', 'fish', 'spice'];
 

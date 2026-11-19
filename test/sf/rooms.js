@@ -1,4 +1,4 @@
-// Server-level tests for Saltwind Isles online rooms: drives server/rooms.js directly (no HTTP,
+// Server-level tests for Seafarers online rooms: drives server/rooms.js directly (no HTTP,
 // memory store), with "players" who only ever see their own view. Usage: node test/sf/rooms.js [games]
 const { handle } = require('../../server/rooms.js');
 const { memoryStore } = require('../../server/store.js');
@@ -200,7 +200,7 @@ async function playOutUntil(lead, until, others) {
     ck.game = undefined; // a Cities & Knights page says nothing about its game
     const r = await ck.join(a.code, 'Cy');
     eq([r.ok, r.reason, r.game], [false, 'wrong_game', 'seafarers']);
-    ok(/Saltwind Isles/.test(r.error), r.error);
+    ok(/Seafarers/.test(r.error), r.error);
     ck.game = 'cities';
     eq((await ck.join(a.code, 'Cy')).game, 'seafarers');
     // and the other way round

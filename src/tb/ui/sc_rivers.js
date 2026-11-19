@@ -62,7 +62,7 @@
     if (!ui.mode || ui.mode.type !== 'tbr-bridge' || !myMain(st, d, me)) return null;
     return {
       title: 'Build a bridge',
-      detail: 'Click a glowing river crossing joined to your road, bridge or building. A bridge pays ' + G.bridge + ' gold at once and counts as a road for Longest Road (but it is worth no points).',
+      detail: 'Click a glowing river crossing joined to your road, bridge or building. A bridge pays ' + G.bridge + ' gold at once and counts as a road for Longest Route (but it is worth no points).',
       btns: btn('Done', 'mode-off') + btn('End turn', 'end', 'primary', 'title="Shortcut: E"'),
     };
   }

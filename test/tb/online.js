@@ -200,7 +200,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const code = (await text(H, '#room-code')).trim();
   const lobby0 = await H.page.evaluate(() => ({
     game: TB.UI.net.view.game, seats: TB.UI.net.view.seats.length, scens: document.querySelectorAll('[data-act="tbn-scen"]').length,
-    variants: ['friendlyRobber', 'harbors', 'events', 'two'].every((k) => document.querySelector('#ro-' + k)), modes: document.querySelectorAll('[data-act="tbn-nums"]').length,
+    variants: ['friendlyRobber', 'ports', 'events', 'two'].every((k) => document.querySelector('#ro-' + k)), modes: document.querySelectorAll('[data-act="tbn-nums"]').length,
     stored: JSON.parse(localStorage.getItem('traders.room') || 'null'), banner: document.querySelector('#banner').textContent,
   }));
   const isl0 = await islandOf(H);
@@ -504,12 +504,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await click(G, '[data-act="on-join"]');
   const toSea = await until(G, () => /seafarers\.html/.test(location.pathname) && window.SF && SF.UI && !!document.querySelector('#on-code'), null, 10000);
   const f1 = toSea ? { code: await G.page.inputValue('#on-code'), name: await G.page.inputValue('#on-name') } : null;
-  note('a Saltwind Isles code typed on the traders page opens it on seafarers.html, code and name filled in', toSea && f1.code === sea.json.code && f1.name === 'Cyd', JSON.stringify(f1));
+  note('a Seafarers code typed on the traders page opens it on seafarers.html, code and name filled in', toSea && f1.code === sea.json.code && f1.name === 'Cyd', JSON.stringify(f1));
   await G.page.fill('#on-code', trad.json.code);
   await click(G, '[data-act="on-join"]');
   const fromSea = await until(G, () => /traders\.html/.test(location.pathname) && window.TB && TB.UI && !!document.querySelector('#on-code'), null, 10000);
   const f2 = fromSea ? { code: await G.page.inputValue('#on-code'), name: await G.page.inputValue('#on-name') } : null;
-  note('a traders code typed on the Saltwind Isles page comes to traders.html, code and name filled in', fromSea && f2.code === trad.json.code && f2.name === 'Cyd', JSON.stringify(f2));
+  note('a traders code typed on the Seafarers page comes to traders.html, code and name filled in', fromSea && f2.code === trad.json.code && f2.name === 'Cyd', JSON.stringify(f2));
   await G.page.fill('#on-code', cities.json.code);
   await click(G, '[data-act="on-join"]');
   const toCities = await until(G, () => /cities\.html/.test(location.pathname) && window.BH && BH.UI && !!document.querySelector('#on-code'), null, 10000);

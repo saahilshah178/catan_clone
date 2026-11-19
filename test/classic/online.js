@@ -1,4 +1,4 @@
-// Oakhaven online play, end to end: real browser pages against the local room server
+// Catan online play, end to end: real browser pages against the local room server
 // (server/dev.js), every move made through the UI. Two people and two bots share one room: the
 // lobby, the island, setup and a dozen turns, a trade between the two people and an offer to
 // everyone (each person answers from their own page, bots inside the request, the asker chooses),
@@ -66,7 +66,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     };
   });
   // the public position, as this page sees it
-  const pub = (who) => who.page.evaluate(() => { const st = CL.UI.state; return JSON.stringify({ buildings: st.buildings, roads: st.roads, robber: st.robber, hexes: st.hexes, ports: st.ports, turn: st.turn, bank: st.bank }); });
+  const pub = (who) => who.page.evaluate(() => { const st = CL.UI.state; return JSON.stringify({ buildings: st.buildings, roads: st.roads, robber: st.robber, hexes: st.hexes, ports: st.ports, turn: st.turn, supply: st.supply }); });
   const hand = (who) => who.page.evaluate(() => { const h = Object.assign({}, CL.UI.state.players[CL.UI.me].hand); delete h.hidden; return h; });
   const total = (h) => Object.keys(h).reduce((n, k) => n + h[k], 0);
   // wait until the table is waiting for a person and every page holds the same version of it
@@ -137,16 +137,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // ============================================================ the lobby
   const H = await sit('host', DESK);
   const soloH = await H.page.evaluate(() => CL.UI.state.seed);
-  const welcome = await H.page.evaluate(() => /Welcome to Oakhaven/.test(document.querySelector('#dlg-title').textContent) && !!document.querySelector('.dlg-actions [data-act="open-online"]') && !document.querySelector('#btn-online').hidden);
+  const welcome = await H.page.evaluate(() => /Welcome to Catan/.test(document.querySelector('#dlg-title').textContent) && !!document.querySelector('.dlg-actions [data-act="open-online"]') && !document.querySelector('#btn-online').hidden);
   await openOnline(H, 'Hana');
   await click(H, '[data-act="on-create"]');
   await H.page.waitForSelector('#room-code');
   const code = (await text(H, '#room-code')).trim();
   const lobby0 = await H.page.evaluate(() => ({
     game: CL.UI.net.view.game, island: document.querySelectorAll('#lobby-chart polygon').length, letters: document.querySelectorAll('#lobby-chart .cl-letter').length,
-    nums: document.querySelector('#ro-numberMode').value, target: document.querySelector('#ro-target').value, stored: JSON.parse(localStorage.getItem('oakhaven.room') || 'null'),
+    nums: document.querySelector('#ro-numberMode').value, target: document.querySelector('#ro-target').value, stored: JSON.parse(localStorage.getItem('classic.room') || 'null'),
   }));
-  note('the welcome dialog offers online play; the host creates an Oakhaven room with the real island in the lobby',
+  note('the welcome dialog offers online play; the host creates an Catan room with the real island in the lobby',
     welcome && /^[A-Z0-9]{5}$/.test(code) && (await text(H, '#btn-online')) === 'Room ' + code && lobby0.game === 'classic' && lobby0.island > 60 && lobby0.letters === 18 && lobby0.nums === 'spiral' && lobby0.target === '10' && lobby0.stored && lobby0.stored.code === code,
     code + ' ' + JSON.stringify(lobby0));
 
@@ -155,14 +155,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await menu.goto(origin + '/');
   const menuNote = await menu.evaluate(() => ({ note: document.querySelector('#save-cl').textContent, hidden: document.querySelector('#save-cl').hidden, label: document.querySelector('#go-cl-label').textContent }));
   await menu.close();
-  note('the main menu says you have a seat in the Oakhaven room', !menuNote.hidden && menuNote.note.indexOf('online room ' + code) >= 0 && menuNote.label === 'Rejoin room ' + code, JSON.stringify(menuNote));
+  note('the main menu says you have a seat in the Catan room', !menuNote.hidden && menuNote.note.indexOf('online room ' + code) >= 0 && menuNote.label === 'Rejoin room ' + code, JSON.stringify(menuNote));
 
   // the guest follows an invite link that goes through the main menu
   const G = await sit('guest', PHONE, origin + '/?room=' + code + '&game=classic', 'dark');
   await G.page.waitForSelector('#on-code');
   const via = { url: G.page.url(), code: await G.page.inputValue('#on-code'), title: await text(G, '#dlg-title') };
   const soloG = await G.page.evaluate(() => CL.UI.state.seed);
-  note('an invite link through the main menu (?room=CODE&game=classic) opens Oakhaven with the join form filled in',
+  note('an invite link through the main menu (?room=CODE&game=classic) opens Catan with the join form filled in',
     /\/classic\.html/.test(via.url) && via.code === code && via.title === 'Play online', JSON.stringify(via));
   await G.page.fill('#on-name', 'Bram');
   await click(G, '[data-act="on-join"]');
@@ -228,7 +228,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     pH.me === 0 && pG.me === 1 && !pH.own && !pG.own && Number.isInteger(pH.otherHidden) && pH.otherSum === 0 && pG.otherSum === 0 &&
     [pH, pG].every((p) => !p.rng && !p.seed && p.deck && p.cards && !p.secret && p.game === 'classic'), JSON.stringify([pH, pG]));
   note('the discs, points and bot levels from the lobby are the ones in play', pH.nums === 'random' && pH.target === 12 && !pH.strict && pH.bots.join() === ',,hard,easy', JSON.stringify(pH));
-  const saves = () => Promise.all([H, G].map((who) => who.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('oakhaven.save')); return s && s.seed; })));
+  const saves = () => Promise.all([H, G].map((who) => who.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('classic.save')); return s && s.seed; })));
   note('the solo games are not overwritten while online', (await saves()).join() === [soloH, soloG].join());
 
   // ============================================================ setup and play
@@ -337,7 +337,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const taken = await until(H, () => CL.UI.net.view.seats[1].kind === 'bot' && /Medium bot/i.test(document.querySelectorAll('#standings .prow')[1].textContent));
   await G.ctx.setOffline(false);
   const kicked = await until(G, () => !CL.UI.net.on && document.querySelector('#netnote').hidden && /no longer seated/.test(document.querySelector('#toast').textContent), null, 20000);
-  const home = await G.page.evaluate(() => ({ seed: CL.UI.state.seed, me: CL.UI.me, room: localStorage.getItem('oakhaven.room'), label: document.querySelector('#btn-online').textContent }));
+  const home = await G.page.evaluate(() => ({ seed: CL.UI.state.seed, me: CL.UI.me, room: localStorage.getItem('classic.room'), label: document.querySelector('#btn-online').textContent }));
   note('"Let a bot take over" seats a bot; the removed player is told why and is back in their solo game', taken && kicked && home.seed === soloG && home.me === 0 && home.room === null && home.label === 'Play online', JSON.stringify(home));
 
   // the host opens the seat and the friend rejoins mid-game from the invite link
@@ -364,7 +364,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await click(G, '.dialog [data-act="room-leave"]');
   const asked = await until(G, () => /Leave the room\?/.test(document.querySelector('#dlg-title').textContent));
   await click(G, '[data-act="confirm-yes"]');
-  const left = await until(G, () => !CL.UI.net.on && localStorage.getItem('oakhaven.room') === null && CL.UI.state.seed);
+  const left = await until(G, () => !CL.UI.net.on && localStorage.getItem('classic.room') === null && CL.UI.state.seed);
   const botNow = await until(H, () => CL.UI.net.view.seats[1].kind === 'bot');
   const t0 = (await snap(H)).turn;
   r = await play([H], (s) => s.turn >= t0 + 2);
@@ -403,7 +403,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('the host\'s "Back to lobby" returns both to the lobby with a fresh island', lobbyAgain);
   await click(H, '.dialog [data-act="room-leave"]');
   const passed = (await until(G, () => CL.UI.net.view.host === 1 && CL.UI.net.view.seats[0].kind === 'open' && !!document.querySelector('[data-act="lobby-start"]')))
-    && (await until(H, () => !CL.UI.net.on && localStorage.getItem('oakhaven.room') === null));
+    && (await until(H, () => !CL.UI.net.on && localStorage.getItem('classic.room') === null));
   note('when the host leaves the lobby the other person becomes host and can start', passed);
   await shot(G, 'online-lobby-new-host-phone-dark');
 
@@ -443,10 +443,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await W.page.goto(origin + '/?room=' + codes[to] + q);
     note('an invite through the menu ' + (q || 'without a game') + ' goes to the ' + to + ' page', await until(W, READY[to], null, 10000));
   }
-  // an Oakhaven invite that lands on another game's page goes on to Oakhaven
+  // an Catan invite that lands on another game's page goes on to Catan
   for (const from of ['cities', 'seafarers']) {
     await W.page.goto(origin + '/' + from + '.html?room=' + code + '&game=classic');
-    note('an Oakhaven invite opened on the ' + from + ' page goes on to Oakhaven', await until(W, READY.classic, null, 10000));
+    note('an Catan invite opened on the ' + from + ' page goes on to Catan', await until(W, READY.classic, null, 10000));
   }
   await W.ctx.close();
 

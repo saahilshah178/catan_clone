@@ -1,7 +1,7 @@
-/* Oakhaven — online play: the room transport, the sync loop that keeps this browser on the
+/* Catan — online play: the room transport, the sync loop that keeps this browser on the
  * server's position, and the dialogs for getting into a room and running it. The server owns an
  * online game: nothing in here ever applies a move to a view, it only asks and redraws.
- * The same rooms serve Cities & Knights (src/ui/net.js) and Saltwind Isles (src/sf/ui/net.js);
+ * The same rooms serve Cities & Knights (src/ui/net.js) and Seafarers (src/sf/ui/net.js);
  * every request says which game it plays, and a code from another game sends the player to that
  * game's page. */
 (function (root) {
@@ -14,7 +14,7 @@
   const Net = (CL.Net = {});
 
   const GAME = 'classic';
-  const KEY = 'oakhaven.room';         // { code, token, seat, name }: this browser's seat, kept across reloads
+  const KEY = 'classic.room';         // { code, token, seat, name }: this browser's seat, kept across reloads
   const ENDPOINT = '/api/room';
   const HOLD = 15;                     // seconds the server may hold a poll open
   const STALL = 4000;                  // a bot left waiting this long gets a nudge from anyone
@@ -427,11 +427,11 @@
     return (
       chartHTML(v) +
       `<div class="field"><span>The island</span>` +
-      check('shuffleTiles', 'Shuffle the terrain', 'Off: always the same Oakhaven house island.') +
+      check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same island.') +
       `<label class="field inline"><span>Number discs</span><select id="ro-numberMode" data-ropt="numberMode"${lock}>` +
       `<option value="spiral"${o.numberMode !== 'random' ? ' selected' : ''}>In a spiral (A–R)</option>` +
       `<option value="random"${o.numberMode === 'random' ? ' selected' : ''}>At random</option></select></label>` +
-      check('shufflePorts', 'Shuffle the harbors') +
+      check('shufflePorts', 'Shuffle the ports') +
       check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and corners over 12 pips.') + `</div>` +
       `<div class="field"><span>Rules</span>` +
       `<label class="field inline"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
@@ -478,7 +478,7 @@
     const host = v.host === v.you;
     const target = v.state ? v.state.target : v.opts.target || 10;
     const body =
-      codeBlock() + `<p class="muted">Playing Oakhaven to <strong>${target}</strong> points${v.opts.strictPhases ? ', strict turn order' : ''}.</p><p class="dlg-label">Players</p>${seatsHTML(v, false)}` +
+      codeBlock() + `<p class="muted">Playing Catan to <strong>${target}</strong> points${v.opts.strictPhases ? ', strict turn order' : ''}.</p><p class="dlg-label">Players</p>${seatsHTML(v, false)}` +
       `<p class="muted">${host
         ? 'As host you can give an absent player\'s seat to a bot, or open a bot\'s seat so a friend can join and take it over.'
         : esc(v.seats[v.host].name) + ' is the host and can change who sits where.'}</p>`;

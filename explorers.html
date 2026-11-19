@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Corsair Reach</title>
+<title>Explorers &amp; Pirates</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
@@ -590,7 +590,7 @@ body {
 }
 .deck b { grid-area: n; font-family: var(--font-display); font-weight: 800; font-size: 18px; line-height: 1; align-self: end; font-variant-numeric: tabular-nums; }
 .deck small { grid-area: l; color: var(--ink-2); font-size: 11px; align-self: start; }
-.bank { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.supply { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bk { display: inline-flex; align-items: center; gap: 2px; }
 .bk.out { color: var(--warn); font-weight: 700; }
 
@@ -799,7 +799,7 @@ body {
 select:disabled { opacity: 0.75; }
 .dlg-note { flex: 1 1 190px; min-width: 0; align-self: center; margin-right: auto; font-size: 13px; color: var(--ink-2); }
 
-/* Corsair Reach — additions on top of the shared table styles (src/ui/styles.css). A night-sea and
+/* Explorers & Pirates — additions on top of the shared table styles (src/ui/styles.css). A night-sea and
    brass palette, so it never looks like the other three games. */
 :root {
   --deep: #0f2c42;
@@ -943,7 +943,7 @@ select:disabled { opacity: 0.75; }
 
 /* ---------- panels ---------- */
 .ep .hand-chips.ep-hand { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.ep .ep-bank { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ep .ep-supply { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .vpline { font-size: 12px; color: var(--ink-2); }
 .cost.free { font-size: 11px; font-weight: 700; color: #1a7445; text-transform: uppercase; letter-spacing: 0.06em; }
 .ic-n { display: inline-flex; align-items: center; gap: 1px; font-weight: 700; white-space: nowrap; }
@@ -1088,7 +1088,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         <path d="M31.8 12.4c1.8 0 2.2 1.8 1 2.9c0 -1 -.5 -1.5 -1.2 -1.4Z" fill="var(--accent-ink)"/>
         <path d="M8 36q4-3 8 0t8 0t8 0" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round" opacity=".7"/>
       </svg>
-      <div class="brand-text"><h1>Corsair Reach</h1><p>Explorers &amp; Pirates</p></div>
+      <div class="brand-text"><h1>Catan</h1><p>Explorers &amp; Pirates</p></div>
     </div>
     <nav class="top-actions" aria-label="Game">
       <a class="btn menu-link" href="index.html" title="Back to the main menu">Menu</a>
@@ -1109,7 +1109,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     <section class="board-col" aria-label="The chart">
       <div class="banner" id="banner" aria-live="polite"></div>
       <div class="board-wrap" id="board-wrap">
-        <div class="board-scroll"><svg id="board" role="group" aria-label="The chart of the Reach, with the mission tracks on its frame"></svg></div>
+        <div class="board-scroll"><svg id="board" role="group" aria-label="The chart of Catan, with the mission tracks on its frame"></svg></div>
         <div class="zoom" role="group" aria-label="Zoom the chart">
           <button class="zbtn" data-act="zoom" data-z="-1" aria-label="Zoom out" title="Zoom out">−</button>
           <button class="zbtn" data-act="zoom" data-z="1" aria-label="Zoom in" title="Zoom in">+</button>
@@ -1658,7 +1658,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/core/topology.js
-/* Corsair Reach (explorers & pirates) — hex geometry, the same as Saltwind Isles.
+/* Explorers & Pirates (explorers & pirates) — hex geometry, the same as Seafarers.
  * EP.topo(grid) builds vertices and edges for any set of pointy-top hexes given as axial {q,r}
  * (same geometry as src/core/topology.js: x = sqrt3 (q + r/2), y = 1.5 r, hex radius 1).
  * Hex ids follow the order of `grid`. Results are cached per grid (by array identity, then by key). */
@@ -1754,7 +1754,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/core/cards.js
-/* Corsair Reach (the explorers & pirates game) — constants: terrains, costs, piece limits, the supply,
+/* Explorers & Pirates (the explorers & pirates game) — constants: terrains, costs, piece limits, the supply,
  * the two unexplored regions' contents, spice farm abilities and the three mission tracks.
  * Everything here follows the explorers & pirates rulebook (final scenario, 3-4 players). */
 (function (root) {
@@ -1776,7 +1776,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     spice: { name: 'Spice Farm', res: null, land: true },    // build on it only once your crew is there
     fish: { name: 'Fish Shoal', res: null, land: false, sea: true },
     sea: { name: 'Sea', res: null, land: false, sea: true },
-    council: { name: 'Council Isle', res: null, land: false }, // neither land nor sea: deliveries only
+    council: { name: 'Council of Catan', res: null, land: false }, // neither land nor sea: deliveries only
   };
   EP.RES_TERRAIN = { wood: 'forest', brick: 'hills', wool: 'pasture', wheat: 'fields', ore: 'mountains' };
   EP.TERRAIN_RES = { forest: 'wood', hills: 'brick', pasture: 'wool', fields: 'wheat', mountains: 'ore' };
@@ -1793,7 +1793,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 
   // pieces each player owns (cities and the robber are not used)
   EP.LIMITS = { roads: 15, settlements: 5, harbors: 4, ships: 3, settlers: 2, crews: 9 };
-  EP.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
+  EP.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
   EP.START_GOLD = 2;
   EP.FISH_HAULS = 6;
   EP.SPICE_SACKS = 24;
@@ -1814,7 +1814,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   // the two unexplored regions (17 hexes each in the box; one sea hex per region goes back, leaving 16)
   EP.REGIONS = {
     parrot: {
-      name: 'Parrot waters',
+      name: 'Parrot hexes',
       tiles: ['hills', 'forest', 'pasture', 'fields', 'mountains', 'mountains', 'sea',
         'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
       shoals: [1, 2, 3],
@@ -1823,7 +1823,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       pirateBonus: 5,
     },
     goose: {
-      name: 'Goose waters',
+      name: 'Goose hexes',
       tiles: ['hills', 'forest', 'pasture', 'fields', 'fields', 'mountains', 'sea',
         'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
       shoals: [4, 5, 6],
@@ -1845,8 +1845,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   // the three mission tracks: victory points shown beside each space (index 0 is the start space)
   EP.MISSIONS = {
     lairs: { name: 'Pirate Lairs', tile: 'Greatest Pirate Scourge', vp: [0, 1, 1, 2, 2, 2, 3, 3] },
-    fish: { name: 'Fish for the Council', tile: 'Best Fisher', vp: [0, 1, 1, 2, 2, 2, 3, 3] },
-    spice: { name: 'Spices for the Council', tile: 'Greatest Spice Merchant', vp: [0, 1, 1, 2, 2, 3, 3] },
+    fish: { name: 'Fish for Catan', tile: 'Best Fisher', vp: [0, 1, 1, 2, 2, 2, 3, 3] },
+    spice: { name: 'Spices for Catan', tile: 'Greatest Spice Merchant', vp: [0, 1, 1, 2, 2, 3, 3] },
   };
   EP.MISSION_IDS = ['lairs', 'fish', 'spice'];
 
@@ -1857,14 +1857,14 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/core/boardgen.js
-/* Corsair Reach — the board: the rulebook's final-scenario chart and its fair shuffle.
+/* Explorers & Pirates — the board: the rulebook's final-scenario chart and its fair shuffle.
  *
  * The chart (7 rows of pointy-top hexes; `dc` is the doubled column, so x = dc * sqrt3 / 2):
  *   - the starting island, 15 land hexes in two columns on the west, numbers as the rulebook lays them
  *     out (14 terrain hexes shuffled, plus a pasture printed on the frame at the western tip, always 6);
- *   - the Council Isle just east of the island's middle, with anchors on its top and bottom corners;
- *   - a strait of sea hexes between the island and two unexplored regions, Parrot waters (north-east)
- *     and Goose waters (south-east), 16 face-down hexes each, with a channel of sea between them; the
+ *   - the Council of Catan just east of the island's middle, with anchors on its top and bottom corners;
+ *   - a strait of sea hexes between the island and two unexplored regions, Parrot hexes (north-east)
+ *     and Goose hexes (south-east), 16 face-down hexes each, with a channel of sea between them; the
  *     channel's last hex, at the eastern tip, is printed on the frame (`frame: true`: no pirate ship there).
  *
  * Unexplored hexes carry no information in the state: what lies under them is drawn from the region's
@@ -2047,7 +2047,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/core/engine.js
-/* Corsair Reach (the explorers & pirates game) — rules engine (EP.E). See src/ep/SPEC.md.
+/* Explorers & Pirates (the explorers & pirates game) — rules engine (EP.E). See src/ep/SPEC.md.
  *
  * The whole game is one JSON-serialisable `state`. Whoever must act next is described by
  * E.decision(state) (its `p` names the player; `player` is the same number, for code written for the
@@ -2079,7 +2079,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
  *   trade_response {from, give, get, offer}, over.
  * Actions ({type, ...}): place {v}|{e}, roll {fixed?:[a,b]}, discard {cards}, pirate {hex}, steal {victim},
  *   build_road {e}, build_settlement {v}, build_harbor {v}, build_ship {e, scrap?}, build_settler {to, evict?},
- *   build_crew {to, evict?}, bank_trade {give, get}, gold_buy {get}, fast_gold {give},
+ *   build_crew {to, evict?}, supply_trade {give, get}, gold_buy {get}, fast_gold {give},
  *   offer_trade {to: p|'all', give, get}, trade_reply {accept}, end_actions, buy_move {ship},
  *   move_ship {ship, e}, chase {ship, fixed?}, fish_roll {fixed?}, exchange {ship, v, toShip, toHarbor},
  *   crew_to_lair {ship, hex}, crew_to_farm {ship, hex}, load_spice {ship, hex}, load_fish {ship, hex},
@@ -2145,15 +2145,15 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       { name: 'Osric', color: 'ivory', bot: 'medium' },
       { name: 'Maud', color: 'violet', bot: 'medium' },
     ];
-    if (defs.length < 3 || defs.length > 4) throw new Error('Corsair Reach is for 3 or 4 players.');
+    if (defs.length < 3 || defs.length > 4) throw new Error('Explorers & Pirates is for 3 or 4 players.');
     const state = {
       version: 1, game: 'explorers', seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
       target: opts.target || EP.TARGET,
       grid: null, hexes: null, bags: null, council: -1,
       buildings: null, roads: null, ships: [], nextShip: 1, pirate: null,
-      supply: { fish: EP.FISH_HAULS, spice: EP.SPICE_SACKS },
-      bank: Object.assign({}, EP.BANK_START),
+      cargo: { fish: EP.FISH_HAULS, spice: EP.SPICE_SACKS },
+      supply: Object.assign({}, EP.SUPPLY_START),
       missions: {}, missionAt: {}, arrivals: 0,
       players: [],
       phase: 'setup', step: null, setup: null, turn: 0, cur: 0, first: 0,
@@ -2182,7 +2182,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     state.cur = state.first;
     const order = orderFrom(state, state.first);
     state.setup = { order: order.concat(order.slice().reverse(), order), i: 0, stage: 'harbor', harbor: {}, settlement: {} };
-    log(state, 'A new chart of the Reach is unrolled. First to ' + state.target + ' victory points on their own turn wins. '
+    log(state, 'A new chart of Catan is unrolled. First to ' + state.target + ' victory points on their own turn wins. '
       + 'Everyone starts with ' + EP.START_GOLD + ' gold. ' + name(state, state.first) + ' goes first.', { kind: 'info' });
     return state;
   };
@@ -2372,7 +2372,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   };
   E.vp = (state, p) => E.vpBreakdown(state, p).total;
 
-  /* Raw yield of a dice sum, before any bank shortage: {gains:[hand per player], gold:[per player]}. */
+  /* Raw yield of a dice sum, before any supply shortage: {gains:[hand per player], gold:[per player]}. */
   E.production = function (state, sum) {
     const topo = T(state);
     const gains = state.players.map(() => emptyHand());
@@ -2712,12 +2712,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const pl = state.players[p];
     for (const k in cost) {
       if (k === 'gold') pl.gold -= cost[k];
-      else { pl.hand[k] -= cost[k]; state.bank[k] += cost[k]; }
+      else { pl.hand[k] -= cost[k]; state.supply[k] += cost[k]; }
     }
   }
   function gain(state, p, res, n) {
-    const got = Math.min(n, state.bank[res]);
-    state.bank[res] -= got;
+    const got = Math.min(n, state.supply[res]);
+    state.supply[res] -= got;
     state.players[p].hand[res] += got;
     return got;
   }
@@ -2762,8 +2762,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   }
   // return a piece taken off the board to where it belongs (player pieces simply vanish from the board)
   function toSupply(state, piece) {
-    if (piece === 'fish') state.supply.fish++;
-    else if (piece === 'spice') state.supply.spice++;
+    if (piece === 'fish') state.cargo.fish++;
+    else if (piece === 'spice') state.cargo.spice++;
   }
 
   // ---------------------------------------------------------------- missions
@@ -2809,8 +2809,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     if (tile.terrain === 'spice') {
       x.spice = tile.spice;
       if (tile.spice === 'pirate') x.bonus = R ? R.pirateBonus : 5;
-      const n = Math.min(state.players.length, state.supply.spice);
-      state.supply.spice -= n;
+      const n = Math.min(state.players.length, state.cargo.spice);
+      state.cargo.spice -= n;
       x.sacks = n;
       x.crews = [];
       x.taken = [];
@@ -2839,7 +2839,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const x = state.hexes[hex];
     if (x.terrain === 'fish' && x.fish) {
       x.fish = false;
-      state.supply.fish++;
+      state.cargo.fish++;
       log(state, 'The pirate scatters the fish haul on that shoal.', { kind: 'info', hex });
     }
     const victims = E.pirateVictims(state, p, hex);
@@ -2873,14 +2873,14 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     for (const r of RES) {
       const want = gains.map((g) => g[r]);
       const total = want.reduce((x, y) => x + y, 0);
-      if (!total || total <= state.bank[r]) continue;
+      if (!total || total <= state.supply[r]) continue;
       const takers = want.filter((w) => w > 0).length;
       if (takers === 1) {
-        gains[want.findIndex((w) => w > 0)][r] = state.bank[r];
-        log(state, 'The bank is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
+        gains[want.findIndex((w) => w > 0)][r] = state.supply[r];
+        log(state, 'The supply is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
       } else {
         for (const g of gains) g[r] = 0;
-        log(state, 'The bank does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
+        log(state, 'The supply does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
       }
     }
     for (const q of orderFrom(state, p)) {
@@ -3060,7 +3060,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     discard(state, d, a) {
       need(a.type === 'discard', 'Discard ' + plural(d.count, 'card') + '.');
       checkCards(state, d.p, a.cards, d.count);
-      for (const k in a.cards) { state.players[d.p].hand[k] -= a.cards[k]; state.bank[k] += a.cards[k]; }
+      for (const k in a.cards) { state.players[d.p].hand[k] -= a.cards[k]; state.supply[k] += a.cards[k]; }
       state.pending.shift();
       log(state, name(state, d.p) + ' discards ' + plural(d.count, 'card') + '.', { kind: 'discard', p: d.p, cards: a.cards });
     },
@@ -3162,12 +3162,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           log(state, name(state, p) + ' recruits a ' + piece + (to.v != null ? ' at a harbor settlement.' : ' aboard a ship.'), { kind: 'build', p, piece, v: to.v, ship: to.ship });
           break;
         }
-        case 'bank_trade': {
+        case 'supply_trade': {
           need(RES.includes(a.give) && (RES.includes(a.get) || a.get === 'gold') && a.give !== a.get, 'Choose what to give and what to take.');
           need(pl.hand[a.give] >= 3, 'You need 3 ' + low(a.give) + ' for that trade.');
-          if (a.get !== 'gold') need(state.bank[a.get] > 0, 'The bank has no ' + low(a.get) + ' left.');
+          if (a.get !== 'gold') need(state.supply[a.get] > 0, 'The supply has no ' + low(a.get) + ' left.');
           pl.hand[a.give] -= 3;
-          state.bank[a.give] += 3;
+          state.supply[a.give] += 3;
           if (a.get === 'gold') pl.gold++; else gain(state, p, a.get, 1);
           log(state, name(state, p) + ' trades 3 ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p });
           break;
@@ -3176,7 +3176,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           need(RES.includes(a.get), 'Name a resource.');
           need(state.flags.goldBuys < EP.MAX_GOLD_BUYS, 'You may buy with gold only twice per turn.');
           need(pl.gold >= 2, 'You need 2 gold.');
-          need(state.bank[a.get] > 0, 'The bank has no ' + low(a.get) + ' left.');
+          need(state.supply[a.get] > 0, 'The supply has no ' + low(a.get) + ' left.');
           pl.gold -= 2;
           gain(state, p, a.get, 1);
           state.flags.goldBuys++;
@@ -3187,7 +3187,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           need(state.flags.fastGold < E.abilities(state, p).fastgold, 'Fast Gold needs your crew on a Fast Gold farm, once per farm per turn.');
           need(pl.hand[a.give] >= 1, 'You have no ' + low(a.give) + '.');
           pl.hand[a.give]--;
-          state.bank[a.give]++;
+          state.supply[a.give]++;
           pl.gold++;
           state.flags.fastGold++;
           log(state, name(state, p) + ' sells 1 ' + low(a.give) + ' for 1 gold (Fast Gold).', { kind: 'trade', p });
@@ -3302,9 +3302,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           state.flags.fishRolled = true;
           const h = state.hexes.findIndex((x) => !x.hidden && x.terrain === 'fish' && x.shoal === n);
           const x = h >= 0 ? state.hexes[h] : null;
-          if (x && !x.fish && !(state.pirate && state.pirate.hex === h) && state.supply.fish > 0) {
+          if (x && !x.fish && !(state.pirate && state.pirate.hex === h) && state.cargo.fish > 0) {
             x.fish = true;
-            state.supply.fish--;
+            state.cargo.fish--;
             log(state, name(state, p) + ' rolls ' + n + ' for fish: a fish haul gathers on shoal ' + n + '.', { kind: 'fish', p, die: n, hex: h });
           } else {
             log(state, name(state, p) + ' rolls ' + n + ' for fish: nothing gathers.', { kind: 'fish', p, die: n });
@@ -3388,13 +3388,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         }
         case 'deliver': {
           const s = own(a.ship);
-          need(shipEnds(state, s).some((v) => E.anchors(state).includes(v)), 'Deliveries are made at an anchor of the Council Isle.');
+          need(shipEnds(state, s).some((v) => E.anchors(state).includes(v)), 'Deliveries are made at an anchor of the Council of Catan.');
           const fish = s.cargo.filter((c) => c === 'fish').length;
           const spice = s.cargo.filter((c) => c === 'spice').length;
           need(fish + spice > 0, 'The ship carries no fish or spice.');
           s.cargo = s.cargo.filter((c) => c !== 'fish' && c !== 'spice');
-          state.supply.fish += fish;
-          state.supply.spice += spice;
+          state.cargo.fish += fish;
+          state.cargo.spice += spice;
           log(state, name(state, p) + ' delivers ' + [fish ? plural(fish, 'fish haul') : '', spice ? plural(spice, 'spice sack') : ''].filter(Boolean).join(' and ') + ' to the Council.', { kind: 'deliver', p, ship: s.id, fish, spice });
           if (fish) advance(state, p, 'fish', fish);
           if (spice) advance(state, p, 'spice', spice);
@@ -3517,10 +3517,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         if (E.canAfford(state, p, COST.crew) && pc.crews > 0) for (const o of E.crewTargets(state, p)) out.push(Object.assign({ type: 'build_crew' }, o));
         for (const g of RES) {
           if (pl.hand[g] < 3) continue;
-          for (const r of RES) if (r !== g && state.bank[r] > 0) out.push({ type: 'bank_trade', give: g, get: r });
-          out.push({ type: 'bank_trade', give: g, get: 'gold' });
+          for (const r of RES) if (r !== g && state.supply[r] > 0) out.push({ type: 'supply_trade', give: g, get: r });
+          out.push({ type: 'supply_trade', give: g, get: 'gold' });
         }
-        if (pl.gold >= 2 && state.flags.goldBuys < EP.MAX_GOLD_BUYS) for (const r of RES) if (state.bank[r] > 0) out.push({ type: 'gold_buy', get: r });
+        if (pl.gold >= 2 && state.flags.goldBuys < EP.MAX_GOLD_BUYS) for (const r of RES) if (state.supply[r] > 0) out.push({ type: 'gold_buy', get: r });
         if (state.flags.fastGold < E.abilities(state, p).fastgold) for (const r of RES) if (pl.hand[r] > 0) out.push({ type: 'fast_gold', give: r });
         if (state.flags.offers < 24) {
           for (const g of RES) {
@@ -3616,7 +3616,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   const WEIGHTS = {
     // action phase
     end_actions: 3, build_settlement: 40, build_harbor: 40, build_ship: 12, build_settler: 10, build_crew: 14,
-    build_road: 5, bank_trade: 4, gold_buy: 5, fast_gold: 2, offer_trade: 0.4,
+    build_road: 5, supply_trade: 4, gold_buy: 5, fast_gold: 2, offer_trade: 0.4,
     // movement phase
     end_turn: 3, fish_roll: 8, buy_move: 2, move_ship: 25, chase: 6, exchange: 12,
     crew_to_lair: 60, crew_to_farm: 60, load_spice: 60, load_fish: 60, load_crew: 30, deliver: 200, settle: 200,
@@ -3670,10 +3670,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     }
     return opts[BH.randInt(box, opts.length)];
   };
+
+  E.migrate = function () { return false; };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/ai/bots.js
-/* Corsair Reach — computer opponents (easy / medium / hard) and the hint adviser.
+/* Explorers & Pirates — computer opponents (easy / medium / hard) and the hint adviser.
  *
  *   EP.Bots.decide(state, p, level?)   one legal action for E.decision(state) (whose player is p)
  *   EP.Bots.hint(state, p)             { action, why, text } — what the hard bot would do for p, and why
@@ -3700,7 +3702,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
  * The level comes from state.players[p].bot ('easy' | 'medium' | 'hard'; anything else plays as hard).
  *
  * The bots read only what a player at the table can see: the chart as explored, buildings, ships and
- * their cargo, the pirate, the mission tracks, everyone's gold and hand SIZE, the bank, and their own hand.
+ * their cargo, the pirate, the mission tracks, everyone's gold and hand SIZE, the supply, and their own hand.
  * They never look at the region bags, the lair stack, the dice generator, the seed or the log, so they
  * play the same on E.viewFor(state, p) as on the full state. Noise is seeded from (artSeed, turn, seq, p).
  *
@@ -3813,7 +3815,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       RECENT.set(gk, mem.recent.slice());
       if (RECENT.size > 200) RECENT.delete(RECENT.keys().next().value);
     }
-    if (a.type === 'bank_trade') { mem.gave[a.give] = 1; mem.got[a.get] = 1; }
+    if (a.type === 'supply_trade') { mem.gave[a.give] = 1; mem.got[a.get] = 1; }
   }
 
   // ---------------------------------------------------------------- topology extras
@@ -4177,7 +4179,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     let gold = c.gold;
     let buys = EP.MAX_GOLD_BUYS - st.flags.goldBuys;
     let fg = Math.max(0, c.abil.fastgold - st.flags.fastGold);
-    const bank = Object.assign({}, st.bank);
+    const bank = Object.assign({}, st.supply);
     const steps = [];
     let penalty = 0;
     const missing = [];
@@ -4210,7 +4212,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           if (!t || c.resW[k] < c.resW[t]) t = k;
         }
         if (t) {
-          steps.push({ type: 'bank_trade', give: t, get: r });
+          steps.push({ type: 'supply_trade', give: t, get: r });
           hand[t] -= 3; hand[r]++; bank[r]--; penalty += 2 * c.resW[t] * c.cardV;
           continue;
         }
@@ -4426,7 +4428,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       if (s > bs) { bs = s; best = v; }
     }
     if (c.L.easy) { scored.sort((a, b) => b.s - a.s); best = scored[BH.randInt(c.box, Math.min(4, scored.length))].v; }
-    return { a: { type: 'place', v: best }, why: 'Found your harbor settlement here: ' + hexList(c, best) + ', and your ships launch close to the Council Isle and the unexplored waters.' };
+    return { a: { type: 'place', v: best }, why: 'Found your harbor settlement here: ' + hexList(c, best) + ', and your ships launch close to the Council of Catan and the unexplored waters.' };
   }
   function setupSettlement(c) {
     const st = c.state;
@@ -4629,7 +4631,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const feas = [];
     for (const g of goals) {
       if (g.score <= 0 && !(L.easy && g.value > 0)) continue;
-      const plan = payPlan(c, g.cost, L.bankOk);
+      const plan = payPlan(c, g.cost, L.supplyOk);
       if (!plan) continue;
       if (L.easy && plan.steps.length > 1) continue;
       feas.push({ g, plan, s: g.score - plan.penalty });
@@ -4676,13 +4678,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         for (const r of RES) if ((top.cost[r] || 0) === 0 && (c.hand[r] || 0) - need[r] >= 3 && !(c.mem && c.mem.got[r]) && (!spare || c.hand[r] > c.hand[spare])) spare = r;
         if (spare) {
           for (const r of RES) {
-            if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.bank[r] > 0 && !(c.mem && c.mem.gave[r])) return { a: { type: 'bank_trade', give: spare, get: r }, why: 'Trade 3 spare ' + lc(spare) + ' to the supply for 1 ' + lc(r) + ' toward ' + goalName(top) + '.' };
+            if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.supply[r] > 0 && !(c.mem && c.mem.gave[r])) return { a: { type: 'supply_trade', give: spare, get: r }, why: 'Trade 3 spare ' + lc(spare) + ' to the supply for 1 ' + lc(r) + ' toward ' + goalName(top) + '.' };
           }
         }
       }
       if (c.gold >= L.goldSave && st.flags.goldBuys < EP.MAX_GOLD_BUYS && c.handSize < 7) {
         for (const r of RES) {
-          if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.bank[r] > 0) return { a: { type: 'gold_buy', get: r }, why: 'Buy 1 ' + lc(r) + ' with 2 gold toward ' + goalName(top) + '.' };
+          if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.supply[r] > 0) return { a: { type: 'gold_buy', get: r }, why: 'Buy 1 ' + lc(r) + ' with 2 gold toward ' + goalName(top) + '.' };
         }
       }
     }
@@ -4694,7 +4696,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   function convWhy(c, a, g) {
     const toward = goalName(g);
     if (a.type === 'gold_buy') return 'Buy 1 ' + lc(a.get) + ' with 2 gold, so you can afford ' + toward + '. ' + g.why;
-    if (a.type === 'bank_trade') return 'Trade 3 ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get) + ', so you can afford ' + toward + '. ' + g.why;
+    if (a.type === 'supply_trade') return 'Trade 3 ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get) + ', so you can afford ' + toward + '. ' + g.why;
     if (a.type === 'fast_gold') return 'Sell 1 ' + lc(a.give) + ' for 1 gold (Fast Gold) to make up 2 gold for a purchase toward ' + toward + '.';
     return g.why;
   }
@@ -4707,8 +4709,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     for (const r of RES) if ((c.hand[r] || 0) - need[r] >= 3 && (!spare || c.hand[r] > c.hand[spare])) spare = r;
     if (spare && !(c.mem && c.mem.got[spare])) {
       let want = null;
-      for (const r of RES) if (r !== spare && st.bank[r] > 0 && (c.hand[r] || 0) < need[r] && (!want || c.resW[r] > c.resW[want])) want = r;
-      return { a: { type: 'bank_trade', give: spare, get: want || 'gold' }, why: 'You hold ' + c.handSize + ' cards: trade 3 ' + lc(spare) + ' for 1 ' + (want ? lc(want) : 'gold') + ' so a 7 costs you less.' };
+      for (const r of RES) if (r !== spare && st.supply[r] > 0 && (c.hand[r] || 0) < need[r] && (!want || c.resW[r] > c.resW[want])) want = r;
+      return { a: { type: 'supply_trade', give: spare, get: want || 'gold' }, why: 'You hold ' + c.handSize + ' cards: trade 3 ' + lc(spare) + ' for 1 ' + (want ? lc(want) : 'gold') + ' so a 7 costs you less.' };
     }
     if (st.flags.fastGold < c.abil.fastgold) {
       let r = null;
@@ -4771,7 +4773,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       const dl = by('deliver');
       if (dl.length) {
         const f = cnt(s.cargo, 'fish'), k = cnt(s.cargo, 'spice');
-        return { a: dl[0], why: 'Deliver ' + [f ? plural(f, 'fish haul') : '', k ? plural(k, 'spice sack') : ''].filter(Boolean).join(' and ') + ' to the Council: ' + (f ? 'Fish for the Council' : 'Spices for the Council') + ' track moves up.' };
+        return { a: dl[0], why: 'Deliver ' + [f ? plural(f, 'fish haul') : '', k ? plural(k, 'spice sack') : ''].filter(Boolean).join(' and ') + ' to the Council: ' + (f ? 'Fish for Catan' : 'Spices for Catan') + ' track moves up.' };
       }
       const se = by('settle');
       if (se.length) {
@@ -4789,7 +4791,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         return { a: cf[0], why: 'Land a crew on this spice farm: you gain ' + SPICE[st.hexes[h].spice].name + ' and may load its spice sack.' };
       }
       const ls = by('load_spice');
-      if (ls.length) return { a: ls[0], why: 'Load your spice sack from this farm; deliver it to the Council Isle for the spice track.' };
+      if (ls.length) return { a: ls[0], why: 'Load your spice sack from this farm; deliver it to the Council of Catan for the spice track.' };
       const cl = by('crew_to_lair');
       for (const a of cl) {
         const x = st.hexes[a.hex];
@@ -4803,7 +4805,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         }
       }
       const lf = by('load_fish');
-      if (lf.length && !s.cargo.length) return { a: lf[0], why: 'Load the fish haul: deliver it to the Council Isle for the fish track.' };
+      if (lf.length && !s.cargo.length) return { a: lf[0], why: 'Load the fish haul: deliver it to the Council of Catan for the fish track.' };
       const lcw = by('load_crew');
       if (lcw.length) return { a: lcw[0], why: 'Take your crew back aboard from the captured lair, ready for the next farm or lair.' };
       // harbor exchanges: pick up what is waiting at home
@@ -4876,7 +4878,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   }
   function jobText(c, j) {
     switch (j.kind) {
-      case 'deliver': return 'an anchor of the Council Isle to deliver your goods';
+      case 'deliver': return 'an anchor of the Council of Catan to deliver your goods';
       case 'settle': return 'a free spot where your settler can found a settlement';
       case 'farm': return 'the ' + SPICE[c.state.hexes[j.hex].spice].name + ' spice farm to land a crew';
       case 'lair': return 'the pirate lair to land your crew' + (c.state.hexes[j.hex].lair.crews.length ? ' beside the crews already there' : '');
@@ -5056,7 +5058,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       case 'build_ship': return 'Build a ship';
       case 'build_settler': return 'Build a settler';
       case 'build_crew': return 'Build a crew';
-      case 'bank_trade': return 'Trade 3 ' + lc(a.give) + ' for 1 ' + lc(a.get);
+      case 'supply_trade': return 'Trade 3 ' + lc(a.give) + ' for 1 ' + lc(a.get);
       case 'gold_buy': return 'Buy 1 ' + lc(a.get) + ' for 2 gold';
       case 'fast_gold': return 'Sell 1 ' + lc(a.give) + ' for 1 gold';
       case 'offer_trade': return 'Offer ' + cardsText(a.give) + ' for ' + cardsText(a.get);
@@ -5080,10 +5082,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/ui/art.js
-/* Corsair Reach — artwork for the explorers & pirates game, drawn in SVG.
+/* Explorers & Pirates — artwork for the explorers & pirates game, drawn in SVG.
  * The five ordinary land hexes reuse the illustrated terrain of BH.Art. This file adds everything new:
  * open sea, fish shoals (with their die badge), gold fields (a pirate lair until captured), spice farms
- * (with their ability badge), the Council Isle, the two kinds of unexplored water (parrot waters and
+ * (with their ability badge), the Council of Catan, the two kinds of unexplored water (parrot waters and
  * goose waters), the pasture printed on the frame, and the pieces: harbor settlements, ships carrying
  * cargo, settlers, crews, the pirate ship in its owner's colours, fish hauls, spice sacks, gold coins,
  * lair tokens, mission markers and the three bonus tiles. Every tile seeds its own little RNG, so no
@@ -5305,7 +5307,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     return s;
   }
 
-  // ------------------------------------------------------------ the Council Isle
+  // ------------------------------------------------------------ the Council of Catan
   function anchorMark(x, y, sc) {
     return `<g transform="translate(${f(x)},${f(y)}) scale(${f(sc || 1)})"><circle r="8.6" fill="#f6efdc" stroke="#3a2a14" stroke-width="1.4"/>` +
       `<g fill="none" stroke="#1f3b52" stroke-width="1.7" stroke-linecap="round"><circle cy="-4.4" r="1.6"/><path d="M0 -2.8V5.6M-3.2 -.6h6.4M-5 1.8c.4 2.8 2.4 4.2 5 4.2s4.6 -1.4 5 -4.2"/></g></g>`;
@@ -5620,7 +5622,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/ui/board.js
-/* Corsair Reach — board renderer. Produces one SVG string for the whole chart in its sea frame (with the
+/* Explorers & Pirates — board renderer. Produces one SVG string for the whole chart in its sea frame (with the
  * three mission tracks printed on the frame) from the game state plus a "view": click targets,
  * selection, hint marks, freshly placed pieces, the dice total to pulse.
  *
@@ -5630,7 +5632,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
  *                                    kind: 'vertex' | 'edge' | 'hex' | 'ship'; id: vertex/edge/hex id or ship id
  *   Board.targetOf(el)            -> {kind, id} for a clicked element, or null
  *   Board.harborSpots(state)      -> starting harbor spots (vertex ids)
- *   Board.anchors(state)          -> the Council Isle's two anchor vertices [top, bottom]
+ *   Board.anchors(state)          -> the Council of Catan's two anchor vertices [top, bottom]
  *   Board.shipXY(state, ship)     -> where a ship is drawn {x, y} (for animations)
  *   Board.layout(state)           -> frame and track geometry (board units)
  *
@@ -5775,7 +5777,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     switch (h.terrain) {
       case 'sea': return 'Open sea: ships sail along its edges.' + ((EP.E && EP.E.onFrame ? EP.E.onFrame(state, id) : h.frame) ? ' This sea is printed on the frame: no pirate ship may be placed here.' : '') + pir;
       case 'fish': return 'Fish shoal ' + (h.shoal || '') + ': when the fish roll shows ' + (h.shoal || 'its number') + ', a fish haul appears here.' + (h.fish ? ' A fish haul lies here, ready to load.' : '') + pir;
-      case 'council': return 'The Council Isle: unload fish hauls and spice sacks at its top or bottom anchor to advance on the mission tracks.';
+      case 'council': return 'The Council of Catan: unload fish hauls and spice sacks at its top or bottom anchor to advance on the mission tracks.';
       case 'gold': {
         if (!h.lair || !h.lair.captured) return 'Gold field held by a pirate lair: ' + ((h.lair && h.lair.crews.length) || 0) + ' of 3 crews have landed. The third crew captures it; nothing may be built here before then.';
         return 'Gold field ' + h.num + ': comes up ' + (BH.PIPS[h.num] || 0) + ' times in 36 rolls. Each building beside it takes 2 gold.';
@@ -5877,8 +5879,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     rose += `<text y="-38" text-anchor="middle" class="ep-rose-n">N</text></g>`;
     const tx = at.x + 96;
     return `<g class="ep-cartouche">` +
-      `<text x="${f(tx)}" y="${f(at.y + 26)}" class="ep-cart-title">Corsair Reach</text>` +
-      `<text x="${f(tx + 2)}" y="${f(at.y + 50)}" class="ep-cart-sub">Chart of the Reach and its unknown waters</text>` +
+      `<text x="${f(tx)}" y="${f(at.y + 26)}" class="ep-cart-title">Explorers & Pirates</text>` +
+      `<text x="${f(tx + 2)}" y="${f(at.y + 50)}" class="ep-cart-sub">Chart of Catan and its unknown waters</text>` +
       `<g transform="translate(${f(tx)},${f(at.y + 68)})">` +
       `<rect width="214" height="30" rx="15" class="ep-cart-pill"/>` + Art.iconInline('star', 8, 5, 20) +
       `<text x="34" y="20.5" class="ep-cart-goal">First to ${target} points wins</text></g>` +
@@ -5976,7 +5978,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       if (inner) s += at(h.id, inner);
     }
 
-    // the starting harbor spots while setting up (the Council Isle's anchors are printed on its tile)
+    // the starting harbor spots while setting up (the Council of Catan's anchors are printed on its tile)
     const showSpots = view.harborSpots != null ? view.harborSpots : state.phase === 'setup';
     if (showSpots) {
       const list = Array.isArray(showSpots) ? showSpots : Board.harborSpots(state);
@@ -6148,9 +6150,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/ui/rules.js
-/* Corsair Reach — the in-game rulebook, strategy primer and almanac.
+/* Explorers & Pirates — the in-game rulebook, strategy primer and almanac.
  * EP.Rules.TABS: [{id, name}]; EP.Rules.html(tabId) -> HTML for that page (the app shows it in a dialog,
- * the same way Saltwind Isles shows SF.Rules). Every rule here follows src/ep/SPEC.md. */
+ * the same way Seafarers shows SF.Rules). Every rule here follows src/ep/SPEC.md. */
 (function (root) {
   'use strict';
   const EP = root.EP;
@@ -6201,13 +6203,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         <tr><td>${icon('settlement', 'sm')} Settlement</td><td>1 point each</td></tr>
         <tr><td>${icon('harbor', 'sm')} Harbor settlement</td><td>2 points each</td></tr>
         <tr><td>${icon('lair', 'sm')} Pirate Lairs track</td><td>up to 3 points, by the space your marker stands on</td></tr>
-        <tr><td>${icon('fish', 'sm')} Fish for the Council track</td><td>up to 3 points</td></tr>
-        <tr><td>${icon('spice', 'sm')} Spices for the Council track</td><td>up to 3 points</td></tr>
+        <tr><td>${icon('fish', 'sm')} Fish for Catan track</td><td>up to 3 points</td></tr>
+        <tr><td>${icon('spice', 'sm')} Spices for Catan track</td><td>up to 3 points</td></tr>
         <tr><td>${icon('star', 'sm')} Bonus tiles</td><td>1 point each: Greatest Pirate Scourge, Best Fisher and Greatest Spice Merchant go to whoever is furthest along each track</td></tr>
       </tbody></table>
       <p>Everything is public: there are no hidden cards that score. There are no cities, no development cards and no robber in this game.</p>
       <h3>The chart</h3>
-      <p>The chart is seven rows of hexes inside a sea frame. In the west lies the <b>starting island</b>, 15 land hexes with their number discs (the pasture at its western tip is printed on the frame and always carries a 6). Just east of it is the <b>Council Isle</b>, where fish and spices are delivered at its two anchors, on its top and bottom corners. Beyond a strait of open sea lie two unexplored regions: <b>Parrot waters</b> in the north-east (green outline) and <b>Goose waters</b> in the south-east (orange outline), separated by a channel of open sea. Their hexes are face down until a ship discovers them. The channel's last sea hex, at the chart's eastern tip, is printed on the frame: ships sail its edges, but no pirate ship may be placed on the frame.</p>
+      <p>The chart is seven rows of hexes inside a sea frame. In the west lies the <b>starting island</b>, 15 land hexes with their number discs (the pasture at its western tip is printed on the frame and always carries a 6). Just east of it is the <b>Council of Catan</b>, where fish and spices are delivered at its two anchors, on its top and bottom corners. Beyond a strait of open sea lie two unexplored regions: <b>Parrot hexes</b> in the north-east (green outline) and <b>Goose hexes</b> in the south-east (orange outline), separated by a channel of open sea. Their hexes are face down until a ship discovers them. The channel's last sea hex, at the chart's eastern tip, is printed on the frame: ships sail its edges, but no pirate ship may be placed on the frame.</p>
       <p>The three mission tracks are printed on the frame, each with its bonus tile beside the last space.</p>
       <table class="rt"><thead><tr><th>Hex</th><th>What it does</th></tr></thead><tbody>
         <tr><td>Forest, hills, pasture, fields, mountains</td><td>${icon('wood', 'sm')}${icon('brick', 'sm')}${icon('wool', 'sm')}${icon('wheat', 'sm')}${icon('ore', 'sm')} 1 card per settlement or harbor settlement beside it when its number is rolled (harbor settlements are not doubled)</td></tr>
@@ -6215,14 +6217,14 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         <tr><td>Spice farm</td><td>${icon('spice', 'sm')} holds spice sacks for the Council, and gives a special ability to every player who lands a crew there</td></tr>
         <tr><td>Fish shoal</td><td>${icon('fish', 'sm')} sea with a die number: a fish haul appears on it when the fish roll matches</td></tr>
         <tr><td>Open sea</td><td>ships sail along its edges; the pirate ship anchors on it (but never on the sea printed on the frame)</td></tr>
-        <tr><td>Council Isle</td><td>${icon('council', 'sm')} neither land nor sea: no buildings, no production. Deliveries only, at its anchors</td></tr>
+        <tr><td>Council of Catan</td><td>${icon('council', 'sm')} neither land nor sea: no buildings, no production. Deliveries only, at its anchors</td></tr>
       </tbody></table>
       <h3>Components</h3>
       <table class="rt"><tbody>
         <tr><td>Starting island</td><td>14 land hexes (2 hills, 4 forests, 3 pastures, 2 fields, 3 mountains) plus the frame pasture, and their 15 number discs</td></tr>
-        <tr><td>Open sea</td><td>23 sea hexes, 1 more printed on the frame at the eastern tip, and the Council Isle</td></tr>
-        <tr><td>Parrot waters</td><td>16 face-down hexes: ${esc(regionList('parrot'))}; number discs ${EP.REGIONS.parrot.discs.join(', ')}; shoals ${EP.REGIONS.parrot.shoals.join(', ')}</td></tr>
-        <tr><td>Goose waters</td><td>16 face-down hexes: ${esc(regionList('goose'))}; number discs ${EP.REGIONS.goose.discs.join(', ')}; shoals ${EP.REGIONS.goose.shoals.join(', ')}</td></tr>
+        <tr><td>Open sea</td><td>23 sea hexes, 1 more printed on the frame at the eastern tip, and the Council of Catan</td></tr>
+        <tr><td>Parrot hexes</td><td>16 face-down hexes: ${esc(regionList('parrot'))}; number discs ${EP.REGIONS.parrot.discs.join(', ')}; shoals ${EP.REGIONS.parrot.shoals.join(', ')}</td></tr>
+        <tr><td>Goose hexes</td><td>16 face-down hexes: ${esc(regionList('goose'))}; number discs ${EP.REGIONS.goose.discs.join(', ')}; shoals ${EP.REGIONS.goose.shoals.join(', ')}</td></tr>
         <tr><td>Pirate lairs</td><td>${EP.LAIR_NUMBERS.length} lair tokens, each hiding a number for its gold field</td></tr>
         <tr><td>Supply</td><td>19 cards of each resource, ${EP.FISH_HAULS} fish hauls, ${EP.SPICE_SACKS} spice sacks, gold coins (worth 1 and 3; the gold never runs out), 3 bonus tiles, 2 dice</td></tr>
         <tr><td>Each player</td><td>${L().roads} roads, ${L().settlements} settlements, ${L().harbors} harbor settlements, ${L().ships} ships, ${L().settlers} settlers, ${L().crews} crews, 1 pirate ship and 3 mission markers</td></tr>
@@ -6247,7 +6249,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <p>Roll both dice.</p>
       <ul>
         <li>Every hex with that number produces: 1 resource card for each settlement <i>or</i> harbor settlement beside it. A captured gold field pays 2 gold for each building beside it instead.</li>
-        <li>The bank holds 19 of each resource. If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; they take what is left.</li>
+        <li>The supply holds 19 of each resource. If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; they take what is left.</li>
         <li><b>Gold for the unlucky:</b> then every player who received nothing from a producing hex this roll takes 1 gold. A captured gold field is a producing hex: a player who took gold from one gets no extra gold.</li>
       </ul>
       <h3>A roll of 7</h3>
@@ -6289,14 +6291,14 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <p>In the movement phase each of your ships has <b>${EP.SHIP_MP} movement points</b>. Pay ${cost(C().extra_move)} for a ship, before or while it moves, and it has <b>${EP.SHIP_MP_PAID}</b> this turn. Each Swift Voyage farm with your crew on it adds 1 more to every ship (+2 with both). A farm's ability works the moment your crew lands there: land a crew on a Swift Voyage farm and every one of your ships that may still move this turn gets its extra point at once.</p>
       <h3>Sailing</h3>
       <ul>
-        <li>A ship moves from edge to edge; each step to a neighbouring edge costs 1 point. It may only use edges that touch at least one explored sea hex or fish shoal (the edges at the rim of the chart count, and so do the Council Isle's edges, except the one it shares with the starting island, which touches no sea).</li>
+        <li>A ship moves from edge to edge; each step to a neighbouring edge costs 1 point. It may only use edges that touch at least one explored sea hex or fish shoal (the edges at the rim of the chart count, and so do the Council of Catan's edges, except the one it shares with the starting island, which touches no sea).</li>
         <li>Ships may sail past any number of ships, but may only <b>stop</b> on an edge holding at most 1 other ship: two ships share an edge side by side. (New ships are always built on an empty edge.)</li>
         <li>Move one ship at a time. Once you start moving a different ship, the earlier ones may not move again this turn.</li>
       </ul>
       <h3>Exploring</h3>
       <p>Whenever one of your ships reaches an edge with an end on a corner of an unexplored hex, <b>every</b> unexplored hex at its two ends is turned over at once, and that ship's movement ends for this turn. A ship built on such an edge explores too, and so it does not sail in this turn's movement phase (a ship placed while setting up explores as well, and sails normally from your first turn). For each hex you discover:</p>
       <ul>
-        <li>You take 1 matching resource card, or <b>2 gold</b> if it produces no resource (gold field, spice farm, fish shoal, open sea) or the bank has run out of that resource.</li>
+        <li>You take 1 matching resource card, or <b>2 gold</b> if it produces no resource (gold field, spice farm, fish shoal, open sea) or the supply has run out of that resource.</li>
         <li>A land hex takes the next number disc from its region's stack.</li>
         <li>A gold field gets a face-down <b>pirate lair</b>: nothing may be built there until it is captured.</li>
         <li>A spice farm gets 1 spice sack for each player in the game.</li>
@@ -6305,7 +6307,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <h3>Tribute</h3>
       <p>Another player's pirate ship demands tribute: whenever one of your ships moves onto, off or along any edge of the hex where it lies, that ship pays <b>1 gold</b> to the supply, once per ship per turn. Without the gold, that move is not allowed. You never pay tribute to your own pirate ship.</p>
       <h3>Chasing the pirate</h3>
-      <p>A <b>battle-ready</b> ship (it has not moved and has not tried yet this turn, and one of its ends is on a corner of the pirate's hex) may attack an opponent's pirate ship: roll 1 die. A <b>6</b> chases it away, and so does the number of each Pirate Bonus farm where you have a crew (5 in Parrot waters, 4 in Goose waters). If you succeed, activate your pirate ship as on a 7: theirs goes home, yours is placed on another legal hex, and you steal. The ship may still move afterwards (paying tribute as usual if the pirate stayed).</p>
+      <p>A <b>battle-ready</b> ship (it has not moved and has not tried yet this turn, and one of its ends is on a corner of the pirate's hex) may attack an opponent's pirate ship: roll 1 die. A <b>6</b> chases it away, and so does the number of each Pirate Bonus farm where you have a crew (5 in Parrot hexes, 4 in Goose hexes). If you succeed, activate your pirate ship as on a 7: theirs goes home, yours is placed on another legal hex, and you steal. The ship may still move afterwards (paying tribute as usual if the pirate stayed).</p>
       <h3>Loading and unloading</h3>
       <p>Free, at any time in your movement phase, even halfway through a ship's move:</p>
       <ul>
@@ -6315,7 +6317,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         <li><b>Spice sack ← spice farm:</b> load 1 sack from a farm where your crew stands, once per farm.</li>
         <li><b>Fish haul ← fish shoal:</b> load a haul lying on a shoal at an end of the ship's edge (a large piece).</li>
         <li><b>Crews ← captured lair:</b> take your own crews back on board from a captured lair.</li>
-        <li><b>Deliver:</b> when one end of the ship's edge is an anchor of the Council Isle, unload fish hauls and spice sacks. Each goes back to the supply and moves your marker 1 space on its track.</li>
+        <li><b>Deliver:</b> when one end of the ship's edge is an anchor of the Council of Catan, unload fish hauls and spice sacks. Each goes back to the supply and moves your marker 1 space on its track.</li>
         <li><b>Settle:</b> a ship carrying a settler, with an end on a corner where a settlement could stand (explored land, the distance rule; no road needed), founds a settlement there. The ship and the settler go back to your supply.</li>
       </ul>
       <h3>The fish roll</h3>
@@ -6325,10 +6327,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <p>Three tracks run round the frame. Every marker starts on the anchor space before space 1. Moving past the last space keeps you on it. The number by your space is what that track is worth to you; a 1 VP bonus tile sits beside the last space of each.</p>
       <div class="rule-track" style="--tc:#8a2b3a">${icon('lair', '')}<div><strong>Pirate Lairs</strong> <span class="muted">7 spaces: ${vpList('lairs')} points · bonus tile: Greatest Pirate Scourge</span>
         <p>Every gold field you discover holds a lair. Ferry crews to it: when the <b>third</b> crew lands (any mix of players), the lair is captured. At the end of that turn, going clockwise from the active player, each player with a crew there takes <b>2 gold</b> and moves <b>1 space</b>. Then each of them rolls 1 die and adds their number of crews there: the highest is the <b>hero of the battle</b> (a tie goes to whoever has more crews there; if still tied, they roll again). The hero moves 1 more space and sends 1 of their crews there back to their supply. The lair token is turned over: the gold field gets its number, produces from now on, and may be built on. Crews left on a captured lair can be taken back aboard by their owner's ships.</p></div></div>
-      <div class="rule-track" style="--tc:#1d4e63">${icon('fish', '')}<div><strong>Fish for the Council</strong> <span class="muted">7 spaces: ${vpList('fish')} points · bonus tile: Best Fisher</span>
-        <p>Roll for fish in your movement phase to fill the shoals, load a haul onto a ship beside its shoal (it fills the whole hold), and sail it to an anchor of the Council Isle. Each haul delivered moves you 1 space.</p></div></div>
-      <div class="rule-track" style="--tc:#7a3b1c">${icon('spice', '')}<div><strong>Spices for the Council</strong> <span class="muted">6 spaces: ${vpList('spice')} points · bonus tile: Greatest Spice Merchant</span>
-        <p>Land a crew on a spice farm, then load the one sack that farm gives you, and deliver it at an anchor of the Council Isle. Each sack delivered moves you 1 space. A ship carries 2 sacks, or a sack and a crew.</p></div></div>
+      <div class="rule-track" style="--tc:#1d4e63">${icon('fish', '')}<div><strong>Fish for Catan</strong> <span class="muted">7 spaces: ${vpList('fish')} points · bonus tile: Best Fisher</span>
+        <p>Roll for fish in your movement phase to fill the shoals, load a haul onto a ship beside its shoal (it fills the whole hold), and sail it to an anchor of the Council of Catan. Each haul delivered moves you 1 space.</p></div></div>
+      <div class="rule-track" style="--tc:#7a3b1c">${icon('spice', '')}<div><strong>Spices for Catan</strong> <span class="muted">6 spaces: ${vpList('spice')} points · bonus tile: Greatest Spice Merchant</span>
+        <p>Land a crew on a spice farm, then load the one sack that farm gives you, and deliver it at an anchor of the Council of Catan. Each sack delivered moves you 1 space. A ship carries 2 sacks, or a sack and a crew.</p></div></div>
       <h3>Bonus tiles</h3>
       <p>Each track's bonus tile, worth 1 point, belongs to the player furthest along it (at least on space 1). On a tie, whoever reached that space first keeps it. It moves at once when someone pulls ahead.</p>
       <h3>Adding it up</h3>
@@ -6342,14 +6344,14 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         const S = EP.SPICE[id];
         s += `<div class="rule-track" style="--tc:${tc[id]}">${icon(ic[id], '')}<div><strong>${esc(S.name)}</strong><p>${esc(S.text)}</p></div></div>`;
       }
-      s += `<p class="muted">The Pirate Bonus farm in Parrot waters shows a 5; the one in Goose waters shows a 4. A Swift Voyage bonus counts for every ship, every turn, on top of the extra wool move, starting at once: the turn your crew lands, each of your ships still able to move gets 1 more point straight away.</p>`;
+      s += `<p class="muted">The Pirate Bonus farm in Parrot hexes shows a 5; the one in Goose hexes shows a 4. A Swift Voyage bonus counts for every ship, every turn, on top of the extra wool move, starting at once: the turn your crew lands, each of your ships still able to move gets 1 more point straight away.</p>`;
       return s;
     },
 
     strategy: () => `
       <h3>Opening</h3>
       <ul>
-        <li><b>Your harbor settlement is your port of departure.</b> Every ship, settler and crew you build starts there, so pick a starting harbor spot on good numbers (it produces like a settlement) and close to where you want to sail: the north end faces Parrot waters, the south end Goose waters.</li>
+        <li><b>Your harbor settlement is your port of departure.</b> Every ship, settler and crew you build starts there, so pick a starting harbor spot on good numbers (it produces like a settlement) and close to where you want to sail: the north end faces Parrot hexes, the south end Goose hexes.</li>
         <li><b>Your inland settlement is your income.</b> It pays your starting cards. Wool, wheat and ore matter more than in the base game: crews cost wool and ore, settlers need wheat, harbor settlements wheat and ore.</li>
       </ul>
       <h3>Exploring</h3>
@@ -6363,11 +6365,11 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         <li><b>Spread across tracks.</b> The first steps on each track are worth the most per delivery: the first space is a whole point. Being first on a track also earns its bonus tile.</li>
         <li><b>Spice farms come first.</b> A crew on a farm is permanent: it gives an ability, a sack to deliver, and building rights there. Swift Voyage early speeds up everything else you do.</li>
         <li><b>Lairs are shared.</b> Two of your crews plus one rival's still captures a lair, and everyone with a crew gets 2 gold and a step; the hero roll favours whoever brought more crews. A captured gold field is a fine spot for a settlement.</li>
-        <li><b>Fish need patience.</b> Roll for fish every turn (it is free), and keep an eye on shoals near your ships and near the Council Isle.</li>
+        <li><b>Fish need patience.</b> Roll for fish every turn (it is free), and keep an eye on shoals near your ships and near the Council of Catan.</li>
       </ul>
       <h3>Pirates and gold</h3>
       <ul>
-        <li>Park your pirate across a rival's route to the Council Isle: every one of their ships that passes pays you nothing, but costs them gold, and a stuck rival is a slow rival.</li>
+        <li>Park your pirate across a rival's route to the Council of Catan: every one of their ships that passes pays you nothing, but costs them gold, and a stuck rival is a slow rival.</li>
         <li>Keep a little gold for tribute and for buying the card you are missing (2 gold each, twice a turn). Gold is never lost on a 7.</li>
         <li>A Pirate Bonus farm turns the pirate chase from a long shot (1 in 6) into a fair bet (2 or 3 in 6).</li>
       </ul>
@@ -6398,7 +6400,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           <tr><td>Start</td><td>${EP.START_GOLD} gold each</td></tr>
           <tr><td>Nothing from a producing hex on a roll (not a 7)</td><td>+1 gold</td></tr>
           <tr><td>Captured gold field rolls</td><td>+2 gold per building beside it</td></tr>
-          <tr><td>Discovering a hex with no resource, or when the bank is out</td><td>+2 gold</td></tr>
+          <tr><td>Discovering a hex with no resource, or when the supply is out</td><td>+2 gold</td></tr>
           <tr><td>Capturing a lair (each player with a crew there)</td><td>+2 gold</td></tr>
           <tr><td>Tribute to another player's pirate</td><td>−1 gold per ship per turn</td></tr>
         </tbody></table>
@@ -6431,12 +6433,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/ui/app.js
-/* Corsair Reach — the table: game loop, board targets, banner, phase bar and the side panels.
+/* Explorers & Pirates — the table: game loop, board targets, banner, phase bar and the side panels.
  *
  * EP.UI (U) holds the game in U.state and the seat of this browser in U.me. Every move goes through
  * U.act(action): locally the engine applies it at once; when an online client (src/ep/ui/net.js,
  * EP.Net) has taken over (U.net.on), U.act hands the move to EP.Net.act and the server answers with
- * a new view. The seams an online client uses are the same as Saltwind Isles':
+ * a new view. The seams an online client uses are the same as Seafarers':
  *   U.net {on, solo, view, v, code}   room state (net.js adds its own fields)
  *   U.canOnline()                     true when EP.Net exists and the page is served (not file:, not an artifact)
  *   EP.Net.boot()                     called at the end of U.boot when online play is possible
@@ -6495,7 +6497,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   U.LEVEL_LABEL = LEVEL_LABEL;
 
   // ------------------------------------------------------------ storage
-  const SAVE = 'corsair.save', SETTINGS = 'corsair.settings';
+  const SAVE = 'explorers.save', SETTINGS = 'explorers.settings';
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window: play on without saving */ } },
@@ -6503,7 +6505,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   };
   // the bots keep short notes for the turn under way (offers already made, trades already done);
   // they are saved with the game so a reload mid-turn does not make a bot repeat itself
-  const MEMKEY = 'corsair.botmem';
+  const MEMKEY = 'explorers.botmem';
   function save() {
     store.set(SETTINGS, U.settings);
     if (!U.state || net.on) return; // an online game lives on the server
@@ -6706,7 +6708,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     if (saved) Object.assign(U.settings, saved);
     if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!EP.E || !EP.E.newGame) {
-      $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Corsair Reach has no engine yet.</span></div></div>`;
+      $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Explorers & Pirates has no engine yet.</span></div></div>`;
       return;
     }
     const st = store.get(SAVE);
@@ -7213,7 +7215,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     let title = '', detail = '', btns = '', extra = '';
     if (st.phase === 'over') {
       const w = st.winner != null ? st.winner : d.p;
-      title = esc(st.players[w].name) + (w === me ? ' — the Reach is yours' : ' wins the Reach');
+      title = esc(st.players[w].name) + (w === me ? ' — Catan is yours' : ' wins Catan');
       detail = 'Final score ' + E_.vp(st, w) + ' victory points after ' + st.turn + ' turns.';
       btns = btn('Final scores', 'show-over') + btn('Rematch', 'rematch') + btn('New game', 'open-new', 'primary');
     } else if (!mine) {
@@ -7403,8 +7405,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       }).join('');
       prod = `<p class="dlg-label">This roll</p><ul class="prod">${prod}</ul>`;
     }
-    const bank = RES.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the bank: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('') +
-      `<span class="bk" title="Fish hauls left in the supply: ${st.supply.fish}">${icon('fish', 'sm')}${st.supply.fish}</span>`;
+    const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
+      `<span class="bk" title="Fish hauls left in the supply: ${st.cargo.fish}">${icon('fish', 'sm')}${st.cargo.fish}</span>`;
     let hist = '';
     const rolls = st.rolls || [];
     const total = rolls.reduce((x, y) => x + (y || 0), 0);
@@ -7424,7 +7426,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       cube('red', a, 'First die: ' + a, 0) + cube('yellow', b, 'Second die: ' + b, 40) +
       `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Total">${d ? a + b : ''}</span></div>` +
       `<p class="tray-cap">${cap}</p>` + prod +
-      `<div class="bank ep-bank" aria-label="Cards left in the bank">${bank}</div>` + hist
+      `<div class="supply ep-supply" aria-label="Cards left in the supply">${bank}</div>` + hist
     );
   }
 
@@ -7792,10 +7794,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/ui/net.js
-/* Corsair Reach — online play: the room transport, the sync loop that keeps this browser on the
+/* Explorers & Pirates — online play: the room transport, the sync loop that keeps this browser on the
  * server's position, and the dialogs for getting into a room and running it. The server owns an
  * online game: nothing in here ever applies a move to a view, it only asks and redraws.
- * The same rooms serve Cities & Knights (src/ui/net.js) and Saltwind Isles (src/sf/ui/net.js); every
+ * The same rooms serve Cities & Knights (src/ui/net.js) and Seafarers (src/sf/ui/net.js); every
  * request says which game it plays, and a code from another game sends the player to that game's page. */
 (function (root) {
   'use strict';
@@ -7807,7 +7809,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   const Net = (EP.Net = {});
 
   const GAME = 'explorers';
-  const KEY = 'corsair.room';          // { code, token, seat, name }: this browser's seat, kept across reloads
+  const KEY = 'explorers.room';          // { code, token, seat, name }: this browser's seat, kept across reloads
   const ENDPOINT = '/api/room';
   const HOLD = 15;                     // seconds the server may hold a poll open
   const STALL = 4000;                  // a bot left waiting this long gets a nudge from anyone
@@ -8214,7 +8216,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     }
     const host = v.host === v.you;
     return `<div class="ng-preview lobby-chart"><svg viewBox="${chartCache.vb}" class="preview-board ep-preview" id="lobby-chart" role="img" aria-label="The chart this game will be played on">${chartCache.svg}</svg>` +
-      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on. Parrot waters and Goose waters stay unexplored until a ship gets there.</span></div></div>`;
+      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on. Parrot hexes and Goose hexes stay unexplored until a ship gets there.</span></div></div>`;
   }
 
   function optsHTML(v) {
@@ -8280,7 +8282,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with up to three friends. Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore Catan with up to three friends. Bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -8453,7 +8455,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/ui/dialogs.js
-/* Corsair Reach — dialogs: forced decisions (discard, steal, a rival's offer), trading with the supply
+/* Explorers & Pirates — dialogs: forced decisions (discard, steal, a rival's offer), trading with the supply
  * and the other players, choices between ready actions, the pirate lair battle report, the new-game
  * dialog with its live chart preview, the rulebook and the final scores. */
 (function (root) {
@@ -8501,7 +8503,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       case 'discard':
         return {
           title: 'Discard ' + plural(d.count, 'card'), peekable: true,
-          body: `<p>A 7 was rolled and you hold ${U.handSize(st, me)} resource cards, more than 7, so half of them (rounded down) go back to the bank. You choose which. Gold is not a card and is safe.</p>` + picker(pl.hand, d.count, 'Discarding'),
+          body: `<p>A 7 was rolled and you hold ${U.handSize(st, me)} resource cards, more than 7, so half of them (rounded down) go back to the supply. You choose which. Gold is not a card and is safe.</p>` + picker(pl.hand, d.count, 'Discarding'),
           actions: btn('Discard', 'submit-discard', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
         };
       case 'steal':
@@ -8542,18 +8544,18 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     if (t.tab === 'supply') {
       // 3:1 for a resource or a gold coin
       body += `<section class="tsec"><h3>${icon('swap', 'sm')} Supply trade, 3 for 1</h3><p class="dlg-label">You give 3 of</p><div class="chips">` + RES.map((k) =>
-        `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= 3 && myAction ? '' : 'disabled'} title="${LABEL[k]}: you hold ${h[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') +
+        `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="supply-give" data-k="${k}" ${h[k] >= 3 && myAction ? '' : 'disabled'} title="${LABEL[k]}: you hold ${h[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') +
         `</div><p class="dlg-label">You take 1</p><div class="chips">` + GOODS.map((k) => {
-          const ok = k === 'gold' || (k !== t.give && st.bank[k] > 0);
-          return `<button class="chip pickable ${chipCls(k)}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${ok && myAction ? '' : 'disabled'} title="${k === 'gold' ? 'A gold coin' : LABEL[k] + ': ' + st.bank[k] + ' left in the bank'}">${icon(k)}<b>${k === 'gold' ? pl.gold : h[k]}</b><span>${LABEL[k]}</span></button>`;
+          const ok = k === 'gold' || (k !== t.give && st.supply[k] > 0);
+          return `<button class="chip pickable ${chipCls(k)}${t.get === k ? ' on' : ''}" data-act="supply-get" data-k="${k}" ${ok && myAction ? '' : 'disabled'} title="${k === 'gold' ? 'A gold coin' : LABEL[k] + ': ' + st.supply[k] + ' left in the supply'}">${icon(k)}<b>${k === 'gold' ? pl.gold : h[k]}</b><span>${LABEL[k]}</span></button>`;
         }).join('') + `</div>`;
       const ready = myAction && t.give && t.get && t.give !== t.get && h[t.give] >= 3 && !t.waiting;
-      body += `<div class="trow">${btn(ready ? `Trade 3 ${low(t.give)} for 1 ${low(t.get)}` : 'Choose what to give and take', 'bank-trade', 'primary small', ready ? '' : 'disabled')}</div></section>`;
+      body += `<div class="trow">${btn(ready ? `Trade 3 ${low(t.give)} for 1 ${low(t.get)}` : 'Choose what to give and take', 'supply-trade', 'primary small', ready ? '' : 'disabled')}</div></section>`;
       // gold → a resource, twice a turn
       const buys = EP.MAX_GOLD_BUYS - st.flags.goldBuys;
       body += `<section class="tsec"><h3>${icon('gold', 'sm')} Buy with gold: 2 gold for 1 resource</h3>` +
         `<p class="muted">${buys} of ${EP.MAX_GOLD_BUYS} buys left this turn. You have ${pl.gold} gold.</p><div class="chips">` +
-        RES.map((k) => chipBtn(k, h[k], 'gold-buy', myAction && buys > 0 && pl.gold >= 2 && st.bank[k] > 0 ? '' : 'disabled', 'Buy ' + LABEL[k])).join('') + `</div></section>`;
+        RES.map((k) => chipBtn(k, h[k], 'gold-buy', myAction && buys > 0 && pl.gold >= 2 && st.supply[k] > 0 ? '' : 'disabled', 'Buy ' + LABEL[k])).join('') + `</div></section>`;
       // Fast Gold
       const fg = E_.abilities(st, me).fastgold;
       if (fg) {
@@ -8701,12 +8703,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       check('shuffleNumbers', 'Shuffle the island numbers', 'Off: the number discs lie where the rulebook prints them.') +
       check('fair', 'Keep it fair', 'No clumps of one terrain, no 6 beside an 8, and every resource gets a share of the good numbers.') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board ep-preview" role="img" aria-label="Preview of the chart">${pv.svg}</svg>` +
-      `<p class="scen-now"><strong>The Reach.</strong> The starting island in the west, the Council Isle off its coast, and two unexplored regions, Parrot waters and Goose waters, waiting to be discovered. First to ${EP.TARGET} points on their own turn wins.</p>` +
+      `<p class="scen-now"><strong>Explorers &amp; Pirates.</strong> The starting island in the west, the Council of Catan off its coast, and two unexplored regions, Parrot hexes and Goose hexes, waiting to be discovered. First to ${EP.TARGET} points on their own turn wins.</p>` +
       `<div class="quick">${btn('Deal again', 'ng-reroll', 'small')}<span class="muted">This is the chart you will play on. Who goes first is rolled for when you start.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Sail out from the starting island, explore the unknown waters, land crews on pirate lairs and spice farms, haul fish and spice to the Council, and settle new coasts. Choose your colour and how tough your rivals are.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return {
-      title: m.first ? 'Welcome to Corsair Reach' : 'New game', body: intro + body, cls: 'wide',
+      title: m.first ? 'Welcome to Explorers & Pirates' : 'New game', body: intro + body, cls: 'wide',
       actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + online + btn('Start game', 'ng-start', 'primary'),
     };
   }
@@ -8722,7 +8724,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         `<td class="num">${p.gold}</td><td class="num total">${E_.vp(st, p.id)}</td></tr>`;
     }).join('');
     let body =
-      `<p>${w === U.me ? 'The Reach is yours: you reached ' + st.target + ' points first.' : esc(st.players[w].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns.</p>` +
+      `<p>${w === U.me ? 'Catan is yours: you reached ' + st.target + ' points first.' : esc(st.players[w].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns.</p>` +
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num" title="1 point each">Settle&shy;ments</th><th class="num" title="2 points each">Harbors ×2</th><th class="num">Lairs</th><th class="num">Fish</th><th class="num">Spice</th><th class="num" title="Bonus tiles, 1 point each">Tiles</th><th class="num">Gold</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>` +
       `<p class="muted">Points by source: settlements 1 each, harbor settlements 2 each, each mission track by your space, 1 for each bonus tile. Gold does not score.</p>`;
     let actions = btn('Look at the board', 'close-over') + btn('Rematch', 'rematch') + btn('New game', 'open-new', 'primary');
@@ -8748,7 +8750,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const tabs = EP.Rules.TABS;
     const body = `<div class="tabs" role="tablist">` + tabs.map((t) => `<button role="tab" class="${m.tab === t.id ? 'on' : ''}" data-act="rules-tab" data-tab="${t.id}">${t.name}</button>`).join('') + `</div>` +
       `<div class="rules">${EP.Rules.html(m.tab)}</div>`;
-    return { title: 'How to play Corsair Reach', body, actions: btn('Close', 'close-modal', 'primary'), cls: 'wide tall' };
+    return { title: 'How to play Explorers & Pirates', body, actions: btn('Close', 'close-modal', 'primary'), cls: 'wide tall' };
   }
 
   // ------------------------------------------------------------ render
@@ -8874,12 +8876,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     respond: (ds) => U.act({ type: 'trade_reply', accept: ds.ok === '1' }),
 
     'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
-    'bank-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; ui.keepScroll = true; U.render(); },
-    'bank-get'(ds) { ui.trade.get = ds.k; ui.keepScroll = true; U.render(); },
-    'bank-trade'() {
+    'supply-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; ui.keepScroll = true; U.render(); },
+    'supply-get'(ds) { ui.trade.get = ds.k; ui.keepScroll = true; U.render(); },
+    'supply-trade'() {
       const t = ui.trade;
       ui.keepScroll = true;
-      U.act({ type: 'bank_trade', give: t.give, get: t.get }).then((ok) => {
+      U.act({ type: 'supply_trade', give: t.give, get: t.get }).then((ok) => {
         if (ok && t.give && U.state.players[U.me].hand[t.give] < 3) { t.give = null; U.render(); }
       });
     },

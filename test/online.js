@@ -193,7 +193,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     pH.me === 0 && pG.me === 1 && !pH.own && !pG.own && Number.isInteger(pH.otherHidden) && Number.isInteger(pG.otherHidden) && pH.otherSum === 0 && pG.otherSum === 0 && !pH.rng && !pH.seed && !pG.rng && !pG.seed,
     JSON.stringify([pH, pG]));
   note('the options and bot levels from the lobby are the ones in play', pH.target === 16 && pH.bots.join() === ',,hard,easy', JSON.stringify(pH.bots) + ' target ' + pH.target);
-  note('the solo game is not overwritten while online', (await G.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('brackenhold.save')); return s && s.seed; })) === soloSeed);
+  note('the solo game is not overwritten while online', (await G.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('cities.save')); return s && s.seed; })) === soloSeed);
 
   // ---- 3 and 4. both people play by Hint and "Do it"; one trades with the other on the way
   let trade = null;
@@ -294,7 +294,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('"Let a bot take over" seats a medium bot there, shown in the standings', awayTag && taken);
   await G.ctx.setOffline(false);
   const kicked = await until(G, () => !BH.UI.net.on && document.querySelector('#netnote').hidden && /no longer seated/.test(document.querySelector('#toast').textContent), null, 20000);
-  const home = await G.page.evaluate(() => ({ seed: BH.UI.state.seed, me: BH.UI.me, room: localStorage.getItem('brackenhold.room'), label: document.querySelector('#btn-online').textContent }));
+  const home = await G.page.evaluate(() => ({ seed: BH.UI.state.seed, me: BH.UI.me, room: localStorage.getItem('cities.room'), label: document.querySelector('#btn-online').textContent }));
   note('the removed player is told why and is back in their solo game', kicked && home.seed === soloSeed && home.me === 0 && home.room === null && home.label === 'Play online', JSON.stringify(home));
 
   // ---- the host opens the seat again and the friend rejoins mid-game from the invite link
@@ -322,7 +322,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await click(G, '.dialog [data-act="room-leave"]');
   const asked = await until(G, () => /Leave the room\?/.test(document.querySelector('#dlg-title').textContent));
   await click(G, '[data-act="confirm-yes"]');
-  const left = await until(G, () => !BH.UI.net.on && localStorage.getItem('brackenhold.room') === null);
+  const left = await until(G, () => !BH.UI.net.on && localStorage.getItem('cities.room') === null);
   const botNow = await until(H, () => BH.UI.net.view.seats[1].kind === 'bot');
   const t0 = (await snap(H)).turn;
   r = await play([H], (s) => s.turn >= t0 + 3);
@@ -336,7 +336,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   r = await play([G], (s) => s.mine && s.type === 'main' && !s.dialog);
   const turnWas = (await snap(G)).turn;
   const ended = r.ok && (await click(G, '#banner [data-act="end"]'));
-  const solo1 = await G.page.evaluate(() => ({ turn: BH.UI.state.turn, seed: BH.UI.state.seed, on: BH.UI.net.on, saved: JSON.parse(localStorage.getItem('brackenhold.save')).turn }));
+  const solo1 = await G.page.evaluate(() => ({ turn: BH.UI.state.turn, seed: BH.UI.state.seed, on: BH.UI.net.on, saved: JSON.parse(localStorage.getItem('cities.save')).turn }));
   note('solo play still works after leaving: back in the saved solo game, roll and end a turn locally',
     !solo0.on && rolled && ended && solo1.seed === soloSeed && solo1.turn > turnWas && solo1.saved === solo1.turn && !solo1.on, 'turn ' + turnWas + ' -> ' + solo1.turn);
   await G.ctx.close();
@@ -435,7 +435,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // ---- the host leaves from the lobby: the room passes to the next person
   await click(H, '.dialog [data-act="room-leave"]');
   const passed = (await until(P[1], () => BH.UI.net.view.host === 1 && BH.UI.net.view.seats[0].kind === 'open' && !!document.querySelector('[data-act="lobby-start"]')))
-    && (await until(H, () => !BH.UI.net.on && localStorage.getItem('brackenhold.room') === null));
+    && (await until(H, () => !BH.UI.net.on && localStorage.getItem('cities.room') === null));
   note('when the host leaves the lobby the next person becomes host and can start', passed);
 
   // ============================================================ the sync loop itself

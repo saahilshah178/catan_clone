@@ -1,4 +1,4 @@
-/* Saltwind Isles — generic hex geometry.
+/* Seafarers — generic hex geometry.
  * SF.topo(grid) builds vertices and edges for any set of pointy-top hexes given as axial {q,r}
  * (same geometry as src/core/topology.js: x = sqrt3 (q + r/2), y = 1.5 r, hex radius 1).
  * Hex ids follow the order of `grid`. Results are cached per grid (by array identity, then by key). */

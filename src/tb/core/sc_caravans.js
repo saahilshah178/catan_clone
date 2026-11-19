@@ -27,7 +27,7 @@
  * trains; a tie (0-0 included) -> each places 1, the active player first.
  *
  * VP items: {id: 'wagons', vp: n} = your buildings with at least 2 wagon edges at their corner (+1 each).
- * Longest Road: a wagon on one of your road edges adds 1 to that road's length (roadWeight hook).
+ * Longest Route: a wagon on one of your road edges adds 1 to that road's length (roadWeight hook).
  *
  * JUDGEMENT CALLS:
  * - A train only grows at its head, onto an edge without a wagon (roads do not matter; any edge touching

@@ -1,6 +1,6 @@
-/* Saltwind Isles — artwork for the seafaring game, drawn in SVG.
+/* Seafarers — artwork for the seafaring game, drawn in SVG.
  * Land hexes reuse the illustrated terrain of BH.Art; this file adds the sea (shallow and deep),
- * gold fields, fog banks, ships, the pirate ship and the harbor signs. Every tile seeds its own
+ * gold fields, fog banks, ships, the pirate ship and the port signs. Every tile seeds its own
  * little RNG, so no two stretches of water look alike. */
 (function (root) {
   'use strict';

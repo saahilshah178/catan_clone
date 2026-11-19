@@ -1,4 +1,4 @@
-/* Corsair Reach — dialogs: forced decisions (discard, steal, a rival's offer), trading with the supply
+/* Explorers & Pirates — dialogs: forced decisions (discard, steal, a rival's offer), trading with the supply
  * and the other players, choices between ready actions, the pirate lair battle report, the new-game
  * dialog with its live chart preview, the rulebook and the final scores. */
 (function (root) {
@@ -46,7 +46,7 @@
       case 'discard':
         return {
           title: 'Discard ' + plural(d.count, 'card'), peekable: true,
-          body: `<p>A 7 was rolled and you hold ${U.handSize(st, me)} resource cards, more than 7, so half of them (rounded down) go back to the bank. You choose which. Gold is not a card and is safe.</p>` + picker(pl.hand, d.count, 'Discarding'),
+          body: `<p>A 7 was rolled and you hold ${U.handSize(st, me)} resource cards, more than 7, so half of them (rounded down) go back to the supply. You choose which. Gold is not a card and is safe.</p>` + picker(pl.hand, d.count, 'Discarding'),
           actions: btn('Discard', 'submit-discard', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
         };
       case 'steal':
@@ -87,18 +87,18 @@
     if (t.tab === 'supply') {
       // 3:1 for a resource or a gold coin
       body += `<section class="tsec"><h3>${icon('swap', 'sm')} Supply trade, 3 for 1</h3><p class="dlg-label">You give 3 of</p><div class="chips">` + RES.map((k) =>
-        `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= 3 && myAction ? '' : 'disabled'} title="${LABEL[k]}: you hold ${h[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') +
+        `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="supply-give" data-k="${k}" ${h[k] >= 3 && myAction ? '' : 'disabled'} title="${LABEL[k]}: you hold ${h[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') +
         `</div><p class="dlg-label">You take 1</p><div class="chips">` + GOODS.map((k) => {
-          const ok = k === 'gold' || (k !== t.give && st.bank[k] > 0);
-          return `<button class="chip pickable ${chipCls(k)}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${ok && myAction ? '' : 'disabled'} title="${k === 'gold' ? 'A gold coin' : LABEL[k] + ': ' + st.bank[k] + ' left in the bank'}">${icon(k)}<b>${k === 'gold' ? pl.gold : h[k]}</b><span>${LABEL[k]}</span></button>`;
+          const ok = k === 'gold' || (k !== t.give && st.supply[k] > 0);
+          return `<button class="chip pickable ${chipCls(k)}${t.get === k ? ' on' : ''}" data-act="supply-get" data-k="${k}" ${ok && myAction ? '' : 'disabled'} title="${k === 'gold' ? 'A gold coin' : LABEL[k] + ': ' + st.supply[k] + ' left in the supply'}">${icon(k)}<b>${k === 'gold' ? pl.gold : h[k]}</b><span>${LABEL[k]}</span></button>`;
         }).join('') + `</div>`;
       const ready = myAction && t.give && t.get && t.give !== t.get && h[t.give] >= 3 && !t.waiting;
-      body += `<div class="trow">${btn(ready ? `Trade 3 ${low(t.give)} for 1 ${low(t.get)}` : 'Choose what to give and take', 'bank-trade', 'primary small', ready ? '' : 'disabled')}</div></section>`;
+      body += `<div class="trow">${btn(ready ? `Trade 3 ${low(t.give)} for 1 ${low(t.get)}` : 'Choose what to give and take', 'supply-trade', 'primary small', ready ? '' : 'disabled')}</div></section>`;
       // gold → a resource, twice a turn
       const buys = EP.MAX_GOLD_BUYS - st.flags.goldBuys;
       body += `<section class="tsec"><h3>${icon('gold', 'sm')} Buy with gold: 2 gold for 1 resource</h3>` +
         `<p class="muted">${buys} of ${EP.MAX_GOLD_BUYS} buys left this turn. You have ${pl.gold} gold.</p><div class="chips">` +
-        RES.map((k) => chipBtn(k, h[k], 'gold-buy', myAction && buys > 0 && pl.gold >= 2 && st.bank[k] > 0 ? '' : 'disabled', 'Buy ' + LABEL[k])).join('') + `</div></section>`;
+        RES.map((k) => chipBtn(k, h[k], 'gold-buy', myAction && buys > 0 && pl.gold >= 2 && st.supply[k] > 0 ? '' : 'disabled', 'Buy ' + LABEL[k])).join('') + `</div></section>`;
       // Fast Gold
       const fg = E_.abilities(st, me).fastgold;
       if (fg) {
@@ -246,12 +246,12 @@
       check('shuffleNumbers', 'Shuffle the island numbers', 'Off: the number discs lie where the rulebook prints them.') +
       check('fair', 'Keep it fair', 'No clumps of one terrain, no 6 beside an 8, and every resource gets a share of the good numbers.') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board ep-preview" role="img" aria-label="Preview of the chart">${pv.svg}</svg>` +
-      `<p class="scen-now"><strong>The Reach.</strong> The starting island in the west, the Council Isle off its coast, and two unexplored regions, Parrot waters and Goose waters, waiting to be discovered. First to ${EP.TARGET} points on their own turn wins.</p>` +
+      `<p class="scen-now"><strong>Explorers &amp; Pirates.</strong> The starting island in the west, the Council of Catan off its coast, and two unexplored regions, Parrot hexes and Goose hexes, waiting to be discovered. First to ${EP.TARGET} points on their own turn wins.</p>` +
       `<div class="quick">${btn('Deal again', 'ng-reroll', 'small')}<span class="muted">This is the chart you will play on. Who goes first is rolled for when you start.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Sail out from the starting island, explore the unknown waters, land crews on pirate lairs and spice farms, haul fish and spice to the Council, and settle new coasts. Choose your colour and how tough your rivals are.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return {
-      title: m.first ? 'Welcome to Corsair Reach' : 'New game', body: intro + body, cls: 'wide',
+      title: m.first ? 'Welcome to Explorers & Pirates' : 'New game', body: intro + body, cls: 'wide',
       actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + online + btn('Start game', 'ng-start', 'primary'),
     };
   }
@@ -267,7 +267,7 @@
         `<td class="num">${p.gold}</td><td class="num total">${E_.vp(st, p.id)}</td></tr>`;
     }).join('');
     let body =
-      `<p>${w === U.me ? 'The Reach is yours: you reached ' + st.target + ' points first.' : esc(st.players[w].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns.</p>` +
+      `<p>${w === U.me ? 'Catan is yours: you reached ' + st.target + ' points first.' : esc(st.players[w].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns.</p>` +
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num" title="1 point each">Settle&shy;ments</th><th class="num" title="2 points each">Harbors ×2</th><th class="num">Lairs</th><th class="num">Fish</th><th class="num">Spice</th><th class="num" title="Bonus tiles, 1 point each">Tiles</th><th class="num">Gold</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>` +
       `<p class="muted">Points by source: settlements 1 each, harbor settlements 2 each, each mission track by your space, 1 for each bonus tile. Gold does not score.</p>`;
     let actions = btn('Look at the board', 'close-over') + btn('Rematch', 'rematch') + btn('New game', 'open-new', 'primary');
@@ -293,7 +293,7 @@
     const tabs = EP.Rules.TABS;
     const body = `<div class="tabs" role="tablist">` + tabs.map((t) => `<button role="tab" class="${m.tab === t.id ? 'on' : ''}" data-act="rules-tab" data-tab="${t.id}">${t.name}</button>`).join('') + `</div>` +
       `<div class="rules">${EP.Rules.html(m.tab)}</div>`;
-    return { title: 'How to play Corsair Reach', body, actions: btn('Close', 'close-modal', 'primary'), cls: 'wide tall' };
+    return { title: 'How to play Explorers & Pirates', body, actions: btn('Close', 'close-modal', 'primary'), cls: 'wide tall' };
   }
 
   // ------------------------------------------------------------ render
@@ -419,12 +419,12 @@
     respond: (ds) => U.act({ type: 'trade_reply', accept: ds.ok === '1' }),
 
     'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
-    'bank-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; ui.keepScroll = true; U.render(); },
-    'bank-get'(ds) { ui.trade.get = ds.k; ui.keepScroll = true; U.render(); },
-    'bank-trade'() {
+    'supply-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; ui.keepScroll = true; U.render(); },
+    'supply-get'(ds) { ui.trade.get = ds.k; ui.keepScroll = true; U.render(); },
+    'supply-trade'() {
       const t = ui.trade;
       ui.keepScroll = true;
-      U.act({ type: 'bank_trade', give: t.give, get: t.get }).then((ok) => {
+      U.act({ type: 'supply_trade', give: t.give, get: t.get }).then((ok) => {
         if (ok && t.give && U.state.players[U.me].hand[t.give] < 3) { t.give = null; U.render(); }
       });
     },

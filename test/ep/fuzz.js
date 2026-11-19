@@ -1,4 +1,4 @@
-// Corsair Reach random-play fuzz test: whole games of random legal actions (3 and 4 players),
+// Explorers & Pirates random-play fuzz test: whole games of random legal actions (3 and 4 players),
 // checking invariants after every action. Usage: node test/ep/fuzz.js [games] [maxTurns]
 const EP = require('./load.js');
 const BH = globalThis.BH;
@@ -14,20 +14,20 @@ function check(state, where, deep) {
   // resources: bank + hands = 19 of each, 95 in all
   let total = 0;
   for (const r of EP.RES) {
-    let n = state.bank[r];
-    if (state.bank[r] < 0) bad('negative bank ' + r);
+    let n = state.supply[r];
+    if (state.supply[r] < 0) bad('negative bank ' + r);
     for (const p of state.players) {
       if (p.hand[r] < 0) bad('negative hand ' + r);
       n += p.hand[r];
     }
-    if (n !== EP.BANK_START[r]) bad('card count drift for ' + r + ': ' + n);
+    if (n !== EP.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + n);
     total += n;
   }
   if (total !== 95) bad('95 cards');
   for (const p of state.players) if (!(p.gold >= 0) || !Number.isInteger(p.gold)) bad('gold ' + p.gold);
   // pieces counted independently
   const used = state.players.map(() => ({ roads: 0, settlements: 0, harbors: 0, ships: 0, settlers: 0, crews: 0 }));
-  let fish = state.supply.fish, spice = state.supply.spice;
+  let fish = state.cargo.fish, spice = state.cargo.spice;
   const count = (p, cargo) => { for (const c of cargo) { if (c === 'settler') used[p].settlers++; if (c === 'crew') used[p].crews++; if (c === 'fish') fish++; if (c === 'spice') spice++; } };
   state.roads.forEach((r, e) => {
     if (r == null) return;

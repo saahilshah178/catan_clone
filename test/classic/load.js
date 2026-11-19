@@ -1,4 +1,4 @@
-// Loads the Oakhaven (classic island game) scripts into Node's global scope and returns the CL namespace.
+// Loads the Catan (classic island game) scripts into Node's global scope and returns the CL namespace.
 const path = require('path');
 const files = [
   'core/boardgen.js', // shared: BH.rand, BH.randInt, BH.shuffle, BH.PIPS

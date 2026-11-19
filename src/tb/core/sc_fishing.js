@@ -160,7 +160,7 @@
       if (!pay) continue;
       if (what === 'remove_robber') { if (state.robber >= 0) out.push({ t: 'fish', what, pay }); }
       else if (what === 'steal') { for (const q of K.orderFrom(state, p).slice(1)) if (E.handSize(state, q) > 0) out.push({ t: 'fish', what, target: q, pay }); }
-      else if (what === 'take') { for (const r of RES) if (state.bank[r] > 0) out.push({ t: 'fish', what, res: r, pay }); }
+      else if (what === 'take') { for (const r of RES) if (state.supply[r] > 0) out.push({ t: 'fish', what, res: r, pay }); }
       else if (what === 'road') { for (const e of E.roadSpots(state, p, 'free')) out.push({ t: 'fish', what, e, pay }); }
       else if (what === 'dev') { if (state.devDeck.length) out.push({ t: 'fish', what, pay }); }
     }
@@ -182,7 +182,7 @@
         break;
       case 'take':
         K.need(RES.includes(a.res), 'Choose a resource.');
-        K.need(state.bank[a.res] > 0, 'The bank has no ' + K.low(a.res) + ' left.');
+        K.need(state.supply[a.res] > 0, 'The supply has no ' + K.low(a.res) + ' left.');
         break;
       case 'road':
         K.need(E.pieces(state, p).roads > 0, 'You have no roads left.');
@@ -203,7 +203,7 @@
       case 'steal': K.stealRandom(state, a.target, p); break;
       case 'take':
         K.gain(state, p, a.res, 1);
-        K.log(state, K.name(state, p) + ' takes 1 ' + K.low(a.res) + ' from the bank.', { kind: 'gain', p, cards: { [a.res]: 1 } });
+        K.log(state, K.name(state, p) + ' takes 1 ' + K.low(a.res) + ' from the supply.', { kind: 'gain', p, cards: { [a.res]: 1 } });
         break;
       case 'road':
         if (state.strictPhases) state.flags.built = true;

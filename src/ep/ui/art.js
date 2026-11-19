@@ -1,7 +1,7 @@
-/* Corsair Reach — artwork for the explorers & pirates game, drawn in SVG.
+/* Explorers & Pirates — artwork for the explorers & pirates game, drawn in SVG.
  * The five ordinary land hexes reuse the illustrated terrain of BH.Art. This file adds everything new:
  * open sea, fish shoals (with their die badge), gold fields (a pirate lair until captured), spice farms
- * (with their ability badge), the Council Isle, the two kinds of unexplored water (parrot waters and
+ * (with their ability badge), the Council of Catan, the two kinds of unexplored water (parrot waters and
  * goose waters), the pasture printed on the frame, and the pieces: harbor settlements, ships carrying
  * cargo, settlers, crews, the pirate ship in its owner's colours, fish hauls, spice sacks, gold coins,
  * lair tokens, mission markers and the three bonus tiles. Every tile seeds its own little RNG, so no
@@ -223,7 +223,7 @@
     return s;
   }
 
-  // ------------------------------------------------------------ the Council Isle
+  // ------------------------------------------------------------ the Council of Catan
   function anchorMark(x, y, sc) {
     return `<g transform="translate(${f(x)},${f(y)}) scale(${f(sc || 1)})"><circle r="8.6" fill="#f6efdc" stroke="#3a2a14" stroke-width="1.4"/>` +
       `<g fill="none" stroke="#1f3b52" stroke-width="1.7" stroke-linecap="round"><circle cy="-4.4" r="1.6"/><path d="M0 -2.8V5.6M-3.2 -.6h6.4M-5 1.8c.4 2.8 2.4 4.2 5 4.2s4.6 -1.4 5 -4.2"/></g></g>`;

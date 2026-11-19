@@ -1,4 +1,4 @@
-// Corsair Reach (explorers & pirates): scenario tests for every rule in src/ep/SPEC.md. Each test
+// Explorers & Pirates (explorers & pirates): scenario tests for every rule in src/ep/SPEC.md. Each test
 // builds a small position by hand and checks the engine's ruling. Usage: node test/ep/rules.js
 const EP = require('./load.js');
 const BH = globalThis.BH;
@@ -31,7 +31,7 @@ const topo = (st) => E.topo(st);
 const HX = (st, row, dc) => { const h = topo(st).hexAt((dc - row) / 2, row); if (h < 0) throw new Error('no hex ' + row + ',' + dc); return h; };
 const edgeBetween = (st, h1, h2) => { const e = topo(st).hexes[h1].e.find((x) => topo(st).hexes[h2].e.includes(x)); if (e == null) throw new Error('no edge'); return e; };
 const vertAmong = (st, ...hs) => { const v = topo(st).hexes[hs[0]].v.find((x) => hs.every((h) => topo(st).hexes[h].v.includes(x))); if (v == null) throw new Error('no vertex'); return v; };
-const give = (st, p, cards) => { for (const k in cards) { if (k === 'gold') st.players[p].gold += cards[k]; else { st.players[p].hand[k] += cards[k]; st.bank[k] -= cards[k]; } } };
+const give = (st, p, cards) => { for (const k in cards) { if (k === 'gold') st.players[p].gold += cards[k]; else { st.players[p].hand[k] += cards[k]; st.supply[k] -= cards[k]; } } };
 const B = (st, v, p, kind, cargo) => { st.buildings[v] = { p, kind: kind || 'settlement', cargo: cargo || [] }; };
 const S = (st, p, e, cargo, extra) => { const s = Object.assign({ id: st.nextShip++, p, e, cargo: cargo || [], moved: false, mp: 0, extra: false, tribute: false, tried: false, done: false }, extra || {}); st.ships.push(s); return s; };
 const hand = (st, p) => Object.assign({}, st.players[p].hand);
@@ -75,8 +75,8 @@ test('new game: 2 gold each, random first player unless given, 3 or 4 players on
   let threw = false;
   try { E.newGame({ players: THREE.concat(FOUR) }); } catch (e) { threw = true; }
   ok(threw, 'six players refused');
-  eq(st.supply, { fish: 6, spice: 24 });
-  eq(Object.values(st.bank), [19, 19, 19, 19, 19]);
+  eq(st.cargo, { fish: 6, spice: 24 });
+  eq(Object.values(st.supply), [19, 19, 19, 19, 19]);
   eq(st.target, 17);
 });
 
@@ -216,7 +216,7 @@ test('production: a captured gold field pays 2 gold per building; an uncaptured 
   ok(E.production(st2, 9).gold.every((x) => x === 0), 'uncaptured field never pays');
 });
 
-test('production: bank shortage (nobody gets it when several are owed; a lone taker gets the rest)', () => {
+test('production: supply shortage (nobody gets it when several are owed; a lone taker gets the rest)', () => {
   const st = blank(3);
   st.step = 'roll';
   const h = st.hexes.findIndex((x) => x.region === 'start' && x.terrain === 'forest');
@@ -224,7 +224,7 @@ test('production: bank shortage (nobody gets it when several are owed; a lone ta
   for (const x of st.hexes) if (x.num === num && x !== st.hexes[h]) x.num = 0;
   const vs = topo(st).hexes[h].v;
   B(st, vs[0], 0); B(st, vs[2], 1);
-  st.bank.wood = 1; st.players[2].hand.wood = 18;
+  st.supply.wood = 1; st.players[2].hand.wood = 18;
   const a = Math.max(1, num - 6);
   A(st, { type: 'roll', fixed: [a, num - a] });
   eq(st.players[0].hand.wood, 0); eq(st.players[1].hand.wood, 0);
@@ -235,10 +235,10 @@ test('production: bank shortage (nobody gets it when several are owed; a lone ta
   for (const x of st2.hexes) if (x.num === num && x !== st2.hexes[h]) x.num = 0;
   B(st2, vs[0], 0);
   B(st2, vs[3], 0);
-  st2.bank.wood = 1; st2.players[2].hand.wood = 18;
+  st2.supply.wood = 1; st2.players[2].hand.wood = 18;
   A(st2, { type: 'roll', fixed: [a, num - a] });
   eq(st2.players[0].hand.wood, 1);
-  eq(st2.bank.wood, 0);
+  eq(st2.supply.wood, 0);
 });
 
 // ================================================================== the seven and the pirate
@@ -275,11 +275,11 @@ test('pirate: placed on an explored sea/fish hex away from the island; scatters 
   throws(() => A(st, { type: 'pirate', hex: st.hexes.findIndex((x) => x.region === 'start') }), 'land');
   const f = P.mid;
   setHex(st, f, 'fish', { shoal: 2, fish: true });
-  st.supply.fish = 5;
+  st.cargo.fish = 5;
   A(st, { type: 'pirate', hex: f });
   eq(st.pirate, { p: 0, hex: f });
   eq(st.hexes[f].fish, false);
-  eq(st.supply.fish, 6);
+  eq(st.cargo.fish, 6);
   eq(decision(st).type, 'action');
 });
 
@@ -335,15 +335,15 @@ console.log('action phase');
 test('supply 3:1 for a resource or for gold', () => {
   const st = blank(3);
   give(st, 0, { wood: 5 });
-  throws(() => A(st, { type: 'bank_trade', give: 'brick', get: 'ore' }), 'need 3');
-  throws(() => A(st, { type: 'bank_trade', give: 'wood', get: 'wood' }), 'same');
-  A(st, { type: 'bank_trade', give: 'wood', get: 'ore' });
+  throws(() => A(st, { type: 'supply_trade', give: 'brick', get: 'ore' }), 'need 3');
+  throws(() => A(st, { type: 'supply_trade', give: 'wood', get: 'wood' }), 'same');
+  A(st, { type: 'supply_trade', give: 'wood', get: 'ore' });
   eq([st.players[0].hand.wood, st.players[0].hand.ore], [2, 1]);
   give(st, 0, { wood: 1 });
-  A(st, { type: 'bank_trade', give: 'wood', get: 'gold' });
+  A(st, { type: 'supply_trade', give: 'wood', get: 'gold' });
   eq([st.players[0].hand.wood, st.players[0].gold], [0, 1]);
-  st.bank.ore = 0; give(st, 0, { wheat: 3 });
-  throws(() => A(st, { type: 'bank_trade', give: 'wheat', get: 'ore' }), 'bank out');
+  st.supply.ore = 0; give(st, 0, { wheat: 3 });
+  throws(() => A(st, { type: 'supply_trade', give: 'wheat', get: 'ore' }), 'bank out');
 });
 
 test('buy with gold: 2 gold for 1 resource, at most twice per turn', () => {
@@ -513,10 +513,10 @@ test('build ship: on an empty sea edge beside your harbor, 3 max then scrap one 
   throws(() => A(st, { type: 'build_ship', e, scrap: away.id }), 'scrapping a ship elsewhere does not empty this edge');
   const victim = st.ships.find((s) => s.e === e);
   victim.cargo = ['fish'];
-  st.supply.fish = 5;
+  st.cargo.fish = 5;
   throws(() => A(st, { type: 'build_ship', e, scrap: 999 }), 'not your ship');
   A(st, { type: 'build_ship', e, scrap: victim.id });
-  eq(st.supply.fish, 6, 'the fish haul went back');
+  eq(st.cargo.fish, 6, 'the fish haul went back');
   ok(!E.ship(st, victim.id), 'scrapped');
   eq(st.ships.filter((s) => s.p === 0).length, 3);
   eq(E.shipsOn(st, e).length, 1, 'the new ship stands alone on the freed edge');
@@ -752,7 +752,7 @@ test('exploring: gold field (lair), spice farm (sacks per player, bonus), fish s
   A(r.st, { type: 'move_ship', ship: r.s.id, e: r.target });
   x = r.st.hexes[r.P.parrot];
   eq([x.terrain, x.spice, x.bonus, x.sacks, x.crews, x.taken], ['spice', 'pirate', 5, 4, [], []]);
-  eq(r.st.supply.spice, 20);
+  eq(r.st.cargo.spice, 20);
   eq(r.st.players[0].gold, 2);
   r = exploreSetup({ terrain: 'spice', spice: 'swift' });
   A(r.st, { type: 'move_ship', ship: r.s.id, e: r.target });
@@ -779,7 +779,7 @@ test('exploring: gold field (lair), spice farm (sacks per player, bonus), fish s
 
 test('exploring: bank out of that resource -> 2 gold; building a ship there also explores', () => {
   const r = exploreSetup({ terrain: 'forest' });
-  r.st.bank.wood = 0; r.st.players[1].hand.wood = 19;
+  r.st.supply.wood = 0; r.st.players[1].hand.wood = 19;
   A(r.st, { type: 'move_ship', ship: r.s.id, e: r.target });
   eq([r.st.players[0].hand.wood, r.st.players[0].gold], [0, 2]);
   // a harbor whose sea edge touches a hidden corner
@@ -978,7 +978,7 @@ test('fish: roll once per movement phase; a haul gathers on the matching shoal; 
   setHex(st, f2, 'fish', { shoal: 5, fish: false });
   toMovement(st);
   A(st, { type: 'fish_roll', fixed: 3 });
-  eq([st.hexes[f].fish, st.supply.fish], [true, 5]);
+  eq([st.hexes[f].fish, st.cargo.fish], [true, 5]);
   throws(() => A(st, { type: 'fish_roll', fixed: 5 }), 'once per turn');
   // no haul on a shoal with the pirate, or when the supply is empty
   const st2 = blank(3);
@@ -991,7 +991,7 @@ test('fish: roll once per movement phase; a haul gathers on the matching shoal; 
   const st3 = blank(3);
   openAll(st3);
   setHex(st3, f, 'fish', { shoal: 3, fish: false });
-  st3.supply.fish = 0;
+  st3.cargo.fish = 0;
   toMovement(st3);
   A(st3, { type: 'fish_roll', fixed: 3 });
   eq(st3.hexes[f].fish, false);
@@ -1012,12 +1012,12 @@ test('deliver at a council anchor: each haul or sack returns to the supply and m
   ok(ends(st, e).includes(top), 'that edge touches the top anchor');
   const s = S(st, 0, e, ['spice', 'spice']);
   const away = S(st, 0, topo(st).hexes[P.mid].e[0], ['fish']);
-  st.supply.spice = 10; st.supply.fish = 3;
+  st.cargo.spice = 10; st.cargo.fish = 3;
   toMovement(st);
   throws(() => A(st, { type: 'deliver', ship: away.id }), 'not at an anchor');
   A(st, { type: 'deliver', ship: s.id });
   eq(s.cargo, []);
-  eq(st.supply.spice, 12);
+  eq(st.cargo.spice, 12);
   eq(st.missions.spice[0], 2);
   eq(E.missionHolder(st, 'spice'), 0);
   eq(E.vpBreakdown(st, 0).spice, 1);
@@ -1025,7 +1025,7 @@ test('deliver at a council anchor: each haul or sack returns to the supply and m
   throws(() => A(st, { type: 'deliver', ship: s.id }), 'nothing to deliver');
   away.e = topo(st).verts[E.anchors(st)[1]].edges.find((x) => E.shipEdgeOk(st, x));
   A(st, { type: 'deliver', ship: away.id });
-  eq([st.missions.fish[0], st.supply.fish], [1, 4]);
+  eq([st.missions.fish[0], st.cargo.fish], [1, 4]);
 });
 
 test('settle: a ship with a settler at a legal corner becomes a settlement (no road needed)', () => {
@@ -1132,15 +1132,15 @@ test('missions: tracks cap at their last space; VP per space; bonus tile with ti
   const s1 = S(st, 1, e, []);
   toMovement(st);
   // fill spice to the end
-  for (let i = 0; i < 8; i++) { s.cargo = ['spice']; st.supply.spice--; A(st, { type: 'deliver', ship: s.id }); }
+  for (let i = 0; i < 8; i++) { s.cargo = ['spice']; st.cargo.spice--; A(st, { type: 'deliver', ship: s.id }); }
   eq(st.missions.spice[0], 6, 'capped at 6');
   eq(E.vpBreakdown(st, 0).spice, 3);
-  eq(st.supply.spice, 24);
+  eq(st.cargo.spice, 24);
   // fish track vp
   const vp = [0, 1, 1, 2, 2, 2, 3, 3];
-  for (let i = 1; i <= 7; i++) { s.cargo = ['fish']; st.supply.fish--; A(st, { type: 'deliver', ship: s.id }); eq(E.vpBreakdown(st, 0).fish, vp[i]); }
+  for (let i = 1; i <= 7; i++) { s.cargo = ['fish']; st.cargo.fish--; A(st, { type: 'deliver', ship: s.id }); eq(E.vpBreakdown(st, 0).fish, vp[i]); }
   eq(st.missions.fish[0], 7);
-  s.cargo = ['fish']; st.supply.fish--; A(st, { type: 'deliver', ship: s.id });
+  s.cargo = ['fish']; st.cargo.fish--; A(st, { type: 'deliver', ship: s.id });
   eq(st.missions.fish[0], 7);
   // ties: player 1 catches up on the lairs track but player 0 got there first
   st.missions.lairs = [2, 0, 0]; st.missionAt.lairs = [5, 0, 0];
@@ -1159,7 +1159,7 @@ test('bonus tile tie by delivery order (the real engine path)', () => {
   const P = places(st);
   const e = edgeBetween(st, P.seaW, P.seaN);
   const s = S(st, 0, e, ['spice']);
-  st.supply.spice -= 2;
+  st.cargo.spice -= 2;
   toMovement(st);
   A(st, { type: 'deliver', ship: s.id });
   A(st, { type: 'end_turn' });
@@ -1324,7 +1324,7 @@ test('harbor settlements hold any piece that fits: fish hauls and spice sacks to
   const f = HX(st, 2, 12);
   farmHex(st, f, 'fastgold', { crews: [0], taken: [0], sacks: 2 });
   st.players[0].farms = [f]; st.players[0].sacks = [f];
-  st.supply.spice -= 2;
+  st.cargo.spice -= 2;
   toMovement(st);
   const opts = E.loadOptions(st, s.id).filter((a) => a.type === 'exchange');
   ok(opts.some((a) => a.toHarbor.join() === 'spice' && !a.toShip.length), 'unload a spice sack onto the quay');
@@ -1341,23 +1341,23 @@ test('harbor settlements hold any piece that fits: fish hauls and spice sacks to
   // building: the haul fills the quay; with no room anywhere it may be sent back to the supply
   const st2 = blank(3);
   B(st2, spot, 0, 'harbor', ['fish']);
-  st2.supply.fish = 5;
+  st2.cargo.fish = 5;
   give(st2, 0, { wood: 2, brick: 2, wool: 4, wheat: 2, ore: 2 });
   eq(E.crewTargets(st2, 0), [{ to: { v: spot }, evict: 'fish' }], 'no room beside a fish haul');
   throws(() => A(st2, { type: 'build_crew', to: { v: spot } }), 'the quay is full');
   A(st2, { type: 'build_settler', to: { v: spot }, evict: 'fish' });
-  eq([st2.buildings[spot].cargo, st2.supply.fish], [['settler'], 6], 'the haul went back to the supply');
+  eq([st2.buildings[spot].cargo, st2.cargo.fish], [['settler'], 6], 'the haul went back to the supply');
   // a sack sent back goes to the general supply; the farm record stays
   const st3 = blank(3);
   farmHex(st3, f, 'fastgold', { crews: [0], taken: [0], sacks: 2 });
   st3.players[0].sacks = [f];
-  st3.supply.spice = 21;
+  st3.cargo.spice = 21;
   B(st3, spot, 0, 'harbor', ['spice', 'crew']);
   give(st3, 0, { wool: 1, ore: 1 });
   ok(E.crewTargets(st3, 0).some((o) => o.evict === 'spice'));
   A(st3, { type: 'build_crew', to: { v: spot }, evict: 'spice' });
   eq(st3.buildings[spot].cargo, ['crew', 'crew']);
-  eq([st3.supply.spice, st3.hexes[f].sacks, st3.hexes[f].taken, st3.players[0].sacks], [22, 2, [0], [f]], 'to the supply, not the farm');
+  eq([st3.cargo.spice, st3.hexes[f].sacks, st3.hexes[f].taken, st3.players[0].sacks], [22, 2, [0], [f]], 'to the supply, not the farm');
 });
 
 test('the sea hex at the eastern tip is printed on the frame: no pirate there, ships sail its edges', () => {
@@ -1446,7 +1446,7 @@ test('exploring always ends the ship\'s movement: a ship that explores when buil
   eq([s.done, E.shipMP(st, s.id)], [false, 4]);
 });
 
-test('the Council Isle edge shared with the starting island is not sailable; its other edges are', () => {
+test('the Council of Catan edge shared with the starting island is not sailable; its other edges are', () => {
   const st = blank(3);
   const c = st.council;
   const mid = HX(st, 4, 4);

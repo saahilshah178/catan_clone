@@ -1,4 +1,4 @@
-// Loads the Corsair Reach (explorers & pirates) browser scripts into Node's global scope and returns
+// Loads the Explorers & Pirates (explorers & pirates) browser scripts into Node's global scope and returns
 // the EP namespace.
 const path = require('path');
 const files = [

@@ -1,11 +1,11 @@
-/* Corsair Reach — the board: the rulebook's final-scenario chart and its fair shuffle.
+/* Explorers & Pirates — the board: the rulebook's final-scenario chart and its fair shuffle.
  *
  * The chart (7 rows of pointy-top hexes; `dc` is the doubled column, so x = dc * sqrt3 / 2):
  *   - the starting island, 15 land hexes in two columns on the west, numbers as the rulebook lays them
  *     out (14 terrain hexes shuffled, plus a pasture printed on the frame at the western tip, always 6);
- *   - the Council Isle just east of the island's middle, with anchors on its top and bottom corners;
- *   - a strait of sea hexes between the island and two unexplored regions, Parrot waters (north-east)
- *     and Goose waters (south-east), 16 face-down hexes each, with a channel of sea between them; the
+ *   - the Council of Catan just east of the island's middle, with anchors on its top and bottom corners;
+ *   - a strait of sea hexes between the island and two unexplored regions, Parrot hexes (north-east)
+ *     and Goose hexes (south-east), 16 face-down hexes each, with a channel of sea between them; the
  *     channel's last hex, at the eastern tip, is printed on the frame (`frame: true`: no pirate ship there).
  *
  * Unexplored hexes carry no information in the state: what lies under them is drawn from the region's

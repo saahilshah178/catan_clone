@@ -1,12 +1,12 @@
 // Traders & Barbarians bot-vs-bot tournament harness (like test/classic/sim.js).
 // Usage: node test/tb/sim.js <games> <levelsCSV> [scenario] [variants] [seedBase] [--verbose] [--hints] [--full] [--strict] [--cap=400] [--set=level.key=value ...]
 //   e.g. node test/tb/sim.js 40 hard,medium,medium,easy
-//        node test/tb/sim.js 40 hard,medium,medium,easy base harbors,events
+//        node test/tb/sim.js 40 hard,medium,medium,easy base ports,events
 //        node test/tb/sim.js 40 hard,easy base two          (Catan for Two: exactly 2 levels)
 //        node test/tb/sim.js 20 hard,medium,medium,easy traders all
 //   scenario: base | fishing | rivers | caravans | barbarians | traders (default base)
-//   variants: none | all (friendly robber, harbors, events) | a CSV of friendlyRobber,harbors,events,two
-//             (short forms: friendly, harbors, events, two)
+//   variants: none | all (friendly robber, ports, events) | a CSV of friendlyRobber,ports,events,two
+//             (short forms: friendly, ports, events, two)
 // Levels rotate through the seats from game to game. A level may be `human`: that seat plays whatever
 // TB.Bots.hint advises. By default every bot decides on E.viewFor(state, p) — the information that player
 // could have — and the action is applied to the real game (--full lets them see the whole state instead).
@@ -35,9 +35,9 @@ if (!TB.Bots) { console.error('src/tb/ai/bots.js did not load'); process.exit(2)
 const variants = {};
 if (varArg !== 'none' && varArg !== '') {
   for (const v of varArg.split(',')) {
-    if (v === 'all') Object.assign(variants, { friendlyRobber: true, harbors: true, events: true });
+    if (v === 'all') Object.assign(variants, { friendlyRobber: true, ports: true, events: true });
     else if (v === 'friendly' || v === 'friendlyrobber') variants.friendlyRobber = true;
-    else if (v === 'harbors' || v === 'harbours') variants.harbors = true;
+    else if (v === 'ports' || v === 'harbours') variants.ports = true;
     else if (v === 'events') variants.events = true;
     else if (v === 'two') variants.two = true;
     else { console.error('unknown variant ' + v); process.exit(2); }
@@ -61,13 +61,13 @@ for (const f of flags) {
 function check(state, where, start) {
   const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
   for (const r of TB.RES) {
-    let n = state.bank[r];
-    if (state.bank[r] < 0) bad('negative bank ' + r);
+    let n = state.supply[r];
+    if (state.supply[r] < 0) bad('negative bank ' + r);
     for (const p of state.players) {
       if (p.hand[r] < 0) bad('negative hand ' + r);
       n += p.hand[r];
     }
-    if (n !== TB.BANK_START[r]) bad('card count drift for ' + r + ': ' + n);
+    if (n !== TB.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + n);
   }
   for (const p of state.players) if (!(p.gold >= 0)) bad('negative gold');
   let cards = state.devDeck.length + state.devDiscard.length + (state.devAside ? state.devAside.length : 0);
@@ -102,7 +102,7 @@ for (let g = 0; g < games; g++) {
   const state = E.newGame({
     seed, strictPhases: strict, scenario, variants,
     // a scenario without its rules module plays base rules, so it gets the base target
-    target: TB.SC[scenario] || scenario === 'base' ? undefined : TB.TARGET + (variants.harbors ? 1 : 0),
+    target: TB.SC[scenario] || scenario === 'base' ? undefined : TB.TARGET + (variants.ports ? 1 : 0),
     board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, numberMode: g % 2 ? 'random' : 'spiral' },
     players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: COLORS[i], bot: lv === 'human' ? null : lv })),
   });
@@ -164,7 +164,7 @@ for (let g = 0; g < games; g++) {
       typeCount[a.t] = (typeCount[a.t] || 0) + 1;
       for (let i = log0; i < state.log.length; i++) {
         const l = state.log[i];
-        if (l.kind === 'trade' && l.accepted && !l.bank && l.give && seat[l.p]) tot.offersDone[seat[l.p]]++;
+        if (l.kind === 'trade' && l.accepted && !l.supply && l.give && seat[l.p]) tot.offersDone[seat[l.p]]++;
       }
     }
     if (!ok) { randomFill++; E.apply(state, E.randomAction(state, box)); }

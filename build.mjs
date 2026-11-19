@@ -1,14 +1,14 @@
 // Bundles the sources into single-file pages:
-//   index.html                   — the main menu: pick Oakhaven, Cities & Knights, Saltwind Isles or Corsair Reach
-//   classic.html                 — Oakhaven, the classic island game, a complete standalone page
+//   index.html                   — the main menu: pick Catan, Cities & Knights, Seafarers or Explorers & Pirates
+//   classic.html                 — Catan, the classic island game, a complete standalone page
 //   cities.html                  — Cities & Knights, a complete standalone page (open it straight from disk)
-//   seafarers.html               — Saltwind Isles, the seafaring game, also standalone
-//   explorers.html               — Corsair Reach, the explorers & pirates game, also standalone
+//   seafarers.html               — Seafarers, the seafaring game, also standalone
+//   explorers.html               — Explorers & Pirates, the explorers & pirates game, also standalone
 //   dist/artifact.html           — Cities & Knights without the document shell, for hosts that add their own
 //                                  (no server there, so it alone switches online play off)
-//   dist/seafarers-artifact.html — Saltwind Isles without the document shell (online play off, as above)
-//   dist/classic-artifact.html   — Oakhaven without the document shell (online play off, as above)
-//   dist/explorers-artifact.html — Corsair Reach without the document shell (online play off, as above)
+//   dist/seafarers-artifact.html — Seafarers without the document shell (online play off, as above)
+//   dist/classic-artifact.html   — Catan without the document shell (online play off, as above)
+//   dist/explorers-artifact.html — Explorers & Pirates without the document shell (online play off, as above)
 //   traders.html                 — Traders & Barbarians, the scenarios and variants for the classic game
 //   dist/traders-artifact.html   — Traders & Barbarians without the document shell (online play off)
 //   public/                      — copies of the pages, the only thing a static host (Vercel) serves
@@ -73,7 +73,7 @@ const NAV = '<nav class="top-actions" aria-label="Game">';
 if (!ckPage.includes(NAV)) throw new Error('src/ui/page.html: header nav not found for the Menu link');
 const ckPageMenu = ckPage.replace(NAV, NAV + '\n      ' + MENU_LINK);
 
-// ------------------------------------------------------------ Saltwind Isles
+// ------------------------------------------------------------ Seafarers
 const sfScripts = [
   'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
   'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
@@ -94,7 +94,7 @@ const sfReady = existsSync(join(root, 'src/sf/ui/page.html')) && existsSync(join
 const sfJs = bundle(sfScripts);
 const sfCss = sfReady ? read('src/ui/styles.css') + '\n' + read('src/sf/ui/styles.css') : '';
 const sfPage = sfReady ? read('src/sf/ui/page.html') : '';
-const sfHead = (extraCss) => `<title>Saltwind Isles</title>
+const sfHead = (extraCss) => `<title>Seafarers</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 ${fonts}
 <style>
@@ -106,7 +106,7 @@ ${flags}${sfJs}
 SF.UI.init();
 </script>`;
 
-// ------------------------------------------------------------ Oakhaven, the classic island game
+// ------------------------------------------------------------ Catan, the classic island game
 const clScripts = [
   'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
   'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
@@ -126,7 +126,7 @@ const clReady = existsSync(join(root, 'src/classic/ui/page.html')) && existsSync
 const clJs = bundle(clScripts);
 const clCss = clReady ? read('src/ui/styles.css') + '\n' + read('src/classic/ui/styles.css') : '';
 const clPage = clReady ? read('src/classic/ui/page.html') : '';
-const clHead = (extraCss) => `<title>Oakhaven</title>
+const clHead = (extraCss) => `<title>Catan</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 ${fonts}
 <style>
@@ -138,7 +138,7 @@ ${flags}${clJs}
 CL.UI.init();
 </script>`;
 
-// ------------------------------------------------------------ Corsair Reach, the explorers & pirates game
+// ------------------------------------------------------------ Explorers & Pirates, the explorers & pirates game
 const epScripts = [
   'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
   'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
@@ -158,7 +158,7 @@ const epReady = existsSync(join(root, 'src/ep/ui/page.html')) && existsSync(join
 const epJs = bundle(epScripts);
 const epCss = epReady ? read('src/ui/styles.css') + '\n' + read('src/ep/ui/styles.css') : '';
 const epPage = epReady ? read('src/ep/ui/page.html') : '';
-const epHead = (extraCss) => `<title>Corsair Reach</title>
+const epHead = (extraCss) => `<title>Explorers &amp; Pirates</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 ${fonts}
 <style>
@@ -217,7 +217,7 @@ const menuJs = bundle(['src/ui/art.js', 'src/sf/ui/art.js', 'src/ep/ui/art.js', 
 const menuCss = read('src/ui/styles.css') + '\n' + read('src/menu/menu.css');
 const menuPage = read('src/menu/page.html');
 // an invite link to an online room (?room=CODE) goes to its game's page before anything draws: Saltwind
-// Isles invites say game=seafarers, Oakhaven invites game=classic, Corsair Reach invites game=explorers, anything
+// Isles invites say game=seafarers, Catan invites game=classic, Explorers & Pirates invites game=explorers, anything
 // else is Cities & Knights (whose page sends a code of another game on to the right page once the server has said which it is)
 const forward = `<script>
 (function () { var q = location.search; if (/[?&]room=/i.test(q)) location.replace((/[?&]game=seafarers(&|$)/i.test(q) ? 'seafarers.html' : /[?&]game=classic(&|$)/i.test(q) ? 'classic.html' : /[?&]game=explorers(&|$)/i.test(q) ? 'explorers.html' : /[?&]game=traders(&|$)/i.test(q) ? 'traders.html' : 'cities.html') + q + location.hash); })();

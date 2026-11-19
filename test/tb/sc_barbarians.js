@@ -1,5 +1,5 @@
 // Traders & Barbarians: rules tests for the "Barbarian Attack" scenario module (src/tb/core/sc_barbarians.js),
-// alone and combined with the variants (event cards, Catan for Two, friendly robber, harbors).
+// alone and combined with the variants (event cards, Catan for Two, friendly robber, ports).
 // Usage: node test/tb/sc_barbarians.js
 const TB = require('./load.js');
 const E = TB.E;
@@ -34,7 +34,7 @@ const T = (st) => E.topo(st);
 const H = (st, q, r) => T(st).hexAt(q, r);
 const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
 function setHand(st, p, cards) {
-  for (const r of RES) { const n = cards[r] || 0; st.bank[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
+  for (const r of RES) { const n = cards[r] || 0; st.supply[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
 }
 const hand = (st, p) => { const o = {}; for (const r of RES) if (st.players[p].hand[r]) o[r] = st.players[p].hand[r]; return o; };
 const coastalNum = (st, n) => st.layout.coastal.find((h) => st.hexes[h].num === n);
@@ -66,7 +66,7 @@ test('config: target 12, coins, no robber, no Largest Army, the 26-card deck; ba
   eq(st.barbSupply, 34);
   eq(st.players.map((p) => p.prisoners), [0, 0, 0, 0]);
   eq(E.pieces(st, 0).knights, 6);
-  eq(game({ variants: { harbors: true } }).target, 13);
+  eq(game({ variants: { ports: true } }).target, 13);
 });
 test('setup: the second placement is a city with 1 card per hex', () => {
   const st = game();
@@ -135,9 +135,9 @@ test('a conquered hex produces nothing and nothing is built on its corners or si
   for (const v of E.settlementSpots(st, 1)) ok(!T(st).verts[v].hexes.includes(h), 'no settlement on a conquered corner');
   ok(E.roadSpots(st, 1).length > 0);
 });
-test('a building touching only conquered hexes and the sea gives no points and no harbor; liberation restores it', () => {
+test('a building touching only conquered hexes and the sea gives no points and no port; liberation restores it', () => {
   const st = blank();
-  // a harbor corner whose land hexes are all coastal
+  // a port corner whose land hexes are all coastal
   let port = null, v = -1;
   for (const p of st.ports) {
     const ed = T(st).edges[p.edge];
@@ -147,7 +147,7 @@ test('a building touching only conquered hexes and the sea gives no points and n
     }
     if (port) break;
   }
-  ok(port, 'a harbor on coastal hexes');
+  ok(port, 'a port on coastal hexes');
   B(st, v, 0);
   eq(E.vp(st, 0), 1);
   ok(E.ports(st, 0)[port.type]);
@@ -593,7 +593,7 @@ test('two players: the token action "Move Robber" moves a barbarian between coas
 
 console.log('random play');
 test('every listed action is accepted and refused ones change nothing (all variants, two players)', () => {
-  for (const variants of [{}, { events: true, harbors: true, friendlyRobber: true }, { two: true, events: true }]) {
+  for (const variants of [{}, { events: true, ports: true, friendlyRobber: true }, { two: true, events: true }]) {
     const st = E.newGame({ seed: 77, scenario: 'barbarians', variants });
     const box = { rng: 3 };
     for (let n = 0; n < 2500 && st.phase !== 'over'; n++) {

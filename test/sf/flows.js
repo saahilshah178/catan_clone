@@ -1,4 +1,4 @@
-// Saltwind Isles UI test: plays whole games on the real page (seafarers.html) in headless Chromium,
+// Seafarers UI test: plays whole games on the real page (seafarers.html) in headless Chromium,
 // making every one of the human's moves through the same clicks a person would use (board targets,
 // banner and panel buttons, dialogs), then checks the individual flows: development cards, moving a
 // ship, robber or pirate, gold, discards, trading both ways, the new-game dialog, rules, autosave.
@@ -56,10 +56,10 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
       try { const h = SF.Bots.hint(st, 0); if (h && h.action && E.tryApply(E.clone(st), h.action).ok) return h.action; } catch (err) { /* fall through */ }
     }
     if (d.type === 'discard') return { t: 'discard', cards: E.sampleCards(st.players[0].hand, d.count, box) };
-    if (d.type === 'gold_pick') return { t: 'gold', cards: E.sampleCards(st.bank, d.count, box) };
+    if (d.type === 'gold_pick') return { t: 'gold', cards: E.sampleCards(st.supply, d.count, box) };
     const list = E.actions(st);
     if (d.type === 'main') {
-      const W = { build_city: 60, build_settlement: 60, buy_dev: 8, build_ship: 7, build_road: 5, move_ship: 1.5, play: 6, bank_trade: 1.2, end_turn: 3 };
+      const W = { build_city: 60, build_settlement: 60, buy_dev: 8, build_ship: 7, build_road: 5, move_ship: 1.5, play: 6, supply_trade: 1.2, end_turn: 3 };
       const pl = st.players[0];
       // now and then offer a bot a trade: 1 of my most plentiful for 1 I lack
       if (r() < 0.04) {
@@ -104,7 +104,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
       }
       case 'play':
         await go(`[data-act="play-dev"][data-card="${a.card}"]`);
-        if (a.card === 'year_of_plenty') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
+        if (a.card === 'invention') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
         if (a.card === 'monopoly') return go(`[data-act="dev-mono"][data-k="${a.res}"]`);
         return true;
       case 'move_robber': case 'move_pirate': return go(`#board [data-h="${a.hex}"]`);
@@ -112,11 +112,11 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
       case 'discard': await pickCards(a.cards); return go('[data-act="submit-discard"]');
       case 'gold': await pickCards(a.cards); return go('[data-act="submit-gold"]');
       case 'respond': return go(`.dialog [data-act="respond"][data-ok="${a.accept ? 1 : 0}"]`);
-      case 'bank_trade':
+      case 'supply_trade':
         await go('[data-act="open-trade"]');
-        await go(`.dialog [data-act="bank-give"][data-k="${a.give}"]`);
-        await go(`.dialog [data-act="bank-get"][data-k="${a.get}"]`);
-        await go('.dialog [data-act="bank-trade"]');
+        await go(`.dialog [data-act="supply-give"][data-k="${a.give}"]`);
+        await go(`.dialog [data-act="supply-get"][data-k="${a.get}"]`);
+        await go('.dialog [data-act="supply-trade"]');
         return go('.dialog [data-act="close-modal"]');
       case 'offer_trade':
         await go('[data-act="open-trade"]');
@@ -173,7 +173,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
     }
     if (errors.length) break;
   }
-  note('the human used every kind of move', ['place_building', 'place_road', 'roll', 'end_turn', 'build_road', 'build_settlement', 'build_city', 'buy_dev', 'bank_trade', 'offer_trade', 'move_robber']
+  note('the human used every kind of move', ['place_building', 'place_road', 'roll', 'end_turn', 'build_road', 'build_settlement', 'build_city', 'buy_dev', 'supply_trade', 'offer_trade', 'move_robber']
     .every((k) => used[k]), JSON.stringify(used));
   note('board targets were clickable without forcing', forced === 0, 'forced ' + forced);
 
@@ -195,7 +195,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
       E.apply(st, a);
     }
     const me = st.players[0];
-    for (const k of SF.RES) { const want = (opts.hand || 4) - me.hand[k]; const m = Math.max(0, Math.min(want, st.bank[k])); st.bank[k] -= m; me.hand[k] += m; }
+    for (const k of SF.RES) { const want = (opts.hand || 4) - me.hand[k]; const m = Math.max(0, Math.min(want, st.supply[k])); st.supply[k] -= m; me.hand[k] += m; }
     U.ui.logN = st.seq; U.ui.mode = null; U.render();
     return E.decision(st).type;
   }, opts);
@@ -210,14 +210,14 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
   await give(['monopoly'], true);
   const why = await ev(() => { const b = document.querySelector('[data-act="play-dev"][data-card="monopoly"]'); return b && b.dataset.why; });
   note('a card bought this turn explains why it cannot be played yet', /bought this card this turn/.test(why || ''), why);
-  await give(['year_of_plenty', 'knight', 'road_building']);
+  await give(['invention', 'knight', 'road_building']);
   let s0 = await snap();
-  await go('[data-act="play-dev"][data-card="year_of_plenty"]');
+  await go('[data-act="play-dev"][data-card="invention"]');
   await go('.dialog [data-act="pick-add"][data-k="ore"]');
   await go('.dialog [data-act="pick-add"][data-k="ore"]');
   await go('[data-act="dev-yop"]');
   let s1 = await snap();
-  note('Year of Plenty: pick two cards from the bank in a dialog', s1.hand.ore === s0.hand.ore + 2, s0.hand.ore + ' -> ' + s1.hand.ore);
+  note('Invention: pick two cards from the supply in a dialog', s1.hand.ore === s0.hand.ore + 2, s0.hand.ore + ' -> ' + s1.hand.ore);
   const why2 = await ev(() => { const b = document.querySelector('[data-act="play-dev"][data-card="knight"]'); return b && b.dataset.why; });
   note('only one development card per turn, and the button says so', /already played/.test(why2 || ''), why2);
   await go('#banner [data-act="end"]');
@@ -303,7 +303,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
   const d8 = await snap();
   note('a 7 with more than 7 cards opens the discard dialog and takes half', /Discard/.test(dlg) && SF_sum(d8.hand) === SF_sum(d7.hand) - needD, dlg + ' ' + SF_sum(d7.hand) + ' -> ' + SF_sum(d8.hand));
 
-  // gold: a gold pick dialog takes from the bank
+  // gold: a gold pick dialog takes from the supply
   await ev(() => { const st = SF.UI.state; st.pending.unshift({ type: 'gold_pick', player: 0, count: 2, reason: 'production' }); SF.UI.ui.modalHTML = ''; SF.UI.render(); });
   const g0 = await snap();
   const gt = await ev(() => document.querySelector('#dlg-title').textContent);
@@ -314,7 +314,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
   // trade: bank at 4:1 and an offer to one bot
   await toMain({ seed: 12, turn: 2, hand: 5 });
   const tr0 = await snap();
-  await doUI({ t: 'bank_trade', give: 'wood', get: 'ore' });
+  await doUI({ t: 'supply_trade', give: 'wood', get: 'ore' });
   const tr1 = await snap();
   note('bank trade through the trade dialog', tr1.hand.wood === tr0.hand.wood - (await ev(() => SF.E.tradeRatio(SF.UI.state, 0, 'wood'))) && tr1.hand.ore === tr0.hand.ore + 1, JSON.stringify([tr0.hand, tr1.hand]));
   await go('[data-act="open-trade"]');

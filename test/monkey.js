@@ -35,7 +35,7 @@ const rnd = () => {
         const st = BH.UI.state;
         if (!st || st.phase === 'setup' || st.phase === 'over') return;
         const me = st.players[BH.UI.me];
-        for (const k of BH.ALL) { const n = Math.min(2, st.bank[k]); st.bank[k] -= n; me.hand[k] += n; }
+        for (const k of BH.ALL) { const n = Math.min(2, st.supply[k]); st.supply[k] -= n; me.hand[k] += n; }
         const ids = Object.keys(BH.CARDS).filter((c) => BH.CARDS[c].when !== 'vp');
         const id = ids[Math.floor(r * ids.length)];
         const deck = st.decks[BH.CARDS[id].deck];

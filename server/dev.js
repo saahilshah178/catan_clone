@@ -1,5 +1,5 @@
-// Local server for online play: serves the built pages (the menu, Cities & Knights, Saltwind Isles,
-// Oakhaven, Corsair Reach and Traders & Barbarians) and the room endpoint from one process, with rooms kept in memory. Usage: node server/dev.js [port]
+// Local server for online play: serves the built pages (the menu, Cities & Knights, Seafarers,
+// Catan, Explorers & Pirates and Traders & Barbarians) and the room endpoint from one process, with rooms kept in memory. Usage: node server/dev.js [port]
 'use strict';
 const http = require('http');
 const fs = require('fs');

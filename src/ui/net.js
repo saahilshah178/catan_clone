@@ -9,12 +9,12 @@
   const $ = (s) => document.querySelector(s);
   const Net = (BH.Net = {});
 
-  const KEY = 'brackenhold.room';      // { code, token, seat, name }: this browser's seat, kept across reloads
+  const KEY = 'cities.room';      // { code, token, seat, name }: this browser's seat, kept across reloads
   const ENDPOINT = '/api/room';
   const HOLD = 15;                     // seconds the server may hold a poll open
   const STALL = 4000;                  // a bot left waiting this long gets a nudge from anyone
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-  const PAGES = { seafarers: 'seafarers.html', classic: 'classic.html', explorers: 'explorers.html', traders: 'traders.html' }; // where a room of another game (Saltwind Isles, Oakhaven, Corsair Reach, Traders & Barbarians) is played
+  const PAGES = { seafarers: 'seafarers.html', classic: 'classic.html', explorers: 'explorers.html', traders: 'traders.html' }; // where a room of another game (Seafarers, Catan, Explorers & Pirates, Traders & Barbarians) is played
   const NOT_SET_UP = 'Online play is not set up on this server yet.';
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -292,7 +292,7 @@
     dropPoll();
     clearTimeout(net.tickTimer);
     clearTimeout(net.copyTimer);
-    const st = net.solo || store.get('brackenhold.save');
+    const st = net.solo || store.get(U.SAVE);
     Object.assign(net, { on: false, solo: null, view: null, v: -1, code: null, token: null, seat: -1, ticking: false });
     store.del(KEY);
     setLost(false);
@@ -334,7 +334,7 @@
       game = q.get('game') || '';
       named = cleanName(q.get('name'));
     } catch (err) { asked = ''; }
-    // an invite to a Saltwind Isles or Oakhaven room that came here: on to its own page
+    // an invite to a Seafarers or Catan room that came here: on to its own page
     if (asked && game && game !== 'cities' && goPlay(game, asked, named)) return;
     const seated = !!(s && typeof s.code === 'string' && typeof s.token === 'string' && Number.isInteger(s.seat));
     if (seated && (!asked || asked === s.code)) { resume(s); return; }
@@ -496,7 +496,7 @@
         enter(r, m.name);
         return;
       }
-      // the code belongs to a Saltwind Isles or Oakhaven room: play it there
+      // the code belongs to a Seafarers or Catan room: play it there
       if (joining && r.reason === 'wrong_game' && goPlay(r.game, body.code, m.name)) return;
       m.err = entryError(r, joining);
       if (ui.modal === m) { U.freshModal(); U.render(); }

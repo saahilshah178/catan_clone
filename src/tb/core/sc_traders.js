@@ -2,7 +2,7 @@
  *
  * Rules (rulebook pp. 20-24): three commodity hexes (quarry, glassworks, castle) with interior paths to a centre
  * plaza; no roads on the "X" coast sides; no settlement on a plaza; 3 barbarians stand on sides; no robber; no
- * Longest Road; Largest Army from this scenario's Knight cards; coins, each player starts with 5 gold; the second
+ * Longest Route; Largest Army from this scenario's Knight cards; coins, each player starts with 5 gold; the second
  * setup placement is a city (1 card per hex) and your wagon starts on its corner. 2 and 12 are rolled again.
  * A 7: discard, then move 1 barbarian to a side without one; on a road, steal 1 random card from its owner.
  * Action phase: upgrade your wagon (costs per TB.WAGON). End of turn: move your wagon (MP per level; a side
@@ -299,7 +299,7 @@
     target: 13,
     devDeck: 'traders',
     robber: false,
-    longestRoad: false,
+    longestRoute: false,
     gold: true,
     startGold: TB.START_GOLD.traders,
     decisions,

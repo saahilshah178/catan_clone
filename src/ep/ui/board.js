@@ -1,4 +1,4 @@
-/* Corsair Reach — board renderer. Produces one SVG string for the whole chart in its sea frame (with the
+/* Explorers & Pirates — board renderer. Produces one SVG string for the whole chart in its sea frame (with the
  * three mission tracks printed on the frame) from the game state plus a "view": click targets,
  * selection, hint marks, freshly placed pieces, the dice total to pulse.
  *
@@ -8,7 +8,7 @@
  *                                    kind: 'vertex' | 'edge' | 'hex' | 'ship'; id: vertex/edge/hex id or ship id
  *   Board.targetOf(el)            -> {kind, id} for a clicked element, or null
  *   Board.harborSpots(state)      -> starting harbor spots (vertex ids)
- *   Board.anchors(state)          -> the Council Isle's two anchor vertices [top, bottom]
+ *   Board.anchors(state)          -> the Council of Catan's two anchor vertices [top, bottom]
  *   Board.shipXY(state, ship)     -> where a ship is drawn {x, y} (for animations)
  *   Board.layout(state)           -> frame and track geometry (board units)
  *
@@ -153,7 +153,7 @@
     switch (h.terrain) {
       case 'sea': return 'Open sea: ships sail along its edges.' + ((EP.E && EP.E.onFrame ? EP.E.onFrame(state, id) : h.frame) ? ' This sea is printed on the frame: no pirate ship may be placed here.' : '') + pir;
       case 'fish': return 'Fish shoal ' + (h.shoal || '') + ': when the fish roll shows ' + (h.shoal || 'its number') + ', a fish haul appears here.' + (h.fish ? ' A fish haul lies here, ready to load.' : '') + pir;
-      case 'council': return 'The Council Isle: unload fish hauls and spice sacks at its top or bottom anchor to advance on the mission tracks.';
+      case 'council': return 'The Council of Catan: unload fish hauls and spice sacks at its top or bottom anchor to advance on the mission tracks.';
       case 'gold': {
         if (!h.lair || !h.lair.captured) return 'Gold field held by a pirate lair: ' + ((h.lair && h.lair.crews.length) || 0) + ' of 3 crews have landed. The third crew captures it; nothing may be built here before then.';
         return 'Gold field ' + h.num + ': comes up ' + (BH.PIPS[h.num] || 0) + ' times in 36 rolls. Each building beside it takes 2 gold.';
@@ -255,8 +255,8 @@
     rose += `<text y="-38" text-anchor="middle" class="ep-rose-n">N</text></g>`;
     const tx = at.x + 96;
     return `<g class="ep-cartouche">` +
-      `<text x="${f(tx)}" y="${f(at.y + 26)}" class="ep-cart-title">Corsair Reach</text>` +
-      `<text x="${f(tx + 2)}" y="${f(at.y + 50)}" class="ep-cart-sub">Chart of the Reach and its unknown waters</text>` +
+      `<text x="${f(tx)}" y="${f(at.y + 26)}" class="ep-cart-title">Explorers & Pirates</text>` +
+      `<text x="${f(tx + 2)}" y="${f(at.y + 50)}" class="ep-cart-sub">Chart of Catan and its unknown waters</text>` +
       `<g transform="translate(${f(tx)},${f(at.y + 68)})">` +
       `<rect width="214" height="30" rx="15" class="ep-cart-pill"/>` + Art.iconInline('star', 8, 5, 20) +
       `<text x="34" y="20.5" class="ep-cart-goal">First to ${target} points wins</text></g>` +
@@ -354,7 +354,7 @@
       if (inner) s += at(h.id, inner);
     }
 
-    // the starting harbor spots while setting up (the Council Isle's anchors are printed on its tile)
+    // the starting harbor spots while setting up (the Council of Catan's anchors are printed on its tile)
     const showSpots = view.harborSpots != null ? view.harborSpots : state.phase === 'setup';
     if (showSpots) {
       const list = Array.isArray(showSpots) ? showSpots : Board.harborSpots(state);

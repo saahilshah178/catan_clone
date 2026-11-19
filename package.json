@@ -1,8 +1,8 @@
 {
-  "name": "brackenhold",
+  "name": "catan-citiesknights-sim",
   "version": "1.0.0",
   "private": true,
-  "description": "Five hex-island strategy games for the browser: Oakhaven (the classic game), Cities & Knights, Saltwind Isles (seafaring), Corsair Reach (explorers & pirates) and Traders & Barbarians",
+  "description": "Five hex-island strategy games for the browser: Catan, Cities & Knights, Seafarers, Explorers & Pirates, and Traders & Barbarians",
   "scripts": {
     "build": "node build.mjs",
     "test": "node test/rules.js && node test/rooms.js 4 && node test/fuzz.js 60 && node test/sim.js 20 hard,medium,medium,easy && node test/sf/rules.js && node test/sf/rooms.js && node test/sf/fuzz.js 40 && node test/sf/sim.js 12 hard,medium,medium,easy all && node test/classic/rules.js && node test/classic/rooms.js 2 && node test/classic/fuzz.js 40 && node test/classic/sim.js 20 hard,medium,medium,easy && node test/ep/rules.js && node test/ep/rooms.js && node test/ep/fuzz.js 40 && node test/ep/sim.js 12 hard,medium,medium,easy && node test/tb/rooms.js && node test/tb/rules.js && node test/tb/sc_fishing.js && node test/tb/sc_rivers.js && node test/tb/sc_caravans.js && node test/tb/sc_barbarians.js && node test/tb/sc_traders.js && node test/tb/fuzz.js 40 && node test/tb/sim.js 12 hard,medium,medium,easy base all && node test/tb/sim.js 8 hard,medium,medium,easy traders",

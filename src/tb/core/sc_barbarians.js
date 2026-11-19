@@ -5,7 +5,7 @@
  * phase (and, in Catan for Two, every neutral settlement) triggers a barbarian attack: up to 3 distinct non-7
  * rolls, +1 barbarian on that coastal hex if it has fewer than 3 (from the supply of 36); 3 = conquered. A
  * conquered hex produces nothing and nothing may be built on its corners or sides (cities included); a building
- * whose land hexes are all conquered gives no VP and no harbor. A 7: discard, then steal 1 random card from a
+ * whose land hexes are all conquered gives no VP and no port. A 7: discard, then steal 1 random card from a
  * player of your choice. The 26 development cards are played the moment they are bought; the deck is rebuilt
  * from the discards. End of turn: move knights, then expel barbarians clockwise from the hex beside the castle.
  *

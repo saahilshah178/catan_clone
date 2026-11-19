@@ -31,7 +31,7 @@ const preroll = (st) => { st.phase = 'preroll'; st.dice = null; return st; };
 const T = (st) => E.topo(st);
 const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
 function setHand(st, p, cards) {
-  for (const r of RES) { const n = cards[r] || 0; st.bank[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
+  for (const r of RES) { const n = cards[r] || 0; st.supply[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
 }
 const other = (st, e, v) => (T(st).edges[e].a === v ? T(st).edges[e].b : T(st).edges[e].a);
 const starts = (st) => st.layout.trainStarts.map((s) => s.e);
@@ -49,7 +49,7 @@ test('set-up: 3 unstarted trains at the watering hole, 22 wagons, robber off the
   const st = E.newGame({ seed: 2, scenario: 'caravans' });
   eq([st.trains.length, st.trains.every((t) => !t.edges.length && !t.ended), st.wagonsLeft, st.robber, st.target], [3, true, 22, -1, 12]);
   eq(C.wagonSpots(st).map((s) => s.e), starts(st));
-  eq(E.newGame({ seed: 2, scenario: 'caravans', variants: { harbors: true } }).target, 13);
+  eq(E.newGame({ seed: 2, scenario: 'caravans', variants: { ports: true } }).target, 13);
   ok(E.robberHexes(st).length === 19, 'any land hex once a 7 comes');
 });
 test('no building in the action phase: no voting round', () => {
@@ -83,7 +83,7 @@ test('building a settlement collects a wagon; the voting round goes in turn orde
   // player 0 has nothing to bid: passes automatically. 3 has 2 of 3 votes: a majority
   eq(E.decision(st).type, 'train_place');
   eq(E.decision(st).player, 3);
-  eq([st.vote.bids, st.bank.wool, st.bank.wheat], [{ 0: 0, 1: 1, 2: 0, 3: 2 }, 18, 19], 'bids are paid to the bank (every wool and wheat card is back except player 2s wool)');
+  eq([st.vote.bids, st.supply.wool, st.supply.wheat], [{ 0: 0, 1: 1, 2: 0, 3: 2 }, 18, 19], 'bids are paid to the supply (every wool and wheat card is back except player 2s wool)');
   eq([st.players[1].hand.wool, st.players[3].hand.wheat, st.players[2].hand.wool], [0, 0, 1]);
   eq(E.actions(st).map((a) => a.e), starts(st));
   E.apply(st, { t: 'place_wagon', train: 1, e: starts(st)[1] });
@@ -171,7 +171,7 @@ test('trains grow only at the head, never branch, never share an edge, and end w
   eq(st.trains[0].ended, false, 'the other train goes on');
   ok(!C.wagonSpots(st).some((s) => s.train === 1));
 });
-test('a wagon on a road edge adds 1 to Longest Road; a building with 2 wagon edges is worth 1 more point', () => {
+test('a wagon on a road edge adds 1 to Longest Route; a building with 2 wagon edges is worth 1 more point', () => {
   const st = blank();
   const s0 = starts(st)[0];
   placeDirect(st, 0, s0);
@@ -191,7 +191,7 @@ test('a wagon on a road edge adds 1 to Longest Road; a building with 2 wagon edg
   setHand(st, 0, { wool: 1 });
   E.apply(st, { t: 'offer_trade', to: 1, give: { wool: 1 }, get: { ore: 1 } }); // any action refreshes the awards
   E.apply(st, { t: 'respond', accept: false });
-  eq([st.roadLen[1], st.longestRoad], [5, 1]);
+  eq([st.roadLen[1], st.longestRoute], [5, 1]);
 });
 test('no voting round when no wagon can be placed (supply empty)', () => {
   const st = blank();

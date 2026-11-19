@@ -1,4 +1,4 @@
-// Saltwind Isles random-play fuzz test: random legal actions across every scenario, checking
+// Seafarers random-play fuzz test: random legal actions across every scenario, checking
 // invariants after each one. Usage: node test/sf/fuzz.js [games] [maxActions]
 const SF = require('./load.js');
 const BH = globalThis.BH;
@@ -11,13 +11,13 @@ function check(state, where) {
   const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
   const topo = E.topo(state);
   for (const r of SF.RES) {
-    let n = state.bank[r];
-    if (state.bank[r] < 0) bad('negative bank ' + r);
+    let n = state.supply[r];
+    if (state.supply[r] < 0) bad('negative bank ' + r);
     for (const p of state.players) {
       if (p.hand[r] < 0) bad('negative hand ' + r);
       n += p.hand[r];
     }
-    if (n !== SF.BANK_START[r]) bad('card count drift for ' + r + ': ' + n);
+    if (n !== SF.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + n);
   }
   let cards = state.devDeck.length;
   for (const p of state.players) cards += p.dev.length + p.devNew.length + p.vpCards + p.played.length;

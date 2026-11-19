@@ -1,4 +1,4 @@
-/* Saltwind Isles — online play: the room transport, the sync loop that keeps this browser on the
+/* Seafarers — online play: the room transport, the sync loop that keeps this browser on the
  * server's position, and the dialogs for getting into a room and running it. The server owns an
  * online game: nothing in here ever applies a move to a view, it only asks and redraws.
  * The same rooms serve Cities & Knights (src/ui/net.js); every request says which game it plays,
@@ -13,7 +13,7 @@
   const Net = (SF.Net = {});
 
   const GAME = 'seafarers';
-  const KEY = 'saltwind.room';         // { code, token, seat, name }: this browser's seat, kept across reloads
+  const KEY = 'seafarers.room';         // { code, token, seat, name }: this browser's seat, kept across reloads
   const ENDPOINT = '/api/room';
   const HOLD = 15;                     // seconds the server may hold a poll open
   const STALL = 4000;                  // a bot left waiting this long gets a nudge from anyone
@@ -430,7 +430,7 @@
       `<p class="scen-now">${esc(sc.blurb)} <span class="scen-meta">${sc.setup === 'home' ? 'Start on the home island' : 'Start anywhere'} · island bonus +${sc.islandBonus}.</span></p>` +
       chartHTML(v) +
       `<div class="field"><span>Chart</span>` +
-      check('shuffleTiles', 'Shuffle the land hexes') + check('shuffleNumbers', 'Shuffle the number discs') + check('shufflePorts', 'Shuffle the harbors') +
+      check('shuffleTiles', 'Shuffle the land hexes') + check('shuffleNumbers', 'Shuffle the number discs') + check('shufflePorts', 'Shuffle the ports') +
       `<label class="check"><input type="checkbox" id="ro-fair" data-ropt="fair"${o.fair ? ' checked' : ''}${lock}><span><strong>Keep the shuffle fair</strong><small>No 6 beside an 8, gold never on 6 or 8, and the home island holds every resource.</small></span></label></div>` +
       `<label class="field"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
       `<option value="0"${!o.target ? ' selected' : ''}>Scenario default (${sc.target})</option>` +

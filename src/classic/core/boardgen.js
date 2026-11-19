@@ -1,6 +1,6 @@
-/* Oakhaven — the island and its fair generation.
+/* Catan — the island and its fair generation.
  * The island is the 19-hex radius-2 board ringed by 18 sea hexes (the frame). Terrain, number discs
- * and harbors are each either shuffled from the game's seed or taken from a fixed "house" island.
+ * and ports are each either shuffled from the game's seed or taken from a fixed "house" island.
  * Number discs go down either in the rulebook spiral (the lettered discs A..R, laid counterclockwise
  * from a corner towards the centre, skipping the desert) or in a random order that keeps the red
  * 6s and 8s apart. With `fair` on, terrain may not clump and random numbers pass stricter checks.
@@ -23,7 +23,7 @@
   const ang = (x, y) => { let a = Math.atan2(x, -y); if (a < 0) a += Math.PI * 2; return a; }; // 0 at top, clockwise
 
   /* Static facts about the board: land hex ids, sea hex ids, coast edges clockwise from the top and
-   * the nine harbor slots (spaced 3-3-4 around the 30 coast edges, as on the printed frame). */
+   * the nine port slots (spaced 3-3-4 around the 30 coast edges, as on the printed frame). */
   let info = null;
   CL.boardInfo = function () {
     if (info) return info;

@@ -1,4 +1,4 @@
-// The Corsair Reach core for Node: the same browser scripts explorers.html uses, loaded into this
+// The Explorers & Pirates core for Node: the same browser scripts explorers.html uses, loaded into this
 // process beside the Cities & Knights core (whose src/core/boardgen.js supplies BH.rand, BH.randInt
 // and BH.shuffle). The paths are literal on purpose so a bundler can trace them.
 require('./core.js');

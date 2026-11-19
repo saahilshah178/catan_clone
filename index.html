@@ -593,7 +593,7 @@ body {
 }
 .deck b { grid-area: n; font-family: var(--font-display); font-weight: 800; font-size: 18px; line-height: 1; align-self: end; font-variant-numeric: tabular-nums; }
 .deck small { grid-area: l; color: var(--ink-2); font-size: 11px; align-self: start; }
-.bank { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.supply { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bk { display: inline-flex; align-items: center; gap: 2px; }
 .bk.out { color: var(--warn); font-weight: 700; }
 
@@ -844,7 +844,6 @@ select:disabled { opacity: 0.75; }
 .game-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 18px 18px; }
 .kicker { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); font-weight: 700; }
 .game h2 { font-size: clamp(24px, 2.6vw, 30px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
-.game h2 span { display: block; font-family: var(--font-body); font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--ink-2); margin-top: 3px; }
 .blurb { font-size: 15px; color: var(--ink-2); max-width: 52ch; margin-bottom: 4px; }
 .save { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; padding: 7px 10px; border-radius: 9px; background: var(--good-soft); color: var(--good); }
 .save::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
@@ -900,10 +899,10 @@ select:disabled { opacity: 0.75; }
       <svg class="vig" id="vig-cl" viewBox="-150 -92 300 184" role="img" aria-label="A small island in its sea frame with a settlement, a city, a road and the robber"></svg>
       <div class="game-text">
         <p class="kicker">The base game · learn it here</p>
-        <h2>Oakhaven <span>the classic island game</span></h2>
+        <h2>Catan</h2>
         <p class="blurb">The original rules, complete: settle, trade and build your way to 10 points. A full rulebook, strategy primer and hints are built in.</p>
         <p class="save" id="save-cl" hidden></p>
-        <span class="btn primary go" id="go-cl-label">Play Oakhaven</span>
+        <span class="btn primary go" id="go-cl-label">Play Catan</span>
       </div>
     </a>
     <a class="game" href="cities.html" id="go-ck">
@@ -920,28 +919,28 @@ select:disabled { opacity: 0.75; }
       <svg class="vig" id="vig-sf" viewBox="-150 -92 300 184" role="img" aria-label="Islands in the sea with a ship and a pirate"></svg>
       <div class="game-text">
         <p class="kicker">Ships &amp; Shoals</p>
-        <h2>Saltwind Isles <span>the seafaring game</span></h2>
+        <h2>Seafarers</h2>
         <p class="blurb">Build ships to cross the sea, settle distant islands for bonus points, strike gold and dodge the pirate.</p>
         <p class="save" id="save-sf" hidden></p>
-        <span class="btn primary go" id="go-sf-label">Play Saltwind Isles</span>
+        <span class="btn primary go" id="go-sf-label">Play Seafarers</span>
       </div>
     </a>
     <a class="game reach" href="explorers.html" id="go-ep">
       <svg class="vig" id="vig-ep" viewBox="-150 -92 300 184" role="img" aria-label="Unexplored parrot waters, a spice farm and a pirate lair, with a ship carrying a crew and a pirate ship"></svg>
       <div class="game-text">
         <p class="kicker">Explorers &amp; Pirates</p>
-        <h2>Corsair Reach <span>the explorers &amp; pirates game</span></h2>
-        <p class="blurb">Sail into unknown waters and see what you find. Fish for the Council, bring it spices, land crews to drive the pirates from their lairs, and be first to 17 points.</p>
+        <h2>Explorers &amp; Pirates</h2>
+        <p class="blurb">Sail into unknown waters and see what you find. Fish for Catan, bring it spices, land crews to drive the pirates from their lairs, and be first to 17 points.</p>
         <p class="save" id="save-ep" hidden></p>
-        <span class="btn primary go" id="go-ep-label">Play Corsair Reach</span>
+        <span class="btn primary go" id="go-ep-label">Play Explorers &amp; Pirates</span>
       </div>
     </a>
     <a class="game traders" href="traders.html" id="go-tb">
       <svg class="vig" id="vig-tb" viewBox="-150 -92 300 184" role="img" aria-label="The quarry with its paths, a covered wagon, a barbarian on a path and a city"></svg>
       <div class="game-text">
         <p class="kicker">Five scenarios · four variants</p>
-        <h2>Traders &amp; Barbarians <span>for the classic island game</span></h2>
-        <p class="blurb">Fishing, rivers, merchant trains, barbarian raids and wagon trading, plus event cards, friendly robber, harbors and a two-player game.</p>
+        <h2>Traders &amp; Barbarians</h2>
+        <p class="blurb">Fishing, rivers, merchant trains, barbarian raids and wagon trading, plus event cards, friendly robber, ports and a two-player game.</p>
         <p class="save" id="save-tb" hidden></p>
         <span class="btn primary go" id="go-tb-label">Play Traders &amp; Barbarians</span>
       </div>
@@ -1347,9 +1346,9 @@ select:disabled { opacity: 0.75; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/sf/ui/art.js
-/* Saltwind Isles — artwork for the seafaring game, drawn in SVG.
+/* Seafarers — artwork for the seafaring game, drawn in SVG.
  * Land hexes reuse the illustrated terrain of BH.Art; this file adds the sea (shallow and deep),
- * gold fields, fog banks, ships, the pirate ship and the harbor signs. Every tile seeds its own
+ * gold fields, fog banks, ships, the pirate ship and the port signs. Every tile seeds its own
  * little RNG, so no two stretches of water look alike. */
 (function (root) {
   'use strict';
@@ -1543,10 +1542,10 @@ select:disabled { opacity: 0.75; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/ui/art.js
-/* Corsair Reach — artwork for the explorers & pirates game, drawn in SVG.
+/* Explorers & Pirates — artwork for the explorers & pirates game, drawn in SVG.
  * The five ordinary land hexes reuse the illustrated terrain of BH.Art. This file adds everything new:
  * open sea, fish shoals (with their die badge), gold fields (a pirate lair until captured), spice farms
- * (with their ability badge), the Council Isle, the two kinds of unexplored water (parrot waters and
+ * (with their ability badge), the Council of Catan, the two kinds of unexplored water (parrot waters and
  * goose waters), the pasture printed on the frame, and the pieces: harbor settlements, ships carrying
  * cargo, settlers, crews, the pirate ship in its owner's colours, fish hauls, spice sacks, gold coins,
  * lair tokens, mission markers and the three bonus tiles. Every tile seeds its own little RNG, so no
@@ -1768,7 +1767,7 @@ select:disabled { opacity: 0.75; }
     return s;
   }
 
-  // ------------------------------------------------------------ the Council Isle
+  // ------------------------------------------------------------ the Council of Catan
   function anchorMark(x, y, sc) {
     return `<g transform="translate(${f(x)},${f(y)}) scale(${f(sc || 1)})"><circle r="8.6" fill="#f6efdc" stroke="#3a2a14" stroke-width="1.4"/>` +
       `<g fill="none" stroke="#1f3b52" stroke-width="1.7" stroke-linecap="round"><circle cy="-4.4" r="1.6"/><path d="M0 -2.8V5.6M-3.2 -.6h6.4M-5 1.8c.4 2.8 2.4 4.2 5 4.2s4.6 -1.4 5 -4.2"/></g></g>`;
@@ -2083,9 +2082,9 @@ select:disabled { opacity: 0.75; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/classic/ui/art.js
-/* Oakhaven — artwork for the classic island game, drawn in SVG.
+/* Catan — artwork for the classic island game, drawn in SVG.
  * Land hexes reuse the illustrated terrain of BH.Art; this file adds the water of the sea frame (each
- * stretch of it seeds its own little RNG, so no two look alike), the number discs, the harbor signs
+ * stretch of it seeds its own little RNG, so no two look alike), the number discs, the port signs
  * and the small icons the table uses. */
 (function (root) {
   'use strict';
@@ -3121,7 +3120,7 @@ select:disabled { opacity: 0.75; }
     strongestPorts: { title: ['Strongest', 'Ports'], vp: '2', band: '#2f6f9a' },
     wealthiest: { title: ['Wealthiest', 'Catanian'], vp: '+1', band: '#a8323e' },
     poor: { title: ['Poor', 'Catanian'], vp: '−2', band: '#6b5a3a' },
-    longestRoad: { title: ['Longest', 'Road'], vp: '2', band: '#8a5a2b' },
+    longestRoute: { title: ['Longest', 'Route'], vp: '2', band: '#8a5a2b' },
     largestArmy: { title: ['Largest', 'Army'], vp: '2', band: '#6a3a8a' },
     oldBoot: { title: ['Old Boot', 'needs +1 VP'], vp: '!', band: '#3a7a8a' },
   };
@@ -3140,7 +3139,7 @@ select:disabled { opacity: 0.75; }
         return `<rect x="-28" y="-40" width="56" height="40" fill="#8a7a5a"/><path d="M-28 -10h56V0h-56z" fill="#5a4a32"/>` +
           `<path d="M-12 -10c-4 -1 -6 -8 -2 -13l4 -5h8l3 5c4 5 2 12 -2 13Z" fill="#c9b38a" stroke="#4a3a22" stroke-width="1"/><path d="M-8 -28q4 -4 8 0" stroke="#4a3a22" stroke-width="1" fill="none"/>` +
           `<path d="M-4 -18l2 2M2 -20l-2 3" stroke="#4a3a22" stroke-width=".8"/><path d="M10 -14q4 -6 9 -3" stroke="#3a2a14" stroke-width="1.2" fill="none"/><circle cx="16" cy="-24" r="1.2" fill="#3a2a14" opacity=".5"/>`;
-      case 'longestRoad':
+      case 'longestRoute':
         return `<rect x="-28" y="-40" width="56" height="40" fill="#9fd36a"/><path d="M-28 -28q28 -8 56 0V0h-56z" fill="#86bf52"/>` +
           `<path d="M-6 0L-2 -14Q2 -26 10 -30Q16 -34 28 -34" stroke="#c9a46a" stroke-width="9" fill="none"/><path d="M-6 0L-2 -14Q2 -26 10 -30Q16 -34 28 -34" stroke="#e9d3a2" stroke-width="5" fill="none" stroke-dasharray="3 3"/>` +
           `<path d="M-20 -14l-4 -10l-4 10Z" fill="#2f8a4c"/><path d="M20 -10l-3 -8l-3 8Z" fill="#2f8a4c"/>`;
@@ -3154,7 +3153,7 @@ select:disabled { opacity: 0.75; }
     }
   }
   Art.award = function (kind) {
-    const a = AWARDS[kind] || AWARDS.longestRoad;
+    const a = AWARDS[kind] || AWARDS.longestRoute;
     const cid = uid('aw');
     const vpTxt = a.vp;
     const neg = vpTxt.charAt(0) === '−';
@@ -3379,7 +3378,7 @@ select:disabled { opacity: 0.75; }
     return vignette(w, h, sc.defs, sc.body);
   };
   Art.DEV_IDS = Object.keys(DEV).concat(['victory_point']);
-  // variant (victory_point only): 0 stained glass, 1 marble statue, 2 tools — pick by card name
+  // variant (victory_point only): 0 stained glass, 1 marble statue, 2 tools
   Art.devArt = function (cardId, w, h, variant) {
     const mk = cardId === 'victory_point' ? VP_ART[(variant || 0) % VP_ART.length] : DEV[cardId] || DEV.knight;
     const sc = mk();
@@ -3541,7 +3540,7 @@ select:disabled { opacity: 0.75; }
   const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const S = Art.R;
   const W = Math.sqrt(3) * S; // hex width
-  const SCENARIOS = { outer_isles: 'The Outer Isles', scattered: 'Scattered Isles', mist: 'Sea of Mist', random: 'Random Archipelago' };
+  const SCENARIOS = { outer_isles: 'Heading for New Shores', scattered: 'The Four Islands', mist: 'The Fog Islands', random: 'Random Archipelago' };
 
   // a patch of hexes, rows -2..2, centred on 0,0; `land` maps "row,col" to a terrain
   function cells() {
@@ -3592,7 +3591,7 @@ select:disabled { opacity: 0.75; }
     return s + `</g>`;
   }
 
-  // Oakhaven: a little island in its sea frame — a wooden rim, the water, seven land hexes with their
+  // Catan: a little island in its sea frame — a wooden rim, the water, seven land hexes with their
   // number discs, a road between a settlement and a city, and the robber on the desert
   function classicScene() {
     const A = (root.SF && root.SF.Art) || null;
@@ -3630,7 +3629,7 @@ select:disabled { opacity: 0.75; }
     return s + `</g>`;
   }
 
-  // Corsair Reach: the edge of the unknown — a gold field held by a pirate lair with crews ashore, a spice
+  // Explorers & Pirates: the edge of the unknown — a gold field held by a pirate lair with crews ashore, a spice
   // farm, a fish shoal with a haul, the misty parrot waters beyond, a ship carrying crews and a pirate ship
   function explorersScene() {
     const A = (root.EP && root.EP.Art) || null;
@@ -3674,7 +3673,7 @@ select:disabled { opacity: 0.75; }
     s += at(sp.x, sp.y + 31, `<g transform="scale(1.4)">${A.crew(C.ivory)}</g>`);
     s += at(fl.x, fl.y, A.disc(8));
     s += at(fi.x, fi.y, A.shoalBadge(2) + `<g transform="translate(0,6) scale(1.45)">${A.fishHaul()}</g>`);
-    // a harbor on the gold field's shore, a ship with crews heading east, the pirate out on the water
+    // a port on the gold field's shore, a ship with crews heading east, the pirate out on the water
     s += at(g.x, g.y - S, `<g transform="scale(1.4)">${A.harbor(C.crimson)}</g>`);
     s += at(g.x + W / 2, g.y + 2, `<g transform="scale(1.5)">${A.ship(C.crimson, { cargo: ['crew', 'crew'] })}</g>`);
     s += at(pir.x, pir.y + 8, `<g transform="scale(1.5)">${A.pirate(C.onyx)}</g>`);
@@ -3744,17 +3743,17 @@ select:disabled { opacity: 0.75; }
     try { document.getElementById('vig-ep').innerHTML = explorersScene(); } catch (err) { console.error(err); }
     try { const el = document.getElementById('vig-tb'); if (el) el.innerHTML = tradersScene(); } catch (err) { console.error(err); }
 
-    const clRoom = get('oakhaven.room');
-    const cl = get('oakhaven.save');
+    const clRoom = get('classic.room');
+    const cl = get('classic.save');
     if (clRoom && clRoom.code) {
       note('save-cl', 'You have a seat in online room <b>' + esc(clRoom.code) + '</b>. Open the game to rejoin it.', 'room');
       document.getElementById('go-cl-label').textContent = 'Rejoin room ' + clRoom.code;
     } else if (live(cl) && cl.game === 'classic') {
       note('save-cl', 'Continue saved game: ' + (cl.phase === 'setup' ? 'setting up' : 'turn ' + (cl.turn || 1)) + ' against ' + rivals(cl) + '.');
-      document.getElementById('go-cl-label').textContent = 'Continue Oakhaven';
+      document.getElementById('go-cl-label').textContent = 'Continue Catan';
     }
-    const room = get('brackenhold.room');
-    const ck = get('brackenhold.save');
+    const room = get('cities.room');
+    const ck = get('cities.save');
     if (room && room.code) {
       note('save-ck', 'You have a seat in online room <b>' + esc(room.code) + '</b>. Open the game to rejoin it.', 'room');
       document.getElementById('go-ck-label').textContent = 'Rejoin room ' + room.code;
@@ -3773,24 +3772,24 @@ select:disabled { opacity: 0.75; }
       note('save-tb', 'Continue saved game: ' + esc(where) + ', ' + (tb.phase === 'setup' ? 'setting up' : 'turn ' + (tb.turn || 1)) + ' against ' + rivals(tb) + '.');
       document.getElementById('go-tb-label').textContent = 'Continue Traders & Barbarians';
     }
-    const sfRoom = get('saltwind.room');
-    const sf = get('saltwind.save');
+    const sfRoom = get('seafarers.room');
+    const sf = get('seafarers.save');
     if (sfRoom && sfRoom.code) {
       note('save-sf', 'You have a seat in online room <b>' + esc(sfRoom.code) + '</b>. Open the game to rejoin it.', 'room');
       document.getElementById('go-sf-label').textContent = 'Rejoin room ' + sfRoom.code;
     } else if (live(sf)) {
-      const where = SCENARIOS[sf.scenario] || 'Saltwind Isles';
+      const where = SCENARIOS[sf.scenario] || 'Seafarers';
       note('save-sf', 'Continue saved game: ' + esc(where) + ', ' + (sf.phase === 'setup' ? 'setting up' : 'turn ' + (sf.turn || 1)) + ' against ' + rivals(sf) + '.');
-      document.getElementById('go-sf-label').textContent = 'Continue Saltwind Isles';
+      document.getElementById('go-sf-label').textContent = 'Continue Seafarers';
     }
-    const epRoom = get('corsair.room');
-    const ep = get('corsair.save');
+    const epRoom = get('explorers.room');
+    const ep = get('explorers.save');
     if (epRoom && epRoom.code) {
       note('save-ep', 'You have a seat in online room <b>' + esc(epRoom.code) + '</b>. Open the game to rejoin it.', 'room');
       document.getElementById('go-ep-label').textContent = 'Rejoin room ' + epRoom.code;
     } else if (live(ep) && ep.game === 'explorers') {
       note('save-ep', 'Continue saved game: ' + (ep.phase === 'setup' ? 'setting up' : 'turn ' + (ep.turn || 1)) + ' against ' + rivals(ep) + '.');
-      document.getElementById('go-ep-label').textContent = 'Continue Corsair Reach';
+      document.getElementById('go-ep-label').textContent = 'Continue Explorers & Pirates';
     }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

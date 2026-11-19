@@ -590,7 +590,7 @@ body {
 }
 .deck b { grid-area: n; font-family: var(--font-display); font-weight: 800; font-size: 18px; line-height: 1; align-self: end; font-variant-numeric: tabular-nums; }
 .deck small { grid-area: l; color: var(--ink-2); font-size: 11px; align-self: start; }
-.bank { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.supply { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bk { display: inline-flex; align-items: center; gap: 2px; }
 .bk.out { color: var(--warn); font-weight: 700; }
 
@@ -800,7 +800,7 @@ select:disabled { opacity: 0.75; }
 .dlg-note { flex: 1 1 190px; min-width: 0; align-self: center; margin-right: auto; font-size: 13px; color: var(--ink-2); }
 
 /* Traders & Barbarians — additions on top of the shared table styles (src/ui/styles.css). Forked from the
-   Oakhaven stylesheet (same layout and pieces), in a warm caravan palette of ochre and terracotta. */
+   Catan stylesheet (same layout and pieces), in a warm caravan palette of ochre and terracotta. */
 :root {
   --deep: #1d5a73;
   --accent: #9a4a22; --accent-ink: #ffffff; --accent-soft: #f2dccb;
@@ -868,8 +868,8 @@ select:disabled { opacity: 0.75; }
 
 /* ---------- panels ---------- */
 .cl .hand-chips.cl-hand { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.cl .cl-bank { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 4px; padding-top: 0; border-top: 0; font-size: 12.5px; }
-.cl-banklabel { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11px; }
+.cl .cl-supply { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 4px; padding-top: 0; border-top: 0; font-size: 12.5px; }
+.cl-supplylabel { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11px; }
 .vpline { font-size: 12px; color: var(--ink-2); }
 .tag.good { background: var(--good-soft); border-color: var(--good); color: var(--good); }
 .tag .ic { width: 12px; height: 12px; vertical-align: -2px; }
@@ -883,7 +883,7 @@ select:disabled { opacity: 0.75; }
 .cl-hist .hodds { font-size: 7px; line-height: 1; letter-spacing: -0.5px; color: var(--ink-2); min-height: 8px; }
 .cl-hist .hbar.hot .hodds { color: #c3202d; }
 
-/* Longest Road / Largest Army */
+/* Longest Route / Largest Army */
 .awards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
 .award {
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px; align-items: center; padding: 6px 8px; border-radius: 10px;
@@ -908,7 +908,7 @@ select:disabled { opacity: 0.75; }
 .dv-head { display: flex; align-items: center; gap: 5px; margin: 0 -8px; padding: 4px 8px; background: #3c5a8a; color: #fff; }
 .dv-knight .dv-head { background: #6a3b8a; }
 .dv-victory_point .dv-head { background: #9a6a00; }
-.dv-road_building .dv-head, .dv-year_of_plenty .dv-head, .dv-monopoly .dv-head { background: #2d6a45; }
+.dv-road_building .dv-head, .dv-invention .dv-head, .dv-monopoly .dv-head { background: #2d6a45; }
 .dv-head strong { font-family: var(--font-display); font-size: 13px; }
 .dv-head b { margin-left: auto; font-family: var(--font-display); }
 .dv-head .ic { color: #fff; }
@@ -991,7 +991,6 @@ select:disabled { opacity: 0.75; }
 }
 
 /* ======================================================================= Traders & Barbarians additions */
-.tb .brand-text p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(70ch, 42vw); }
 .tb .tb-discs { transform-box: fill-box; transform-origin: center; }
 .tb .tb-discs.blocked { opacity: 0.45; }
 .tb .tb-discs.pulse { animation: bh-pulse 1.1s ease-out 1; }
@@ -1104,9 +1103,6 @@ p.small, .muted.small { font-size: 12px; }
 .rules .tokrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0; }
 .rules .tokrow figure { margin: 0; display: grid; justify-items: center; gap: 2px; font-size: 12px; color: var(--ink-2); }
 .rules .wagonboard svg { width: 100%; max-width: 560px; height: auto; }
-@media (max-width: 640px) {
-  .tb .brand-text p { max-width: 30ch; }
-}
 /* while you choose a spot, pieces standing on paths (barbarians, knights, wagons) never swallow the click */
 #board.targeting .piece, #board.targeting .tb-shield, #board.targeting .tb-ground, #board.targeting .tb-x, #board.targeting .tb-bsite { pointer-events: none; }
 
@@ -1314,8 +1310,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         <circle cx="14" cy="30.5" r="3.3" fill="none" stroke="var(--accent-ink)" stroke-width="2"/>
         <circle cx="26" cy="30.5" r="3.3" fill="none" stroke="var(--accent-ink)" stroke-width="2"/>
         <path d="M32.5 26.5L36 29" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round"/>
+        <path d="M8 36q4-3 8 0t8 0t8 0" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round" opacity=".7"/>
       </svg>
-      <div class="brand-text"><h1>Traders &amp; Barbarians</h1><p id="brand-sub">Scenarios and variants for the island game</p></div>
+      <div class="brand-text"><h1>Catan</h1><p>Traders &amp; Barbarians</p></div>
     </div>
     <nav class="top-actions" aria-label="Game">
       <a class="btn menu-link" href="index.html" title="Back to the main menu">Menu</a>
@@ -1886,7 +1883,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/classic/core/topology.js
-/* Oakhaven — generic hex geometry (shared shape with the seafaring game).
+/* Catan — generic hex geometry (shared shape with the seafaring game).
  * CL.topo(grid) builds vertices and edges for any set of pointy-top hexes given as axial {q,r}
  * (same geometry as src/core/topology.js: x = sqrt3 (q + r/2), y = 1.5 r, hex radius 1).
  * Hex ids follow the order of `grid`. Results are cached per grid (by array identity, then by key). */
@@ -1982,7 +1979,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/classic/core/cards.js
-/* Oakhaven (the classic island game) — constants, building costs, piece limits, the development deck
+/* Catan (the classic island game) — constants, building costs, piece limits, the development deck
  * (25 cards) and the number discs. */
 (function (root) {
   'use strict';
@@ -2013,7 +2010,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
   // what is in the box
   CL.LIMITS = { roads: 15, settlements: 5, cities: 4 };
-  CL.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
+  CL.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
   CL.TILE_BAG = [
     'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'pasture',
     'fields', 'fields', 'fields', 'fields', 'hills', 'hills', 'hills', 'mountains', 'mountains', 'mountains', 'desert',
@@ -2025,25 +2022,23 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
   CL.TARGET = 10;    // victory points to win, on your own turn
   CL.ARMY_MIN = 3;   // knights needed for Largest Army
-  CL.ROAD_MIN = 5;   // road segments needed for Longest Road
+  CL.ROAD_MIN = 5;   // road segments needed for Longest Route
   CL.AWARD_VP = 2;
   CL.HAND_LIMIT = 7; // more than this when a 7 is rolled and you discard half
 
   CL.DEV = {
     knight: { n: 14, kind: 'knight', name: 'Knight',
-      text: 'Move the robber, then take 1 random resource card from a player with a settlement or city beside it. Stays face up in front of you and counts toward Largest Army.' },
+      text: 'Activate the robber: move it, then take 1 random resource card from a player with a settlement or city beside it. Stays face up in front of you and counts toward Largest Army.' },
     victory_point: { n: 5, kind: 'vp', name: 'Victory Point',
       text: 'Worth 1 victory point. Keep it hidden; it counts toward your total the moment you draw it, so it can win you the game on your turn.' },
     road_building: { n: 2, kind: 'progress', name: 'Road Building',
-      text: 'Place 2 roads for free, following the normal rules for roads.' },
-    year_of_plenty: { n: 2, kind: 'progress', name: 'Year of Plenty',
-      text: 'Take any 2 resource cards from the bank. You may use them to build this turn.' },
+      text: 'Build 2 roads at no cost, following the normal rules for roads.' },
+    invention: { n: 2, kind: 'progress', name: 'Invention',
+      text: 'Take any 2 resource cards from the supply. You may use them to build this turn.' },
     monopoly: { n: 2, kind: 'progress', name: 'Monopoly',
       text: 'Name 1 resource. Every other player must give you all of their cards of that resource.' },
   };
-  CL.DEV_IDS = ['knight', 'victory_point', 'road_building', 'year_of_plenty', 'monopoly'];
-  // the five victory point cards each show a different building
-  CL.VP_NAMES = ['Guildhall', 'Lighthouse', 'Granary', 'Scriptorium', 'Clocktower'];
+  CL.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
 
   CL.devDeckList = function () {
     const out = [];
@@ -2053,9 +2048,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/classic/core/boardgen.js
-/* Oakhaven — the island and its fair generation.
+/* Catan — the island and its fair generation.
  * The island is the 19-hex radius-2 board ringed by 18 sea hexes (the frame). Terrain, number discs
- * and harbors are each either shuffled from the game's seed or taken from a fixed "house" island.
+ * and ports are each either shuffled from the game's seed or taken from a fixed "house" island.
  * Number discs go down either in the rulebook spiral (the lettered discs A..R, laid counterclockwise
  * from a corner towards the centre, skipping the desert) or in a random order that keeps the red
  * 6s and 8s apart. With `fair` on, terrain may not clump and random numbers pass stricter checks.
@@ -2078,7 +2073,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   const ang = (x, y) => { let a = Math.atan2(x, -y); if (a < 0) a += Math.PI * 2; return a; }; // 0 at top, clockwise
 
   /* Static facts about the board: land hex ids, sea hex ids, coast edges clockwise from the top and
-   * the nine harbor slots (spaced 3-3-4 around the 30 coast edges, as on the printed frame). */
+   * the nine port slots (spaced 3-3-4 around the 30 coast edges, as on the printed frame). */
   let info = null;
   CL.boardInfo = function () {
     if (info) return info;
@@ -2434,7 +2429,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   // what is in the box (per player)
   TB.LIMITS = { roads: 15, settlements: 5, cities: 4 };
   TB.SC_LIMITS = { rivers: { bridges: 3 }, barbarians: { knights: 6 }, traders: { wagons: 1 } };
-  TB.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
+  TB.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
   TB.TILE_BAG = [
     'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'pasture',
     'fields', 'fields', 'fields', 'fields', 'hills', 'hills', 'hills', 'mountains', 'mountains', 'mountains', 'desert',
@@ -2453,12 +2448,12 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   TB.TARGETS = { base: 10, fishing: 10, rivers: 10, caravans: 12, barbarians: 12, traders: 13 };
   TB.TARGET = 10;
   TB.ARMY_MIN = 3;    // knights needed for Largest Army
-  TB.ROAD_MIN = 5;    // road segments needed for Longest Road
+  TB.ROAD_MIN = 5;    // road segments needed for Longest Route
   TB.AWARD_VP = 2;
   TB.HAND_LIMIT = 7;  // more than this when a 7 is rolled and you discard half
-  TB.PORTS_MIN = 3;   // harbors variant: Strongest Ports needs 3 VP of buildings on harbors
+  TB.PORTS_MIN = 3;   // ports variant: Strongest Ports needs 3 VP of buildings on ports
   TB.PORTS_VP = 2;
-  TB.HARBORS_TARGET_BONUS = 1;
+  TB.PORTS_TARGET_BONUS = 1;
   TB.FRIENDLY_VP = 2; // friendly robber: players with this many points or fewer are left alone
 
   // ------------------------------------------------------------------ coins (rivers, barbarians, traders)
@@ -2472,11 +2467,11 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   TB.DEV = {
     // the classic 25
     knight: { kind: 'knight', name: 'Knight',
-      text: 'Move the robber, then take 1 random resource card from a player with a settlement or city beside it. Stays face up in front of you and counts toward Largest Army.' },
+      text: 'Activate the robber: move it, then take 1 random resource card from a player with a settlement or city beside it. Stays face up in front of you and counts toward Largest Army.' },
     victory_point: { kind: 'vp', name: 'Victory Point',
       text: 'Worth 1 victory point. Keep it hidden; it counts toward your total the moment you draw it, so it can win you the game on your turn.' },
-    road_building: { kind: 'progress', name: 'Road Building', text: 'Place 2 roads for free, following the normal rules for roads.' },
-    year_of_plenty: { kind: 'progress', name: 'Year of Plenty', text: 'Take any 2 resource cards from the bank. You may use them to build this turn.' },
+    road_building: { kind: 'progress', name: 'Road Building', text: 'Build 2 roads at no cost, following the normal rules for roads.' },
+    invention: { kind: 'progress', name: 'Invention', text: 'Take any 2 resource cards from the supply. You may use them to build this turn.' },
     monopoly: { kind: 'progress', name: 'Monopoly', text: 'Name 1 resource. Every other player must give you all of their cards of that resource.' },
     // Barbarian Attack (each is played the moment it is bought)
     capture: { kind: 'progress', name: 'Capture',
@@ -2489,7 +2484,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     swift_journey: { kind: 'progress', name: 'Swift Journey', text: 'After you move your wagon this turn, you may move it a second time.' },
   };
   TB.DEV_DECKS = {
-    base: { knight: 14, victory_point: 5, road_building: 2, year_of_plenty: 2, monopoly: 2 },
+    base: { knight: 14, victory_point: 5, road_building: 2, invention: 2, monopoly: 2 },
     barbarians: { capture: 4, knighthood: 14, swift_knight: 4, treason: 4 },
     traders: { knight: 16, road_building: 3, swift_journey: 3, victory_point: 3 },
   };
@@ -2500,9 +2495,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       victory_point: 'Worth 1 victory point. Keep it hidden; it counts toward your total the moment you draw it.',
     },
   };
-  TB.DEV_IDS = ['knight', 'victory_point', 'road_building', 'year_of_plenty', 'monopoly'];
-  TB.VP_NAMES = ['Guildhall', 'Lighthouse', 'Granary', 'Scriptorium', 'Clocktower'];
-  TB.VP_NAMES_TRADERS = ['Stonecutting', 'Glassblowing', 'Toolmaking'];
+  TB.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
   /* The cards of a deck in a fixed order (base: exactly the classic order). */
   TB.devDeckList = function (deck) {
     const counts = TB.DEV_DECKS[deck] || TB.DEV_DECKS.base;
@@ -2520,16 +2513,16 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   // ------------------------------------------------------------------ event cards (variant)
   TB.EVENTS = {
     beautiful_day: { name: 'A Beautiful Day', text: 'Nothing special happens. Hexes produce as normal.' },
-    plentiful_year: { name: 'Plentiful Year', text: 'Every player takes 1 resource of their choice from the bank.' },
+    plentiful_year: { name: 'Plentiful Year', text: 'Every player takes 1 resource of their choice from the supply.' },
     conflict: { name: 'Conflict', text: 'The Largest Army holder takes 1 random resource from a player of their choice. Without a holder, a player with more knights than everyone else does so.' },
     robber_flees: { name: 'Robber Flees', text: 'The robber goes back to the desert without stealing (off the board if there is no desert).' },
-    trade_advantage: { name: 'Trade Advantage', text: 'The Longest Road holder takes 1 random resource from a player of their choice.' },
-    tournament: { name: 'Tournament', text: 'The player(s) with the most knights face up each take 1 resource of their choice from the bank.' },
+    trade_advantage: { name: 'Trade Advantage', text: 'The Longest Route holder takes 1 random resource from a player of their choice.' },
+    tournament: { name: 'Tournament', text: 'The player(s) with the most knights face up each take 1 resource of their choice from the supply.' },
     epidemic: { name: 'Epidemic', text: 'This time cities only produce 1 resource each.' },
-    earthquake: { name: 'Earthquake', text: 'Each player damages one of their own roads. You cannot build roads until all yours are repaired (1 brick and 1 wood each), and nobody may settle on a corner of a damaged road. Damaged roads still count for Longest Road.' },
+    earthquake: { name: 'Earthquake', text: 'Each player damages one of their own roads. You cannot build roads until all yours are repaired (1 brick and 1 wood each), and nobody may settle on a corner of a damaged road. Damaged roads still count for Longest Route.' },
     good_neighbors: { name: 'Good Neighbors', text: 'Every player gives 1 resource of their choice to the player on their left (if they have any).' },
     robber_attacks: { name: 'Robber Attacks', text: 'Resolve a 7: big hands lose half, then the robber moves.' },
-    calm_seas: { name: 'Calm Seas', text: 'The player(s) with the most buildings on harbors each take 1 resource of their choice from the bank.' },
+    calm_seas: { name: 'Calm Seas', text: 'The player(s) with the most buildings on ports each take 1 resource of their choice from the supply.' },
     helpful_neighbor: { name: 'Helpful Neighbor', text: 'The player(s) with the most points each give 1 resource of their choice to a player with fewer points.' },
     new_year: { name: 'New Year', text: 'The deck is rebuilt and the next card is revealed.' },
   };
@@ -2622,7 +2615,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 /* Traders & Barbarians — the six scenario islands and their fair generation.
  *
  * Every scenario uses the classic 19-hex island in its 18-hex sea frame (CL.GRID) with the classic nine
- * harbor slots and harbor bag. Fixed parts of a layout are always fixed; the rest follows the board
+ * port slots and port bag. Fixed parts of a layout are always fixed; the rest follows the board
  * options { shuffleTiles, shuffleNumbers, numberMode: 'spiral' | 'random', shufflePorts, fair } exactly like
  * CL.generateBoard (unshuffled parts come from a fixed seed, "spiral" lays the lettered discs A..R from a
  * corner skipping hexes without a disc, "random" keeps the red 6s and 8s apart, `fair` adds the classic
@@ -3008,8 +3001,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *
  * newGame(opts): { seed, players: [{name, color, bot}], first, target, strictPhases,
  *   scenario: 'base'|'fishing'|'rivers'|'caravans'|'barbarians'|'traders' (or any id registered in TB.SC),
- *   variants: { friendlyRobber, harbors, events, two }, board: { shuffleTiles, shuffleNumbers, numberMode, shufflePorts, fair } }
- *   target defaults to the scenario's (TB.TARGETS or module.target) + 1 with harbors.
+ *   variants: { friendlyRobber, ports, events, two }, board: { shuffleTiles, shuffleNumbers, numberMode, shufflePorts, fair } }
+ *   target defaults to the scenario's (TB.TARGETS or module.target) + 1 with ports.
  *
  * Phases: setup -> preroll -> main -> endturn (scenario end-of-turn decisions) -> next preroll; over.
  *
@@ -3022,7 +3015,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *
  * Actions: place_building {v}, place_road {e}, roll {fixed?: [a,b] | [[a,b], [c,d], ...]}, play {card, ...},
  *   discard {cards}, move_robber {hex}, steal {target}, skip, respond {accept, counter?}, choose_trade {pick},
- *   build_road {e}, build_settlement {v}, build_city {v}, buy_dev, bank_trade {give, get},
+ *   build_road {e}, build_settlement {v}, build_city {v}, buy_dev, supply_trade {give, get},
  *   offer_trade {to, give, get}, end_turn,
  *   + pick {res} (event_pick), give {res, to?} (event_give / helpful_give), give {cards} (forced_give),
  *   + damage {e}, repair_road {e}, place_road {n, e} / place_building {n, v} (neutral pieces, n = neutral id),
@@ -3034,7 +3027,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *
  * Neutral players (Catan for Two): the two seats stay in state.players (ids 0 and 1); the neutrals are numeric
  * ids players.length + i (2 and 3) described by state.neutrals = [{id, name, color}]. Their buildings and roads
- * use those ids; they have no hand, never produce, can hold Longest Road, never win. E.seats(state) lists all
+ * use those ids; they have no hand, never produce, can hold Longest Route, never win. E.seats(state) lists all
  * ids; E.pieces / vp / vpBreakdown / roadLength / roadSpots / settlementSpots accept neutral ids.
  *
  * ============================== SCENARIO MODULES (TB.SC[id]) ==============================
@@ -3052,7 +3045,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *                                state.devDiscard (army cards go to the player's played pile)
  *   devReshuffle: true           an empty deck is rebuilt from state.devDiscard
  *   robber: false                no robber (7 still makes big hands discard; see `seven`)
- *   largestArmy: false, longestRoad: false   switch the awards off
+ *   largestArmy: false, longestRoute: false   switch the awards off
  *   gold: true, startGold: n     coins: player.gold, actions buy_gold / gold_for_resource, gold in offers
  *   tradeTokens: false           Catan for Two without trade tokens
  *   limits: {roads?, settlements?, cities?}  replacement piece limits
@@ -3064,8 +3057,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *   canCity(state, v, p)                   city spots -> false forbids
  *   canRoad(state, e, p, how)              road spots, how 'setup'|'build'|'free'|'neutral' -> false forbids
  *   edgePiece(state, e)                    owner of a road-like piece on e (e.g. a bridge) or null; such pieces
- *                                          block roads, connect roads/settlements and count for Longest Road
- *   roadWeight(state, e, p)                extra Longest Road length of p's road-like edge e (wagon: 1) -> number
+ *                                          block roads, connect roads/settlements and count for Longest Route
+ *   roadWeight(state, e, p)                extra Longest Route length of p's road-like edge e (wagon: 1) -> number
  *   roadSig(state)                         string that changes whenever edgePiece/roadWeight results change
  *   cost(state, p, kind, cost)             'road'|'settlement'|'city'|'dev'|'repair'|... -> replacement cost
  *   onBuild(state, p, piece, where, how, info)  after any piece is placed: piece 'road'|'settlement'|'city'|'dev'|
@@ -3085,7 +3078,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *                                          (Conflict / Robber Flees / Earthquake / ... overrides)
  *   tokenRobber(state, p)                  Catan for Two "Move Robber" token action -> true: handled
  *   tradeTokens(state, p, v, n)            tokens for a new building on v -> replacement n
- *   buildingActive(state, v)               -> false: the building gives no VP and no harbor (conquered)
+ *   buildingActive(state, v)               -> false: the building gives no VP and no port (conquered)
  *   vp(state, p, out)                      vpBreakdown -> push {id, label, vp, hidden?} onto out.items
  *   targetFor(state, p)                    -> extra points p needs to win (old boot: 1)
  *   holdWin(state)                         -> true: do not check for a winner yet (an effect of the last
@@ -3177,17 +3170,17 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const seed = (opts.seed == null ? Math.floor(Math.random() * 4294967296) : opts.seed) >>> 0;
     const scenario = TB.SCENARIOS.includes(opts.scenario) || (opts.scenario && TB.SC[opts.scenario]) ? opts.scenario : 'base';
     const v = opts.variants || {};
-    const variants = { friendlyRobber: !!v.friendlyRobber, harbors: !!v.harbors, events: !!v.events, two: !!v.two };
+    const variants = { friendlyRobber: !!v.friendlyRobber, ports: !!v.ports, events: !!v.events, two: !!v.two };
     const m = TB.SC[scenario] || NONE;
     const baseTarget = m.target || TB.TARGETS[scenario] || TB.TARGET;
     const state = {
       version: 1, game: 'traders', scenario, variants, seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
-      target: opts.target || baseTarget + (variants.harbors ? TB.HARBORS_TARGET_BONUS : 0), strictPhases: !!opts.strictPhases,
+      target: opts.target || baseTarget + (variants.ports ? TB.PORTS_TARGET_BONUS : 0), strictPhases: !!opts.strictPhases,
       grid: null, extras: null, hexes: null, ports: null, layout: null, numberMode: 'spiral',
       buildings: null, roads: null, robber: -1, devDeck: [], devDiscard: [], players: [], neutrals: [],
-      largestArmy: null, longestRoad: null, strongestPorts: null, roadLen: [],
-      bank: Object.assign({}, TB.BANK_START), coins: !!m.gold,
+      largestArmy: null, longestRoute: null, strongestPorts: null, roadLen: [],
+      supply: Object.assign({}, TB.SUPPLY_START), coins: !!m.gold,
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0, startRolls: [],
       dice: null, diceTurn: [], rolls: new Array(13).fill(0), flags: freshFlags(),
       pending: [], steps: [], trade: null, tradeSeq: 0, winner: null, lastTrade: null, log: [], seq: 0,
@@ -3367,7 +3360,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     });
     out.vpCards = p < state.players.length ? state.players[p].vpCards : 0;
     if (state.largestArmy === p) out.army = TB.AWARD_VP;
-    if (state.longestRoad === p) out.road = TB.AWARD_VP;
+    if (state.longestRoute === p) out.road = TB.AWARD_VP;
     if (state.strongestPorts === p) out.ports = TB.PORTS_VP;
     call(state, 'vp', p, out);
     out.total = out.settlements + out.cities + out.vpCards + out.army + out.road + out.ports;
@@ -3384,7 +3377,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   };
   /* Points player p needs to win (the old boot adds 1). */
   E.target = (state, p) => state.target + (call(state, 'targetFor', p) || 0);
-  E.awards = (state) => ({ longestRoad: state.longestRoad, largestArmy: state.largestArmy, strongestPorts: state.strongestPorts });
+  E.awards = (state) => ({ longestRoute: state.longestRoute, largestArmy: state.largestArmy, strongestPorts: state.strongestPorts });
 
   E.ports = function (state, p) {
     const out = {};
@@ -3398,7 +3391,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     }
     return out;
   };
-  /* Player p's buildings on harbor corners: how many and what they are worth (settlement 1, city 2). */
+  /* Player p's buildings on port corners: how many and what they are worth (settlement 1, city 2). */
   E.portBuildings = function (state, p) {
     const topo = T(state);
     const seen = new Set();
@@ -3432,7 +3425,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     return true;
   };
 
-  /* Raw yield of a number, before any bank shortage: one hand per seated player (neutrals never produce).
+  /* Raw yield of a number, before any supply shortage: one hand per seated player (neutrals never produce).
    * opts.epidemic: cities produce only 1. */
   E.production = function (state, sum, opts) {
     const topo = T(state);
@@ -3585,8 +3578,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     return Array.from(set).sort((a, b) => a - b);
   };
 
-  // ---------------------------------------------------------------- longest road
-  /* Which edges count as player p's road network for Longest Road, and their lengths (1, or more with a
+  // ---------------------------------------------------------------- longest route
+  /* Which edges count as player p's road network for Longest Route, and their lengths (1, or more with a
    * wagon on it). */
   E.roadNet = function (state, p) {
     const topo = T(state);
@@ -3676,24 +3669,24 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     if (lastSig) lastSig.set(state, sig);
     const lens = ids.map((p) => E.roadLength(state, p));
     state.roadLen = lens;
-    if (cfg(state, 'longestRoad', true) === false) { state.longestRoad = null; return; }
-    const holder = state.longestRoad;
+    if (cfg(state, 'longestRoute', true) === false) { state.longestRoute = null; return; }
+    const holder = state.longestRoute;
     const max = Math.max.apply(null, lens);
     if (max < TB.ROAD_MIN) {
-      if (holder != null) log(state, name(state, holder) + ' no longer has the Longest Road. Nobody has 5 roads in a row, so the card is set aside.', { kind: 'award', p: holder });
-      state.longestRoad = null;
+      if (holder != null) log(state, name(state, holder) + ' no longer has the Longest Route. Nobody has 5 roads in a row, so the card is set aside.', { kind: 'award', p: holder });
+      state.longestRoute = null;
       return;
     }
     // the holder keeps the card while still at least tied for the longest
     if (holder != null && lens[holder] === max) return;
     const leaders = ids.filter((p) => lens[p] === max);
     if (leaders.length === 1) {
-      state.longestRoad = leaders[0];
-      log(state, name(state, leaders[0]) + ' now holds the Longest Road (' + max + ' roads, 2 points)'
+      state.longestRoute = leaders[0];
+      log(state, name(state, leaders[0]) + ' now holds the Longest Route (' + max + ' roads, 2 points)'
         + (holder != null ? ', taking it from ' + name(state, holder) : '') + '.', { kind: 'award', p: leaders[0] });
     } else if (holder != null) {
-      log(state, name(state, holder) + ' loses the Longest Road. Others are tied for it, so the card is set aside.', { kind: 'award', p: holder });
-      state.longestRoad = null;
+      log(state, name(state, holder) + ' loses the Longest Route. Others are tied for it, so the card is set aside.', { kind: 'award', p: holder });
+      state.longestRoute = null;
     }
   }
 
@@ -3721,10 +3714,10 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     log(state, name(state, h) + ' loses the Largest Army' + (state.largestArmy != null ? ' to ' + name(state, state.largestArmy) : '') + '.', { kind: 'award', p: h });
   }
 
-  /* Harbors variant: Strongest Ports to the first player with 3 points of buildings on harbors; a player with
+  /* Ports variant: Strongest Ports to the first player with 3 points of buildings on ports; a player with
    * strictly more takes it. */
   function updatePorts(state) {
-    if (!state.variants.harbors) return;
+    if (!state.variants.ports) return;
     const vals = state.players.map((pl) => E.portBuildings(state, pl.id).vp);
     const max = Math.max.apply(null, vals);
     const h = state.strongestPorts;
@@ -3733,7 +3726,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const next = leaders.length === 1 ? leaders[0] : null;
     if (next === h) return;
     state.strongestPorts = next;
-    if (next != null) log(state, name(state, next) + ' now holds the Strongest Ports (' + max + ' points of buildings on harbors, 2 points)' + (h != null ? ', taking it from ' + name(state, h) : '') + '.', { kind: 'award', p: next });
+    if (next != null) log(state, name(state, next) + ' now holds the Strongest Ports (' + max + ' points of buildings on ports, 2 points)' + (h != null ? ', taking it from ' + name(state, h) : '') + '.', { kind: 'award', p: next });
     else log(state, name(state, h) + ' no longer holds the Strongest Ports.', { kind: 'award', p: h });
   }
 
@@ -3746,12 +3739,12 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     }
     for (const k in cost) {
       if (k === 'gold') pl.gold -= cost[k];
-      else { pl.hand[k] -= cost[k]; state.bank[k] += cost[k]; }
+      else { pl.hand[k] -= cost[k]; state.supply[k] += cost[k]; }
     }
   }
   function gain(state, p, res, n) {
-    const got = Math.min(n, state.bank[res]);
-    state.bank[res] -= got;
+    const got = Math.min(n, state.supply[res]);
+    state.supply[res] -= got;
     state.players[p].hand[res] += got;
     return got;
   }
@@ -3908,13 +3901,13 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       check(state, p) { need(E.roadSpots(state, p, 'free').length, 'There is nowhere to place a free road.'); },
       play(state, p) { state.pending.unshift({ type: 'free_road', player: p, count: 2 }); },
     },
-    year_of_plenty: {
+    invention: {
       options(state) {
         const out = [];
         for (let i = 0; i < 5; i++) {
           for (let j = i; j < 5; j++) {
             const a = RES[i], b = RES[j];
-            if (a === b ? state.bank[a] >= 2 : state.bank[a] >= 1 && state.bank[b] >= 1) out.push({ res: [a, b] });
+            if (a === b ? state.supply[a] >= 2 : state.supply[a] >= 1 && state.supply[b] >= 1) out.push({ res: [a, b] });
           }
         }
         return out;
@@ -3923,12 +3916,12 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         need(Array.isArray(a.res) && a.res.length === 2 && a.res.every((r) => RES.includes(r)), 'Name two resources.');
         const want = {};
         for (const r of a.res) want[r] = (want[r] || 0) + 1;
-        for (const r in want) need(state.bank[r] >= want[r], 'The bank does not have enough ' + low(r) + '.');
+        for (const r in want) need(state.supply[r] >= want[r], 'The supply does not have enough ' + low(r) + '.');
       },
       play(state, p, a) {
         const g = emptyHand();
         for (const r of a.res) g[r] += gain(state, p, r, 1);
-        log(state, name(state, p) + ' takes ' + listCards(g) + ' from the bank.', { kind: 'gain', p, cards: g });
+        log(state, name(state, p) + ' takes ' + listCards(g) + ' from the supply.', { kind: 'gain', p, cards: g });
       },
     },
     monopoly: {
@@ -4073,7 +4066,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         }
         return false;
       case 'event_pick':
-        if (!RES.some((r) => state.bank[r] > 0)) { state.pending.shift(); return true; }
+        if (!RES.some((r) => state.supply[r] > 0)) { state.pending.shift(); return true; }
         return false;
       case 'event_give':
         if (E.handSize(state, d.player) <= 0) { state.pending.shift(); return true; }
@@ -4175,19 +4168,19 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     if (sum === 7) return resolveSeven(state, state.cur, state.variants.events ? 'event' : 'roll');
     const epidemic = !!(state.variants.events && state.event && state.event.ev === 'epidemic');
     const gains = E.production(state, sum, { epidemic });
-    // bank shortage: if the bank cannot pay everyone a resource, nobody gets it, unless only one
+    // supply shortage: if the supply cannot pay everyone a resource, nobody gets it, unless only one
     // player is owed it, who then takes what is left
     for (const r of RES) {
       const want = gains.map((g) => g[r]);
       const total = want.reduce((x, y) => x + y, 0);
-      if (!total || total <= state.bank[r]) continue;
+      if (!total || total <= state.supply[r]) continue;
       const takers = want.filter((w) => w > 0).length;
       if (takers === 1) {
-        gains[want.findIndex((w) => w > 0)][r] = state.bank[r];
-        log(state, 'The bank is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
+        gains[want.findIndex((w) => w > 0)][r] = state.supply[r];
+        log(state, 'The supply is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
       } else {
         for (const g of gains) g[r] = 0;
-        log(state, 'The bank does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
+        log(state, 'The supply does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
       }
     }
     let any = false;
@@ -4295,7 +4288,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         break;
       }
       case 'trade_advantage':
-        stealFor(state, state.longestRoad, 'trade_advantage');
+        stealFor(state, state.longestRoute, 'trade_advantage');
         break;
       case 'good_neighbors':
         state.gifts = [];
@@ -4481,7 +4474,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     discard(state, d, a) {
       need(a.t === 'discard', 'Discard ' + plural(d.count, 'card') + '.');
       checkCards(state, d.player, a.cards, d.count);
-      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.bank[k] += a.cards[k]; }
+      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.supply[k] += a.cards[k]; }
       state.pending.shift();
       log(state, name(state, d.player) + ' discards ' + plural(d.count, 'card') + '.', { kind: 'discard', p: d.player, cards: a.cards,
         secret: { [d.player]: name(state, d.player) + ' discards ' + listCards(a.cards) + '.' } });
@@ -4559,11 +4552,11 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     },
     // ---- event cards
     event_pick(state, d, a) {
-      need(a.t === 'pick' && RES.includes(a.res), 'Pick a resource to take from the bank.');
-      need(state.bank[a.res] > 0, 'The bank has no ' + low(a.res) + ' left.');
+      need(a.t === 'pick' && RES.includes(a.res), 'Pick a resource to take from the supply.');
+      need(state.supply[a.res] > 0, 'The supply has no ' + low(a.res) + ' left.');
       state.pending.shift();
       gain(state, d.player, a.res, 1);
-      log(state, name(state, d.player) + ' takes 1 ' + low(a.res) + ' from the bank (' + TB.EVENTS[d.ev].name + ').', { kind: 'gain', p: d.player, cards: { [a.res]: 1 } });
+      log(state, name(state, d.player) + ' takes 1 ' + low(a.res) + ' from the supply (' + TB.EVENTS[d.ev].name + ').', { kind: 'gain', p: d.player, cards: { [a.res]: 1 } });
     },
     event_give(state, d, a) {
       need(a.t === 'give' && RES.includes(a.res), 'Choose a card to give to ' + name(state, d.to) + '.');
@@ -4666,16 +4659,16 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
           log(state, name(state, p) + ' repairs a damaged road.', { kind: 'build', p, e: a.e, piece: 'repair' });
           call(state, 'onBuild', p, 'repair', a.e, 'build', {});
           break;
-        case 'bank_trade': {
+        case 'supply_trade': {
           noTradeYet();
           need(RES.includes(a.give) && RES.includes(a.get) && a.give !== a.get, 'Choose what to give and what to take.');
           const ratio = E.tradeRatio(state, p, a.give);
           need(pl.hand[a.give] >= ratio, 'You need ' + ratio + ' ' + low(a.give) + ' for that trade.');
-          need(state.bank[a.get] > 0, 'The bank has no ' + low(a.get) + ' left.');
+          need(state.supply[a.get] > 0, 'The supply has no ' + low(a.get) + ' left.');
           pl.hand[a.give] -= ratio;
-          state.bank[a.give] += ratio;
+          state.supply[a.give] += ratio;
           gain(state, p, a.get, 1);
-          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the bank for 1 ' + low(a.get) + '.', { kind: 'trade', p, bank: true });
+          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p, supply: true });
           break;
         }
         case 'buy_gold': {
@@ -4685,9 +4678,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
           const ratio = E.tradeRatio(state, p, a.give);
           need(pl.hand[a.give] >= ratio, 'You need ' + ratio + ' ' + low(a.give) + ' for 1 gold.');
           pl.hand[a.give] -= ratio;
-          state.bank[a.give] += ratio;
+          state.supply[a.give] += ratio;
           pl.gold += 1;
-          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the bank for 1 gold.', { kind: 'trade', p, bank: true, gold: 1 });
+          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the supply for 1 gold.', { kind: 'trade', p, supply: true, gold: 1 });
           break;
         }
         case 'gold_for_resource':
@@ -4696,11 +4689,11 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
           need(RES.includes(a.get), 'Choose a resource.');
           need(state.flags.goldBuys < TB.GOLD_BUYS_PER_TURN, 'You may buy resources with gold only twice per turn.');
           need(pl.gold >= TB.GOLD_FOR_RESOURCE, 'You need ' + TB.GOLD_FOR_RESOURCE + ' gold.');
-          need(state.bank[a.get] > 0, 'The bank has no ' + low(a.get) + ' left.');
+          need(state.supply[a.get] > 0, 'The supply has no ' + low(a.get) + ' left.');
           pl.gold -= TB.GOLD_FOR_RESOURCE;
           state.flags.goldBuys++;
           gain(state, p, a.get, 1);
-          log(state, name(state, p) + ' pays ' + TB.GOLD_FOR_RESOURCE + ' gold for 1 ' + low(a.get) + '.', { kind: 'trade', p, bank: true, gold: -TB.GOLD_FOR_RESOURCE });
+          log(state, name(state, p) + ' pays ' + TB.GOLD_FOR_RESOURCE + ' gold for 1 ' + low(a.get) + '.', { kind: 'trade', p, supply: true, gold: -TB.GOLD_FOR_RESOURCE });
           break;
         case 'offer_trade': {
           noTradeYet();
@@ -4811,7 +4804,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         d.options.forEach((o, i) => out.push({ t: 'choose_trade', pick: i }));
         break;
       case 'event_pick':
-        for (const r of RES) if (state.bank[r] > 0) out.push({ t: 'pick', res: r });
+        for (const r of RES) if (state.supply[r] > 0) out.push({ t: 'pick', res: r });
         break;
       case 'event_give':
         for (const r of RES) if (state.players[p].hand[r] > 0) out.push({ t: 'give', res: r });
@@ -4839,7 +4832,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         if (tradeOpen) {
           for (const g of RES) {
             if (pl.hand[g] < E.tradeRatio(state, p, g)) continue;
-            for (const r of RES) if (r !== g && state.bank[r] > 0) out.push({ t: 'bank_trade', give: g, get: r });
+            for (const r of RES) if (r !== g && state.supply[r] > 0) out.push({ t: 'supply_trade', give: g, get: r });
           }
         }
         for (const c of E.playableCards(state, p)) for (const o of E.playOptions(state, p, c)) out.push(Object.assign({ t: 'play', card: c }, o));
@@ -4848,7 +4841,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         }
         if (state.coins && tradeOpen) {
           for (const g of RES) if (pl.hand[g] >= E.tradeRatio(state, p, g)) out.push({ t: 'buy_gold', give: g });
-          if (pl.gold >= TB.GOLD_FOR_RESOURCE && state.flags.goldBuys < TB.GOLD_BUYS_PER_TURN) for (const r of RES) if (state.bank[r] > 0) out.push({ t: 'gold_for_resource', get: r });
+          if (pl.gold >= TB.GOLD_FOR_RESOURCE && state.flags.goldBuys < TB.GOLD_BUYS_PER_TURN) for (const r of RES) if (state.supply[r] > 0) out.push({ t: 'gold_for_resource', get: r });
         }
         for (const a of tokenActions(state, p)) out.push(a);
         for (const a of scenarioList(state, p, 'main')) out.push(a);
@@ -4929,6 +4922,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     afterOwnRoad, buildingTokens, freshFlags,
   };
   E.K = K;
+
+  E.migrate = function () { return false; };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/tb/core/sc_barbarians.js
@@ -4939,7 +4934,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  * phase (and, in Catan for Two, every neutral settlement) triggers a barbarian attack: up to 3 distinct non-7
  * rolls, +1 barbarian on that coastal hex if it has fewer than 3 (from the supply of 36); 3 = conquered. A
  * conquered hex produces nothing and nothing may be built on its corners or sides (cities included); a building
- * whose land hexes are all conquered gives no VP and no harbor. A 7: discard, then steal 1 random card from a
+ * whose land hexes are all conquered gives no VP and no port. A 7: discard, then steal 1 random card from a
  * player of your choice. The 26 development cards are played the moment they are bought; the deck is rebuilt
  * from the discards. End of turn: move knights, then expel barbarians clockwise from the hex beside the castle.
  *
@@ -5441,7 +5436,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  * trains; a tie (0-0 included) -> each places 1, the active player first.
  *
  * VP items: {id: 'wagons', vp: n} = your buildings with at least 2 wagon edges at their corner (+1 each).
- * Longest Road: a wagon on one of your road edges adds 1 to that road's length (roadWeight hook).
+ * Longest Route: a wagon on one of your road edges adds 1 to that road's length (roadWeight hook).
  *
  * JUDGEMENT CALLS:
  * - A train only grows at its head, onto an edge without a wagon (roads do not matter; any edge touching
@@ -5864,7 +5859,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       if (!pay) continue;
       if (what === 'remove_robber') { if (state.robber >= 0) out.push({ t: 'fish', what, pay }); }
       else if (what === 'steal') { for (const q of K.orderFrom(state, p).slice(1)) if (E.handSize(state, q) > 0) out.push({ t: 'fish', what, target: q, pay }); }
-      else if (what === 'take') { for (const r of RES) if (state.bank[r] > 0) out.push({ t: 'fish', what, res: r, pay }); }
+      else if (what === 'take') { for (const r of RES) if (state.supply[r] > 0) out.push({ t: 'fish', what, res: r, pay }); }
       else if (what === 'road') { for (const e of E.roadSpots(state, p, 'free')) out.push({ t: 'fish', what, e, pay }); }
       else if (what === 'dev') { if (state.devDeck.length) out.push({ t: 'fish', what, pay }); }
     }
@@ -5886,7 +5881,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         break;
       case 'take':
         K.need(RES.includes(a.res), 'Choose a resource.');
-        K.need(state.bank[a.res] > 0, 'The bank has no ' + K.low(a.res) + ' left.');
+        K.need(state.supply[a.res] > 0, 'The supply has no ' + K.low(a.res) + ' left.');
         break;
       case 'road':
         K.need(E.pieces(state, p).roads > 0, 'You have no roads left.');
@@ -5907,7 +5902,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       case 'steal': K.stealRandom(state, a.target, p); break;
       case 'take':
         K.gain(state, p, a.res, 1);
-        K.log(state, K.name(state, p) + ' takes 1 ' + K.low(a.res) + ' from the bank.', { kind: 'gain', p, cards: { [a.res]: 1 } });
+        K.log(state, K.name(state, p) + ' takes 1 ' + K.low(a.res) + ' from the supply.', { kind: 'gain', p, cards: { [a.res]: 1 } });
         break;
       case 'road':
         if (state.strictPhases) state.flags.built = true;
@@ -6074,7 +6069,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *
  * JUDGEMENT CALLS:
  * - Bridges are road-like pieces (core edgePiece hook): they block roads, connect your roads/settlements and
- *   count for Longest Road, and a rival's building cuts them like a road. No road may stand on a bridge site,
+ *   count for Longest Route, and a rival's building cuts them like a road. No road may stand on a bridge site,
  *   for anyone (neutrals included). A bridge is not a "road": building one does not trigger a neutral road in
  *   Catan for Two, and an Earthquake-damaged road does not stop you building bridges.
  * - Wealthiest (+1) and Poor (-2) are computed live from gold among the seated players (never neutrals): at
@@ -6180,7 +6175,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *
  * Rules (rulebook pp. 20-24): three commodity hexes (quarry, glassworks, castle) with interior paths to a centre
  * plaza; no roads on the "X" coast sides; no settlement on a plaza; 3 barbarians stand on sides; no robber; no
- * Longest Road; Largest Army from this scenario's Knight cards; coins, each player starts with 5 gold; the second
+ * Longest Route; Largest Army from this scenario's Knight cards; coins, each player starts with 5 gold; the second
  * setup placement is a city (1 card per hex) and your wagon starts on its corner. 2 and 12 are rolled again.
  * A 7: discard, then move 1 barbarian to a side without one; on a road, steal 1 random card from its owner.
  * Action phase: upgrade your wagon (costs per TB.WAGON). End of turn: move your wagon (MP per level; a side
@@ -6477,7 +6472,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     target: 13,
     devDeck: 'traders',
     robber: false,
-    longestRoad: false,
+    longestRoute: false,
     gold: true,
     startGold: TB.START_GOLD.traders,
     decisions,
@@ -6547,9 +6542,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  * the cards played, the dice and their own hand. Rivals are scored with E.publicVp.
  *
  * Variants: Friendly Robber (the engine lists only legal robber hexes; a protected player's hexes are never
- * considered), Harbors (Strongest Ports: harbour corners and cities on them are priced as a 2-point race),
+ * considered), Ports (Strongest Ports: harbour corners and cities on them are priced as a 2-point race),
  * Event cards (every pick/give/earthquake decision, road repairs as a purchase), Catan for Two (neutral
- * pieces placed to block the opponent and kept off the Longest Road when that would help the opponent,
+ * pieces placed to block the opponent and kept off the Longest Route when that would help the opponent,
  * Forced Trade / Move Robber tokens, knights traded for tokens, two rolls a turn), coins (gold buys the
  * missing card, spare cards become gold when a 7 threatens, gold in offers).
  *
@@ -6611,7 +6606,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       id: 'medium',
       noise: 0.25,
       plan: 0.6,
-      maxBank: 2,
+      maxSupply: 2,
       offers: 2, offer2: 0, perRival: 1, toAll: 0, humanOffers: 1, minHas: 3,
       tradeMargin: 0.8, accept2: 0, refuseGap: 2, helpCost: 0,
       counter: 0.35,
@@ -6620,13 +6615,13 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       roadW: 0.85, devW: 0.8, longW: 0.6, race: false,
       setupNoise: 0.25,
       tokens: 1, // Catan for Two token use: 0 never, 1 simple, 2 full
-      portsW: 0.7, portsTake: 1, // harbors variant: progress towards / taking the Strongest Ports
+      portsW: 0.7, portsTake: 1, // ports variant: progress towards / taking the Strongest Ports
     },
     hard: {
       id: 'hard',
       noise: 0,
       plan: 1,
-      maxBank: 6,
+      maxSupply: 6,
       offers: 4, offer2: 1, perRival: 2, toAll: 1, humanOffers: 2, minHas: 2,
       tradeMargin: 1.2, accept2: 1, refuseGap: 2, helpCost: 0.35,
       counter: 1,
@@ -6654,7 +6649,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   const cfg = (state, k, d) => { const m = scm(state); return m[k] === undefined ? d : m[k]; };
   const plugOf = (state) => Bots.scenarios[state.scenario] || null;
   const CORE_ACTIONS = new Set(['place_building', 'place_road', 'roll', 'play', 'discard', 'move_robber', 'steal', 'skip', 'respond',
-    'choose_trade', 'build_road', 'build_settlement', 'build_city', 'buy_dev', 'bank_trade', 'offer_trade', 'end_turn', 'pick', 'give',
+    'choose_trade', 'build_road', 'build_settlement', 'build_city', 'buy_dev', 'supply_trade', 'offer_trade', 'end_turn', 'pick', 'give',
     'damage', 'repair_road', 'spend_tokens', 'knight_tokens', 'buy_gold', 'gold_for_resource']);
 
   function hash01(a, b, c) {
@@ -6686,7 +6681,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     let m = MEM.get(k);
     if (m && state.seq < m.seq) { MEM.delete(k); m = null; }
     if (!m) {
-      m = { bank: 0, got: {}, gave: {}, offers: [], acts: 0, plays: 0, seq: state.seq, dec: {}, sc: {} };
+      m = { supply: 0, got: {}, gave: {}, offers: [], acts: 0, plays: 0, seq: state.seq, dec: {}, sc: {} };
       if (create) {
         MEM.set(k, m);
         if (MEM.size > 80) MEM.delete(MEM.keys().next().value);
@@ -6710,7 +6705,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     if (d.type !== 'main' && d.type !== 'preroll') mem.dec[d.type] = (mem.dec[d.type] || 0) + 1;
     if (d.type !== 'main') return;
     mem.acts++;
-    if (a.t === 'bank_trade') { mem.bank++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
+    if (a.t === 'supply_trade') { mem.supply++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
     if (a.t === 'gold_for_resource') mem.got[a.get] = 1;
     if (a.t === 'buy_gold') mem.gave[a.give] = 1;
     if (a.t === 'play') mem.plays++;
@@ -6905,7 +6900,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     return 1 + Math.min(3, c.prod.rate[c.p][t] * 36 * 0.4);
   }
 
-  // ---------------------------------------------------------------- Strongest Ports (harbors variant)
+  // ---------------------------------------------------------------- Strongest Ports (ports variant)
   function portVps(c) {
     if (!c.pvs) c.pvs = c.state.players.map((pl) => E.portBuildings(c.state, pl.id).vp);
     return c.pvs;
@@ -6913,7 +6908,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   /* Points of gaining k more harbour points (a settlement 1, a city upgrade 1) in the race for the award. */
   function portsGain(c, k) {
     const st = c.state;
-    if (!st.variants || !st.variants.harbors || k <= 0) return 0;
+    if (!st.variants || !st.variants.ports || k <= 0) return 0;
     const pv = portVps(c), mine = pv[c.p];
     let rmax = 0;
     for (const q of c.rivals) rmax = Math.max(rmax, pv[q]);
@@ -7009,13 +7004,13 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   }
   function longRoad(c, rSpots) {
     const st = c.state, p = c.p;
-    if (cfg(st, 'longestRoad', true) === false) return null;
+    if (cfg(st, 'longestRoute', true) === false) return null;
     const lens = roadLens(c);
     const mine = lens[p] || 0;
     let rivalMax = 0;
     for (let q = 0; q < lens.length; q++) if (q !== p) rivalMax = Math.max(rivalMax, lens[q] || 0);
     let value, need;
-    if (st.longestRoad === p) {
+    if (st.longestRoute === p) {
       const lead = mine - rivalMax;
       if (lead <= 0) value = 12; else if (lead === 1) value = 5; else return null;
       need = mine + 1;
@@ -7037,7 +7032,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       if (len > bl) { bl = len; best = e; }
     }
     if (best < 0) return null;
-    return { e: best, value, takes: st.longestRoad !== p && bl >= need };
+    return { e: best, value, takes: st.longestRoute !== p && bl >= need };
   }
 
   function planWhy(pl) {
@@ -7087,7 +7082,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     if (!tot) return 2;
     const vpV = winBonus(c, 1) ? 1000 : 10;
     const knightV = (cfg(st, 'robber', true) === false ? 1 : 4) + armyValue(c, 1);
-    const v = (left.victory_point * vpV + left.knight * knightV + left.road_building * 8 + left.year_of_plenty * 6 + left.monopoly * 6) / tot;
+    const v = (left.victory_point * vpV + left.knight * knightV + left.road_building * 8 + left.invention * 6 + left.monopoly * 6) / tot;
     return v * (c.L.devW || 1);
   }
 
@@ -7188,7 +7183,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       }
       const value = 10 + bs + winBonus(c, 1);
       goals.push({ kind: 'city', key: 'city', cost: E.cost(st, p, 'city'), value, a: { t: 'build_city', v: bv },
-        why: 'Upgrade this settlement to a city: another point, and the corner produces double' + (c.vport[bv] && st.variants.harbors ? ' (and it counts double for the Strongest Ports).' : '.') });
+        why: 'Upgrade this settlement to a city: another point, and the corner produces double' + (c.vport[bv] && st.variants.ports ? ' (and it counts double for the Strongest Ports).' : '.') });
     }
 
     // settlements
@@ -7200,7 +7195,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       bestSite = bs;
       goals.push({ kind: 'settlement', key: 'settlement', cost: E.cost(st, p, 'settlement'), value: bs + winBonus(c, 1),
         a: { t: 'build_settlement', v: bv },
-        why: 'Build a settlement here: a point and more income' + (c.vport[bv] ? ', plus a harbor.' : '.') });
+        why: 'Build a settlement here: a point and more income' + (c.vport[bv] ? ', plus a port.' : '.') });
     }
 
     // roads
@@ -7218,8 +7213,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       const lr = longRoad(c, rSpots);
       if (lr) {
         per[lr.e] = (per[lr.e] || 0) + lr.value;
-        whyOf[lr.e] = st.longestRoad === p ? 'Lengthen your road: a rival is close to taking the Longest Road from you.'
-          : lr.takes ? 'This gives you the Longest Road, worth 2 points.' : 'Lengthen your road towards the Longest Road (2 points).';
+        whyOf[lr.e] = st.longestRoute === p ? 'Lengthen your road: a rival is close to taking the Longest Route from you.'
+          : lr.takes ? 'This gives you the Longest Route, worth 2 points.' : 'Lengthen your road towards the Longest Route (2 points).';
       }
       let be = -1, bv = 0;
       for (const e in per) if (per[e] > bv) { bv = per[e]; be = +e; }
@@ -7296,7 +7291,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     if (!c.canTrade) return null;
     const needN = {};
     for (const k of missing) needN[k] = (needN[k] || 0) + 1;
-    for (const k in needN) if (!(st.bank[k] >= needN[k]) || mem.gave[k]) return null;
+    for (const k in needN) if (!(st.supply[k] >= needN[k]) || mem.gave[k]) return null;
     const sets = [];
     for (const k of RES) {
       if (mem.got[k]) continue;
@@ -7317,10 +7312,10 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     let waste = 0, nBank = 0;
     for (let i = 0; i < missing.length; i++) {
       if (sets[i].k === 'gold') trades.push({ t: 'gold_for_resource', get: missing[i] });
-      else { trades.push({ t: 'bank_trade', give: sets[i].k, get: missing[i] }); nBank++; }
+      else { trades.push({ t: 'supply_trade', give: sets[i].k, get: missing[i] }); nBank++; }
       waste += sets[i].waste;
     }
-    if (nBank > c.L.maxBank - mem.bank) return null;
+    if (nBank > c.L.maxSupply - mem.supply) return null;
     return { trades, waste };
   }
 
@@ -7477,8 +7472,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         if (best <= 0) continue;
         out.push({ a: { t: 'play', card }, score: 1.8 * best + 2 - 6,
           why: 'Play Road Building: two free roads, straight towards your next settlement site.' });
-      } else if (card === 'year_of_plenty') {
-        const take = mostUseful(c, st.bank, 2);
+      } else if (card === 'invention') {
+        const take = mostUseful(c, st.supply, 2);
         const res = [];
         for (const k in take) for (let i = 0; i < take[k]; i++) res.push(k);
         if (res.length !== 2) continue;
@@ -7492,7 +7487,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         }
         s = Math.max(s, 4) - 5;
         out.push({ a: { t: 'play', card, res }, score: s,
-          why: 'Play Year of Plenty for ' + E.listCards(take) + (G ? ': it gets you closer to ' + goalName(G) + '.' : '.') });
+          why: 'Play Invention for ' + E.listCards(take) + (G ? ': it gets you closer to ' + goalName(G) + '.' : '.') });
       } else if (card === 'monopoly') {
         let bk = null, bv = -Infinity, best = 0;
         for (const k of RES) {
@@ -7667,7 +7662,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const to = best.to.length === c.rivals.length && best.to.length > 1 ? 'all' : best.to.length === 1 ? best.to[0] : best.to.slice().sort((a, b) => a - b);
     const whom = to === 'all' ? 'everyone' : listOr(st, best.to);
     return { a: { t: 'offer_trade', to, give: one(best.give, best.n), get: one(best.get) },
-      why: 'Offer ' + whom + ' ' + best.n + ' ' + lc(best.give) + ' for 1 ' + lc(best.get) + ': cheaper than the bank, and it gets you closer to ' + forWhat + '.' };
+      why: 'Offer ' + whom + ' ' + best.n + ' ' + lc(best.give) + ' for 1 ' + lc(best.get) + ': cheaper than the supply, and it gets you closer to ' + forWhat + '.' };
   }
 
   function spareKinds(c, G) {
@@ -7695,18 +7690,18 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
   function progressTrade(c) {
     const st = c.state, mem = c.mem || getMem(st, c.p, false);
-    if (!c.canTrade || mem.bank >= c.L.maxBank) return null;
+    if (!c.canTrade || mem.supply >= c.L.maxSupply) return null;
     const over = c.handSize > TB.HAND_LIMIT;
     const f1 = c.F1, f2 = c.F2;
     const wants = [];
     for (const G of [f1, f2]) {
       if (!G) continue;
-      for (const k in G.cost) if (k !== 'gold' && c.hand[k] < G.cost[k] && st.bank[k] > 0 && !mem.gave[k] && wants.indexOf(k) < 0) wants.push(k);
+      for (const k in G.cost) if (k !== 'gold' && c.hand[k] < G.cost[k] && st.supply[k] > 0 && !mem.gave[k] && wants.indexOf(k) < 0) wants.push(k);
     }
     if (!wants.length) {
       if (!over) return null;
       let lk = null;
-      for (const k of RES) if (st.bank[k] > 0 && !mem.gave[k] && (lk == null || c.rate[k] < c.rate[lk])) lk = k;
+      for (const k of RES) if (st.supply[k] > 0 && !mem.gave[k] && (lk == null || c.rate[k] < c.rate[lk])) lk = k;
       if (lk) wants.push(lk);
     }
     let best = null;
@@ -7725,7 +7720,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const get = wants.find((k) => k !== best.k);
     if (!get) return null;
     const G = f1 && f1.cost[get] ? f1 : f2;
-    return { a: { t: 'bank_trade', give: best.k, get },
+    return { a: { t: 'supply_trade', give: best.k, get },
       why: 'Trade ' + c.ratio[best.k] + ' spare ' + lc(best.k) + ' for 1 ' + lc(get) + (over ? ': you hold more than 7 cards, so a 7 would cost you half' : '') + (G ? ', and it moves you towards ' + goalName(G) + '.' : '.') };
   }
 
@@ -7822,25 +7817,25 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   }
   function holderAfter(c, lens) {
     const st = c.state;
-    if (cfg(st, 'longestRoad', true) === false) return null;
+    if (cfg(st, 'longestRoute', true) === false) return null;
     const ids = E.seats(st);
-    const holder = st.longestRoad;
+    const holder = st.longestRoute;
     const max = Math.max.apply(null, lens);
     if (max < TB.ROAD_MIN) return null;
     if (holder != null && lens[holder] === max) return holder;
     const leaders = ids.filter((q) => lens[q] === max);
     return leaders.length === 1 ? leaders[0] : null;
   }
-  /* Points for me of the Longest Road moving from lens0 to lens1 (neutral pieces). */
+  /* Points for me of the Longest Route moving from lens0 to lens1 (neutral pieces). */
   function awardDelta(c, lens0, lens1) {
     const st = c.state;
-    if (cfg(st, 'longestRoad', true) === false) return 0;
+    if (cfg(st, 'longestRoute', true) === false) return 0;
     const h0 = holderAfter(c, lens0), h1 = holderAfter(c, lens1);
     const val = (h) => (h == null || E.isNeutral(st, h) ? 0 : h === c.p ? 20 : -20 * Math.min(1.5, 0.5 + 0.5 * c.threat[h]));
     let s = val(h1) - val(h0);
     for (const n of st.neutrals || []) {
       if (lens1[n.id] <= lens0[n.id]) continue;
-      if (h1 === c.p && lens1[n.id] >= lens1[c.p] - 1) s -= 4; // a neutral closing in on my Longest Road
+      if (h1 === c.p && lens1[n.id] >= lens1[c.p] - 1) s -= 4; // a neutral closing in on my Longest Route
       else if (h1 != null && h1 !== c.p && !E.isNeutral(st, h1) && lens1[n.id] >= lens1[h1] - 1) s += 2;
     }
     return s;
@@ -8159,7 +8154,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       const g = top.g;
       if (g.plan.trades.length) {
         const tr = g.plan.trades[0];
-        if (tr.t === 'bank_trade' && L.offers && c.ratio[tr.give] >= 3) {
+        if (tr.t === 'supply_trade' && L.offers && c.ratio[tr.give] >= 3) {
           const gives = spareKinds(c, g);
           if (gives.indexOf(tr.give) < 0) gives.push(tr.give);
           const off = makeOffer(c, [tr.get], gives, goalName(g));
@@ -8167,7 +8162,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         }
         const more = g.plan.trades.length > 1 ? ' (' + g.plan.trades.length + ' trades needed)' : '';
         if (tr.t === 'gold_for_resource') return { a: tr, why: 'Pay ' + TB.GOLD_FOR_RESOURCE + ' gold for 1 ' + lc(tr.get) + ': that lets you afford ' + goalName(g) + ' this turn' + more + '.' };
-        return { a: tr, why: 'Trade ' + c.ratio[tr.give] + ' ' + lc(tr.give) + ' to the bank for 1 ' + lc(tr.get) + ': that lets you afford ' + goalName(g) + ' this turn' + more + '.' };
+        return { a: tr, why: 'Trade ' + c.ratio[tr.give] + ' ' + lc(tr.give) + ' to the supply for 1 ' + lc(tr.get) + ': that lets you afford ' + goalName(g) + ' this turn' + more + '.' };
       }
       return { a: g.a, why: g.why };
     }
@@ -8227,7 +8222,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const spots = E.setupSpots(st);
     if (!spots.length) return null;
     const my = c.prod.rate[c.p];
-    const harbors = st.variants && st.variants.harbors;
+    const ports = st.variants && st.variants.ports;
     let bv = spots[0], bs = -Infinity;
     for (const v of spots) {
       const types = {};
@@ -8238,7 +8233,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         if (r && !types[r]) { types[r] = 1; nt++; }
       }
       let s = spotPips(c, v) * 1.4 * (d.kind === 'city' ? 1.3 : 1) + 0.6 * nt + 0.6 * portBonus(c, v) + 0.12 * expansionPotential(c, v);
-      if (harbors && c.vport[v]) s += 0.9 * (L.portsW || 0.5) * (d.kind === 'city' ? 2 : 1);
+      if (ports && c.vport[v]) s += 0.9 * (L.portsW || 0.5) * (d.kind === 'city' ? 2 : 1);
       if (c.two && tokensOn(st)) {
         const ts = c.T.verts[v].hexes.map((h) => st.hexes[h].terrain);
         s += 0.25 * ((ts.includes('desert') ? 2 : 0) + (ts.includes('sea') ? 1 : 0));
@@ -8253,7 +8248,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       if (s > bs) { bs = s; bv = v; }
     }
     return { a: { t: 'place_building', v: bv }, why: 'Found your ' + (d.kind || 'settlement') + ' here: the best mix of likely numbers and different resources still open'
-      + (c.vport[bv] ? ', with a harbor' : '') + '.' };
+      + (c.vport[bv] ? ', with a port' : '') + '.' };
   }
 
   function setupRoad(c, d) {
@@ -8329,7 +8324,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         return chooseTrade(c, d);
       case 'event_pick': {
         prepare(c);
-        const take = mostUseful(c, st.bank, 1);
+        const take = mostUseful(c, st.supply, 1);
         const k = Object.keys(take)[0];
         if (!k) return null;
         return { a: { t: 'pick', res: k }, why: 'Take 1 ' + lc(k) + ': it is the card your plans need most.' };
@@ -8435,7 +8430,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         return freeRoad(c);
       case 'event_pick': {
         const need = {};
-        for (const k of RES) if (st.bank[k] > 0) need[k] = (c.prod.rate[p][k] > 0 ? 1 : 2) + BH.rand(box);
+        for (const k of RES) if (st.supply[k] > 0) need[k] = (c.prod.rate[p][k] > 0 ? 1 : 2) + BH.rand(box);
         const k = Object.keys(need).sort((a, b) => need[b] - need[a])[0];
         return k ? { a: { t: 'pick', res: k } } : null;
       }
@@ -8494,16 +8489,16 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
           if (missingOf(w.cost) !== 1) continue;
           let get = null;
           for (const k in w.cost) if (k !== 'gold' && c.hand[k] < w.cost[k]) get = k;
-          if (get && st.bank[get] > 0) return { a: { t: 'gold_for_resource', get }, why: 'Buy 1 ' + lc(get) + ' with gold.' };
+          if (get && st.supply[get] > 0) return { a: { t: 'gold_for_resource', get }, why: 'Buy 1 ' + lc(get) + ' with gold.' };
         }
       }
-      if (mem.bank < (fat ? 3 : 2) && coin('bank') < 0.9) {
+      if (mem.supply < (fat ? 3 : 2) && coin('supply') < 0.9) {
         const order = wishes.slice().sort((a, b) => missingOf(a.cost) - missingOf(b.cost));
         for (const w of order) {
           const missing = [];
           for (const k in w.cost) if (k !== 'gold') for (let j = c.hand[k]; j < w.cost[k]; j++) missing.push(k);
-          if (!missing.length || st.bank[missing[0]] <= 0 || mem.gave[missing[0]]) continue;
-          if (!fat && missing.length > 2 - mem.bank) continue;
+          if (!missing.length || st.supply[missing[0]] <= 0 || mem.gave[missing[0]]) continue;
+          if (!fat && missing.length > 2 - mem.supply) continue;
           let give = null, pile = 0, sets = 0;
           for (const k of RES) {
             if (mem.got[k]) continue;
@@ -8512,7 +8507,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
             if (spare >= c.ratio[k] && spare > pile) { pile = spare; give = k; }
           }
           if (give && (fat || sets >= missing.length)) {
-            const a = { t: 'bank_trade', give, get: missing[0] };
+            const a = { t: 'supply_trade', give, get: missing[0] };
             return { a, why: Bots.describe(st, a) + '.' };
           }
         }
@@ -8701,7 +8696,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       case 'play': {
         const def = E.devDef(st, a.card);
         let s = 'Play ' + (def ? def.name : a.card);
-        if (a.card === 'year_of_plenty' && Array.isArray(a.res)) s += ' (' + a.res.map(lc).join(' and ') + ')';
+        if (a.card === 'invention' && Array.isArray(a.res)) s += ' (' + a.res.map(lc).join(' and ') + ')';
         else if (a.card === 'monopoly' && a.res) s += ' on ' + lc(a.res);
         return s;
       }
@@ -8721,13 +8716,13 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       case 'build_settlement': return 'Build a settlement';
       case 'build_city': return 'Upgrade a settlement to a city';
       case 'buy_dev': return 'Buy a development card';
-      case 'bank_trade': return 'Trade ' + E.tradeRatio(st, me, a.give) + ' ' + lc(a.give) + ' to the bank for 1 ' + lc(a.get);
+      case 'supply_trade': return 'Trade ' + E.tradeRatio(st, me, a.give) + ' ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get);
       case 'offer_trade': {
         const whom = a.to === 'all' ? 'everyone' : Array.isArray(a.to) ? listOr(st, a.to) : pname(st, a.to);
         return 'Offer ' + whom + ' ' + E.listCards(a.give || {}) + ' for ' + E.listCards(a.get || {});
       }
       case 'end_turn': return 'End your turn';
-      case 'pick': return 'Take 1 ' + lc(a.res) + ' from the bank';
+      case 'pick': return 'Take 1 ' + lc(a.res) + ' from the supply';
       case 'give':
         if (a.cards) return 'Give back ' + E.listCards(a.cards);
         return 'Give 1 ' + lc(a.res) + (a.to != null ? ' to ' + pname(st, a.to) : d && d.to != null ? ' to ' + pname(st, d.to) : '');
@@ -9381,9 +9376,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  * A wagon location {train, e} is valued for every seat (W, points): +1 VP now for a building whose corner gets
  * its second wagon edge, a likely +1 later for a building on the new head of the train (the next wagon of that
  * train starts there), a little for buildings one step further, settlement sites between two wagons that the
- * seat can reach, and the Longest Road (a wagon on a road adds 1 to its length). My utility of a location is my
+ * seat can reach, and the Longest Route (a wagon on a road adds 1 to its length). My utility of a location is my
  * W minus the rivals' W weighted by how dangerous they are (a rival reaching the target is a loss), plus the
- * Longest Road change.
+ * Longest Route change.
  * - Placing (train_place): the location with the best utility.
  * - Bidding (train_bid): what controlling the wagon is worth to me (best location vs the one the likely
  *   controller would pick), against the wool/wheat it costs; the bids already made are public, later bids are
@@ -9420,7 +9415,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   }
   const live = (c) => (c.state.wagonsLeft || 0) > 0;
 
-  /* Effects of a wagon at spot {train, e}: per-seat points W, plus my Longest Road change. */
+  /* Effects of a wagon at spot {train, e}: per-seat points W, plus my Longest Route change. */
   function effects(c, spot) {
     if (!c.sc.eff) c.sc.eff = {};
     const key = spot.train + ':' + spot.e;
@@ -9461,10 +9456,10 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         }
       }
     }
-    // Longest Road: a wagon on a road edge adds 1 to that road
+    // Longest Route: a wagon on a road edge adds 1 to that road
     let lr = 0;
     const o = c.edgeOwner[spot.e];
-    if (o != null && H.cfg(st, 'longestRoad', true) !== false) {
+    if (o != null && H.cfg(st, 'longestRoute', true) !== false) {
       const lens0 = H.roadLens(c).slice();
       const had = st.wagons[spot.e];
       st.wagons[spot.e] = spot.train;
@@ -9521,7 +9516,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const ef = effects(c, s);
     const p = c.p;
     if (ef.vp[p]) return verb + ': one of your buildings ends up between two wagons, worth a point.';
-    if (ef.lr > 2) return verb + ': the wagon lengthens your road towards the Longest Road.';
+    if (ef.lr > 2) return verb + ': the wagon lengthens your road towards the Longest Route.';
     if (ef.W[p] > 3) return verb + ': the train heads towards your buildings, so they can earn a point later.';
     return verb + ': it gives your rivals the least.';
   }
@@ -9730,7 +9725,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  * - Corners by the water: a corner on a fishing ground or the lake is worth its expected fish tokens per roll
  *   (a token is about 1.8 fish, roughly four fifths of a resource card), in setup, settling and cities.
  * - Spending fish (hard / medium): take the one resource that completes a build (4), a free road where the
- *   planner wants one (5, towards a site or the Longest Road), a development card (7), a steal from the leader
+ *   planner wants one (5, towards a site or the Longest Route), a development card (7), a steal from the leader
  *   when the tokens pile up (3), and taking the robber off the board when it blocks your hexes (2, before the
  *   roll). Payments always use the cheapest set of tokens (least overpay, then fewest tokens).
  * - The 7-token cap: swap the smallest token when a fresh draw is worth more (the unseen tokens are counted
@@ -9888,12 +9883,12 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         const miss = missingOf(c, g);
         if (!miss || !miss.length || miss.length > (hard ? 2 : 1)) continue;
         const r = miss[0];
-        if (!(st.bank[r] > 0)) continue;
+        if (!(st.supply[r] > 0)) continue;
         const p1 = payFor(c, 'take', fish);
         if (!p1) continue;
         let paid = p1.paid;
         if (miss.length === 2) {
-          if (!(st.bank[miss[1]] > (miss[1] === r ? 1 : 0))) continue;
+          if (!(st.supply[miss[1]] > (miss[1] === r ? 1 : 0))) continue;
           const p2 = payFor(c, 'take', minus(fish, p1.pay));
           if (!p2) continue;
           paid += p2.paid;
@@ -9926,7 +9921,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       if (pf && spots.includes(c.roadGoal.a.e)) {
         const viaCards = H.holds(c, c.roadGoal.cost) ? 1.6 : 0;
         out.push({ a: { t: 'fish', what: 'road', e: c.roadGoal.a.e, pay: pf.pay }, score: c.roadGoal.value + 0.6 - pf.paid * fpt - viaCards,
-          why: 'Spend ' + fishWords(pf.paid) + ' on a free road: ' + (/Longest Road/.test(c.roadGoal.why || '') ? 'it lengthens your road towards the Longest Road.' : 'it heads for your next settlement site.') });
+          why: 'Spend ' + fishWords(pf.paid) + ' on a free road: ' + (/Longest Route/.test(c.roadGoal.why || '') ? 'it lengthens your road towards the Longest Route.' : 'it heads for your next settlement site.') });
       }
     }
 
@@ -9951,7 +9946,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
     // tokens at the cap: turn fish into a useful card rather than waste the next catch
     if (fish.length >= TB.FISH_MAX && total >= 4 && c.handSize < 7) {
-      const take = H.mostUseful(c, st.bank, 1);
+      const take = H.mostUseful(c, st.supply, 1);
       const r = Object.keys(take)[0];
       const pf = payFor(c, 'take', fish);
       if (r && pf) out.push({ a: { t: 'fish', what: 'take', res: r, pay: pf.pay }, score: 0.9 + 0.1 * H.copyValue(c, r, c.hand[r] + 1),
@@ -10002,8 +9997,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     }
     if (total >= 7 && st.devDeck.length && coin('dev') < 0.6) return { a: { t: 'fish', what: 'dev' }, why: 'Trade fish for a development card.' };
     if (total >= 4 && (fish.length >= TB.FISH_MAX || coin('take') < 0.25)) {
-      const opts = RES.filter((k) => st.bank[k] > 0 && !c.prod.rate[p][k]);
-      const pool = opts.length ? opts : RES.filter((k) => st.bank[k] > 0);
+      const opts = RES.filter((k) => st.supply[k] > 0 && !c.prod.rate[p][k]);
+      const pool = opts.length ? opts : RES.filter((k) => st.supply[k] > 0);
       if (pool.length) return { a: { t: 'fish', what: 'take', res: pool[Math.floor(coin('res') * pool.length)] }, why: 'Trade fish for a resource.' };
     }
     return null;
@@ -10066,7 +10061,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  * - Buying gold: spare cards become gold when that lifts you out of Poor or makes you Wealthiest at a fair
  *   price (or wins the game on the spot).
  * - Bridges: a purchase worth its 3 gold, the settlement sites it brings closer than any road could (the river
- *   is otherwise a wall), and its length for the Longest Road (a bridge counts as a road).
+ *   is otherwise a wall), and its length for the Longest Route (a bridge counts as a road).
  * - River gold: corners on river tiles (+1 gold) in setup and settling, and roads along river tiles (+1 gold)
  *   in setup and when such a road is as short a way to the next site as the planner's own.
  * Easy plays simply: a bridge now and then when it can afford one.
@@ -10214,7 +10209,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   }
   function bridgeRoad(c, e) {
     const st = c.state;
-    if (H.cfg(st, 'longestRoad', true) === false) return 0;
+    if (H.cfg(st, 'longestRoute', true) === false) return 0;
     const lens0 = H.roadLens(c).slice();
     const old = st.bridges[e];
     st.bridges[e] = c.p;
@@ -10229,7 +10224,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       for (let q = 0; q < lens0.length; q++) if (q !== c.p) rmax = Math.max(rmax, lens0[q] || 0);
       if (len >= rmax - 1 && len >= 3) v = 3;
     }
-    if (v > 0 && st.longestRoad !== c.p && v >= 15) v += H.winBonus(c, TB.AWARD_VP);
+    if (v > 0 && st.longestRoute !== c.p && v >= 15) v += H.winBonus(c, TB.AWARD_VP);
     return v;
   }
   function bridgeGoals(c) {
@@ -10246,7 +10241,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     }
     if (!best || best.value <= 0) return [];
     const why = best.br.val > Math.max(best.lr, best.gold) ? 'Build a bridge: it crosses the river towards a good settlement site and earns ' + G.bridge + ' gold.'
-      : best.lr > best.gold ? 'Build a bridge: it lengthens your road towards the Longest Road and earns ' + G.bridge + ' gold.'
+      : best.lr > best.gold ? 'Build a bridge: it lengthens your road towards the Longest Route and earns ' + G.bridge + ' gold.'
         : 'Build a bridge for the ' + G.bridge + ' gold it earns' + (standDelta(c, c.gold + G.bridge) > 0 ? ': that improves your gold standing.' : '.');
     return [{ key: 'bridge', kind: 'bridge', cost: E.cost(st, c.p, 'bridge'), value: best.value, a: { t: 'build_bridge', e: best.e }, why }];
   }
@@ -10934,9 +10929,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/classic/ui/art.js
-/* Oakhaven — artwork for the classic island game, drawn in SVG.
+/* Catan — artwork for the classic island game, drawn in SVG.
  * Land hexes reuse the illustrated terrain of BH.Art; this file adds the water of the sea frame (each
- * stretch of it seeds its own little RNG, so no two look alike), the number discs, the harbor signs
+ * stretch of it seeds its own little RNG, so no two look alike), the number discs, the port signs
  * and the small icons the table uses. */
 (function (root) {
   'use strict';
@@ -11972,7 +11967,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     strongestPorts: { title: ['Strongest', 'Ports'], vp: '2', band: '#2f6f9a' },
     wealthiest: { title: ['Wealthiest', 'Catanian'], vp: '+1', band: '#a8323e' },
     poor: { title: ['Poor', 'Catanian'], vp: '−2', band: '#6b5a3a' },
-    longestRoad: { title: ['Longest', 'Road'], vp: '2', band: '#8a5a2b' },
+    longestRoute: { title: ['Longest', 'Route'], vp: '2', band: '#8a5a2b' },
     largestArmy: { title: ['Largest', 'Army'], vp: '2', band: '#6a3a8a' },
     oldBoot: { title: ['Old Boot', 'needs +1 VP'], vp: '!', band: '#3a7a8a' },
   };
@@ -11991,7 +11986,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         return `<rect x="-28" y="-40" width="56" height="40" fill="#8a7a5a"/><path d="M-28 -10h56V0h-56z" fill="#5a4a32"/>` +
           `<path d="M-12 -10c-4 -1 -6 -8 -2 -13l4 -5h8l3 5c4 5 2 12 -2 13Z" fill="#c9b38a" stroke="#4a3a22" stroke-width="1"/><path d="M-8 -28q4 -4 8 0" stroke="#4a3a22" stroke-width="1" fill="none"/>` +
           `<path d="M-4 -18l2 2M2 -20l-2 3" stroke="#4a3a22" stroke-width=".8"/><path d="M10 -14q4 -6 9 -3" stroke="#3a2a14" stroke-width="1.2" fill="none"/><circle cx="16" cy="-24" r="1.2" fill="#3a2a14" opacity=".5"/>`;
-      case 'longestRoad':
+      case 'longestRoute':
         return `<rect x="-28" y="-40" width="56" height="40" fill="#9fd36a"/><path d="M-28 -28q28 -8 56 0V0h-56z" fill="#86bf52"/>` +
           `<path d="M-6 0L-2 -14Q2 -26 10 -30Q16 -34 28 -34" stroke="#c9a46a" stroke-width="9" fill="none"/><path d="M-6 0L-2 -14Q2 -26 10 -30Q16 -34 28 -34" stroke="#e9d3a2" stroke-width="5" fill="none" stroke-dasharray="3 3"/>` +
           `<path d="M-20 -14l-4 -10l-4 10Z" fill="#2f8a4c"/><path d="M20 -10l-3 -8l-3 8Z" fill="#2f8a4c"/>`;
@@ -12005,7 +12000,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     }
   }
   Art.award = function (kind) {
-    const a = AWARDS[kind] || AWARDS.longestRoad;
+    const a = AWARDS[kind] || AWARDS.longestRoute;
     const cid = uid('aw');
     const vpTxt = a.vp;
     const neg = vpTxt.charAt(0) === '−';
@@ -12230,7 +12225,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     return vignette(w, h, sc.defs, sc.body);
   };
   Art.DEV_IDS = Object.keys(DEV).concat(['victory_point']);
-  // variant (victory_point only): 0 stained glass, 1 marble statue, 2 tools — pick by card name
+  // variant (victory_point only): 0 stained glass, 1 marble statue, 2 tools
   Art.devArt = function (cardId, w, h, variant) {
     const mk = cardId === 'victory_point' ? VP_ART[(variant || 0) % VP_ART.length] : DEV[cardId] || DEV.knight;
     const sc = mk();
@@ -12389,7 +12384,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  * commodity hexes with paths, plaza and X markers, fishing grounds on the frame notches, and the robber
  * beside the board when it is off it.
  *
- * Layer order: sea frame & shore -> harbors -> tiles -> rivers -> [tiles] -> discs -> fishing grounds,
+ * Layer order: sea frame & shore -> ports -> tiles -> rivers -> [tiles] -> discs -> fishing grounds,
  * bridge sites, X markers -> [marks] -> hex targets -> robber -> roads, bridges, trains -> [edges] -> edge
  * targets -> buildings, wagons, knights, barbarians -> [pieces] -> vertex targets -> hints -> [top].
  * The bracketed names are extra layers: the scenario UI plug-in (TB.UI.scenarios[id].layers(ctx, state))
@@ -12489,7 +12484,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const cx = mx + nx * 30, cy = my + ny * 30;
     const va = T.verts[e.a], vb = T.verts[e.b];
     const any = p.type === 'any';
-    const text = any ? '3:1 harbor: trade 3 matching cards of any one kind for 1 card' : label(p.type) + ' harbor: trade 2 ' + label(p.type).toLowerCase() + ' for 1 card of any kind';
+    const text = any ? '3:1 port: trade 3 matching cards of any one kind for 1 card' : label(p.type) + ' port: trade 2 ' + label(p.type).toLowerCase() + ' for 1 card of any kind';
     let s = `<g class="port"><title>${esc(text + '. A settlement or city on either end of this coast lets you use it.')}</title>`;
     s += `<path d="M${f(va.x * S)} ${f(va.y * S)}L${f(cx)} ${f(cy)}L${f(vb.x * S)} ${f(vb.y * S)}" class="pier"/>`;
     s += `<g transform="translate(${f(cx)},${f(cy)}) scale(${PK})"><rect x="-15" y="-15" width="30" height="30" rx="8" class="port-sign${any ? ' any' : ''}"/>`;
@@ -12803,7 +12798,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const m = TB.SC && TB.SC[state.scenario];
     if (m && m[k] !== undefined) return m[k] !== false;
     // the scenarios without a robber (or awards), before their module has loaded
-    const OFF = { robber: ['barbarians', 'traders'], largestArmy: ['barbarians'], longestRoad: ['traders'], gold: [] };
+    const OFF = { robber: ['barbarians', 'traders'], largestArmy: ['barbarians'], longestRoute: ['traders'], gold: [] };
     return !(OFF[k] && OFF[k].includes(state.scenario));
   }
   Board.cfgOn = cfgOn;
@@ -12847,7 +12842,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     if (st.scenario && st.scenario !== 'base' && R.TABS.some((t) => t.id === st.scenario)) return st.scenario;
     const v = st.variants || {};
     if (v.two) return 'two';
-    if (v.friendlyRobber || v.harbors || v.events) return 'variants';
+    if (v.friendlyRobber || v.ports || v.events) return 'variants';
     return 'basics';
   };
 
@@ -12860,7 +12855,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     basics: () => `
       <p class="lede"><b>Traders &amp; Barbarians</b> adds five scenarios and four ways to vary the classic island game. Every one of them is built on the same base rules, recapped here. Pick a scenario in <i>New game</i>; the tabs above explain each.</p>
       <h3>The island</h3>
-      <p>Nineteen land hexes sit inside a frame of 18 sea hexes with 9 harbors: 4 forest (${icon('wood', 'sm')} wood), 3 hills (${icon('brick', 'sm')} brick), 4 pasture (${icon('wool', 'sm')} wool), 4 fields (${icon('wheat', 'sm')} wheat), 3 mountains (${icon('ore', 'sm')} ore) and 1 desert. Each producing hex carries a number disc from 2 to 12 (no 7). The scenarios swap some of these hexes for new ones.</p>
+      <p>Nineteen land hexes sit inside a frame of 18 sea hexes with 9 ports. There are 4 forest (${icon('wood', 'sm')} wood), 3 hills (${icon('brick', 'sm')} brick), 4 pasture (${icon('wool', 'sm')} wool), 4 fields (${icon('wheat', 'sm')} wheat), 3 mountains (${icon('ore', 'sm')} ore) and 1 desert. Each producing hex carries a number disc from 2 to 12 (no 7). The scenarios swap some of these hexes for new ones.</p>
       <h3>Setting up</h3>
       <ol class="rsteps">
         <li>Everyone rolls; the highest roll places first.</li>
@@ -12871,7 +12866,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <h3>Your turn</h3>
       <ol class="rsteps">
         <li><b>Roll</b> (or, with the event cards, reveal a card). Every hex showing that number pays: 1 card per settlement on its corners, 2 per city. A hex with the robber on it pays nothing.</li>
-        <li><b>Trade</b> with the other players (any deal both sides agree to) or with the bank at 4:1, 3:1 at a general harbor, 2:1 at a harbor of that resource.</li>
+        <li><b>Trade</b> with the other players (any deal both sides agree to) or with the supply at 4:1, 3:1 at a general port, 2:1 at a port of that resource.</li>
         <li><b>Build</b> as much as you can pay for, then end your turn.</li>
       </ol>
       <table class="rt"><thead><tr><th>Build</th><th>Cost</th><th>Notes</th></tr></thead><tbody>
@@ -12881,16 +12876,16 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         <tr><td>${icon('devcard', 'sm')} Development card</td><td>${cost(C.dev)}</td><td>A Knight, a hidden point, or a one-off bonus. One played per turn, never on the turn you bought it.</td></tr>
       </tbody></table>
       <h3>A 7, the robber and knights</h3>
-      <p>On a 7 nobody produces. Anyone holding more than ${TB.HAND_LIMIT} cards gives back half (rounded down). Then the roller moves the robber to another land hex and takes a random card from a player with a building beside it. A Knight card does the same without the discards and counts toward the <b>Largest Army</b> (3 knights or more, and more than anyone: 2 points). The <b>Longest Road</b> (5 or more in one line, the longest on the island) is also worth 2 points.</p>
+      <p>On a 7 nobody produces. Anyone holding more than ${TB.HAND_LIMIT} cards gives back half (rounded down). Then the roller moves the robber to another land hex and takes a random card from a player with a building beside it. A Knight card does the same without the discards and counts toward the <b>Largest Army</b> (3 knights or more, and more than anyone: 2 points). The <b>Longest Route</b> (5 or more in one line, the longest on the island) is also worth 2 points.</p>
       <h3>Winning</h3>
-      <p>Reach the target on your own turn: ${T.base} points in the base game. Each scenario sets its own target (shown in <i>New game</i>), and the harbors variant adds 1.</p>
+      <p>Reach the target on your own turn: ${T.base} points in the base game. Each scenario sets its own target (shown in <i>New game</i>), and the ports variant adds 1.</p>
       <table class="rt"><thead><tr><th>Scenario</th><th class="num">Points to win</th><th>No longer used</th></tr></thead><tbody>
         <tr><td>${name('base')}</td><td class="num">${T.base}</td><td>–</td></tr>
         <tr><td>${name('fishing')}</td><td class="num">${T.fishing}</td><td>the desert (replaced by the lake); the holder of the old boot needs 1 more</td></tr>
         <tr><td>${name('rivers')}</td><td class="num">${T.rivers}</td><td>the desert (the two swamps produce nothing instead)</td></tr>
         <tr><td>${name('caravans')}</td><td class="num">${T.caravans}</td><td>the desert (replaced by the watering hole)</td></tr>
         <tr><td>${name('barbarians')}</td><td class="num">${T.barbarians}</td><td>the robber, the base development cards, Largest Army</td></tr>
-        <tr><td>${name('traders')}</td><td class="num">${T.traders}</td><td>the robber, the base development cards, Longest Road, the 2 and 12 discs</td></tr>
+        <tr><td>${name('traders')}</td><td class="num">${T.traders}</td><td>the robber, the base development cards, Longest Route, the 2 and 12 discs</td></tr>
       </tbody></table>`,
 
     variants: () => `
@@ -12898,7 +12893,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <h3>Friendly robber</h3>
       <p>The robber leaves the small fry alone. It may not be moved to a hex that touches a building of anyone with <b>2 points or fewer</b> (points everyone can see; hidden victory point cards do not count), and those players cannot be robbed. If no hex is left, the robber goes back to the desert, and you may rob someone there who has more than 2 points. On the board, the protected hexes show a blue shield while you move the robber.</p>
       <h3>Harbors (Strongest Ports)</h3>
-      <p>Buildings on harbors earn a special card. Each settlement on a harbor corner counts 1 and each city 2. The first player to reach <b>3</b> takes the <b>Strongest Ports</b> card, worth <b>2 points</b>; anyone who later has strictly more takes it over. You play to <b>1 point more</b> than usual.</p>
+      <p>Buildings on ports earn a special card. Each settlement on a port corner counts 1 and each city 2. The first player to reach <b>3</b> takes the <b>Strongest Ports</b> card, worth <b>2 points</b>; anyone who later has strictly more takes it over. You play to <b>1 point more</b> than usual.</p>
       <div class="tokrow"><figure>${Art.awardSvg('strongestPorts', 64)}<figcaption>Strongest Ports</figcaption></figure></div>
       <h3>Event cards</h3>
       <p>The dice are put away. Each turn you reveal the top card of the event deck: its <b>number</b> is the roll, and its <b>event</b> happens first. The 36 cards follow the dice odds exactly (one 2, two 3s, … six 7s, … one 12), so over a deck every number turns up as often as it should, but no more.</p>
@@ -12909,7 +12904,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <table class="rt cardlist"><thead><tr><th>Event</th><th>What happens</th></tr></thead><tbody>
         ${Object.keys(TB.EVENTS).map((id) => `<tr><td>${TB.EVENTS[id].name}</td><td>${TB.EVENTS[id].text}</td></tr>`).join('')}
       </tbody></table>
-      <p>Earthquake damage: tip the road over. A damaged road still counts for Longest Road but blocks your road building until repaired, and nobody may settle at its ends. With the earthquake and the other decisions, the table asks you in a dialog or lights up the board. The full deck by number is in <i>Card lists</i>. With Barbarian Attack and Traders &amp; Barbarians, which have no robber, the robber events do the scenario's version of a 7 or nothing.</p>`,
+      <p>Earthquake damage: tip the road over. A damaged road still counts for Longest Route but blocks your road building until repaired, and nobody may settle at its ends. With the earthquake and the other decisions, the table asks you in a dialog or lights up the board. The full deck by number is in <i>Card lists</i>. With Barbarian Attack and Traders &amp; Barbarians, which have no robber, the robber events do the scenario's version of a 7 or nothing.</p>`,
 
     two: () => `
       <p class="lede"><b>Catan for Two</b>: you against one rival, with two imaginary <b>neutral</b> players whose pieces you both build. It works with every scenario.</p>
@@ -12917,7 +12912,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <ul>
         <li>Each neutral player starts with one settlement on a fixed corner (bottom of the top-row centre hex and top of the bottom-row centre hex).</li>
         <li><b>Every road you build</b> (bought or free) lets you build one free road for a neutral player of your choice, joined to that neutral's network. <b>Every settlement you build</b> gives a free neutral settlement; if no neutral has a legal corner, a road instead. Use them to wall your rival off.</li>
-        <li>Neutral settlements never produce. A neutral road can hold the Longest Road (and take it from you).</li>
+        <li>Neutral settlements never produce. A neutral road can hold the Longest Route (and take it from you).</li>
       </ul>
       <h3>Two productions a turn</h3>
       <p>Roll twice each turn and produce for both totals. If the second roll equals the first, roll it again. With the event cards, simply reveal two cards.</p>
@@ -12948,7 +12943,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <table class="rt"><thead><tr><th class="num">Fish</th><th>Buys</th></tr></thead><tbody>
         <tr><td class="num">${TB.FISH_COST.remove_robber}</td><td>Take the robber off the board.</td></tr>
         <tr><td class="num">${TB.FISH_COST.steal}</td><td>Take 1 random resource from a player of your choice.</td></tr>
-        <tr><td class="num">${TB.FISH_COST.take}</td><td>Take 1 resource of your choice from the bank.</td></tr>
+        <tr><td class="num">${TB.FISH_COST.take}</td><td>Take 1 resource of your choice from the supply.</td></tr>
         <tr><td class="num">${TB.FISH_COST.road}</td><td>Build a road for free.</td></tr>
         <tr><td class="num">${TB.FISH_COST.dev}</td><td>Draw a development card for free.</td></tr>
       </tbody></table>
@@ -12966,12 +12961,12 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       </ul>
       <h3>Bridges and gold</h3>
       <ul>
-        <li>A <b>bridge</b> costs ${cost(C.bridge)}, is worth no points, and works like a road for connecting and for the Longest Road. You have 3. It must join your own road or building, and Road Building cannot place one.</li>
+        <li>A <b>bridge</b> costs ${cost(C.bridge)}, is worth no points, and works like a road for connecting and for the Longest Route. You have 3. It must join your own road or building, and Road Building cannot place one.</li>
         <li>You earn gold when you build by the rivers: <b>1</b> for a settlement on a corner of a river hex, <b>1</b> for a road along a river hex (in the setup too), <b>3</b> for a bridge.</li>
       </ul>
       <h3>Using gold</h3>
       <ul>
-        <li>Buy 1 gold for the cards you would pay the bank for one card (4, or your harbor rate).</li>
+        <li>Buy 1 gold for the cards you would pay the supply for one card (4, or your port rate).</li>
         <li>Pay <b>2 gold</b> for any 1 resource, up to <b>twice</b> a turn.</li>
         <li>Offer gold in trades with other players.</li>
         <li>Gold is not a card: it does not count for the hand limit and cannot be robbed or taken by Monopoly.</li>
@@ -12990,12 +12985,12 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <h3>Placing wagons</h3>
       <ul>
         <li>If you built at least one settlement or city in your turn, a <b>vote</b> is held at its end. Everyone secretly bids any number of wool and wheat cards and names where the next wagon should go.</li>
-        <li>The player who bid more than all the others together chooses. Otherwise the place named most often wins; on a tie, the biggest bidder's choice; then yours. The bid cards are paid to the bank.</li>
+        <li>The player who bid more than all the others together chooses. Otherwise the place named most often wins; on a tie, the biggest bidder's choice; then yours. The bid cards are paid to the supply.</li>
         <li>A wagon may only extend a train at its head: trains never branch. When a train reaches another, they merge and that train ends. There are ${TB.CARAVAN_WAGONS} wagons.</li>
       </ul>
       <h3>What wagons do</h3>
       <ul>
-        <li>A wagon on one of your roads makes that road count <b>1 longer</b> for the Longest Road.</li>
+        <li>A wagon on one of your roads makes that road count <b>1 longer</b> for the Longest Route.</li>
         <li>Each of your settlements or cities with wagons on at least <b>2</b> of the paths at its corner earns <b>1 point</b>.</li>
       </ul>`,
 
@@ -13010,7 +13005,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <h3>Barbarian attacks</h3>
       <ul>
         <li>Each time you build a settlement or city on your turn, the barbarians attack: roll the dice three times, re-rolling 7s and numbers already rolled. A barbarian lands on the coastal hex of each number (at most 3 per hex).</li>
-        <li>A hex with <b>3</b> barbarians is <b>conquered</b>: its disc turns face down, it stops producing, and nothing may be built on its sides or corners. A building that touches only conquered hexes (and the sea) is conquered too: it scores nothing and loses its harbor.</li>
+        <li>A hex with <b>3</b> barbarians is <b>conquered</b>: its disc turns face down, it stops producing, and nothing may be built on its sides or corners. A building that touches only conquered hexes (and the sea) is conquered too: it scores nothing and loses its port.</li>
         <li>On a <b>7</b> the usual discards happen, but instead of the robber you take 1 random card from a player of your choice.</li>
       </ul>
       <h3>Knights</h3>
@@ -13031,7 +13026,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <h3>The island</h3>
       <ul>
         <li>Three <b>commodity hexes</b> take corners of the island: the <b>quarry</b> (top right), the <b>castle</b> (left) and the <b>glassworks</b> (bottom). Each has paths from four of its corners to a <b>plaza</b> in its centre, and red X markers on its coast where no road may go. Nobody may settle on a plaza.</li>
-        <li>No robber and no Longest Road; 2s and 12s are re-rolled, and the 2 and 12 discs are out. Three <b>barbarians</b> stand on paths in the middle of the island.</li>
+        <li>No robber and no Longest Route; 2s and 12s are re-rolled, and the 2 and 12 discs are out. Three <b>barbarians</b> stand on paths in the middle of the island.</li>
         <li>Everyone starts with <b>5 gold</b>. Your <b>second</b> setup building is a <b>city</b>, and your wagon starts on its corner.</li>
       </ul>
       <h3>Goods</h3>
@@ -13059,7 +13054,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <h3>Barbarians and the 7</h3>
       <p>On a 7, after the discards, move one barbarian to a path without one. If one of your rivals has a road there, take 1 random card from that player. The Knight cards of this scenario do the same and count toward the Largest Army.</p>
       <table class="rt cardlist"><tbody>${devRow('traders')}</tbody></table>
-      <p>The victory point cards are named ${TB.VP_NAMES_TRADERS.join(', ')}. Gold works as in Rivers (without Wealthiest or Poor).</p>
+      <p>Gold works as in Rivers (without Wealthiest or Poor).</p>
       <div class="tokrow">${['sand', 'marble', 'glass', 'tools'].map((k) => `<figure>${sa(Art.commodity(k), 17, 44)}<figcaption>${TB.COMMODITY_LABEL[k]}</figcaption></figure>`).join('')}</div>`,
 
     cards: () => {
@@ -13109,7 +13104,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <h3>Variants</h3>
       <ul>
         <li><b>Friendly robber:</b> a slow start is protected, so a strong economy in the first turns matters a little less; once you pass 2 points, you are fair game.</li>
-        <li><b>Harbors:</b> two harbor cities give Strongest Ports on their own. A 2:1 harbor next to your best producer pays twice.</li>
+        <li><b>Ports:</b> two port cities give Strongest Ports on their own. A 2:1 port next to your best producer pays twice.</li>
         <li><b>Event cards:</b> the deck remembers. After two 6s have gone, count on them less until New Year.</li>
         <li><b>Two players:</b> use neutral roads and settlements to cut your rival off; save tokens for a Forced Trade when they hoard what you need.</li>
       </ul>
@@ -13118,7 +13113,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <h3>${name('rivers')}</h3>
       <ul><li>Roads and settlements along the rivers pay gold straight away; a bridge pays 3. Being poorest costs 2 points, so never let your gold run dry.</li><li>Gold buys exactly what you lack, twice a turn: it is a flexible second hand that cannot be robbed.</li></ul>
       <h3>${name('caravans')}</h3>
-      <ul><li>Build where the trains will go: settlements beside two wagon paths score an extra point. Bid in the vote when the train's next wagon decides your point.</li><li>Wagons lengthen roads they sit on: they swing the Longest Road.</li></ul>
+      <ul><li>Build where the trains will go: settlements beside two wagon paths score an extra point. Bid in the vote when the train's next wagon decides your point.</li><li>Wagons lengthen roads they sit on: they swing the Longest Route.</li></ul>
       <h3>${name('barbarians')}</h3>
       <ul><li>Every building invites an attack, possibly on your own coast. Inner hexes are safe from conquest.</li><li>Buy knights early, gather them on threatened coasts and strike together: prisoners are points, and losses pay gold.</li></ul>
       <h3>${name('traders')}</h3>
@@ -13145,7 +13140,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
 // ---- src/tb/ui/app.js
 /* Traders & Barbarians — the table: game loop, board targets, banner and side panels.
- * Forked from the Oakhaven table (src/classic/ui/app.js): the same look, shortcuts, bot pacing and save.
+ * Forked from the Catan table (src/classic/ui/app.js): the same look, shortcuts, bot pacing and save.
  *
  * SCENARIO UI PLUG-INS. A file src/tb/ui/sc_<id>.js (loaded after this one and dialogs.js) registers
  *   TB.UI.scenarios[id] = {
@@ -13206,7 +13201,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   U.decision = decision;
   U.settings = {
     speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'],
-    scenario: 'base', variants: { friendlyRobber: false, harbors: false, events: false, two: false },
+    scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false },
     shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 0, strictPhases: false,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
@@ -13333,26 +13328,10 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   U.safe = safe;
   const DEV_NAME = (c) => { const d = safe(() => E().devDef(U.state, c), null); return (d && d.name) || (TB.DEV[c] && TB.DEV[c].name) || c; };
   U.DEV_NAME = DEV_NAME;
-  const DEV_ICON = { knight: 'army', victory_point: 'star', road_building: 'road', year_of_plenty: 'cards', monopoly: 'swap', capture: 'prisoner', knighthood: 'horseknight', swift_knight: 'horseknight', treason: 'barbarian', swift_journey: 'wagon' };
+  const DEV_ICON = { knight: 'army', victory_point: 'star', road_building: 'road', invention: 'cards', monopoly: 'swap', capture: 'prisoner', knighthood: 'horseknight', swift_knight: 'horseknight', treason: 'barbarian', swift_journey: 'wagon' };
   U.DEV_ICON = DEV_ICON;
   const humanize = (t) => { const s = String(t).replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
   U.humanize = humanize;
-
-  /* Each victory point card shows a different name. The engine only counts them, so the names are dealt
-   * here: a fixed order per game, your own cards first, then the others' once turned face up at the end. */
-  U.vpNames = function (st, p) {
-    const names = (st.scenario === 'traders' ? TB.VP_NAMES_TRADERS : TB.VP_NAMES).slice();
-    const box = { rng: ((st.artSeed || 0) * 2654435761 + 7) >>> 0 };
-    BH.shuffle(box, names);
-    const order = [U.me].concat(st.players.map((x) => x.id).filter((q) => q !== U.me));
-    let k = 0;
-    for (const q of order) {
-      const n = st.players[q].vpCards || 0;
-      if (q === p) return names.slice(k, k + n).concat(new Array(Math.max(0, k + n - names.length)).fill('Victory Point'));
-      k += n;
-    }
-    return [];
-  };
 
   // a few words on where a corner, a path or a hex is, for buttons and labels
   const terrWord = (h) => {
@@ -13424,7 +13403,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   U.isTwo = () => !!U.settings.variants.two;
   U.newGameOptions = function (seed) {
     const s = U.settings;
-    const v = Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, s.variants);
+    const v = Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, s.variants);
     const colors = Object.keys(Art.COLORS).filter((c) => c !== s.color);
     const players = [{ name: (s.name || 'Player').slice(0, 14), color: s.color, bot: null }];
     const n = v.two ? 1 : 3;
@@ -13438,7 +13417,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   };
   U.defaultTarget = function (scenario, variants) {
     const m = TB.SC && TB.SC[scenario];
-    return ((m && m.target) || TB.TARGETS[scenario] || TB.TARGET) + (variants && variants.harbors ? TB.HARBORS_TARGET_BONUS : 0);
+    return ((m && m.target) || TB.TARGETS[scenario] || TB.TARGET) + (variants && variants.ports ? TB.PORTS_TARGET_BONUS : 0);
   };
   U.newGame = function (seed) {
     if (seed == null) seed = Math.floor(Math.random() * 4294967296);
@@ -13472,7 +13451,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   U.boot = function () {
     const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
-    U.settings.variants = Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, U.settings.variants || {});
+    U.settings.variants = Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, U.settings.variants || {});
     if (!Array.isArray(U.settings.levels) || U.settings.levels.length !== 3) U.settings.levels = ['medium', 'medium', 'medium'];
     if (!TB.SCENARIOS.includes(U.settings.scenario)) U.settings.scenario = 'base';
     if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
@@ -13673,7 +13652,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
   // ------------------------------------------------------------ the generic chooser
   // action types the table handles with its own controls (everything else is listed generically)
-  const CORE_ACTIONS = ['end_turn', 'build_road', 'build_settlement', 'build_city', 'buy_dev', 'bank_trade', 'play', 'repair_road',
+  const CORE_ACTIONS = ['end_turn', 'build_road', 'build_settlement', 'build_city', 'buy_dev', 'supply_trade', 'play', 'repair_road',
     'buy_gold', 'gold_for_resource', 'spend_tokens', 'knight_tokens', 'offer_trade', 'roll'];
   U.CORE_DECISIONS = ['setup_building', 'setup_road', 'preroll', 'main', 'discard', 'move_robber', 'steal', 'free_road', 'trade_response',
     'trade_choose', 'event_pick', 'event_give', 'helpful_give', 'damage_road', 'neutral_road', 'neutral_settlement', 'forced_give', 'over'];
@@ -13963,7 +13942,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         case 'helpful_give': title = 'Helpful Neighbor: give a card away'; break;
         case 'damage_road':
           title = 'Earthquake: choose one of your roads to damage';
-          detail = 'Click one of your roads (outlined in red). Until you repair it (1 brick and 1 wood) you cannot build roads, and nobody may settle at its ends. It still counts for Longest Road.';
+          detail = 'Click one of your roads (outlined in red). Until you repair it (1 brick and 1 wood) you cannot build roads, and nobody may settle at its ends. It still counts for Longest Route.';
           break;
         case 'neutral_road':
         case 'neutral_settlement': {
@@ -14057,7 +14036,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       if (E().pieces(st, me).roads <= 0) return 'You have no roads left to place.';
       if (!E().roadSpots(st, me, 'free').length) return 'There is nowhere to place a road right now.';
     }
-    if (card === 'year_of_plenty' && RES.every((k) => !st.bank[k])) return 'The bank is empty.';
+    if (card === 'invention' && RES.every((k) => !st.supply[k])) return 'The supply is empty.';
     if (!safe(() => E().playOptions(st, me, card).length, 0)) return 'This card cannot be played right now.';
     return '';
   };
@@ -14121,7 +14100,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Total">${d ? a + b : ''}</span></div>`;
     }
     const devTotal = devDeckTotal(st);
-    const bank = RES.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the bank: ${st.bank[k]} of 19">${icon(k, 'sm')}${st.bank[k]}</span>`).join('') +
+    const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]} of 19">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
       `<span class="bk" title="Development cards left in the deck: ${(st.devDeck || []).length} of ${devTotal}">${icon('devcard', 'sm')}${(st.devDeck || []).length}</span>`;
     const rolls = st.rolls || [];
     const total = rolls.reduce((x, y) => x + (y || 0), 0);
@@ -14146,8 +14125,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     return (
       `<div class="panel-head"><h2>${head}</h2><span class="muted">${who}</span></div>` + top +
       `<p class="tray-cap">${cap}</p>` +
-      `<p class="dlg-label cl-banklabel">Bank and development deck</p>` +
-      `<div class="bank cl-bank" aria-label="Cards left in the bank">${bank}</div>` + hist
+      `<p class="dlg-label cl-supplylabel">Supply and development deck</p>` +
+      `<div class="supply cl-supply" aria-label="Cards left in the supply">${bank}</div>` + hist
     );
   }
   function devDeckTotal(st) {
@@ -14172,10 +14151,10 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         `<small><span class="award-pts">${pts || 2} VP</span> · ${holder != null ? U.pname(holder) + ' · ' + best(holder) + ' ' + unit : 'needs ' + need}</small></div></div>`;
     };
     let s = '';
-    if (U.awardOn('longestRoad')) s += card('road', 'Longest Road', 'road', st.longestRoad, '5 in a row', (p) => lens[p] || 0, 'roads');
+    if (U.awardOn('longestRoute')) s += card('road', 'Longest Route', 'road', st.longestRoute, '5 in a row', (p) => lens[p] || 0, 'roads');
     if (U.awardOn('largestArmy')) s += card('army', 'Largest Army', 'army', st.largestArmy, '3 knights', (p) => (st.players[p] ? st.players[p].knights || 0 : 0), 'knights');
-    if (st.variants.harbors) s += card('ports', 'Strongest Ports', 'anchor', st.strongestPorts, '3 VP on harbors', (p) => safe(() => E().portBuildings(st, p).vp, 0), 'VP on harbors', TB.PORTS_VP);
-    return s ? `<div class="awards${st.variants.harbors ? ' three' : ''}">${s}</div>` : '';
+    if (st.variants.ports) s += card('ports', 'Strongest Ports', 'anchor', st.strongestPorts, '3 VP on ports', (p) => safe(() => E().portBuildings(st, p).vp, 0), 'VP on ports', TB.PORTS_VP);
+    return s ? `<div class="awards${st.variants.ports ? ' three' : ''}">${s}</div>` : '';
   }
 
   function standingsHTML(d) {
@@ -14188,7 +14167,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       const v = safe(() => E_.vpBreakdown(st, p.id), {});
       const devHeld = (p.dev || []).length + (p.devNew || []).length + (p.vpCards || 0);
       const tags = [];
-      if (st.longestRoad === p.id) tags.push('<span class="tag gold" title="Longest Road: 2 points">Longest Road</span>');
+      if (st.longestRoute === p.id) tags.push('<span class="tag gold" title="Longest Route: 2 points">Longest Route</span>');
       if (st.largestArmy === p.id) tags.push('<span class="tag gold" title="Largest Army: 2 points">Largest Army</span>');
       if (st.strongestPorts === p.id) tags.push('<span class="tag gold" title="Strongest Ports: 2 points">Strongest Ports</span>');
       if (p.id === U.me && p.vpCards && st.phase !== 'over') tags.push(`<span class="tag" title="Your victory point cards: they count for you but the others cannot see them">${p.vpCards} hidden VP</span>`);
@@ -14213,7 +14192,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         `<span title="Resource cards in hand">${icon('cards', 'sm')}${handSize(st, p.id)}</span>` +
         `<span title="Development cards held, unplayed (victory point cards included)">${icon('devcard', 'sm')}${devHeld}</span>` +
         (U.awardOn('largestArmy') ? `<span title="Knights played (Largest Army needs 3, and more than anyone else)">${icon('army', 'sm')}${p.knights || 0}</span>` : '') +
-        (U.awardOn('longestRoad') ? `<span title="Longest unbroken road">${icon('road', 'sm')}${(st.roadLen && st.roadLen[p.id]) || 0}</span>` : '') +
+        (U.awardOn('longestRoute') ? `<span title="Longest unbroken road">${icon('road', 'sm')}${(st.roadLen && st.roadLen[p.id]) || 0}</span>` : '') +
         (st.coins ? `<span title="Gold coins">${icon('gold', 'sm')}${p.gold || 0}</span>` : '') +
         (st.variants.two && p.tradeTokens != null ? `<span title="Trade tokens">${icon('handshake', 'sm')}${p.tradeTokens}</span>` : '') +
         (Array.isArray(p.fish) ? `<span title="Fish tokens${p.boot ? ', and the old boot (needs 1 more point)' : ''}">${icon('fish', 'sm')}${p.fish.length}${p.boot ? icon('boot', 'sm') : ''}</span>` : '') +
@@ -14233,7 +14212,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       rows += `<li class="prow neutral" style="--pc:${c.fill}"><div class="prow-top"><span class="pdot"></span><span class="pname">${esc(n.name)}</span><span class="plevel">neutral</span><span class="pvp" title="Neutral players never win">–</span></div>` +
         `<div class="prow-stats"><span title="Neutral settlements">${icon('settlement', 'sm')}${nb}</span><span title="Neutral roads">${icon('road', 'sm')}${nr}</span>` +
         `<span title="Longest unbroken neutral road">longest ${(st.roadLen && st.roadLen[n.id]) || 0}</span></div>` +
-        (st.longestRoad === n.id ? `<div class="prow-tags"><span class="tag gold">Longest Road</span></div>` : '') + `</li>`;
+        (st.longestRoute === n.id ? `<div class="prow-tags"><span class="tag gold">Longest Route</span></div>` : '') + `</li>`;
       void pc;
     }
     const sub = TB.SCENARIO_NAMES[st.scenario] || st.scenario;
@@ -14288,7 +14267,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       }).join('') + `</div>` +
       `<p class="dlg-label">Pay ${TB.GOLD_FOR_RESOURCE} gold for 1 resource <span class="muted">(${left} of ${TB.GOLD_BUYS_PER_TURN} left this turn)</span></p><div class="chips mini-chips">` +
       RES.map((k) => {
-        const ok = open && left > 0 && (pl.gold || 0) >= TB.GOLD_FOR_RESOURCE && st.bank[k] > 0;
+        const ok = open && left > 0 && (pl.gold || 0) >= TB.GOLD_FOR_RESOURCE && st.supply[k] > 0;
         return `<button class="chip pickable mini r-${k}" data-act="gold-res" data-k="${k}" ${ok ? '' : 'disabled'} title="Pay ${TB.GOLD_FOR_RESOURCE} gold for 1 ${low(k)}">${icon(k)}<b>+1</b><span>${LABEL[k]}</span></button>`;
       }).join('') + `</div></div></div>`;
     return s;
@@ -14395,25 +14374,23 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const played = (pl.played || []).length;
     const immediate = mcfg('devImmediate', false);
     let s = `<div class="panel-head"><h2>Development cards</h2><span class="muted">${total ? plural(total, 'card') : 'none yet'}${U.awardOn('largestArmy') ? ' · knights played ' + (pl.knights || 0) : ''}</span></div>`;
-    const ids = Array.from(new Set(Object.keys(count).concat(Object.keys(fresh)))).filter((c) => c !== 'victory_point');
-    if (!ids.length && !pl.vpCards) {
+    const ids = Array.from(new Set(Object.keys(count).concat(Object.keys(fresh)).concat(pl.vpCards ? ['victory_point'] : [])));
+    if (!ids.length) {
       s += `<p class="empty">${immediate ? 'In this scenario every card is played the moment you buy it.' : 'Buy one for ' + U.costHTML(cost('dev')) + '. You may play one per turn, never on the turn you bought it.'}</p>`;
     } else {
       s += `<div class="devs">`;
       for (const c of ids) {
         const C = safe(() => E().devDef(st, c), null) || { name: c, text: '' };
-        const n = (count[c] || 0) + (fresh[c] || 0);
+        const n = c === 'victory_point' ? pl.vpCards : (count[c] || 0) + (fresh[c] || 0);
         const why = U.devWhy(c);
-        const newNote = fresh[c] ? `<span class="dv-new" title="Bought this turn: playable from your next turn">${fresh[c]} new</span>` : '';
-        const kind = C.kind === 'knight' || C.army ? 'knight' : 'progress';
-        s += `<div class="dv dv-${esc(c)} dk-${kind}${!why ? ' playable' : ''}${!count[c] ? ' unplayable' : ''}"><div class="dv-head">${icon(DEV_ICON[c] || 'devcard', 'sm')}<strong>${esc(C.name)}</strong><b>×${n}</b>${newNote}</div>` +
+        const newNote = fresh[c] && c !== 'victory_point' ? `<span class="dv-new" title="Bought this turn: playable from your next turn">${fresh[c]} new</span>` : '';
+        const kind = C.kind === 'vp' ? 'vp' : C.kind === 'knight' || C.army ? 'knight' : 'progress';
+        s += `<div class="dv dv-${esc(c)} dk-${kind}${c !== 'victory_point' && !why ? ' playable' : ''}${c !== 'victory_point' && !count[c] ? ' unplayable' : ''}"><div class="dv-head">${icon(DEV_ICON[c] || 'devcard', 'sm')}<strong>${esc(C.name)}</strong><b>×${n}</b>${newNote}</div>` +
           `<p>${esc(C.text || '')}</p>` +
-          btn('Play', 'play-dev', 'small' + (why ? '' : ' primary'), `data-card="${esc(c)}"` + (why ? ` aria-disabled="true" data-why="${esc(C.name + ': ' + why)}"` : '')) +
-          (why && !/own turn|under way/.test(why) ? `<p class="dv-why">${esc(why)}</p>` : '') + `</div>`;
-      }
-      for (const nm of U.vpNames(st, me)) {
-        s += `<div class="dv dv-victory_point"><div class="dv-head">${icon('star', 'sm')}<strong>${esc(nm)}</strong><b>1 VP</b></div>` +
-          `<p>Victory Point card. It counts for you now; the others will not see it until the game ends.</p><p class="dv-why">Hidden from the others</p></div>`;
+          (c === 'victory_point'
+            ? `<p class="dv-why">Hidden from the others</p>`
+            : btn('Play', 'play-dev', 'small' + (why ? '' : ' primary'), `data-card="${esc(c)}"` + (why ? ` aria-disabled="true" data-why="${esc(C.name + ': ' + why)}"` : '')) +
+              (why && !/own turn|under way/.test(why) ? `<p class="dv-why">${esc(why)}</p>` : '')) + `</div>`;
       }
       s += `</div>`;
     }
@@ -14492,22 +14469,11 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       if (ob.textContent !== label) ob.textContent = label;
       ob.classList.toggle('on', net.on);
     }
-    const sub = $('#brand-sub');
-    if (sub) sub.textContent = (TB.SCENARIO_NAMES[st.scenario] || 'Base game') + variantWords(st);
     U.renderModal(d);
     if (dialogShown() !== ui.bannerSaw) $('#banner').innerHTML = bannerHTML(d); // the banner speaks of the dialog now on show
     // a greyed control says why on hover too, not only when clicked
     for (const el of document.querySelectorAll('[data-why]:not([title])')) el.title = el.dataset.why;
   };
-  function variantWords(st) {
-    const v = st.variants || {};
-    const w = [];
-    if (v.two) w.push('for two');
-    if (v.friendlyRobber) w.push('friendly robber');
-    if (v.harbors) w.push('harbors');
-    if (v.events) w.push('event cards');
-    return w.length ? ' · ' + w.join(', ') : '';
-  }
 
   // ------------------------------------------------------------ input
   const ACT = (U.ACT = {
@@ -14550,8 +14516,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         if (!ok) return;
         const pl = U.state.players[U.me];
         if ((pl.vpCards || 0) > vp0) {
-          const names = U.vpNames(U.state, U.me);
-          U.toast('You drew a Victory Point card (' + names[names.length - 1] + '): 1 point for you, hidden from the others.', 'good');
+          U.toast('You drew a Victory Point card: 1 point for you, hidden from the others.', 'good');
         } else if ((pl.devNew || []).length > n0) U.toast('You drew ' + DEV_NAME(pl.devNew[pl.devNew.length - 1]) + '. You can play it from your next turn.', 'good');
       });
     },
@@ -14652,7 +14617,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 /* Traders & Barbarians — online play: the room transport, the sync loop that keeps this browser on the
  * server's position, and the dialogs for getting into a room and running it. The server owns an
  * online game: nothing in here ever applies a move to a view, it only asks and redraws.
- * Modelled on Saltwind Isles (src/sf/ui/net.js). The same rooms serve Cities & Knights and Saltwind
+ * Modelled on Seafarers (src/sf/ui/net.js). The same rooms serve Cities & Knights and Seafarers
  * Isles; every request says `game: 'traders'`, and a code of another game sends the player to its page.
  *
  * Hooks the table calls (src/tb/ui/app.js, dialogs.js): TB.Net.boot, act, plan, hint, gateModal,
@@ -14679,7 +14644,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const VARIANTS = [
     ['friendlyRobber', 'Friendly robber', 'The robber leaves alone anyone with 2 points or fewer.'],
-    ['harbors', 'Harbors (Strongest Ports)', 'Buildings on harbors score toward a 2-point card; you play to 1 point more.'],
+    ['ports', 'Harbors (Strongest Ports)', 'Buildings on ports score toward a 2-point card; you play to 1 point more.'],
     ['events', 'Event cards', 'A deck of event cards replaces the dice; each card has a number and something happening.'],
     ['two', 'Two players', 'Two seats, with two neutral colours you both build for. Two productions a turn, trade tokens.'],
   ];
@@ -15176,7 +15141,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   // the options of the solo New game dialog, held by the server: the host changes them, the others look
   function optsHTML(v) {
     const host = v.host === v.you, o = v.opts;
-    const vars = Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, o.variants);
+    const vars = Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, o.variants);
     const lock = host ? '' : ' disabled';
     const scen = o.scenario || 'base';
     const fixed = (U.FIXED && U.FIXED[scen]) || {};
@@ -15194,12 +15159,12 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       `<div class="field f-var"><span>Variants</span>` +
       VARIANTS.map(([k, label, note]) => check('data-tbv', k, vars[k], label, note, '')).join('') + `</div>` +
       `<div class="field f-island"><span>The island</span>` +
-      check('data-ropt', 'shuffleTiles', o.shuffleTiles, 'Shuffle the terrain', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
+      check('data-ropt', 'shuffleTiles', o.shuffleTiles, 'Shuffle the hexes', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
       check('data-ropt', 'shuffleNumbers', o.shuffleNumbers, 'Shuffle the numbers', 'Off: the number discs always go down the same way.') +
       `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (A–R)', 'Laid round from a corner towards the centre.')}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       (fixed.numberMode ? `<p class="muted small">${esc(fixed.numberMode)}</p>` : '') +
-      check('data-ropt', 'shufflePorts', o.shufflePorts, 'Shuffle the harbors', '') +
+      check('data-ropt', 'shufflePorts', o.shufflePorts, 'Shuffle the ports', '') +
       check('data-ropt', 'fair', o.fair, 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and over-rich corners.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
       `<option value="0"${!o.target ? ' selected' : ''}>Scenario default (${dflt})</option>` +
@@ -15444,7 +15409,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
 // ---- src/tb/ui/dialogs.js
 /* Traders & Barbarians — dialogs: forced decisions (discards, robbing, every event card decision, Catan for
- * Two's give-back), trading (bank, harbors, gold, other players, both ways), development cards, the generic
+ * Two's give-back), trading (bank, ports, gold, other players, both ways), development cards, the generic
  * chooser, new game (scenario, variants, rivals, island options, live preview), rules and final scores. */
 (function (root) {
   'use strict';
@@ -15470,7 +15435,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   const inline = (o) => RES.concat(['gold']).filter((k) => o && o[k]).map((k) => `<span class="ic-n">${icon(k, 'sm')}${o[k]} ${low(k)}</span>`).join(', ') || 'nothing';
   U.inline = inline;
 
-  // pick `count` cards out of `pool` into ui.pick (a hand to discard from, or the bank to take from)
+  // pick `count` cards out of `pool` into ui.pick (a hand to discard from, or the supply to take from)
   function picker(pool, count, verb, poolName) {
     const n = sum(ui.pick);
     let avail = '', chosen = '';
@@ -15547,12 +15512,12 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       case 'discard':
         return {
           title: 'Discard ' + plural(d.count, 'card'), peekable: true,
-          body: `<p>A 7 came up and you hold ${U.handSize(st, me)} cards, more than ${TB.HAND_LIMIT}, so half of them (rounded down) go back to the bank. You choose which.</p>` + picker(pl.hand, d.count, 'Discarding'),
+          body: `<p>A 7 came up and you hold ${U.handSize(st, me)} cards, more than ${TB.HAND_LIMIT}, so half of them (rounded down) go back to the supply. You choose which.</p>` + picker(pl.hand, d.count, 'Discarding'),
           actions: btn('Discard', 'submit-discard', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
         };
       case 'steal': {
         const why = d.reason === 'conflict' ? 'Conflict: as the strongest army you take 1 random card from a player of your choice.'
-          : d.reason === 'trade_advantage' ? 'Trade Advantage: as holder of the Longest Road you take 1 random card from a player of your choice.'
+          : d.reason === 'trade_advantage' ? 'Trade Advantage: as holder of the Longest Route you take 1 random card from a player of your choice.'
             : 'More than one player has a building beside the robber. Pick one: you take a random card from their hand without looking.';
         return {
           title: 'Whom do you rob?', peekable: true,
@@ -15579,8 +15544,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         const ev = TB.EVENTS[d.ev] || { name: 'Event', text: '' };
         return {
           title: esc(ev.name) + ': take 1 resource', peekable: true,
-          body: `<div class="ev-inline">${Art.eventArt(d.ev, 160, 80)}<p>${esc(ev.text)}</p></div><p class="dlg-label">The bank</p><div class="chips">` +
-            RES.map((k) => chipBtn(k, st.bank[k], 'ev-pick', st.bank[k] > 0 ? '' : 'disabled', 'Take ' + low(k))).join('') + `</div>`,
+          body: `<div class="ev-inline">${Art.eventArt(d.ev, 160, 80)}<p>${esc(ev.text)}</p></div><p class="dlg-label">The supply</p><div class="chips">` +
+            RES.map((k) => chipBtn(k, st.supply[k], 'ev-pick', st.supply[k] > 0 ? '' : 'disabled', 'Take ' + low(k))).join('') + `</div>`,
         };
       }
       case 'event_give':
@@ -15639,10 +15604,10 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const st = U.state, me = U.me;
     const C = U.safe(() => E().devDef(st, m.card), null) || { name: m.card, text: '' };
     const n = sum(ui.pick);
-    if (m.card === 'year_of_plenty') {
+    if (m.card === 'invention') {
       return {
-        title: 'Play Year of Plenty',
-        body: `<p class="cardtext">${esc(C.text)}</p>` + picker(st.bank, 2, 'Taking', 'The bank') + `<p class="muted">Two of the same kind are fine.</p>`,
+        title: 'Play Invention',
+        body: `<p class="cardtext">${esc(C.text)}</p>` + picker(st.supply, 2, 'Taking', 'The supply') + `<p class="muted">Two of the same kind are fine.</p>`,
         actions: btn('Cancel', 'close-modal') + btn('Take them', 'dev-yop', 'primary', n === 2 ? '' : 'disabled'),
       };
     }
@@ -15666,7 +15631,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     ui.mode = null;
     ui.hint = null;
     const opts = U.safe(() => E().playOptions(U.state, U.me, card), []);
-    if (card === 'year_of_plenty' || card === 'monopoly' || opts.length > 1 || (opts.length === 1 && Object.keys(opts[0]).length)) {
+    if (card === 'invention' || card === 'monopoly' || opts.length > 1 || (opts.length === 1 && Object.keys(opts[0]).length)) {
       ui.pick = {};
       ui.pickKey = 'dev';
       ui.modal = { type: 'dev', card };
@@ -15677,7 +15642,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   };
 
   // ------------------------------------------------------------ trading
-  const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, sent: null });
+  const newTrade = () => ({ tab: 'supply', give: null, get: null, og: {}, ow: {}, sent: null });
 
   /* What has happened to your latest offer, read back from the log. */
   function repliesFor(t) {
@@ -15688,7 +15653,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     for (const en of st.log) {
       if (en.n < t.sent.n) continue;
       if (en.kind === 'offer' && en.p === me) { if (started) break; started = true; continue; }
-      if (!started || en.kind !== 'trade' || en.p !== me || en.bank) continue;
+      if (!started || en.kind !== 'trade' || en.p !== me || en.supply) continue;
       const who = en.q != null ? U.pname(en.q) : '';
       if (en.reply === 'accept') out.push({ cls: 'yes', text: who + ' would take it.' });
       else if (en.reply === 'counter') out.push({ cls: 'counter', text: who + ' counters: you give ' + inline(en.give) + ', you get ' + inline(en.get) + '.' });
@@ -15710,25 +15675,25 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const t = ui.trade;
     const h = st.players[me].hand;
     let body = `<div class="tabs" role="tablist">` +
-      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Bank and harbors</button>` +
+      `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">Supply and ports</button>` +
       `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">${st.players.length > 2 ? 'Other players' : esc(U.nameOf(1 - me))}</button></div>`;
     let actions = '';
     const open = U.safe(() => E_.canTrade(st, me), false);
-    if (t.tab === 'bank') {
+    if (t.tab === 'supply') {
       const ratio = t.give ? E_.tradeRatio(st, me, t.give) : 0;
       body += `<p class="dlg-label">You give (your rate for each)</p><div class="chips">` + RES.map((k) => {
         const r = E_.tradeRatio(st, me, k);
-        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
+        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="supply-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
       }).join('') + `</div><p class="dlg-label">You take 1</p><div class="chips">` + RES.map((k) =>
-        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}: ${st.bank[k]} left in the bank">${icon(k)}<b>${st.bank[k]}</b><span>in bank</span></button>`).join('') +
-        (st.coins ? `<button class="chip pickable r-gold${t.get === 'gold' ? ' on' : ''}" data-act="bank-get" data-k="gold" title="Buy 1 gold at your rate">${icon('gold')}<b>${st.players[me].gold || 0}</b><span>gold</span></button>` : '') + `</div>`;
+        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="supply-get" data-k="${k}" ${k !== t.give && st.supply[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}: ${st.supply[k]} left in the supply">${icon(k)}<b>${st.supply[k]}</b><span>in supply</span></button>`).join('') +
+        (st.coins ? `<button class="chip pickable r-gold${t.get === 'gold' ? ' on' : ''}" data-act="supply-get" data-k="gold" title="Buy 1 gold at your rate">${icon('gold')}<b>${st.players[me].gold || 0}</b><span>gold</span></button>` : '') + `</div>`;
       const ports = Object.keys(U.safe(() => E_.ports(st, me), {}) || {});
       const list = ports.length ? ports.map((p) => (p === 'any' ? '3:1 on anything' : '2:1 ' + low(p))).join(', ') : 'none yet';
-      body += `<p class="muted">The bank always swaps 4 cards of one kind for 1 of your choice. A settlement or city on a harbor improves that: a 3:1 harbor for any kind, a 2:1 harbor for its own resource. Your harbors: ${list}.` +
+      body += `<p class="muted">The supply always swaps 4 cards of one kind for 1 of your choice. A settlement or city on a port improves that: a 3:1 port for any kind, a 2:1 port for its own resource. Your ports: ${list}.` +
         (st.coins ? ` Gold: buy 1 at the same rate, or pay ${TB.GOLD_FOR_RESOURCE} gold for a resource in the Gold panel.` : '') + `</p>`;
       const ready = t.give && t.get && h[t.give] >= ratio && open;
       const what = t.get === 'gold' ? 'gold' : t.get ? low(t.get) : '';
-      actions = btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${what}` : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
+      actions = btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${what}` : 'Choose what to give and take', 'supply-trade', 'primary', ready ? '' : 'disabled');
     } else {
       const g = sum(t.og, KEYS()), w = sum(t.ow, KEYS());
       body += offerEditor({ give: t.og, get: t.ow }, 'tr', !open);
@@ -15796,7 +15761,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       `<div class="field f-scen"><span>Scenario</span><div class="choices scens">${TB.SCENARIOS.map(sc).join('')}</div></div>` +
       `<div class="field f-var"><span>Variants</span>` +
       check('v.friendlyRobber', 'Friendly robber', 'The robber leaves alone anyone with 2 points or fewer.') +
-      check('v.harbors', 'Harbors (Strongest Ports)', 'Buildings on harbors score toward a 2-point card; you play to 1 point more.') +
+      check('v.ports', 'Harbors (Strongest Ports)', 'Buildings on ports score toward a 2-point card; you play to 1 point more.') +
       check('v.events', 'Event cards', 'A deck of event cards replaces the dice; each card has a number and something happening.') +
       check('v.two', 'Two players', 'You against one rival, with two neutral colours you build for. Two productions a turn, trade tokens.') + `</div>` +
       `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
@@ -15807,12 +15772,12 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         : `<div class="field"><span>Your three rivals</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
         `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>`) +
       `<div class="field f-island"><span>The island</span>` +
-      check('shuffleTiles', 'Shuffle the terrain', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
+      check('shuffleTiles', 'Shuffle the hexes', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
       check('shuffleNumbers', 'Shuffle the numbers', 'Off: the number discs always go down the same way.') +
       `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (A–R)', 'Laid round from a corner towards the centre, skipping hexes without a disc.')}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       (fixed.numberMode ? `<p class="muted small">${esc(fixed.numberMode)}</p>` : '') +
-      check('shufflePorts', 'Shuffle the harbors', '') +
+      check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and over-rich corners.') + `</div>` +
       `<div class="field f-late"><span>Rules</span>` +
       `<label class="field inline"><span>Points to win</span><select id="ng-target" data-bind="target">` +
@@ -15835,10 +15800,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const w = st.winner != null ? st.winner : st.cur;
     const rows = st.players.slice().sort((a, b) => E_.vp(st, b.id) - E_.vp(st, a.id)).map((p) => {
       const v = U.safe(() => E_.vpBreakdown(st, p.id), {});
-      const names = U.vpNames(st, p.id);
       const items = (v.items || []).reduce((n, it) => n + it.vp, 0);
       return `<tr class="${p.id === w ? 'win' : ''}"><td>${U.pname(p.id)}${p.bot ? ` <span class="muted">${U.LEVEL_LABEL[p.bot] || p.bot}</span>` : ''}` +
-        (names.length ? `<div class="vpreveal">${names.map((n) => `<span class="tag gold">${icon('star', 'sm')} ${esc(n)}</span>`).join(' ')}</div>` : '') +
+        (v.vpCards ? `<div class="vpreveal"><span class="tag gold">${icon('star', 'sm')} Victory Point${v.vpCards > 1 ? ' ×' + v.vpCards : ''}</span></div>` : '') +
         ((v.items || []).length ? `<div class="vpline">${v.items.map((it) => esc(it.label || it.id) + ' ' + (it.vp >= 0 ? '+' : '') + it.vp).join(' · ')}</div>` : '') + `</td>` +
         [v.settlements, v.cities, (v.road || 0) + (v.army || 0) + (v.ports || 0), items, v.vpCards].map((n) => `<td class="num">${n || '·'}</td>`).join('') + `<td class="num total">${E_.vp(st, p.id)}</td></tr>`;
     }).join('');
@@ -15977,7 +15941,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     },
     'open-trade'() {
       ui.mode = null;
-      const tab = ui.trade ? ui.trade.tab : 'bank';
+      const tab = ui.trade ? ui.trade.tab : 'supply';
       ui.trade = Object.assign(newTrade(), { tab });
       ui.modal = { type: 'trade' };
       U.render();
@@ -16035,20 +15999,20 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       const res = [];
       for (const k of RES) for (let i = 0; i < (ui.pick[k] || 0); i++) res.push(k);
       ui.modal = null;
-      U.act({ t: 'play', card: 'year_of_plenty', res });
+      U.act({ t: 'play', card: 'invention', res });
     },
     'dev-mono'(ds) { ui.modal = null; U.act({ t: 'play', card: 'monopoly', res: ds.k }); },
 
     'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
-    'bank-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
-    'bank-get'(ds) { ui.trade.get = ds.k; U.render(); },
-    'bank-trade'() {
+    'supply-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
+    'supply-get'(ds) { ui.trade.get = ds.k; U.render(); },
+    'supply-trade'() {
       const t = ui.trade;
-      const a = t.get === 'gold' ? { t: 'buy_gold', give: t.give } : { t: 'bank_trade', give: t.give, get: t.get };
+      const a = t.get === 'gold' ? { t: 'buy_gold', give: t.give } : { t: 'supply_trade', give: t.give, get: t.get };
       const ratio = E().tradeRatio(U.state, U.me, t.give);
       U.act(a).then((ok) => {
         const st = U.state;
-        if (ok) U.toast('You trade ' + ratio + ' ' + low(t.give) + ' to the bank for 1 ' + low(t.get) + '.', 'good');
+        if (ok) U.toast('You trade ' + ratio + ' ' + low(t.give) + ' to the supply for 1 ' + low(t.get) + '.', 'good');
         if (ok && t.give && st.players[U.me].hand[t.give] < E().tradeRatio(st, U.me, t.give)) { t.give = null; U.render(); }
       });
     },
@@ -16827,7 +16791,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       `<span class="tbc-stepv">${icon(k)}<b>${b[k]}</b><small>of ${pl.hand[k]} ${low(k)}</small></span>` +
       `<button class="btn small" data-act="tbc-step" data-k="${k}" data-d="1" ${b[k] < pl.hand[k] ? '' : 'disabled'} aria-label="One ${low(k)} more">+</button></div>`;
     const body = `<div class="tbc-head">${wagonSvg(54)}<p>${st.cur === me ? 'You built' : esc(U.nameOf(st.cur)) + ' built'} this turn, so ${w > 1 ? '2 wagons join' : 'a wagon joins'} the merchant trains. ` +
-      `Bid wool and wheat: each card is one vote, and the cards go to the bank whatever happens.</p></div>` +
+      `Bid wool and wheat: each card is one vote, and the cards go to the supply whatever happens.</p></div>` +
       `<p class="dlg-label">Your bid</p><div class="tbc-steps">${VR.map(step).join('')}<p class="tbc-total"><b>${n}</b> ${n === 1 ? 'vote' : 'votes'}</p></div>` +
       `<p class="dlg-label">Bids so far</p>${bidsList(st, me, n ? 'you: ' + plural(n, 'vote') : 'you')}` +
       `<p class="muted small tbc-rules">${w > 1 ? 'Two players: more votes than your rival and you place both wagons, on two different trains; a tie and you each place one, the active player first.'
@@ -16886,7 +16850,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;
       const c = ctx.colorOf(p);
-      out.top += `<g class="tbc-rl" transform="translate(${f(+ctx.ex(e) + nx * 17)},${f(+ctx.ey(e) + ny * 17)})"><title>This wagon stands on ${esc(ctx.nameOf(p))}'s road: it counts 2 for Longest Road</title>` +
+      out.top += `<g class="tbc-rl" transform="translate(${f(+ctx.ex(e) + nx * 17)},${f(+ctx.ey(e) + ny * 17)})"><title>This wagon stands on ${esc(ctx.nameOf(p))}'s road: it counts 2 for Longest Route</title>` +
         `<rect x="-11" y="-7" width="22" height="14" rx="7" fill="${c.fill}" stroke="${c.line}" stroke-width="1.4"/><text y="3.6" text-anchor="middle" class="tbc-rl-n" fill="${c.text || '#fff'}">×2</text></g>`;
     }
     // votes already cast, and ghost wagons where yours may go
@@ -16988,7 +16952,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const onRoads = Object.keys(st.wagons || {}).filter((e) => st.roads[e] === me).length;
     const len = (st.roadLen && st.roadLen[me]) || 0;
     s += `<ul class="tbc-mine"><li><span class="tbc-vpmk">+1</span><span>${plural(between, 'building')} of yours between two wagons: <b>+${between} VP</b></span></li>` +
-      `<li><span class="tbc-rlmk">×2</span><span>${plural(onRoads, 'wagon')} on your roads, each counting 2 for Longest Road: your longest road is <b>${len}</b></span></li></ul>`;
+      `<li><span class="tbc-rlmk">×2</span><span>${plural(onRoads, 'wagon')} on your roads, each counting 2 for Longest Route: your longest route is <b>${len}</b></span></li></ul>`;
     // the latest round, settled
     const r = lastRound(st);
     if (r && !r.live) {
@@ -17081,7 +17045,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   const ACTS = [
     { what: 'remove_robber', name: 'Chase the robber', text: 'The robber leaves the board until the next 7 or knight.', ic: 'robber' },
     { what: 'steal', name: 'Steal a resource', text: 'Take 1 random resource card from a player of your choice.', ic: 'swap' },
-    { what: 'take', name: 'Take a resource', text: '1 resource of your choice from the bank.', ic: 'cards' },
+    { what: 'take', name: 'Take a resource', text: '1 resource of your choice from the supply.', ic: 'cards' },
     { what: 'road', name: 'Build a free road', text: 'Place a road anywhere you could build one.', ic: 'road' },
     { what: 'dev', name: 'Free development card', text: 'Draw the top card; play it from your next turn.', ic: 'devcard' },
   ];
@@ -17119,7 +17083,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     switch (what) {
       case 'remove_robber': return 'The robber is not on the board.';
       case 'steal': return 'Nobody else holds a resource card.';
-      case 'take': return 'The bank is out of every resource.';
+      case 'take': return 'The supply is out of every resource.';
       case 'road': return E().pieces(st, me).roads <= 0 ? 'You have no roads left.' : 'No open path touches your roads or buildings.';
       case 'dev': return 'The development deck is empty.';
     }
@@ -17226,8 +17190,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       ready = ready && m.target != null && tg.includes(m.target);
     } else if (m.what === 'take') {
       const rs = opts.map((a) => a.res);
-      body += `<p class="dlg-label">Take from the bank</p><div class="chips">` + RES.map((k) =>
-        `<button class="chip pickable r-${k}${m.res === k ? ' on' : ''}" data-act="tbf-res" data-k="${k}" ${rs.includes(k) ? '' : 'disabled'} title="${LABEL[k]}: ${st.bank[k]} in the bank">${icon(k)}<b>${st.bank[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>`;
+      body += `<p class="dlg-label">Take from the supply</p><div class="chips">` + RES.map((k) =>
+        `<button class="chip pickable r-${k}${m.res === k ? ' on' : ''}" data-act="tbf-res" data-k="${k}" ${rs.includes(k) ? '' : 'disabled'} title="${LABEL[k]}: ${st.supply[k]} in the supply">${icon(k)}<b>${st.supply[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>`;
       ready = ready && rs.includes(m.res);
     } else if (m.what === 'road') {
       body += `<p class="noteline">Next, click a glowing path on the board for your road. ${plural(opts.length, 'path')} ${opts.length === 1 ? 'is' : 'are'} open to you.</p>`;
@@ -17473,7 +17437,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     if (!ui.mode || ui.mode.type !== 'tbr-bridge' || !myMain(st, d, me)) return null;
     return {
       title: 'Build a bridge',
-      detail: 'Click a glowing river crossing joined to your road, bridge or building. A bridge pays ' + G.bridge + ' gold at once and counts as a road for Longest Road (but it is worth no points).',
+      detail: 'Click a glowing river crossing joined to your road, bridge or building. A bridge pays ' + G.bridge + ' gold at once and counts as a road for Longest Route (but it is worth no points).',
       btns: btn('Done', 'mode-off') + btn('End turn', 'end', 'primary', 'title="Shortcut: E"'),
     };
   }

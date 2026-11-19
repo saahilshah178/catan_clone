@@ -54,7 +54,7 @@
   BH.RANK = ['', 'Basic', 'Strong', 'Mighty'];
   BH.FLEET_STEPS = 7;
   BH.DEFENDER_TOKENS = 6;
-  BH.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19, paper: 12, cloth: 12, coin: 12 };
+  BH.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19, paper: 12, cloth: 12, coin: 12 };
 
   // when: 'preroll' cards are played before the dice; 'main' during the action phase; 'vp' reveal at once.
   BH.CARDS = {

@@ -1,4 +1,4 @@
-// Oakhaven (classic island game) bot-vs-bot tournament harness.
+// Catan (classic island game) bot-vs-bot tournament harness.
 // Usage: node test/classic/sim.js <games> <levelsCSV> [seedBase] [--verbose] [--hints] [--strict] [--set=level.key=value ...]
 //   e.g. node test/classic/sim.js 200 hard,medium,medium,easy
 // Levels rotate through the seats from game to game so seat order cannot bias the result. A level may be
@@ -38,13 +38,13 @@ for (const f of flags) {
 function check(state, where) {
   const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
   for (const r of CL.RES) {
-    let n = state.bank[r];
-    if (state.bank[r] < 0) bad('negative bank ' + r);
+    let n = state.supply[r];
+    if (state.supply[r] < 0) bad('negative bank ' + r);
     for (const p of state.players) {
       if (p.hand[r] < 0) bad('negative hand ' + r);
       n += p.hand[r];
     }
-    if (n !== CL.BANK_START[r]) bad('card count drift for ' + r + ': ' + n);
+    if (n !== CL.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + n);
   }
   let cards = state.devDeck.length;
   for (const p of state.players) cards += p.dev.length + p.devNew.length + p.vpCards + p.played.length;
@@ -148,7 +148,7 @@ for (let g = 0; g < games; g++) {
       typeCount[a.t] = (typeCount[a.t] || 0) + 1;
       for (let i = log0; i < state.log.length; i++) {
         const l = state.log[i];
-        if (l.kind === 'trade' && l.accepted && !l.bank) tot.offersDone[seat[l.p]]++;
+        if (l.kind === 'trade' && l.accepted && !l.supply) tot.offersDone[seat[l.p]]++;
       }
     }
     if (!ok) E.apply(state, E.randomAction(state, box)); // keep the game going so the run still finishes

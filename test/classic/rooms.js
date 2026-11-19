@@ -1,4 +1,4 @@
-// Server-level tests for Oakhaven online rooms: drives server/rooms.js directly (no HTTP, memory
+// Server-level tests for Catan online rooms: drives server/rooms.js directly (no HTTP, memory
 // store), with "players" who only ever see their own view. Covers the lobby (options, the dealt
 // island, permissions), moves and contention, offers to one player and to everyone with people and
 // bots answering in turn and the asker choosing among acceptances, codes of the other games, leaving
@@ -148,11 +148,11 @@ async function rig(store, code, fn, people) {
   ok(await store.put(room, room.v), 'rigging the room was refused');
   for (const p of people || []) await p.poll();
 }
-const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].hand[k] += cards[k]; st.bank[k] -= cards[k]; } };
+const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].hand[k] += cards[k]; st.supply[k] -= cards[k]; } };
 
 (async () => {
   console.log('lobby');
-  await test('create an Oakhaven room: options cleaned, the real island to look at, people join', async () => {
+  await test('create an Catan room: options cleaned, the real island to look at, people join', async () => {
     const store = memoryStore();
     const a = client(store), b = client(store);
     const cr = await a.create('Ann', { numberMode: 'random', target: 12, fair: false, strictPhases: true, junk: 1, scenario: 'mist' });
@@ -220,7 +220,7 @@ const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].han
       other.game = game; // the Cities & Knights page says nothing about its game
       const r = await other.join(a.code, 'Cy');
       eq([r.ok, r.reason, r.game], [false, 'wrong_game', 'classic'], 'joined from ' + game);
-      ok(/Oakhaven/.test(r.error), r.error);
+      ok(/Catan/.test(r.error), r.error);
     }
     await a.poll();
     eq(a.view.seats.map((s) => s.kind), ['human', 'open', 'open', 'open'], 'the refused joins took no seat');
@@ -231,7 +231,7 @@ const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].han
       eq(made.view.game, game || 'cities', 'a request that names no game makes a Cities & Knights room');
       const w = await client(store).join(host.code, 'Bo');
       eq([w.reason, w.game], ['wrong_game', game || 'cities']);
-      ok(/Cities & Knights|Saltwind Isles/.test(w.error), w.error);
+      ok(/Cities & Knights|Seafarers/.test(w.error), w.error);
       // a poll for the wrong game says so too (before it looks at the token)
       const p = await handle({ op: 'poll', code: host.code, token: host.token, since: -1, game: 'classic' }, store);
       eq([p.json.reason, p.json.game], ['wrong_game', game || 'cities']);

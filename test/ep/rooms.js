@@ -1,4 +1,4 @@
-// Server-level tests for Corsair Reach online rooms: drives server/rooms.js directly (no HTTP,
+// Server-level tests for Explorers & Pirates online rooms: drives server/rooms.js directly (no HTTP,
 // memory store), with "players" who only ever see their own view. Usage: node test/ep/rooms.js [games]
 const { handle, GAMES } = require('../../server/rooms.js');
 const { memoryStore } = require('../../server/store.js');
@@ -147,13 +147,13 @@ async function playOutUntil(lead, until, others) {
 
 (async () => {
   console.log('lobby');
-  await test('create a Corsair Reach room: its own options, the starting island to look at, people join', async () => {
+  await test('create a Explorers & Pirates room: its own options, the starting island to look at, people join', async () => {
     const store = memoryStore();
     const a = client(store), b = client(store);
     const cr = await a.create('Ann', { target: 15, shuffleNumbers: true, fair: false, scenario: 'mist', shufflePorts: false, junk: 1 });
     ok(cr.ok && /^[A-HJ-NP-Z2-9]{5}$/.test(cr.code), 'code ' + cr.code);
     eq([a.view.game, a.view.phase, a.view.seats.map((s) => s.kind)], ['explorers', 'lobby', ['human', 'open', 'open', 'open']]);
-    eq(a.view.opts, { target: 15, shuffleTiles: true, shuffleNumbers: true, fair: false }, 'only Corsair Reach options are kept');
+    eq(a.view.opts, { target: 15, shuffleTiles: true, shuffleNumbers: true, fair: false }, 'only Explorers & Pirates options are kept');
     const pv = a.view.preview;
     ok(pv && pv.game === 'explorers' && pv.grid && pv.hexes.length === pv.grid.length && Number.isInteger(pv.deal) && Number.isInteger(pv.council), 'the lobby carries the chart');
     eq(pv.hexes.filter((h) => h.region === 'start').length, 15, 'the starting island');
@@ -223,7 +223,7 @@ async function playOutUntil(lead, until, others) {
     }
     const noGame = client(store, undefined);
     noGame.game = undefined;
-    const titles = { cities: /Cities & Knights/, seafarers: /Saltwind Isles/, explorers: /Corsair Reach/ };
+    const titles = { cities: /Cities & Knights/, seafarers: /Seafarers/, explorers: /Explorers & Pirates/ };
     for (const room of Object.keys(hosts)) {
       for (const asker of ['cities', 'seafarers', 'explorers', undefined]) {
         if (asker === room || (asker === undefined && room === 'cities')) continue;

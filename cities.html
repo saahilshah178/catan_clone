@@ -590,7 +590,7 @@ body {
 }
 .deck b { grid-area: n; font-family: var(--font-display); font-weight: 800; font-size: 18px; line-height: 1; align-self: end; font-variant-numeric: tabular-nums; }
 .deck small { grid-area: l; color: var(--ink-2); font-size: 11px; align-self: start; }
-.bank { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.supply { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bk { display: inline-flex; align-items: center; gap: 2px; }
 .bk.out { color: var(--warn); font-weight: 700; }
 
@@ -1011,7 +1011,7 @@ select:disabled { opacity: 0.75; }
   BH.RANK = ['', 'Basic', 'Strong', 'Mighty'];
   BH.FLEET_STEPS = 7;
   BH.DEFENDER_TOKENS = 6;
-  BH.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19, paper: 12, cloth: 12, coin: 12 };
+  BH.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19, paper: 12, cloth: 12, coin: 12 };
 
   // when: 'preroll' cards are played before the dice; 'main' during the action phase; 'vp' reveal at once.
   BH.CARDS = {
@@ -1268,8 +1268,8 @@ select:disabled { opacity: 0.75; }
       knights: new Array(topo.verts.length).fill(null),
       robber: -1, caravan: null, fleet: 0, raids: 0, lastRaid: null,
       decks: {}, halls: { science: null, trade: null, politics: null },
-      greatRoad: null, roadLen: [],
-      bank: Object.assign({}, BH.BANK_START),
+      longestRoute: null, roadLen: [],
+      supply: Object.assign({}, BH.SUPPLY_START),
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0,
       dice: null, rolls: new Array(13).fill(0), flags: { winds: [], offers: 0 },
       pending: [], steps: [], winner: null, log: [], seq: 0,
@@ -1309,59 +1309,7 @@ select:disabled { opacity: 0.75; }
     return c;
   };
 
-  // Older saves used the previous vocabulary. Rewrite those keys in place; a current save is left alone.
-  const OLD_RES = { timber: 'wood', clay: 'brick', grain: 'wheat', scrolls: 'paper', textiles: 'cloth', silver: 'coin' };
-  const OLD_TRACK = { lore: 'science', rule: 'politics' };
-  const OLD_STR = Object.assign({
-    woodland: 'forest', claypit: 'hills', meadow: 'pasture', farmland: 'fields', crags: 'mountains', barrens: 'desert',
-    village: 'settlement', town: 'city', guard: 'knight',
-    build_village: 'build_settlement', build_town: 'build_city',
-    guard_move: 'knight_move', guard_displace: 'knight_displace', guard_chase: 'knight_chase',
-    remove_guard: 'remove_knight', post_guard: 'post_knight', relocate_guard: 'relocate_knight',
-    move_bandit: 'move_robber', spy_take: 'espionage_take', spy_pick: 'espionage_pick',
-    turncoat_remove: 'treason_remove', turncoat_place: 'treason_place',
-    stargazer: 'alchemy', scaffold: 'crane', stonemasons: 'engineering', surveyor: 'invention',
-    bumper_harvest: 'irrigation', rich_vein: 'mining', master_builder: 'medicine', pathfinders: 'road_building',
-    drillmaster: 'smithing', observatory: 'printing', caravan_master: 'merchant', corner_market: 'resource_monopoly',
-    guild_levy: 'trade_monopoly', harbor_fair: 'commercial_harbor', audit: 'guild_dues', trade_winds: 'merchant_fleet',
-    land_reform: 'diplomacy', rally: 'encouragement', spy: 'espionage', ambush: 'intrigue', arson: 'sabotage',
-    toll: 'taxation', turncoat: 'treason', great_seal: 'constitution',
-    bandit: 'robber', almanac: 'aqueduct', // a robber log entry's kind; the reason on a free-resource pick
-  }, OLD_RES, OLD_TRACK);
-  const OLD_KEYS = Object.assign({ guards: 'knights', guard: 'knight' }, OLD_RES, OLD_TRACK); // guard: a pending knight relocation
-  function walkOld(node) {
-    let dirty = false;
-    if (Array.isArray(node)) {
-      for (let i = 0; i < node.length; i++) {
-        if (node[i] && typeof node[i] === 'object') dirty = walkOld(node[i]) || dirty;
-        else if (typeof node[i] === 'string' && OLD_STR[node[i]]) { node[i] = OLD_STR[node[i]]; dirty = true; }
-      }
-      return dirty;
-    }
-    if (!node || typeof node !== 'object') return false;
-    for (const k of Object.keys(node)) {
-      const nk = OLD_KEYS[k];
-      const key = nk || k;
-      if (nk) {
-        if (node[nk] == null) node[nk] = node[k];
-        else if (typeof node[k] === 'number' && typeof node[nk] === 'number') node[nk] += node[k];
-        delete node[k];
-        dirty = true;
-      }
-      if (node[key] && typeof node[key] === 'object') dirty = walkOld(node[key]) || dirty;
-      else if (typeof node[key] === 'string' && OLD_STR[node[key]]) { node[key] = OLD_STR[node[key]]; dirty = true; }
-    }
-    return dirty;
-  }
-  E.migrate = function (state) {
-    if (!state || typeof state !== 'object') return false;
-    let dirty = false;
-    if (state.guards) { state.knights = state.guards; delete state.guards; dirty = true; }
-    if (Object.prototype.hasOwnProperty.call(state, 'bandit') && !Object.prototype.hasOwnProperty.call(state, 'robber')) {
-      state.robber = state.bandit; delete state.bandit; dirty = true;
-    }
-    return walkOld(state) || dirty;
-  };
+  E.migrate = function () { return false; };
 
   /* What player p is allowed to know: a copy of the state with the dice generator, rival hands,
    * rival progress cards and deck order removed. Pass -1 for an onlooker. Every query the table
@@ -1427,7 +1375,7 @@ select:disabled { opacity: 0.75; }
     const pl = state.players[p];
     out.tokens = pl.tokens;
     out.cards = pl.vpCards.length;
-    if (state.greatRoad === p) out.road = 2;
+    if (state.longestRoute === p) out.road = 2;
     if (state.caravan && state.caravan.p === p) out.caravan = 1;
     out.total = out.settlements + out.cities + out.halls + out.tokens + out.cards + out.road + out.caravan;
     return out;
@@ -1681,21 +1629,21 @@ select:disabled { opacity: 0.75; }
   function updateGreatRoad(state) {
     const lens = state.players.map((pl) => E.roadLength(state, pl.id));
     state.roadLen = lens;
-    const holder = state.greatRoad;
+    const holder = state.longestRoute;
     const max = Math.max.apply(null, lens);
     if (max < 5) {
       if (holder != null) log(state, name(state, holder) + ' loses the Longest Route.', { kind: 'award', p: holder });
-      state.greatRoad = null;
+      state.longestRoute = null;
       return;
     }
     if (holder != null && lens[holder] === max) return;
     const leaders = state.players.filter((pl) => lens[pl.id] === max).map((pl) => pl.id);
     if (leaders.length === 1) {
-      state.greatRoad = leaders[0];
+      state.longestRoute = leaders[0];
       log(state, name(state, leaders[0]) + ' holds the Longest Route (' + max + ' roads, 2 points).', { kind: 'award', p: leaders[0] });
     } else {
       if (holder != null) log(state, name(state, holder) + ' loses the Longest Route. Nobody holds it.', { kind: 'award', p: holder });
-      state.greatRoad = null;
+      state.longestRoute = null;
     }
   }
 
@@ -1705,11 +1653,11 @@ select:disabled { opacity: 0.75; }
     for (const k in cost) {
       need((h[k] || 0) >= cost[k], 'Not enough ' + LABEL[k].toLowerCase() + '.');
     }
-    for (const k in cost) { h[k] -= cost[k]; state.bank[k] += cost[k]; }
+    for (const k in cost) { h[k] -= cost[k]; state.supply[k] += cost[k]; }
   }
   function gain(state, p, res, n) {
-    const got = Math.min(n, state.bank[res]);
-    state.bank[res] -= got;
+    const got = Math.min(n, state.supply[res]);
+    state.supply[res] -= got;
     state.players[p].hand[res] += got;
     return got;
   }
@@ -1873,9 +1821,9 @@ select:disabled { opacity: 0.75; }
       for (const r of ALL) {
         const want = gains.map((g) => g[r]);
         const total = want.reduce((a, b) => a + b, 0);
-        if (!total || total <= state.bank[r]) continue;
+        if (!total || total <= state.supply[r]) continue;
         const takers = want.filter((w) => w > 0).length;
-        if (takers === 1) gains[want.findIndex((w) => w > 0)][r] = state.bank[r];
+        if (takers === 1) gains[want.findIndex((w) => w > 0)][r] = state.supply[r];
         else {
           for (const g of gains) g[r] = 0;
           log(state, 'The supply is short of ' + LABEL[r].toLowerCase() + ': nobody receives any.', { kind: 'info' });
@@ -1926,7 +1874,7 @@ select:disabled { opacity: 0.75; }
         return false;
       }
       case 'pick_resource':
-        if (!RES.some((r) => state.bank[r] > 0)) { state.pending.shift(); return true; }
+        if (!RES.some((r) => state.supply[r] > 0)) { state.pending.shift(); return true; }
         return false;
       case 'deck_choice':
         if (!TRACK_IDS.some((t) => state.decks[t].length)) { state.pending.shift(); return true; }
@@ -2354,7 +2302,7 @@ select:disabled { opacity: 0.75; }
     discard(state, d, a) {
       need(a.t === 'discard', 'Discard ' + d.count + ' cards.');
       checkCards(state, d.player, a.cards, d.count);
-      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.bank[k] += a.cards[k]; }
+      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.supply[k] += a.cards[k]; }
       state.pending.shift();
       log(state, name(state, d.player) + ' discards ' + d.count + ' card' + (d.count === 1 ? '' : 's') + '.', { kind: 'discard', p: d.player, cards: a.cards });
     },
@@ -2371,7 +2319,7 @@ select:disabled { opacity: 0.75; }
     },
     pick_resource(state, d, a) {
       need(a.t === 'pick' && RES.includes(a.res), 'Choose a resource.');
-      need(state.bank[a.res] > 0, 'The supply has none of that left.');
+      need(state.supply[a.res] > 0, 'The supply has none of that left.');
       state.pending.shift();
       gain(state, d.player, a.res, 1);
       log(state, name(state, d.player) + ' takes 1 ' + LABEL[a.res].toLowerCase() + ' with the Aqueduct.', { kind: 'gain', p: d.player });
@@ -2586,13 +2534,13 @@ select:disabled { opacity: 0.75; }
           need(TRACK_IDS.includes(a.track), 'Unknown track.');
           doImprove(state, p, a.track, 0);
           break;
-        case 'bank_trade': {
+        case 'supply_trade': {
           need(ALL.includes(a.give) && ALL.includes(a.get) && a.give !== a.get, 'Choose what to give and what to take.');
           const ratio = E.tradeRatio(state, p, a.give);
           need(pl.hand[a.give] >= ratio, 'You need ' + ratio + ' ' + LABEL[a.give].toLowerCase() + ' for that trade.');
-          need(state.bank[a.get] > 0, 'The supply has no ' + LABEL[a.get].toLowerCase() + ' left.');
+          need(state.supply[a.get] > 0, 'The supply has no ' + LABEL[a.get].toLowerCase() + ' left.');
           pl.hand[a.give] -= ratio;
-          state.bank[a.give] += ratio;
+          state.supply[a.give] += ratio;
           gain(state, p, a.get, 1);
           log(state, name(state, p) + ' trades ' + ratio + ' ' + LABEL[a.give].toLowerCase() + ' to the supply for 1 ' + LABEL[a.get].toLowerCase() + '.', { kind: 'trade', p });
           break;
@@ -2697,7 +2645,7 @@ select:disabled { opacity: 0.75; }
         for (const q of d.options) out.push({ t: 'steal', target: q });
         break;
       case 'pick_resource':
-        for (const r of RES) if (state.bank[r] > 0) out.push({ t: 'pick', res: r });
+        for (const r of RES) if (state.supply[r] > 0) out.push({ t: 'pick', res: r });
         break;
       case 'raze_choice':
         for (const v of d.options) out.push({ t: 'raze', v });
@@ -2758,7 +2706,7 @@ select:disabled { opacity: 0.75; }
         for (const t of TRACK_IDS) if (E.improveInfo(state, p, t, 0).ok) out.push({ t: 'improve', track: t });
         for (const g of ALL) {
           if (pl.hand[g] < E.tradeRatio(state, p, g)) continue;
-          for (const r of ALL) if (r !== g && state.bank[r] > 0) out.push({ t: 'bank_trade', give: g, get: r });
+          for (const r of ALL) if (r !== g && state.supply[r] > 0) out.push({ t: 'supply_trade', give: g, get: r });
         }
         for (const c of new Set(pl.cards)) {
           for (const o of E.playOptions(state, p, c)) out.push(Object.assign({ t: 'play', card: c }, o));
@@ -2832,7 +2780,7 @@ select:disabled { opacity: 0.75; }
       id: 'medium',
       noise: 0.22, // how much its valuations wobble from turn to turn
       plan: 0.6, // how heavily a purchase is charged for delaying what it is saving for
-      maxBank: 2, trackTrade: false, // bank trades per turn; never buys commodities from the supply
+      maxSupply: 2, trackTrade: false, // bank trades per turn; never buys commodities from the supply
       offers: 0, offer2: 0, // never proposes a trade
       tradeMargin: 0.8, accept2: 0, refuseVp: 11, // how good an incoming offer must be; who is too close to winning
       deep: false, firstKnight: 0, reserve: 0, knightW: 1, // raids: one knight, activated when the fleet is 3 steps out
@@ -2844,7 +2792,7 @@ select:disabled { opacity: 0.75; }
       id: 'hard',
       noise: 0,
       plan: 1,
-      maxBank: 6, trackTrade: true,
+      maxSupply: 6, trackTrade: true,
       offers: 2, offer2: 1, // up to two offers a turn, 2-for-1 when it has cards to burn
       tradeMargin: 1.2, accept2: 1, refuseVp: 10,
       deep: true, firstKnight: 1, reserve: 1, knightW: 0.8, // raids: models who gets pillaged and who wins the token
@@ -2897,7 +2845,7 @@ select:disabled { opacity: 0.75; }
     let m = MEM.get(k);
     if (m && state.seq < m.seq) { MEM.delete(k); m = null; } // the game went back in time: a restart or an undo
     if (!m) {
-      m = { bank: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0, seq: state.seq };
+      m = { supply: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0, seq: state.seq };
       if (create) {
         MEM.set(k, m);
         if (MEM.size > 40) MEM.delete(MEM.keys().next().value);
@@ -2919,7 +2867,7 @@ select:disabled { opacity: 0.75; }
     mem.seq = state.seq;
     if (!a || d.type !== 'main') return;
     mem.acts++;
-    if (a.t === 'bank_trade') { mem.bank++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
+    if (a.t === 'supply_trade') { mem.supply++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
     if (a.t === 'play') mem.plays++;
     if (a.t === 'offer_trade') {
       mem.nOffers++;
@@ -3200,14 +3148,14 @@ select:disabled { opacity: 0.75; }
     return best;
   }
 
-  function greatRoad(c, spots) {
+  function longestRoute(c, spots) {
     const st = c.state, p = c.p;
     const lens = st.roadLen && st.roadLen.length ? st.roadLen : [];
     const mine = lens[p] || 0;
     let rivalMax = 0;
     for (const q of c.rivals) rivalMax = Math.max(rivalMax, lens[q] || 0);
     let value, need;
-    if (st.greatRoad === p) {
+    if (st.longestRoute === p) {
       const lead = mine - rivalMax;
       if (lead <= 0) value = 12; else if (lead === 1) value = 5; else return null;
       need = mine + 1;
@@ -3228,7 +3176,7 @@ select:disabled { opacity: 0.75; }
       if (len > bl) { bl = len; best = e; }
     }
     if (best < 0) return null;
-    return { e: best, value, takes: st.greatRoad !== p && bl >= need };
+    return { e: best, value, takes: st.longestRoute !== p && bl >= need };
   }
 
   // ---------------------------------------------------------------- city improvement tracks
@@ -3300,10 +3248,10 @@ select:disabled { opacity: 0.75; }
           whyOf[plan.e] = 'Lay a road towards a good settlement site' + (plan.d > 1 ? ' (' + plan.d + ' roads away).' : '.');
           c.roadTarget = plan.v;
         }
-        const gr = greatRoad(c, rSpots);
+        const gr = longestRoute(c, rSpots);
         if (gr) {
           per[gr.e] = (per[gr.e] || 0) + gr.value;
-          whyOf[gr.e] = st.greatRoad === p ? 'Lengthen your route: a rival is close to taking the Longest Route from you.'
+          whyOf[gr.e] = st.longestRoute === p ? 'Lengthen your route: a rival is close to taking the Longest Route from you.'
             : gr.takes ? 'This road gives you the Longest Route, worth 2 points.' : 'Lengthen your route towards the Longest Route (2 points).';
         }
         let be = -1, bv = 0;
@@ -3457,10 +3405,10 @@ select:disabled { opacity: 0.75; }
     const missing = [];
     for (const k in cost) for (let i = hand[k]; i < cost[k]; i++) missing.push(k);
     if (!missing.length) return { trades: [], waste: 0 };
-    if (missing.length > c.L.maxBank - mem.bank) return null;
+    if (missing.length > c.L.maxSupply - mem.supply) return null;
     const needN = {};
     for (const k of missing) needN[k] = (needN[k] || 0) + 1;
-    for (const k in needN) if (st.bank[k] < needN[k] || mem.gave[k]) return null;
+    for (const k in needN) if (st.supply[k] < needN[k] || mem.gave[k]) return null;
     const sets = [];
     for (const k of ALL) {
       if (mem.got[k]) continue;
@@ -3476,7 +3424,7 @@ select:disabled { opacity: 0.75; }
     const trades = [];
     let waste = 0;
     for (let i = 0; i < missing.length; i++) {
-      trades.push({ t: 'bank_trade', give: sets[i].k, get: missing[i] });
+      trades.push({ t: 'supply_trade', give: sets[i].k, get: missing[i] });
       waste += sets[i].waste;
     }
     return { trades, waste };
@@ -3614,7 +3562,7 @@ select:disabled { opacity: 0.75; }
       case 'irrigation': case 'mining': {
         const terr = card === 'irrigation' ? 'fields' : 'mountains';
         const res = TERRAIN[terr].res;
-        const got = Math.min(2 * tilesOf(c, terr), st.bank[res]);
+        const got = Math.min(2 * tilesOf(c, terr), st.supply[res]);
         if (got <= 0) return null;
         return { a: play(), score: got * 2.4 + 1, why: 'Play ' + nm + ': it brings in ' + got + ' ' + lc(res) + ' at once.' };
       }
@@ -3689,7 +3637,7 @@ select:disabled { opacity: 0.75; }
         return { a: play({ res: best.k }), score: best.extra * 4, why: 'Play Merchant Fleet on ' + lc(best.k) + ': 2:1 bank trades this turn get you to ' + goalName(G) + '.' };
       }
       case 'diplomacy': {
-        const holder = st.greatRoad;
+        const holder = st.longestRoute;
         if (holder == null || holder === p) return null;
         const cur = st.roadLen[holder];
         let best = null;
@@ -3969,18 +3917,18 @@ select:disabled { opacity: 0.75; }
   /* Bank trades that only make progress (or shrink a hand that a 7 would halve). */
   function progressTrade(c) {
     const mem = c.mem, st = c.state;
-    if (mem.bank >= c.L.maxBank) return null;
+    if (mem.supply >= c.L.maxSupply) return null;
     const over = c.handSize > c.limit;
     const f1 = c.F1, f2 = c.F2;
     const wants = [];
     for (const G of [f1, f2]) {
       if (!G) continue;
-      for (const k in G.cost) if (c.hand[k] < G.cost[k] && st.bank[k] > 0 && !mem.gave[k] && wants.indexOf(k) < 0) wants.push(k);
+      for (const k in G.cost) if (c.hand[k] < G.cost[k] && st.supply[k] > 0 && !mem.gave[k] && wants.indexOf(k) < 0) wants.push(k);
     }
     if (!wants.length) {
       if (!over) return null;
       let lk = null;
-      for (const k of RES) if (st.bank[k] > 0 && !mem.gave[k] && (lk == null || c.rate[k] < c.rate[lk])) lk = k;
+      for (const k of RES) if (st.supply[k] > 0 && !mem.gave[k] && (lk == null || c.rate[k] < c.rate[lk])) lk = k;
       if (lk) wants.push(lk);
     }
     let best = null;
@@ -4002,7 +3950,7 @@ select:disabled { opacity: 0.75; }
     const get = wants.find((k) => k !== best.k);
     if (!get) return null;
     const G = f1 && f1.cost[get] ? f1 : f2;
-    return { a: { t: 'bank_trade', give: best.k, get },
+    return { a: { t: 'supply_trade', give: best.k, get },
       why: 'Trade ' + c.ratio[best.k] + ' spare ' + lc(best.k) + ' for 1 ' + lc(get) + (over ? ': you hold more cards than a 7 would let you keep' : '') + (G ? ', and it moves you towards ' + goalName(G) + '.' : '.') };
   }
 
@@ -4216,7 +4164,7 @@ select:disabled { opacity: 0.75; }
         prepare(c);
         let bk = null, bv = -Infinity;
         for (const k of RES) {
-          if (st.bank[k] <= 0) continue;
+          if (st.supply[k] <= 0) continue;
           const v = copyValue(c, k, c.hand[k] + 1) + 0.1 * c.regain[k];
           if (v > bv) { bv = v; bk = k; }
         }
@@ -4507,14 +4455,14 @@ select:disabled { opacity: 0.75; }
     // short of a wish: swap its biggest spare pile at the supply for a missing card, nearest wish first. It
     // only bothers when that finishes the job, or when its hand has grown so big that a 7 would hurt.
     const fat = c.handSize >= 7;
-    if (mem.bank < (fat ? 3 : 2) && coin('bank') < 0.9) {
+    if (mem.supply < (fat ? 3 : 2) && coin('supply') < 0.9) {
       const order = wishes.slice().sort((a, b) => missingOf(a.cost) - missingOf(b.cost));
       for (const w of order) {
         const cost = w.cost;
         const missing = [];
         for (const k in cost) for (let j = c.hand[k]; j < cost[k]; j++) missing.push(k);
-        if (missing.length < 1 || st.bank[missing[0]] <= 0) continue;
-        if (!fat && missing.length > 2 - mem.bank) continue;
+        if (missing.length < 1 || st.supply[missing[0]] <= 0) continue;
+        if (!fat && missing.length > 2 - mem.supply) continue;
         let give = null, sets = 0, pile = 0;
         for (const k of ALL) {
           const spare = c.hand[k] - (cost[k] || 0);
@@ -4523,7 +4471,7 @@ select:disabled { opacity: 0.75; }
           if (spare >= c.ratio[k] && size > pile) { pile = size; give = k; }
         }
         if (give && (fat || sets >= missing.length)) {
-          const a = { t: 'bank_trade', give, get: missing[0] };
+          const a = { t: 'supply_trade', give, get: missing[0] };
           return { a, why: Bot.describe(st, a) + '.' };
         }
       }
@@ -4706,7 +4654,7 @@ select:disabled { opacity: 0.75; }
         const nm = lvl >= 1 && lvl <= 5 ? TRACKS[a.track].levels[lvl - 1] : null;
         return 'Improve ' + TRACKS[a.track].name + (nm ? ' to level ' + lvl + ' (' + nm + ')' : '');
       }
-      case 'bank_trade': {
+      case 'supply_trade': {
         const d = E.decision(st);
         const r = d ? E.tradeRatio(st, d.player, a.give) : 4;
         return 'Trade ' + r + ' ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get);
@@ -5533,17 +5481,19 @@ select:disabled { opacity: 0.75; }
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
   // ------------------------------------------------------------ storage
+  const SAVE = 'cities.save', SETTINGS = 'cities.settings';
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window: play on without saving */ } },
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
   };
   function save() {
-    store.set('brackenhold.settings', U.settings);
-    if (U.state && !net.on) store.set('brackenhold.save', U.state); // an online game lives on the server
+    store.set(SETTINGS, U.settings);
+    if (U.state && !net.on) store.set(SAVE, U.state); // an online game lives on the server
   }
   U.store = store;
   U.save = save;
+  U.SAVE = SAVE;
   const playable = (st) => !!(st && st.version === 1 && st.players && st.hexes);
   U.playable = playable;
 
@@ -5578,11 +5528,10 @@ select:disabled { opacity: 0.75; }
   U.resetUi = resetUi;
 
   U.boot = function (data) {
-    const saved = store.get('brackenhold.settings');
+    const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
-    const st = (data && data.state) || store.get('brackenhold.save');
+    const st = (data && data.state) || store.get(SAVE);
     if (playable(st)) {
-      if (E.migrate(st)) store.set('brackenhold.save', st);
       U.state = st;
       if (!st.log) st.log = [];
       U.me = 0;
@@ -6109,7 +6058,7 @@ select:disabled { opacity: 0.75; }
       const pc = E.pieces(st, p.id);
       const gs = E.knightStrength(st, p.id, true), gt = E.knightStrength(st, p.id, false);
       const tags = [];
-      if (st.greatRoad === p.id) tags.push('<span class="tag gold" title="Longest Route: 2 points">Longest Route</span>');
+      if (st.longestRoute === p.id) tags.push('<span class="tag gold" title="Longest Route: 2 points">Longest Route</span>');
       if (st.caravan && st.caravan.p === p.id) tags.push('<span class="tag" title="Merchant: 1 point">Merchant</span>');
       if (p.tokens) tags.push(`<span class="tag gold" title="VP token: 1 victory point">Defender ×${p.tokens}</span>`);
       if (p.vpCards.length) tags.push(`<span class="tag" title="${esc(p.vpCards.map((x) => CARDS[x].name).join(', '))}">Point card ×${p.vpCards.length}</span>`);
@@ -6360,7 +6309,7 @@ select:disabled { opacity: 0.75; }
     }
     const decks = TRACK_IDS.map((t) =>
       `<div class="deck d-${t}" title="${TRACKS[t].name} deck: ${st.decks[t].length} cards left"><span class="deck-back">${icon(t)}</span><b>${st.decks[t].length}</b><small>${TRACKS[t].name}</small></div>`).join('');
-    const bank = ALL.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('');
+    const bank = ALL.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('');
     return (
       `<div class="panel-head"><h2>Dice tray</h2><span class="muted">${d ? esc(st.players[st.cur].name) + ' rolled' : 'no roll yet'}</span></div>` +
       `<div class="felt${rolling ? ' rolling' : ''}${d ? '' : ' idle'}">` +
@@ -6368,7 +6317,7 @@ select:disabled { opacity: 0.75; }
       `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Red plus yellow">${d ? a + b : ''}</span></div>` +
       `<p class="tray-cap">${cap}</p>` +
       `<div class="decks" aria-label="Progress card decks">${decks}</div>` +
-      `<div class="bank" aria-label="Cards left in the supply">${bank}</div>`
+      `<div class="supply" aria-label="Cards left in the supply">${bank}</div>`
     );
   };
 
@@ -6504,12 +6453,12 @@ select:disabled { opacity: 0.75; }
   const $ = (s) => document.querySelector(s);
   const Net = (BH.Net = {});
 
-  const KEY = 'brackenhold.room';      // { code, token, seat, name }: this browser's seat, kept across reloads
+  const KEY = 'cities.room';      // { code, token, seat, name }: this browser's seat, kept across reloads
   const ENDPOINT = '/api/room';
   const HOLD = 15;                     // seconds the server may hold a poll open
   const STALL = 4000;                  // a bot left waiting this long gets a nudge from anyone
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-  const PAGES = { seafarers: 'seafarers.html', classic: 'classic.html', explorers: 'explorers.html', traders: 'traders.html' }; // where a room of another game (Saltwind Isles, Oakhaven, Corsair Reach, Traders & Barbarians) is played
+  const PAGES = { seafarers: 'seafarers.html', classic: 'classic.html', explorers: 'explorers.html', traders: 'traders.html' }; // where a room of another game (Seafarers, Catan, Explorers & Pirates, Traders & Barbarians) is played
   const NOT_SET_UP = 'Online play is not set up on this server yet.';
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -6787,7 +6736,7 @@ select:disabled { opacity: 0.75; }
     dropPoll();
     clearTimeout(net.tickTimer);
     clearTimeout(net.copyTimer);
-    const st = net.solo || store.get('brackenhold.save');
+    const st = net.solo || store.get(U.SAVE);
     Object.assign(net, { on: false, solo: null, view: null, v: -1, code: null, token: null, seat: -1, ticking: false });
     store.del(KEY);
     setLost(false);
@@ -6829,7 +6778,7 @@ select:disabled { opacity: 0.75; }
       game = q.get('game') || '';
       named = cleanName(q.get('name'));
     } catch (err) { asked = ''; }
-    // an invite to a Saltwind Isles or Oakhaven room that came here: on to its own page
+    // an invite to a Seafarers or Catan room that came here: on to its own page
     if (asked && game && game !== 'cities' && goPlay(game, asked, named)) return;
     const seated = !!(s && typeof s.code === 'string' && typeof s.token === 'string' && Number.isInteger(s.seat));
     if (seated && (!asked || asked === s.code)) { resume(s); return; }
@@ -6991,7 +6940,7 @@ select:disabled { opacity: 0.75; }
         enter(r, m.name);
         return;
       }
-      // the code belongs to a Saltwind Isles or Oakhaven room: play it there
+      // the code belongs to a Seafarers or Catan room: play it there
       if (joining && r.reason === 'wrong_game' && goPlay(r.game, body.code, m.name)) return;
       m.err = entryError(r, joining);
       if (ui.modal === m) { U.freshModal(); U.render(); }
@@ -7191,7 +7140,7 @@ select:disabled { opacity: 0.75; }
         return {
           title: 'Take one resource', peekable: true,
           body: `<p>Your Aqueduct pays out whenever a roll gives you nothing (except on a 7).</p><div class="chips">` +
-            RES.map((k) => chipBtn(k, pl.hand[k], 'pick-res', st.bank[k] > 0 ? '' : 'disabled')).join('') + `</div><p class="muted">The number on each card is how many you hold now.</p>`,
+            RES.map((k) => chipBtn(k, pl.hand[k], 'pick-res', st.supply[k] > 0 ? '' : 'disabled')).join('') + `</div><p class="muted">The number on each card is how many you hold now.</p>`,
         };
       case 'deck_choice':
         return {
@@ -7304,19 +7253,19 @@ select:disabled { opacity: 0.75; }
     const t = ui.trade;
     const h = st.players[me].hand;
     let body = `<div class="tabs" role="tablist">` +
-      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Supply and ports</button>` +
+      `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">Supply and ports</button>` +
       `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Players</button></div>`;
     let actions = '';
-    if (t.tab === 'bank') {
+    if (t.tab === 'supply') {
       const ratio = t.give ? E.tradeRatio(st, me, t.give) : 0;
       body += `<p class="dlg-label">You give</p><div class="chips">` + ALL.map((k) => {
         const r = E.tradeRatio(st, me, k);
-        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
+        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="supply-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
       }).join('') + `</div><p class="dlg-label">You take</p><div class="chips">` + ALL.map((k) =>
-        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>` +
+        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="supply-get" data-k="${k}" ${k !== t.give && st.supply[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>` +
         `<p class="muted">Standard rate is 4:1. A 3:1 port makes everything 3:1; a matching 2:1 port, the merchant, the Merchant Guild (Trade 3, commodities only) or Merchant Fleet make it 2:1.</p>`;
       const ready = t.give && t.get && h[t.give] >= ratio && !t.waiting;
-      actions = waitLine(t) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : t.waiting ? 'An offer is out' : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
+      actions = waitLine(t) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : t.waiting ? 'An offer is out' : 'Choose what to give and take', 'supply-trade', 'primary', ready ? '' : 'disabled');
     } else {
       const g = sum(t.og), w = sum(t.ow);
       const out = t.waiting; // an offer is with a rival: nothing changes until they answer
@@ -7557,11 +7506,11 @@ select:disabled { opacity: 0.75; }
 
     // trading
     'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
-    'bank-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
-    'bank-get'(ds) { ui.trade.get = ds.k; U.render(); },
-    'bank-trade'() {
+    'supply-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
+    'supply-get'(ds) { ui.trade.get = ds.k; U.render(); },
+    'supply-trade'() {
       const t = ui.trade;
-      U.act({ t: 'bank_trade', give: t.give, get: t.get }).then((ok) => {
+      U.act({ t: 'supply_trade', give: t.give, get: t.get }).then((ok) => {
         const st = U.state;
         if (ok && t.give && st.players[U.me].hand[t.give] < E.tradeRatio(st, U.me, t.give)) { t.give = null; U.render(); }
       });
@@ -7588,7 +7537,7 @@ select:disabled { opacity: 0.75; }
 
   // Offers are answered in their own time: a bot at once, a person when they get to it. The
   // offer stays out until state.lastTrade moves on; then the answer is shown and the queue goes on.
-  const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, msgs: [], queue: null, offer: null, waiting: null, sending: null });
+  const newTrade = () => ({ tab: 'supply', give: null, get: null, og: {}, ow: {}, msgs: [], queue: null, offer: null, waiting: null, sending: null });
   function askNext() {
     const t = ui.trade, st = U.state;
     if (!t || t.waiting || !t.queue || !t.queue.length) { if (t) t.queue = null; return; }

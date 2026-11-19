@@ -1,4 +1,4 @@
-/* Saltwind Isles — the table: game loop, board targets, banner and side panels. */
+/* Seafarers — the table: game loop, board targets, banner and side panels. */
 (function (root) {
   'use strict';
   const BH = root.BH, SF = root.SF;
@@ -43,7 +43,7 @@
   const DEV_NAME = (c) => (SF.DEV[c] && SF.DEV[c].name) || c;
 
   // ------------------------------------------------------------ storage
-  const SAVE = 'saltwind.save', SETTINGS = 'saltwind.settings';
+  const SAVE = 'seafarers.save', SETTINGS = 'seafarers.settings';
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window: play on without saving */ } },
@@ -156,7 +156,7 @@
     if (saved) Object.assign(U.settings, saved);
     if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!SF.E || !SF.E.newGame) {
-      $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Saltwind Isles has no engine yet.</span></div></div>`;
+      $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Seafarers has no engine yet.</span></div></div>`;
       return;
     }
     const st = store.get(SAVE);
@@ -562,7 +562,7 @@
       if (pc.roads + pc.ships <= 0) return 'You have no roads or ships left to place.';
       if (!E().roadSpots(st, me).length && !E().shipSpots(st, me).length) return 'There is nowhere to place a road or ship right now.';
     }
-    if (card === 'year_of_plenty' && RES.every((k) => !st.bank[k])) return 'The bank is empty.';
+    if (card === 'invention' && RES.every((k) => !st.supply[k])) return 'The supply is empty.';
     return '';
   };
   function canPlayAny() {
@@ -597,7 +597,7 @@
       const sum = a + b;
       cap = `<b>${a} + ${b} = ${sum}.</b> ` + (sum === 7 ? 'A seven: nothing is produced, big hands are halved and the robber or the pirate moves.' : 'Every hex showing ' + sum + ' pays the buildings around it.');
     }
-    const bank = RES.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the bank: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('') +
+    const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
       `<span class="bk" title="Development cards left in the deck: ${(st.devDeck || []).length}">${icon('devcard', 'sm')}${(st.devDeck || []).length}</span>`;
     let hist = '';
     const rolls = st.rolls || [];
@@ -618,7 +618,7 @@
       cube('red', a, 'First die: ' + a, 0) + cube('yellow', b, 'Second die: ' + b, 40) +
       `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Total">${d ? a + b : ''}</span></div>` +
       `<p class="tray-cap">${cap}</p>` +
-      `<div class="bank sf-bank" aria-label="Cards left in the bank">${bank}</div>` + hist
+      `<div class="supply sf-supply" aria-label="Cards left in the supply">${bank}</div>` + hist
     );
   }
 
@@ -645,7 +645,7 @@
       const v = safe(() => E_.vpBreakdown(st, p.id), {});
       const devHeld = (p.dev || []).length + (p.devNew || []).length + (p.vpCards || 0);
       const tags = [];
-      if (st.longestRoute === p.id) tags.push('<span class="tag gold" title="Longest Trade Route: 2 points">Longest Trade Route</span>');
+      if (st.longestRoute === p.id) tags.push('<span class="tag gold" title="Longest Route: 2 points">Longest Route</span>');
       if (st.largestArmy === p.id) tags.push('<span class="tag gold" title="Largest Army: 2 points">Largest Army</span>');
       if ((p.bonusIslands || []).length) tags.push(`<span class="tag good" title="Island bonus: ${st.islandBonus} points for each new island settled">Islands +${(p.bonusIslands || []).length * (st.islandBonus || 0)}</span>`);
       if (p.id === U.me && p.vpCards) tags.push(`<span class="tag" title="Your hidden victory point cards">VP card ×${p.vpCards}</span>`);
@@ -751,7 +751,7 @@
     const total = (pl.dev || []).length + (pl.devNew || []).length + (pl.vpCards || 0);
     let s = `<div class="panel-head"><h2>Development cards</h2><span class="muted">${total ? plural(total, 'card') : 'none yet'} · knights played ${pl.knights || 0}</span></div>`;
     const ids = SF.DEV_IDS.filter((c) => (c === 'victory_point' ? pl.vpCards : count[c] || fresh[c]));
-    if (!ids.length) return s + `<p class="empty">Buy one for ${U.costHTML(COST.dev)}: knights, victory points, free roads and ships, a Year of Plenty or a Monopoly.</p>`;
+    if (!ids.length) return s + `<p class="empty">Buy one for ${U.costHTML(COST.dev)}: knights, victory points, free roads and ships, a Invention or a Monopoly.</p>`;
     s += `<div class="devs">`;
     for (const c of ids) {
       const C = SF.DEV[c];

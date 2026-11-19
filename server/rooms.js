@@ -6,8 +6,8 @@
 // ops: health, create, join, poll, seat, me, opts, start, act, tick, hint, leave, rematch
 //
 // A room plays one of five games, fixed when it is created: `cities` (Cities & Knights, the
-// default, and what every room stored before there was a choice plays), `seafarers` (Saltwind
-// Isles), `classic` (Oakhaven, the classic island game), `explorers` (Corsair Reach) or `traders`
+// default, and what every room stored before there was a choice plays), `seafarers` (Seafarers),
+// `classic` (Catan, the game), `explorers` (Explorers & Pirates) or `traders`
 // (Traders & Barbarians). Everything that differs between them goes through GAMES below. A room has
 // 4 seats, except a Traders & Barbarians room set for two players, which has 2 (the host's options
 // add and remove the last two seats in the lobby).
@@ -26,7 +26,7 @@ const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud'];
 const LEVELS = ['easy', 'medium', 'hard'];
 const LOG_KEEP = 200;
 const MAX_WAIT = 20; // seconds a poll may be held open
-const TITLE = { cities: 'Cities & Knights', seafarers: 'Saltwind Isles', classic: 'Oakhaven', explorers: 'Corsair Reach', traders: 'Traders & Barbarians' };
+const TITLE = { cities: 'Cities & Knights', seafarers: 'Seafarers', classic: 'Catan', explorers: 'Explorers & Pirates', traders: 'Traders & Barbarians' };
 
 class Fail extends Error {
   constructor(reason, message, status, extra) { super(message); this.reason = reason; this.status = status || 400; this.extra = extra || null; }
@@ -65,7 +65,7 @@ const GAMES = {
     migrate: (st) => BH.E.migrate(st),
   },
 
-  // Saltwind Isles deals its chart in the lobby, so the host sees the real map before starting.
+  // Seafarers deals its chart in the lobby, so the host sees the real map before starting.
   // The deal's seed stays on the server (it also drives the dice, the deck and the fog); the
   // lobby gets the chart as an onlooker would see it.
   seafarers: {
@@ -106,10 +106,10 @@ const GAMES = {
     saveMem: (st, p, turn) => SF.Bots.saveMem({ seed: st.seed, scenario: st.scenario, turn }, p),
     loadMem: (st, p, m) => SF.Bots.loadMem(st, p, m),
     advise(st, p) { const h = SF.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => SF.E.migrate(st),
   },
 
-  // Oakhaven deals its island in the lobby too, so the host sees it (and can deal again) before
+  // Catan deals its island in the lobby too, so the host sees it (and can deal again) before
   // starting; as above the seed stays here and the art variation is drawn apart from it. Several
   // people can be asked one offer: each answers in turn (a bot inside the request, a person from
   // their own page), then the one who asked chooses when more than one accepts.
@@ -158,9 +158,9 @@ const GAMES = {
     saveMem: (st, p, turn) => CL.Bots.saveMem({ artSeed: st.artSeed, seed: st.seed, turn }, p),
     loadMem: (st, p, m) => CL.Bots.loadMem(st, p, m),
     advise(st, p) { const h = CL.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => CL.E.migrate(st),
   },
-  // Corsair Reach also deals in the lobby. Its unexplored hexes hold nothing in the state (what
+  // Explorers & Pirates also deals in the lobby. Its unexplored hexes hold nothing in the state (what
   // lies under them is drawn from the region bags when a ship gets there), and the lobby gets only
   // the chart from E.viewFor(state, -1): never the bags, the lair stack, the seed or the dice.
   explorers: {
@@ -187,7 +187,7 @@ const GAMES = {
       const none = () => ({ lairs: [], fish: [], spice: [] });
       room.preview = {
         game: 'explorers', grid: v.grid, hexes: v.hexes, council: v.council, target: v.target,
-        buildings: v.buildings, roads: v.roads, ships: [], pirate: null, supply: v.supply,
+        buildings: v.buildings, roads: v.roads, ships: [], pirate: null, cargo: v.cargo,
         missions: none(), missionAt: none(), phase: 'setup', players: [], artSeed: art, deal: room.deal.id,
       };
     },
@@ -214,9 +214,9 @@ const GAMES = {
     saveMem: (st, p, turn) => EP.Bots.saveMem({ seed: st.seed, turn }, p),
     loadMem: (st, p, m) => EP.Bots.loadMem(st, p, m),
     advise(st, p) { const h = EP.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => EP.E.migrate(st),
   },
-  // Traders & Barbarians: one of six scenarios plus four variants. Like Saltwind Isles it deals the
+  // Traders & Barbarians: one of six scenarios plus four variants. Like Seafarers it deals the
   // island in the lobby (the seed stays here; the lobby gets the board as an onlooker sees it, with
   // an art variation drawn apart from the seed). Catan for Two (variants.two) is a 2-seat room.
   // The bots decide on the view of their own seat, so they play on what that player may know.
@@ -225,7 +225,7 @@ const GAMES = {
     E: TB.E,
     botNames: ['Tamsin', 'Bram', 'Odile', 'Pell'],
     defaultOpts: () => ({
-      scenario: 'base', variants: { friendlyRobber: false, harbors: false, events: false, two: false },
+      scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false },
       target: 0, shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral', shufflePorts: true, fair: true,
     }),
     cleanOpts(o, base) {
@@ -265,10 +265,10 @@ const GAMES = {
     saveMem: (st, p, turn) => TB.Bots.saveMem({ artSeed: st.artSeed, seed: st.seed, turn }, p),
     loadMem: (st, p, m) => TB.Bots.loadMem(st, p, m),
     advise(st, p) { const h = TB.Bots.hint(TB.E.viewFor(st, p), p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => TB.E.migrate(st),
   },
 };
-const TB_VARIANTS = ['friendlyRobber', 'harbors', 'events', 'two'];
+const TB_VARIANTS = ['friendlyRobber', 'ports', 'events', 'two'];
 // what the lobby shows of a fresh Traders & Barbarians deal: the board and the pieces already on it
 // (Catan for Two's neutral settlements, the barbarians of Traders & Barbarians), nothing about the game
 const TB_PREVIEW = ['scenario', 'variants', 'target', 'grid', 'extras', 'hexes', 'ports', 'robber', 'layout', 'numberMode', 'spiralStart', 'buildings', 'roads', 'neutrals', 'barbarians', 'trains'];

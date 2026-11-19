@@ -1,5 +1,5 @@
 // Traders & Barbarians: scenario tests for the core engine (TB.E) — constants, the six islands, base play
-// identical to the classic engine, the four variants (friendly robber, harbors, event cards, Catan for Two),
+// identical to the classic engine, the four variants (friendly robber, ports, event cards, Catan for Two),
 // coins, and the scenario hook API (proved with small test modules registered here).
 // Loads only the core engine (never the scenario modules or bots).  Usage: node test/tb/rules.js
 globalThis.TB_CORE_ONLY = true;
@@ -41,7 +41,7 @@ const T = (st) => E.topo(st);
 const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
 const other = (st, e, v) => (T(st).edges[e].a === v ? T(st).edges[e].b : T(st).edges[e].a);
 function setHand(st, p, cards) {
-  for (const r of RES) { const n = cards[r] || 0; st.bank[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
+  for (const r of RES) { const n = cards[r] || 0; st.supply[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
 }
 const hand = (st, p) => { const o = {}; for (const r of RES) if (st.players[p].hand[r]) o[r] = st.players[p].hand[r]; return o; };
 const dice = (sum) => { const a = Math.min(6, sum - 1); return [a, sum - a]; };
@@ -129,10 +129,10 @@ function runSetup(st, pick) {
 /* Direct edits to the board are noticed at the next action: this plays a harmless declined offer. */
 function refresh(st) {
   const p = st.cur, n = st.players.length;
-  st.players[p].hand.wood++; st.bank.wood--;
+  st.players[p].hand.wood++; st.supply.wood--;
   E.apply(st, { t: 'offer_trade', to: (p + 1) % n, give: { wood: 1 }, get: { brick: 1 } });
   E.apply(st, { t: 'respond', accept: false });
-  st.players[p].hand.wood--; st.bank.wood++;
+  st.players[p].hand.wood--; st.supply.wood++;
   st.flags.offers = 0;
 }
 const hexesWith = (st, num) => st.hexes.map((h, i) => (E.hexNums(h).includes(num) ? i : -1)).filter((i) => i >= 0);
@@ -159,7 +159,7 @@ test('costs, limits, bank, targets and scenario names', () => {
   eq(TB.COST.repair, { brick: 1, wood: 1 });
   eq(TB.LIMITS, { roads: 15, settlements: 5, cities: 4 });
   eq(TB.SC_LIMITS, { rivers: { bridges: 3 }, barbarians: { knights: 6 }, traders: { wagons: 1 } });
-  eq(TB.BANK_START, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 });
+  eq(TB.SUPPLY_START, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 });
   eq(TB.TARGETS, { base: 10, fishing: 10, rivers: 10, caravans: 12, barbarians: 12, traders: 13 });
   eq(TB.SCENARIOS, ['base', 'fishing', 'rivers', 'caravans', 'barbarians', 'traders']);
   eq(TB.GOLD_SUPPLY, 100);
@@ -173,7 +173,6 @@ test('development decks: classic 25, barbarians 26, traders 25', () => {
   eq([b.length, count(b, 'capture'), count(b, 'knighthood'), count(b, 'swift_knight'), count(b, 'treason')], [26, 4, 14, 4, 4]);
   const t = TB.devDeckList('traders');
   eq([t.length, count(t, 'knight'), count(t, 'road_building'), count(t, 'swift_journey'), count(t, 'victory_point')], [25, 16, 3, 3, 3]);
-  eq(TB.VP_NAMES_TRADERS.length, 3);
   ok(TB.devInfo('traders', 'knight').text !== TB.devInfo('base', 'knight').text, 'traders knight has its own text');
 });
 test('event deck: 36 number cards following the dice odds, exactly the listed events, plus New Year', () => {
@@ -245,7 +244,7 @@ test('base: exactly the classic island for every option set', () => {
     eq(a.hexes, c.hexes); eq(a.ports, c.ports); eq(a.robber, c.robber);
   }
 });
-test('every scenario: 9 harbors from the classic bag on the classic slots; unshuffled parts do not depend on the seed', () => {
+test('every scenario: 9 ports from the classic bag on the classic slots; unshuffled parts do not depend on the seed', () => {
   for (const sc of TB.SCENARIOS) {
     const a = E.newGame({ seed: 1, scenario: sc }), b = E.newGame({ seed: 2, scenario: sc });
     eq(a.ports.map((p) => p.type).sort(), TB.PORT_BAG.slice().sort());
@@ -374,7 +373,7 @@ test('two-player neutral spots: bottom corner of (1,-2) and top corner of (-1,2)
 // ================================================================== the base game is the classic game
 console.log('base game = classic');
 test('lockstep: random games on the base scenario reach exactly the same states as the classic engine (trading without counter-offers)', () => {
-  const fields = ['buildings', 'roads', 'robber', 'devDeck', 'bank', 'phase', 'cur', 'turn', 'pending', 'rolls', 'largestArmy', 'longestRoad', 'winner', 'rng', 'dice', 'trade', 'setup', 'roadLen'];
+  const fields = ['buildings', 'roads', 'robber', 'devDeck', 'supply', 'phase', 'cur', 'turn', 'pending', 'rolls', 'largestArmy', 'longestRoute', 'winner', 'rng', 'dice', 'trade', 'setup', 'roadLen'];
   const pf = ['hand', 'dev', 'devNew', 'vpCards', 'knights', 'played'];
   // trade answers here carry `counter: false` (this game still has counter-offers); the classic engine's do not
   const plain = (f, v) => (f === 'pending' && Array.isArray(v) ? v.map((d) => (d.options ? Object.assign({}, d, { options: d.options.map((o) => { const x = Object.assign({}, o); if (x.counter === false) delete x.counter; return x; }) }) : d)) : v);
@@ -403,17 +402,17 @@ test('lockstep: random games on the base scenario reach exactly the same states 
 
 // ================================================================== new game options
 console.log('new game');
-test('targets: scenario default, +1 with harbors, explicit target wins', () => {
+test('targets: scenario default, +1 with ports, explicit target wins', () => {
   for (const sc of TB.SCENARIOS) {
     eq(E.newGame({ seed: 1, scenario: sc }).target, TB.TARGETS[sc]);
-    eq(E.newGame({ seed: 1, scenario: sc, variants: { harbors: true } }).target, TB.TARGETS[sc] + 1);
+    eq(E.newGame({ seed: 1, scenario: sc, variants: { ports: true } }).target, TB.TARGETS[sc] + 1);
   }
-  eq(E.newGame({ seed: 1, scenario: 'traders', target: 8, variants: { harbors: true } }).target, 8);
+  eq(E.newGame({ seed: 1, scenario: 'traders', target: 8, variants: { ports: true } }).target, 8);
 });
 test('state basics: game traders, version 1, scenario and variants recorded, unknown scenario falls back to base', () => {
   const st = E.newGame({ seed: 1, scenario: 'rivers', variants: { events: 1 } });
   eq([st.game, st.version, st.scenario], ['traders', 1, 'rivers']);
-  eq(st.variants, { friendlyRobber: false, harbors: false, events: true, two: false });
+  eq(st.variants, { friendlyRobber: false, ports: false, events: true, two: false });
   eq(E.newGame({ seed: 1, scenario: 'nowhere' }).scenario, 'base');
   eq(st.extras, { plazas: [] });
   eq(E.newGame({ seed: 1, scenario: 'traders' }).extras.plazas.length, 3);
@@ -481,14 +480,14 @@ test('friendly fallback without a desert takes the robber off the board', () => 
   delete TB.SC.fr_test2;
 });
 
-// ================================================================== harbors
-console.log('harbors of Catan');
+// ================================================================== ports
+console.log('ports of Catan');
 function portCorners(st) {
   const topo = T(st);
   return st.ports.map((p) => [topo.edges[p.edge].a, topo.edges[p.edge].b]);
 }
-test('Strongest Ports: first to 3 points of buildings on harbors (settlement 1, city 2), worth 2 points; 11 to win', () => {
-  const st = blank({ variants: { harbors: true } });
+test('Strongest Ports: first to 3 points of buildings on ports (settlement 1, city 2), worth 2 points; 11 to win', () => {
+  const st = blank({ variants: { ports: true } });
   eq(st.target, 11);
   const pc = portCorners(st);
   B(st, pc[0][0], 1, 'city');
@@ -509,12 +508,12 @@ test('Strongest Ports: first to 3 points of buildings on harbors (settlement 1, 
   eq(E.vpBreakdown(st, 1).ports, 0);
 });
 test('Strongest Ports can win the game on your turn (11 points)', () => {
-  const st = blank({ variants: { harbors: true } });
+  const st = blank({ variants: { ports: true } });
   const pc = portCorners(st);
   B(st, pc[0][0], 0, 'city');
   makeVp(st, 0, 9, (v) => !pc.some((x) => x.includes(v)));
   setHand(st, 0, { wood: 1, brick: 1, wool: 1, wheat: 1 });
-  // a settlement on another harbor: 10 points + Strongest Ports = 12
+  // a settlement on another port: 10 points + Strongest Ports = 12
   const topo = T(st);
   const v = pc[1].find((x) => !st.buildings[x] && !topo.verts[x].adj.some((u) => st.buildings[u]));
   const e = topo.verts[v].edges[0];
@@ -597,7 +596,7 @@ test('Plentiful Year: every player in turn order picks a resource; then the 2 pr
   eq(hand(st, 0), { wool: 1 });
   eq(hand(st, 3)[res] >= 1 && hand(st, 3).ore >= 1, true);
 });
-test('Calm Seas: only the player(s) with the most buildings on harbors pick; nobody with none', () => {
+test('Calm Seas: only the player(s) with the most buildings on ports pick; nobody with none', () => {
   const st = evBlank();
   const pc = portCorners(st);
   B(st, pc[0][0], 2); B(st, pc[1][0], 2); B(st, pc[2][0], 1);
@@ -644,7 +643,7 @@ test('Conflict: the Largest Army holder steals from a player of their choice; ot
   E.apply(s3, { t: 'roll' });
   eq(E.decision(s3).type, 'main');
 });
-test('Trade Advantage: the Longest Road holder steals 1 random card from a player of their choice', () => {
+test('Trade Advantage: the Longest Route holder steals 1 random card from a player of their choice', () => {
   const st = evBlank();
   lay(st, 1, 5, new Set());
   setHand(st, 3, { brick: 1 });
@@ -657,7 +656,7 @@ test('Trade Advantage: the Longest Road holder steals 1 random card from a playe
   setHand(s2, 3, { brick: 1 });
   top(s2, [5, 'trade_advantage']);
   E.apply(s2, { t: 'roll' });
-  eq(E.decision(s2).type, 'main', 'nobody holds the Longest Road: no effect');
+  eq(E.decision(s2).type, 'main', 'nobody holds the Longest Route: no effect');
 });
 test('Good Neighbors: everyone gives 1 card of their choice to the player on their left, all at once', () => {
   const st = evBlank();
@@ -878,12 +877,12 @@ test('every settlement you build makes you build a free neutral settlement, or a
   eq(st.buildings[a.v], { p: a.n, type: 'settlement' });
   eq(E.vp(st, a.n), 2);
 });
-test('a neutral can hold the Longest Road', () => {
+test('a neutral can hold the Longest Route', () => {
   const st = twoBlank();
   const c = lay(st, 3, 5, new Set());
   B(st, c.verts[0], 3);
   refresh(st);
-  eq(st.longestRoad, 3);
+  eq(st.longestRoute, 3);
   eq(st.roadLen[3], 5);
   eq(E.vpBreakdown(st, 3).road, 2);
 });
@@ -1122,7 +1121,7 @@ test('canSettle / canRoad / cost / onBuild for building in the action phase', ()
   eq(hand(st, 0), { wood: 1, brick: 1, wool: 1, wheat: 1 }, 'cost hook: a road for 1 wood');
   eq(st.builds[st.builds.length - 1], [0, 'road', spots[1], 'build']);
 });
-test('edgePiece (bridges) blocks roads, connects networks and counts for Longest Road; roadWeight adds wagon length', () => {
+test('edgePiece (bridges) blocks roads, connects networks and counts for Longest Route; roadWeight adds wagon length', () => {
   const st = dBlank();
   const c = chain(st, 5, new Set());
   B(st, c.verts[0], 0);
@@ -1134,7 +1133,7 @@ test('edgePiece (bridges) blocks roads, connects networks and counts for Longest
   eq(E.pieces(st, 0).bridges, 2);
   st.roads[c.edges[3]] = 0; st.roads[c.edges[4]] = 0;
   refresh(st);
-  eq(st.longestRoad, 0);
+  eq(st.longestRoute, 0);
   st.wagon = c.edges[0];
   refresh(st);
   eq(st.roadLen[0], 6);
@@ -1191,7 +1190,7 @@ TB.SC.dummy2 = {
     vpc: { kind: 'vp' },
     army: { army: true, play() {} },
   },
-  devImmediate: true, devReshuffle: true, longestRoad: false, largestArmy: true, robber: false,
+  devImmediate: true, devReshuffle: true, longestRoute: false, largestArmy: true, robber: false,
 };
 test('a module deck played the moment it is bought, any number per turn, reshuffled when empty', () => {
   const st = blank({ scenario: 'dummy2' });
@@ -1218,7 +1217,7 @@ test('awards and robber switched off by the module', () => {
   setHand(st, 1, { ore: 9 });
   roll(st, 7);
   settle(st);
-  eq([st.longestRoad, st.robber], [null, st.hexes.findIndex((x) => x.terrain === 'desert')]);
+  eq([st.longestRoute, st.robber], [null, st.hexes.findIndex((x) => x.terrain === 'desert')]);
   eq(st.roadLen[1], 6);
   eq(E.handSize(st, 1), 5, 'still discards');
   eq(E.robberHexes(st), []);
@@ -1240,7 +1239,7 @@ test('viewFor hides rival hands, dev cards, the dev and event deck order, queued
   eq(E.decision(v).type, 'preroll');
 });
 test('E.actions only lists legal actions in every variant; refused actions never change the state', () => {
-  for (const variants of [{}, { friendlyRobber: true, harbors: true, events: true }, { two: true, events: true }]) {
+  for (const variants of [{}, { friendlyRobber: true, ports: true, events: true }, { two: true, events: true }]) {
     const st = E.newGame({ seed: 41, variants });
     const box = { rng: 9 };
     for (let n = 0; n < 1500 && st.phase !== 'over'; n++) {
@@ -1260,7 +1259,7 @@ test('E.actions only lists legal actions in every variant; refused actions never
 });
 test('game state is plain JSON and replays identically from the same seed and actions', () => {
   const go = () => {
-    const st = E.newGame({ seed: 99, scenario: 'traders', variants: { events: true, harbors: true, friendlyRobber: true } });
+    const st = E.newGame({ seed: 99, scenario: 'traders', variants: { events: true, ports: true, friendlyRobber: true } });
     const box = { rng: 5 };
     for (let i = 0; i < 600 && st.phase !== 'over'; i++) {
       E.apply(st, E.randomAction(st, box));

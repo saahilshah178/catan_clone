@@ -1,4 +1,4 @@
-/* Saltwind Isles — scenario definitions (our own map layouts) and the random-archipelago generator.
+/* Seafarers — scenario definitions (our own map layouts) and the random-archipelago generator.
  *
  * Layout rows use odd-r offset coordinates: odd rows sit half a hex to the right.
  *   '.'  no hex          '~'  sea
@@ -22,7 +22,7 @@
 
   const OUTER_ISLES = {
     id: 'outer_isles',
-    name: 'The Outer Isles',
+    name: 'Heading for New Shores',
     blurb: 'A large, rich home island faces a narrow strait. Beyond it lie three small isles, two of them '
       + 'hiding gold fields. A good first voyage: settle at home, then build ships and claim the outer isles.',
     target: 14,
@@ -52,7 +52,7 @@
 
   const SCATTERED = {
     id: 'scattered',
-    name: 'Scattered Isles',
+    name: 'The Four Islands',
     blurb: 'Four islands of much the same worth, each with every resource, ring a tiny gold-rich islet. '
       + 'Start wherever you like; every island you settle beyond your first ones is worth 2 extra points.',
     target: 13,
@@ -82,7 +82,7 @@
 
   const MIST = {
     id: 'mist',
-    name: 'Sea of Mist',
+    name: 'The Fog Islands',
     blurb: 'Your home island looks out on a bank of mist. Sail or build into it to find out what lies there: '
       + 'each discovered land hex pays its finder a resource, and new islands are worth 2 points to settle.',
     target: 12,

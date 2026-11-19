@@ -1,7 +1,7 @@
 /* Traders & Barbarians — the six scenario islands and their fair generation.
  *
  * Every scenario uses the classic 19-hex island in its 18-hex sea frame (CL.GRID) with the classic nine
- * harbor slots and harbor bag. Fixed parts of a layout are always fixed; the rest follows the board
+ * port slots and port bag. Fixed parts of a layout are always fixed; the rest follows the board
  * options { shuffleTiles, shuffleNumbers, numberMode: 'spiral' | 'random', shufflePorts, fair } exactly like
  * CL.generateBoard (unshuffled parts come from a fixed seed, "spiral" lays the lettered discs A..R from a
  * corner skipping hexes without a disc, "random" keeps the red 6s and 8s apart, `fair` adds the classic

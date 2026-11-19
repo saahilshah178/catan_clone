@@ -1,4 +1,4 @@
-// Saltwind Isles online play, end to end: real browser pages against the local room server
+// Seafarers online play, end to end: real browser pages against the local room server
 // (server/dev.js), every move made through the UI. Two people and two bots share one room: the
 // lobby, the chart, setup and a dozen turns, a trade between the two people, the hint, a reload,
 // a lost connection, leaving and rejoining, the end of the game and the rematch. Then the routes
@@ -140,7 +140,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await click(H, '[data-act="on-create"]');
   await H.page.waitForSelector('#room-code');
   const code = (await text(H, '#room-code')).trim();
-  const lobby0 = await H.page.evaluate(() => ({ game: SF.UI.net.view.game, chart: document.querySelectorAll('#lobby-chart .hex, #lobby-chart polygon').length, scen: document.querySelector('#ro-scenario').value, stored: JSON.parse(localStorage.getItem('saltwind.room') || 'null') }));
+  const lobby0 = await H.page.evaluate(() => ({ game: SF.UI.net.view.game, chart: document.querySelectorAll('#lobby-chart .hex, #lobby-chart polygon').length, scen: document.querySelector('#ro-scenario').value, stored: JSON.parse(localStorage.getItem('seafarers.room') || 'null') }));
   note('the welcome dialog offers online play; the host creates a seafarers room with the real chart in the lobby',
     welcome && /^[A-Z0-9]{5}$/.test(code) && (await text(H, '#btn-online')) === 'Room ' + code && lobby0.game === 'seafarers' && lobby0.chart > 20 && lobby0.stored && lobby0.stored.code === code,
     code + ' ' + JSON.stringify(lobby0));
@@ -150,7 +150,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await G.page.waitForSelector('#on-code');
   const via = { url: G.page.url(), code: await G.page.inputValue('#on-code'), title: await text(G, '#dlg-title') };
   const soloG = await G.page.evaluate(() => SF.UI.state.seed);
-  note('an invite link through the main menu (?room=CODE&game=seafarers) opens Saltwind Isles with the join form filled in',
+  note('an invite link through the main menu (?room=CODE&game=seafarers) opens Seafarers with the join form filled in',
     /\/seafarers\.html/.test(via.url) && via.code === code && via.title === 'Play online', JSON.stringify(via));
   await G.page.fill('#on-name', 'Bram');
   await click(G, '[data-act="on-join"]');
@@ -210,7 +210,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     pH.me === 0 && pG.me === 1 && !pH.own && !pG.own && Number.isInteger(pH.otherHidden) && pH.otherSum === 0 && pG.otherSum === 0 &&
     [pH, pG].every((p) => !p.rng && !p.seed && p.deck && p.fog && p.cards && p.game === 'seafarers'), JSON.stringify([pH, pG]));
   note('the scenario, points and bot levels from the lobby are the ones in play', pH.scenario === 'scattered' && pH.target === 12 && pH.bots.join() === ',,hard,easy', JSON.stringify(pH));
-  const saves = () => Promise.all([H, G].map((who) => who.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('saltwind.save')); return s && s.seed; })));
+  const saves = () => Promise.all([H, G].map((who) => who.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('seafarers.save')); return s && s.seed; })));
   note('the solo games are not overwritten while online', (await saves()).join() === [soloH, soloG].join());
 
   // ============================================================ setup and play
@@ -307,7 +307,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const taken = await until(H, () => SF.UI.net.view.seats[1].kind === 'bot' && /Medium bot/i.test(document.querySelectorAll('#standings .prow')[1].textContent));
   await G.ctx.setOffline(false);
   const kicked = await until(G, () => !SF.UI.net.on && document.querySelector('#netnote').hidden && /no longer seated/.test(document.querySelector('#toast').textContent), null, 20000);
-  const home = await G.page.evaluate(() => ({ seed: SF.UI.state.seed, me: SF.UI.me, room: localStorage.getItem('saltwind.room'), label: document.querySelector('#btn-online').textContent }));
+  const home = await G.page.evaluate(() => ({ seed: SF.UI.state.seed, me: SF.UI.me, room: localStorage.getItem('seafarers.room'), label: document.querySelector('#btn-online').textContent }));
   note('"Let a bot take over" seats a bot; the removed player is told why and is back in their solo game', taken && kicked && home.seed === soloG && home.me === 0 && home.room === null && home.label === 'Play online', JSON.stringify(home));
 
   // the host opens the seat and the friend rejoins mid-game from the invite link
@@ -334,7 +334,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await click(G, '.dialog [data-act="room-leave"]');
   const asked = await until(G, () => /Leave the room\?/.test(document.querySelector('#dlg-title').textContent));
   await click(G, '[data-act="confirm-yes"]');
-  const left = await until(G, () => !SF.UI.net.on && localStorage.getItem('saltwind.room') === null && SF.UI.state.seed);
+  const left = await until(G, () => !SF.UI.net.on && localStorage.getItem('seafarers.room') === null && SF.UI.state.seed);
   const botNow = await until(H, () => SF.UI.net.view.seats[1].kind === 'bot');
   const t0 = (await snap(H)).turn;
   r = await play([H], (s) => s.turn >= t0 + 2);
@@ -373,12 +373,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('the host\'s "Back to lobby" returns both to the lobby with a fresh chart', lobbyAgain);
   await click(H, '.dialog [data-act="room-leave"]');
   const passed = (await until(G, () => SF.UI.net.view.host === 1 && SF.UI.net.view.seats[0].kind === 'open' && !!document.querySelector('[data-act="lobby-start"]')))
-    && (await until(H, () => !SF.UI.net.on && localStorage.getItem('saltwind.room') === null));
+    && (await until(H, () => !SF.UI.net.on && localStorage.getItem('seafarers.room') === null));
   note('when the host leaves the lobby the other person becomes host and can start', passed);
   await shot(G, 'online-lobby-new-host-phone-dark');
 
   // ============================================================ the wrong game's page
-  // a Cities & Knights page given a Saltwind Isles code sends the player on, code and name filled in
+  // a Cities & Knights page given a Seafarers code sends the player on, code and name filled in
   const C = await (async () => {
     const ctx = await browser.newContext({ viewport: DESK });
     const page = await ctx.newPage();
@@ -393,14 +393,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await C.page.click('[data-act="on-join"]');
   const sent = await until(C, () => /seafarers\.html/.test(location.pathname) && window.SF && SF.UI && !!document.querySelector('#on-code'), null, 10000);
   const form = sent ? { code: await C.page.inputValue('#on-code'), name: await C.page.inputValue('#on-name') } : null;
-  note('a Saltwind Isles code typed on the Cities & Knights page opens it on the Saltwind Isles page, code and name filled in', sent && form.code === code && form.name === 'Cyd', JSON.stringify(form));
+  note('a Seafarers code typed on the Cities & Knights page opens it on the Seafarers page, code and name filled in', sent && form.code === code && form.name === 'Cyd', JSON.stringify(form));
   // and the other way round
   const ck = await handle({ op: 'create', name: 'Kit' }, store);
   await C.page.fill('#on-code', ck.json.code);
   await C.page.click('[data-act="on-join"]');
   const sentBack = await until(C, () => /cities\.html/.test(location.pathname) && window.BH && BH.UI && !!document.querySelector('#on-code'), null, 10000);
   const formBack = sentBack ? { code: await C.page.inputValue('#on-code'), name: await C.page.inputValue('#on-name') } : null;
-  note('a Cities & Knights code typed on the Saltwind Isles page goes back the other way', sentBack && formBack.code === ck.json.code && formBack.name === 'Cyd', JSON.stringify(formBack));
+  note('a Cities & Knights code typed on the Seafarers page goes back the other way', sentBack && formBack.code === ck.json.code && formBack.name === 'Cyd', JSON.stringify(formBack));
   await C.page.goto(origin + '/?room=' + ck.json.code);
   const plain = await until(C, () => /cities\.html/.test(location.pathname) && window.BH && BH.UI && !!document.querySelector('#on-code'), null, 10000);
   note('an invite through the menu without game=seafarers still goes to Cities & Knights', plain);

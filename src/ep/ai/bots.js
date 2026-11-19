@@ -1,4 +1,4 @@
-/* Corsair Reach — computer opponents (easy / medium / hard) and the hint adviser.
+/* Explorers & Pirates — computer opponents (easy / medium / hard) and the hint adviser.
  *
  *   EP.Bots.decide(state, p, level?)   one legal action for E.decision(state) (whose player is p)
  *   EP.Bots.hint(state, p)             { action, why, text } — what the hard bot would do for p, and why
@@ -25,7 +25,7 @@
  * The level comes from state.players[p].bot ('easy' | 'medium' | 'hard'; anything else plays as hard).
  *
  * The bots read only what a player at the table can see: the chart as explored, buildings, ships and
- * their cargo, the pirate, the mission tracks, everyone's gold and hand SIZE, the bank, and their own hand.
+ * their cargo, the pirate, the mission tracks, everyone's gold and hand SIZE, the supply, and their own hand.
  * They never look at the region bags, the lair stack, the dice generator, the seed or the log, so they
  * play the same on E.viewFor(state, p) as on the full state. Noise is seeded from (artSeed, turn, seq, p).
  *
@@ -138,7 +138,7 @@
       RECENT.set(gk, mem.recent.slice());
       if (RECENT.size > 200) RECENT.delete(RECENT.keys().next().value);
     }
-    if (a.type === 'bank_trade') { mem.gave[a.give] = 1; mem.got[a.get] = 1; }
+    if (a.type === 'supply_trade') { mem.gave[a.give] = 1; mem.got[a.get] = 1; }
   }
 
   // ---------------------------------------------------------------- topology extras
@@ -502,7 +502,7 @@
     let gold = c.gold;
     let buys = EP.MAX_GOLD_BUYS - st.flags.goldBuys;
     let fg = Math.max(0, c.abil.fastgold - st.flags.fastGold);
-    const bank = Object.assign({}, st.bank);
+    const bank = Object.assign({}, st.supply);
     const steps = [];
     let penalty = 0;
     const missing = [];
@@ -535,7 +535,7 @@
           if (!t || c.resW[k] < c.resW[t]) t = k;
         }
         if (t) {
-          steps.push({ type: 'bank_trade', give: t, get: r });
+          steps.push({ type: 'supply_trade', give: t, get: r });
           hand[t] -= 3; hand[r]++; bank[r]--; penalty += 2 * c.resW[t] * c.cardV;
           continue;
         }
@@ -751,7 +751,7 @@
       if (s > bs) { bs = s; best = v; }
     }
     if (c.L.easy) { scored.sort((a, b) => b.s - a.s); best = scored[BH.randInt(c.box, Math.min(4, scored.length))].v; }
-    return { a: { type: 'place', v: best }, why: 'Found your harbor settlement here: ' + hexList(c, best) + ', and your ships launch close to the Council Isle and the unexplored waters.' };
+    return { a: { type: 'place', v: best }, why: 'Found your harbor settlement here: ' + hexList(c, best) + ', and your ships launch close to the Council of Catan and the unexplored waters.' };
   }
   function setupSettlement(c) {
     const st = c.state;
@@ -954,7 +954,7 @@
     const feas = [];
     for (const g of goals) {
       if (g.score <= 0 && !(L.easy && g.value > 0)) continue;
-      const plan = payPlan(c, g.cost, L.bankOk);
+      const plan = payPlan(c, g.cost, L.supplyOk);
       if (!plan) continue;
       if (L.easy && plan.steps.length > 1) continue;
       feas.push({ g, plan, s: g.score - plan.penalty });
@@ -1001,13 +1001,13 @@
         for (const r of RES) if ((top.cost[r] || 0) === 0 && (c.hand[r] || 0) - need[r] >= 3 && !(c.mem && c.mem.got[r]) && (!spare || c.hand[r] > c.hand[spare])) spare = r;
         if (spare) {
           for (const r of RES) {
-            if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.bank[r] > 0 && !(c.mem && c.mem.gave[r])) return { a: { type: 'bank_trade', give: spare, get: r }, why: 'Trade 3 spare ' + lc(spare) + ' to the supply for 1 ' + lc(r) + ' toward ' + goalName(top) + '.' };
+            if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.supply[r] > 0 && !(c.mem && c.mem.gave[r])) return { a: { type: 'supply_trade', give: spare, get: r }, why: 'Trade 3 spare ' + lc(spare) + ' to the supply for 1 ' + lc(r) + ' toward ' + goalName(top) + '.' };
           }
         }
       }
       if (c.gold >= L.goldSave && st.flags.goldBuys < EP.MAX_GOLD_BUYS && c.handSize < 7) {
         for (const r of RES) {
-          if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.bank[r] > 0) return { a: { type: 'gold_buy', get: r }, why: 'Buy 1 ' + lc(r) + ' with 2 gold toward ' + goalName(top) + '.' };
+          if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.supply[r] > 0) return { a: { type: 'gold_buy', get: r }, why: 'Buy 1 ' + lc(r) + ' with 2 gold toward ' + goalName(top) + '.' };
         }
       }
     }
@@ -1019,7 +1019,7 @@
   function convWhy(c, a, g) {
     const toward = goalName(g);
     if (a.type === 'gold_buy') return 'Buy 1 ' + lc(a.get) + ' with 2 gold, so you can afford ' + toward + '. ' + g.why;
-    if (a.type === 'bank_trade') return 'Trade 3 ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get) + ', so you can afford ' + toward + '. ' + g.why;
+    if (a.type === 'supply_trade') return 'Trade 3 ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get) + ', so you can afford ' + toward + '. ' + g.why;
     if (a.type === 'fast_gold') return 'Sell 1 ' + lc(a.give) + ' for 1 gold (Fast Gold) to make up 2 gold for a purchase toward ' + toward + '.';
     return g.why;
   }
@@ -1032,8 +1032,8 @@
     for (const r of RES) if ((c.hand[r] || 0) - need[r] >= 3 && (!spare || c.hand[r] > c.hand[spare])) spare = r;
     if (spare && !(c.mem && c.mem.got[spare])) {
       let want = null;
-      for (const r of RES) if (r !== spare && st.bank[r] > 0 && (c.hand[r] || 0) < need[r] && (!want || c.resW[r] > c.resW[want])) want = r;
-      return { a: { type: 'bank_trade', give: spare, get: want || 'gold' }, why: 'You hold ' + c.handSize + ' cards: trade 3 ' + lc(spare) + ' for 1 ' + (want ? lc(want) : 'gold') + ' so a 7 costs you less.' };
+      for (const r of RES) if (r !== spare && st.supply[r] > 0 && (c.hand[r] || 0) < need[r] && (!want || c.resW[r] > c.resW[want])) want = r;
+      return { a: { type: 'supply_trade', give: spare, get: want || 'gold' }, why: 'You hold ' + c.handSize + ' cards: trade 3 ' + lc(spare) + ' for 1 ' + (want ? lc(want) : 'gold') + ' so a 7 costs you less.' };
     }
     if (st.flags.fastGold < c.abil.fastgold) {
       let r = null;
@@ -1096,7 +1096,7 @@
       const dl = by('deliver');
       if (dl.length) {
         const f = cnt(s.cargo, 'fish'), k = cnt(s.cargo, 'spice');
-        return { a: dl[0], why: 'Deliver ' + [f ? plural(f, 'fish haul') : '', k ? plural(k, 'spice sack') : ''].filter(Boolean).join(' and ') + ' to the Council: ' + (f ? 'Fish for the Council' : 'Spices for the Council') + ' track moves up.' };
+        return { a: dl[0], why: 'Deliver ' + [f ? plural(f, 'fish haul') : '', k ? plural(k, 'spice sack') : ''].filter(Boolean).join(' and ') + ' to the Council: ' + (f ? 'Fish for Catan' : 'Spices for Catan') + ' track moves up.' };
       }
       const se = by('settle');
       if (se.length) {
@@ -1114,7 +1114,7 @@
         return { a: cf[0], why: 'Land a crew on this spice farm: you gain ' + SPICE[st.hexes[h].spice].name + ' and may load its spice sack.' };
       }
       const ls = by('load_spice');
-      if (ls.length) return { a: ls[0], why: 'Load your spice sack from this farm; deliver it to the Council Isle for the spice track.' };
+      if (ls.length) return { a: ls[0], why: 'Load your spice sack from this farm; deliver it to the Council of Catan for the spice track.' };
       const cl = by('crew_to_lair');
       for (const a of cl) {
         const x = st.hexes[a.hex];
@@ -1128,7 +1128,7 @@
         }
       }
       const lf = by('load_fish');
-      if (lf.length && !s.cargo.length) return { a: lf[0], why: 'Load the fish haul: deliver it to the Council Isle for the fish track.' };
+      if (lf.length && !s.cargo.length) return { a: lf[0], why: 'Load the fish haul: deliver it to the Council of Catan for the fish track.' };
       const lcw = by('load_crew');
       if (lcw.length) return { a: lcw[0], why: 'Take your crew back aboard from the captured lair, ready for the next farm or lair.' };
       // harbor exchanges: pick up what is waiting at home
@@ -1201,7 +1201,7 @@
   }
   function jobText(c, j) {
     switch (j.kind) {
-      case 'deliver': return 'an anchor of the Council Isle to deliver your goods';
+      case 'deliver': return 'an anchor of the Council of Catan to deliver your goods';
       case 'settle': return 'a free spot where your settler can found a settlement';
       case 'farm': return 'the ' + SPICE[c.state.hexes[j.hex].spice].name + ' spice farm to land a crew';
       case 'lair': return 'the pirate lair to land your crew' + (c.state.hexes[j.hex].lair.crews.length ? ' beside the crews already there' : '');
@@ -1381,7 +1381,7 @@
       case 'build_ship': return 'Build a ship';
       case 'build_settler': return 'Build a settler';
       case 'build_crew': return 'Build a crew';
-      case 'bank_trade': return 'Trade 3 ' + lc(a.give) + ' for 1 ' + lc(a.get);
+      case 'supply_trade': return 'Trade 3 ' + lc(a.give) + ' for 1 ' + lc(a.get);
       case 'gold_buy': return 'Buy 1 ' + lc(a.get) + ' for 2 gold';
       case 'fast_gold': return 'Sell 1 ' + lc(a.give) + ' for 1 gold';
       case 'offer_trade': return 'Offer ' + cardsText(a.give) + ' for ' + cardsText(a.get);

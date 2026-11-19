@@ -1,4 +1,4 @@
-// Loads ONLY the Oakhaven (classic island game) rules engine, no bots or UI, and returns the CL namespace.
+// Loads ONLY the Catan (classic island game) rules engine, no bots or UI, and returns the CL namespace.
 const path = require('path');
 const files = [
   'core/boardgen.js', // shared: BH.rand, BH.randInt, BH.shuffle, BH.PIPS

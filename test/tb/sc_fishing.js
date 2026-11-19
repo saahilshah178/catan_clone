@@ -32,7 +32,7 @@ const preroll = (st) => { st.phase = 'preroll'; st.dice = null; return st; };
 const T = (st) => E.topo(st);
 const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
 function setHand(st, p, cards) {
-  for (const r of RES) { const n = cards[r] || 0; st.bank[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
+  for (const r of RES) { const n = cards[r] || 0; st.supply[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
 }
 const dice = (sum) => { const a = Math.min(6, sum - 1); return [a, sum - a]; };
 const roll = (st, sum) => E.apply(st, { t: 'roll', fixed: dice(sum) });
@@ -58,7 +58,7 @@ test('set-up: 30 face-down tokens (11 x 1, 10 x 2, 8 x 3, the boot), robber off 
   eq(st.fishSupply.length, 30);
   eq([1, 2, 3, 'boot'].map((k) => st.fishSupply.filter((x) => x === k).length), [11, 10, 8, 1]);
   eq([st.robber, st.target, st.players.map((p) => p.fish), st.players.map((p) => p.boot)], [-1, 10, [[], [], [], []], [false, false, false, false]]);
-  eq(E.newGame({ seed: 3, scenario: 'fishing', variants: { harbors: true } }).target, 11);
+  eq(E.newGame({ seed: 3, scenario: 'fishing', variants: { ports: true } }).target, 11);
 });
 test('second setup settlement next to a fishing ground or the lake draws 1 fish token, the first does not', () => {
   const st = E.newGame({ seed: 5, scenario: 'fishing', first: 0 });

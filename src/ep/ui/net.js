@@ -1,7 +1,7 @@
-/* Corsair Reach — online play: the room transport, the sync loop that keeps this browser on the
+/* Explorers & Pirates — online play: the room transport, the sync loop that keeps this browser on the
  * server's position, and the dialogs for getting into a room and running it. The server owns an
  * online game: nothing in here ever applies a move to a view, it only asks and redraws.
- * The same rooms serve Cities & Knights (src/ui/net.js) and Saltwind Isles (src/sf/ui/net.js); every
+ * The same rooms serve Cities & Knights (src/ui/net.js) and Seafarers (src/sf/ui/net.js); every
  * request says which game it plays, and a code from another game sends the player to that game's page. */
 (function (root) {
   'use strict';
@@ -13,7 +13,7 @@
   const Net = (EP.Net = {});
 
   const GAME = 'explorers';
-  const KEY = 'corsair.room';          // { code, token, seat, name }: this browser's seat, kept across reloads
+  const KEY = 'explorers.room';          // { code, token, seat, name }: this browser's seat, kept across reloads
   const ENDPOINT = '/api/room';
   const HOLD = 15;                     // seconds the server may hold a poll open
   const STALL = 4000;                  // a bot left waiting this long gets a nudge from anyone
@@ -420,7 +420,7 @@
     }
     const host = v.host === v.you;
     return `<div class="ng-preview lobby-chart"><svg viewBox="${chartCache.vb}" class="preview-board ep-preview" id="lobby-chart" role="img" aria-label="The chart this game will be played on">${chartCache.svg}</svg>` +
-      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on. Parrot waters and Goose waters stay unexplored until a ship gets there.</span></div></div>`;
+      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on. Parrot hexes and Goose hexes stay unexplored until a ship gets there.</span></div></div>`;
   }
 
   function optsHTML(v) {
@@ -486,7 +486,7 @@
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with up to three friends. Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore Catan with up to three friends. Bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +

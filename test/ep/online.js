@@ -1,4 +1,4 @@
-// Corsair Reach online play, end to end: real browser pages against the local room server
+// Explorers & Pirates online play, end to end: real browser pages against the local room server
 // (server/dev.js), every move made through the UI. Two people and two bots share one room: the
 // lobby with its live chart, setup and several turns, a trade between the two people, movement-phase
 // actions (sailing a ship, the fish roll), the hint, privacy of what reaches each page, a reload, a lost
@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // a check that depends on another game's page (not this game's sources): reported, never failed
   const gap = (name, ok, extra) => { if (ok) note(name, true, extra); else { gaps.push(name); console.log(' gap  ' + name + (extra ? '  (' + extra + ')' : '')); } };
 
-  // every answer from the room server to a Corsair Reach page: nothing secret may be in it
+  // every answer from the room server to a Explorers & Pirates page: nothing secret may be in it
   function inspect(label, j) {
     if (!j || typeof j !== 'object') return;
     const view = j.view;
@@ -195,7 +195,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const code = (await text(H, '#room-code')).trim();
   const lobby0 = await H.page.evaluate(() => ({
     game: EP.UI.net.view.game, chart: document.querySelectorAll('#lobby-chart .hex, #lobby-chart polygon').length, target: document.querySelector('#ro-target').value,
-    opts: EP.UI.net.view.opts, stored: JSON.parse(localStorage.getItem('corsair.room') || 'null'),
+    opts: EP.UI.net.view.opts, stored: JSON.parse(localStorage.getItem('explorers.room') || 'null'),
   }));
   note('the welcome dialog offers online play; the host creates an explorers room with the real chart in the lobby',
     welcome && /^[A-Z0-9]{5}$/.test(code) && (await text(H, '#btn-online')) === 'Room ' + code && lobby0.game === 'explorers' && lobby0.chart > 20 && lobby0.target === '17' && lobby0.stored && lobby0.stored.code === code,
@@ -206,7 +206,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await G.page.waitForSelector('#on-code');
   const via = { url: G.page.url(), code: await G.page.inputValue('#on-code'), title: await text(G, '#dlg-title') };
   const soloG = await G.page.evaluate(() => EP.UI.state.seed);
-  note('an invite link through the main menu (?room=CODE&game=explorers) opens Corsair Reach with the join form filled in',
+  note('an invite link through the main menu (?room=CODE&game=explorers) opens Explorers & Pirates with the join form filled in',
     /\/explorers\.html/.test(via.url) && via.code === code && via.title === 'Play online', JSON.stringify(via));
   await G.page.fill('#on-name', 'Bram');
   await click(G, '[data-act="on-join"]');
@@ -274,7 +274,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     pH.me === 0 && pG.me === 1 && !pH.own && !pG.own && Number.isInteger(pH.otherHidden) && pH.otherSum === 0 && pG.otherSum === 0 &&
     [pH, pG].every((p) => !p.rng && !p.seed && p.bags && p.unknown > 0 && p.unknownBare && !p.secrets && p.game === 'explorers'), JSON.stringify([pH, pG]));
   note('the points and bot levels from the lobby are the ones in play', pH.target === 12 && pH.bots.join() === ',,hard,medium', JSON.stringify(pH));
-  const saves = () => Promise.all([H, G].map((who) => who.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('corsair.save')); return s && s.seed; })));
+  const saves = () => Promise.all([H, G].map((who) => who.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('explorers.save')); return s && s.seed; })));
   note('the solo games are not overwritten while online', (await saves()).join() === [soloH, soloG].join());
 
   // ============================================================ setup and play
@@ -433,7 +433,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const taken = await until(H, () => EP.UI.net.view.seats[1].kind === 'bot' && /Medium bot/i.test(document.querySelectorAll('#standings .prow')[1].textContent));
   await G.ctx.setOffline(false);
   const kicked = await until(G, () => !EP.UI.net.on && document.querySelector('#netnote').hidden && /no longer seated/.test(document.querySelector('#toast').textContent), null, 20000);
-  const home = await G.page.evaluate(() => ({ seed: EP.UI.state.seed, me: EP.UI.me, room: localStorage.getItem('corsair.room'), label: document.querySelector('#btn-online').textContent }));
+  const home = await G.page.evaluate(() => ({ seed: EP.UI.state.seed, me: EP.UI.me, room: localStorage.getItem('explorers.room'), label: document.querySelector('#btn-online').textContent }));
   note('"Let a bot take over" seats a bot; the removed player is told why and is back in their solo game', taken && kicked && home.seed === soloG && home.me === 0 && home.room === null && home.label === 'Play online', JSON.stringify(home));
 
   // the host opens the seat and the friend rejoins mid-game from the invite link
@@ -457,7 +457,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await G.page.reload();
   const gBack = await until(G, () => window.EP && EP.UI.net.on && EP.UI.net.view && EP.UI.net.view.state && EP.UI.me === 1, null, 10000);
   both = await settled([H, G]);
-  note('reloading the guest page rejoins the room from corsair.room', gBack && !!both && (await pub(H)) === (await pub(G)));
+  note('reloading the guest page rejoins the room from explorers.room', gBack && !!both && (await pub(H)) === (await pub(G)));
 
   // the guest leaves mid-game (after a confirmation): a bot takes the seat and the game goes on
   await quiet([G, H]);
@@ -466,7 +466,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await click(G, '.dialog [data-act="room-leave"]');
   const asked = await until(G, () => /Leave the room\?/.test(document.querySelector('#dlg-title').textContent));
   await click(G, '[data-act="confirm-yes"]');
-  const left = await until(G, () => !EP.UI.net.on && localStorage.getItem('corsair.room') === null && EP.UI.state.seed);
+  const left = await until(G, () => !EP.UI.net.on && localStorage.getItem('explorers.room') === null && EP.UI.state.seed);
   const botNow = await until(H, () => EP.UI.net.view.seats[1].kind === 'bot');
   const t0 = (await snap(H)).turn;
   r = await play([H], (s) => s.turn >= t0 + 2);
@@ -517,7 +517,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('the host\'s Rematch returns both to the lobby with a fresh chart and the same options', banner && lobbyAgain && (await G.page.evaluate(() => EP.UI.net.view.opts.target)) === 12);
   await click(H, '.dialog [data-act="room-leave"]');
   const passed = (await until(G, () => EP.UI.net.view.host === 1 && EP.UI.net.view.seats[0].kind === 'open' && !!document.querySelector('[data-act="lobby-start"]'), null, 20000))
-    && (await until(H, () => !EP.UI.net.on && localStorage.getItem('corsair.room') === null, null, 20000));
+    && (await until(H, () => !EP.UI.net.on && localStorage.getItem('explorers.room') === null, null, 20000));
   note('when the host leaves the lobby the other person becomes host and can start', passed);
   await shot(G, 'lobby-new-host-phone-dark');
 
@@ -561,16 +561,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   for (const [from, to] of [['cities', 'explorers'], ['seafarers', 'explorers']]) {
     const x = await route(from, to);
-    gap(`a Corsair Reach code typed on the ${from} page opens it on the Corsair Reach page (needs PAGES.explorers in that page's net.js)`, x.ok, JSON.stringify(x.form));
+    gap(`a Explorers & Pirates code typed on the ${from} page opens it on the Explorers & Pirates page (needs PAGES.explorers in that page's net.js)`, x.ok, JSON.stringify(x.form));
   }
   await shot(W, 'wrong-game-landing');
   // invites through the menu, and invites that landed on the wrong page
   await W.page.goto(origin + '/?room=' + ep + '&game=explorers');
-  note('an invite through the menu with game=explorers goes to Corsair Reach', await until(W, () => /explorers\.html/.test(location.pathname) && window.EP && EP.UI && !!document.querySelector('#on-code'), null, 10000));
+  note('an invite through the menu with game=explorers goes to Explorers & Pirates', await until(W, () => /explorers\.html/.test(location.pathname) && window.EP && EP.UI && !!document.querySelector('#on-code'), null, 10000));
   await W.page.goto(origin + '/explorers.html?room=' + sf + '&game=seafarers');
-  note('a Saltwind Isles invite opened on the Corsair Reach page goes on to Saltwind Isles', await until(W, () => /seafarers\.html/.test(location.pathname) && window.SF && SF.UI && !!document.querySelector('#on-code'), null, 10000));
+  note('a Seafarers invite opened on the Explorers & Pirates page goes on to Seafarers', await until(W, () => /seafarers\.html/.test(location.pathname) && window.SF && SF.UI && !!document.querySelector('#on-code'), null, 10000));
   await W.page.goto(origin + '/explorers.html?room=' + ck + '&game=cities');
-  note('a Cities & Knights invite opened on the Corsair Reach page goes on to Cities & Knights', await until(W, () => /cities\.html/.test(location.pathname) && window.BH && BH.UI && !!document.querySelector('#on-code'), null, 10000));
+  note('a Cities & Knights invite opened on the Explorers & Pirates page goes on to Cities & Knights', await until(W, () => /cities\.html/.test(location.pathname) && window.BH && BH.UI && !!document.querySelector('#on-code'), null, 10000));
   await W.ctx.close();
 
   // ============================================================ no server, no online play
