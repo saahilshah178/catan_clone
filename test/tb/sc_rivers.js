@@ -31,7 +31,7 @@ const preroll = (st) => { st.phase = 'preroll'; st.dice = null; return st; };
 const T = (st) => E.topo(st);
 const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
 function setHand(st, p, cards) {
-  for (const r of RES) { const n = cards[r] || 0; st.bank[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
+  for (const r of RES) { const n = cards[r] || 0; st.supply[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
 }
 const dice = (sum) => { const a = Math.min(6, sum - 1); return [a, sum - a]; };
 const roll = (st, sum) => E.apply(st, { t: 'roll', fixed: dice(sum) });
@@ -150,7 +150,7 @@ test('a bridge may not be built past a rival settlement', () => {
   st.buildings[s.a] = null;
   E.apply(st, { t: 'build_bridge', e: s.e });
 });
-test('bridges count as roads for Longest Road', () => {
+test('bridges count as roads for Longest Route', () => {
   const st = blank();
   const s = innerSite(st);
   // walk 2 roads before and 2 after the bridge
@@ -161,7 +161,7 @@ test('bridges count as roads for Longest Road', () => {
   setHand(st, 1, { brick: 2, wood: 1 });
   st.cur = 1;
   E.apply(st, { t: 'build_bridge', e: s.e });
-  eq([st.roadLen[1], st.longestRoad], [5, 1]);
+  eq([st.roadLen[1], st.longestRoute], [5, 1]);
 });
 test('gold in play: +1 for a river road built later (free roads too), none for a city', () => {
   const st = blank();

@@ -427,11 +427,11 @@
     return (
       chartHTML(v) +
       `<div class="field"><span>The island</span>` +
-      check('shuffleTiles', 'Shuffle the terrain', 'Off: always the same Oakhaven house island.') +
+      check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same Oakhaven house island.') +
       `<label class="field inline"><span>Number discs</span><select id="ro-numberMode" data-ropt="numberMode"${lock}>` +
       `<option value="spiral"${o.numberMode !== 'random' ? ' selected' : ''}>In a spiral (A–R)</option>` +
       `<option value="random"${o.numberMode === 'random' ? ' selected' : ''}>At random</option></select></label>` +
-      check('shufflePorts', 'Shuffle the harbors') +
+      check('shufflePorts', 'Shuffle the ports') +
       check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and corners over 12 pips.') + `</div>` +
       `<div class="field"><span>Rules</span>` +
       `<label class="field inline"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +

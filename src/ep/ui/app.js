@@ -278,6 +278,7 @@
     }
     const st = store.get(SAVE);
     if (playable(st)) {
+      if (E().migrate(st)) store.set(SAVE, st);
       U.state = st;
       if (!st.log) st.log = [];
       loadMem(st);
@@ -970,8 +971,8 @@
       }).join('');
       prod = `<p class="dlg-label">This roll</p><ul class="prod">${prod}</ul>`;
     }
-    const bank = RES.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the bank: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('') +
-      `<span class="bk" title="Fish hauls left in the supply: ${st.supply.fish}">${icon('fish', 'sm')}${st.supply.fish}</span>`;
+    const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
+      `<span class="bk" title="Fish hauls left in the supply: ${st.cargo.fish}">${icon('fish', 'sm')}${st.cargo.fish}</span>`;
     let hist = '';
     const rolls = st.rolls || [];
     const total = rolls.reduce((x, y) => x + (y || 0), 0);
@@ -991,7 +992,7 @@
       cube('red', a, 'First die: ' + a, 0) + cube('yellow', b, 'Second die: ' + b, 40) +
       `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Total">${d ? a + b : ''}</span></div>` +
       `<p class="tray-cap">${cap}</p>` + prod +
-      `<div class="bank ep-bank" aria-label="Cards left in the bank">${bank}</div>` + hist
+      `<div class="supply ep-supply" aria-label="Cards left in the supply">${bank}</div>` + hist
     );
   }
 

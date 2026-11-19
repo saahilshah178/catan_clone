@@ -10,13 +10,13 @@ const maxActions = parseInt(process.argv[3] || '4000', 10);
 function check(state, where) {
   const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
   for (const r of BH.ALL) {
-    let n = state.bank[r];
+    let n = state.supply[r];
     for (const p of state.players) {
       if (p.hand[r] < 0) bad('negative hand ' + r);
       n += p.hand[r];
     }
-    if (state.bank[r] < 0) bad('negative bank ' + r);
-    if (n !== BH.BANK_START[r]) bad('card count drift for ' + r + ': ' + n);
+    if (state.supply[r] < 0) bad('negative bank ' + r);
+    if (n !== BH.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + n);
   }
   let cards = 0;
   for (const t of BH.TRACK_IDS) cards += state.decks[t].length;

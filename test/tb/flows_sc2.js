@@ -58,7 +58,7 @@ const SHOTS = process.env.SHOTS || '';
   const toMain = (opts) => ev((opts) => {
     const U = TB.UI, E = TB.E;
     U.ui.modal = null;
-    Object.assign(U.settings, { speed: 'instant', strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario, variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, opts.variants || {}) });
+    Object.assign(U.settings, { speed: 'instant', strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario, variants: Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, opts.variants || {}) });
     U.newGame(opts.seed || 99);
     clearTimeout(U.ui.timer);
     const st = U.state, box = { rng: 5 };
@@ -71,7 +71,7 @@ const SHOTS = process.env.SHOTS || '';
       E.apply(st, a);
     }
     const me = st.players[0];
-    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(-me.hand[k], Math.min(want, st.bank[k])); st.bank[k] -= m; me.hand[k] += m; }
+    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(-me.hand[k], Math.min(want, st.supply[k])); st.supply[k] -= m; me.hand[k] += m; }
     U.ui.logN = st.seq; U.ui.mode = null; U.ui.trade = null; U.ui.modalHTML = ''; U.render();
     return E.decision(st).type;
   }, opts);
@@ -460,7 +460,7 @@ const SHOTS = process.env.SHOTS || '';
     if (d.type === 'discard') return { t: 'discard', cards: E.sampleCards(st.players[0].hand, d.count, box) };
     if (!list.length) return null;
     if (d.type === 'main') {
-      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 14, build_road: 6, play: 6, bank_trade: 1.5, end_turn: 3, upgrade_wagon: 20, buy_gold: 0.5, gold_for_resource: 2 };
+      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 14, build_road: 6, play: 6, supply_trade: 1.5, end_turn: 3, upgrade_wagon: 20, buy_gold: 0.5, gold_for_resource: 2 };
       let tot = 0;
       for (const a of list) if (a.t !== 'offer_trade') tot += Wt[a.t] || 4;
       let x = r() * tot;
@@ -495,11 +495,11 @@ const SHOTS = process.env.SHOTS || '';
         await go(`[data-act="play-dev"][data-card="${a.card}"]`);
         if (await has('.dialog [data-act="gen-pick"]')) await go('.dialog [data-act="gen-pick"]');
         return true;
-      case 'bank_trade':
+      case 'supply_trade':
         await go('[data-act="open-trade"]');
-        await go(`.dialog [data-act="bank-give"][data-k="${a.give}"]`);
-        await go(`.dialog [data-act="bank-get"][data-k="${a.get}"]`);
-        await go('.dialog [data-act="bank-trade"]');
+        await go(`.dialog [data-act="supply-give"][data-k="${a.give}"]`);
+        await go(`.dialog [data-act="supply-get"][data-k="${a.get}"]`);
+        await go('.dialog [data-act="supply-trade"]');
         return go('.dialog [data-act="close-modal"]');
     }
     throw new Error('no UI path for ' + JSON.stringify(a));
@@ -508,7 +508,7 @@ const SHOTS = process.env.SHOTS || '';
     await ev(([scenario, seed, variants]) => {
       const U = TB.UI;
       U.ui.modal = null;
-      Object.assign(U.settings, { speed: 'instant', levels: ['medium', 'medium', 'medium'], scenario, strictPhases: false, target: 0, variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, variants || {}) });
+      Object.assign(U.settings, { speed: 'instant', levels: ['medium', 'medium', 'medium'], scenario, strictPhases: false, target: 0, variants: Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, variants || {}) });
       window.__box = { rng: seed };
       U.newGame(seed);
     }, [scenario, seed, variants]);

@@ -90,7 +90,7 @@
       `<span class="tbc-stepv">${icon(k)}<b>${b[k]}</b><small>of ${pl.hand[k]} ${low(k)}</small></span>` +
       `<button class="btn small" data-act="tbc-step" data-k="${k}" data-d="1" ${b[k] < pl.hand[k] ? '' : 'disabled'} aria-label="One ${low(k)} more">+</button></div>`;
     const body = `<div class="tbc-head">${wagonSvg(54)}<p>${st.cur === me ? 'You built' : esc(U.nameOf(st.cur)) + ' built'} this turn, so ${w > 1 ? '2 wagons join' : 'a wagon joins'} the merchant trains. ` +
-      `Bid wool and wheat: each card is one vote, and the cards go to the bank whatever happens.</p></div>` +
+      `Bid wool and wheat: each card is one vote, and the cards go to the supply whatever happens.</p></div>` +
       `<p class="dlg-label">Your bid</p><div class="tbc-steps">${VR.map(step).join('')}<p class="tbc-total"><b>${n}</b> ${n === 1 ? 'vote' : 'votes'}</p></div>` +
       `<p class="dlg-label">Bids so far</p>${bidsList(st, me, n ? 'you: ' + plural(n, 'vote') : 'you')}` +
       `<p class="muted small tbc-rules">${w > 1 ? 'Two players: more votes than your rival and you place both wagons, on two different trains; a tie and you each place one, the active player first.'
@@ -149,7 +149,7 @@
       const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;
       const c = ctx.colorOf(p);
-      out.top += `<g class="tbc-rl" transform="translate(${f(+ctx.ex(e) + nx * 17)},${f(+ctx.ey(e) + ny * 17)})"><title>This wagon stands on ${esc(ctx.nameOf(p))}'s road: it counts 2 for Longest Road</title>` +
+      out.top += `<g class="tbc-rl" transform="translate(${f(+ctx.ex(e) + nx * 17)},${f(+ctx.ey(e) + ny * 17)})"><title>This wagon stands on ${esc(ctx.nameOf(p))}'s road: it counts 2 for Longest Route</title>` +
         `<rect x="-11" y="-7" width="22" height="14" rx="7" fill="${c.fill}" stroke="${c.line}" stroke-width="1.4"/><text y="3.6" text-anchor="middle" class="tbc-rl-n" fill="${c.text || '#fff'}">×2</text></g>`;
     }
     // votes already cast, and ghost wagons where yours may go
@@ -251,7 +251,7 @@
     const onRoads = Object.keys(st.wagons || {}).filter((e) => st.roads[e] === me).length;
     const len = (st.roadLen && st.roadLen[me]) || 0;
     s += `<ul class="tbc-mine"><li><span class="tbc-vpmk">+1</span><span>${plural(between, 'building')} of yours between two wagons: <b>+${between} VP</b></span></li>` +
-      `<li><span class="tbc-rlmk">×2</span><span>${plural(onRoads, 'wagon')} on your roads, each counting 2 for Longest Road: your longest road is <b>${len}</b></span></li></ul>`;
+      `<li><span class="tbc-rlmk">×2</span><span>${plural(onRoads, 'wagon')} on your roads, each counting 2 for Longest Route: your longest route is <b>${len}</b></span></li></ul>`;
     // the latest round, settled
     const r = lastRound(st);
     if (r && !r.live) {

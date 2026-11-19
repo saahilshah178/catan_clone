@@ -23,7 +23,7 @@ function blank(scenario, seed) {
   return st;
 }
 const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
-const give = (st, p, cards) => { for (const k in cards) { st.players[p].hand[k] += cards[k]; st.bank[k] -= cards[k]; } };
+const give = (st, p, cards) => { for (const k in cards) { st.players[p].hand[k] += cards[k]; st.supply[k] -= cards[k]; } };
 const takeDev = (st, card) => { const i = st.devDeck.indexOf(card); ok(i >= 0, 'deck has ' + card); st.devDeck.splice(i, 1); return card; };
 const land = (st, h) => E.isLand(st, h);
 const sea = (st, h) => E.isSea(st, h);
@@ -533,30 +533,30 @@ test('gold fields ask owners to pick resources, in turn order from the roller', 
   E.apply(st, { t: 'gold', cards: { brick: 1 } });
   d = E.decision(st);
   eq([d.type, d.player, d.count], ['gold_pick', 3, 2]);
-  st.bank.ore = 1; st.players[0].hand.ore += 18;
+  st.supply.ore = 1; st.players[0].hand.ore += 18;
   throws(() => E.apply(st, { t: 'gold', cards: { ore: 2 } }), 'bank only has 1 ore');
   E.apply(st, { t: 'gold', cards: { ore: 1, wool: 1 } });
   eq(st.players[3].hand, { wood: 0, brick: 0, wool: 1, wheat: 0, ore: 1 });
   eq(E.decision(st).type, 'main');
 });
-test('bank shortage: nobody gets a short resource if several are owed it; a lone taker gets the rest', () => {
+test('supply shortage: nobody gets a short resource if several are owed it; a lone taker gets the rest', () => {
   const st = blank();
   const topo = E.topo(st);
   const h = st.hexes.findIndex((x) => x.terrain === 'forest' && x.num);
   st.hexes.forEach((x, i) => { if (i !== h && x.num === st.hexes[h].num) x.num = 0; });
   B(st, topo.hexes[h].v[0], 1, 'city'); B(st, topo.hexes[h].v[3], 2, 'city');
-  st.bank.wood = 3; st.players[0].hand.wood = 16;
+  st.supply.wood = 3; st.players[0].hand.wood = 16;
   st.phase = 'preroll';
   rollTo(st, st.hexes[h].num);
-  eq([st.players[1].hand.wood, st.players[2].hand.wood, st.bank.wood], [0, 0, 3]);
+  eq([st.players[1].hand.wood, st.players[2].hand.wood, st.supply.wood], [0, 0, 3]);
   E.apply(st, { t: 'end_turn' });
   st.buildings[topo.hexes[h].v[3]] = null;
   rollTo(st, st.hexes[h].num);
-  eq([st.players[1].hand.wood, st.bank.wood], [2, 1]);
-  st.bank.wood = 1; st.players[0].hand.wood = 16; st.players[1].hand.wood = 2;
+  eq([st.players[1].hand.wood, st.supply.wood], [2, 1]);
+  st.supply.wood = 1; st.players[0].hand.wood = 16; st.players[1].hand.wood = 2;
   E.apply(st, { t: 'end_turn' });
   rollTo(st, st.hexes[h].num);
-  eq([st.players[1].hand.wood, st.bank.wood], [3, 0], 'lone taker gets what is left');
+  eq([st.players[1].hand.wood, st.supply.wood], [3, 0], 'lone taker gets what is left');
 });
 
 // ------------------------------------------------------------------ islands and fog
@@ -697,10 +697,10 @@ test('Road Building places two free roads, two ships, or one of each', () => {
   eq(E.handSize(st, 0), 0, 'free');
   ok(st.shipsNew.includes(s), 'a free ship counts as built this turn');
 });
-test('Year of Plenty and Monopoly', () => {
+test('Invention and Monopoly', () => {
   const st = blank();
-  st.players[0].dev.push(takeDev(st, 'year_of_plenty'), takeDev(st, 'monopoly'));
-  E.apply(st, { t: 'play', card: 'year_of_plenty', res: ['ore', 'ore'] });
+  st.players[0].dev.push(takeDev(st, 'invention'), takeDev(st, 'monopoly'));
+  E.apply(st, { t: 'play', card: 'invention', res: ['ore', 'ore'] });
   eq(st.players[0].hand.ore, 2);
   st.flags.devPlayed = false; // pretend a new turn
   give(st, 1, { wool: 2 }); give(st, 2, { wool: 3 });
@@ -754,7 +754,7 @@ function nudge(st) {
   E.apply(st, { t: 'build_road', e: topo.verts[v].edges.find((e) => st.roads[e] == null) });
   st.cur = cur;
 }
-test('Longest Trade Route: needs 5, passes only to a strictly longer route', () => {
+test('Longest Route: needs 5, passes only to a strictly longer route', () => {
   const st = blank();
   const [w0, w1] = lines(st, [4, 5]);
   nudge(st);
@@ -771,7 +771,7 @@ test('Longest Trade Route: needs 5, passes only to a strictly longer route', () 
   eq(E.vpBreakdown(st, 1).route, 0);
   void w1;
 });
-test('Longest Trade Route: a broken holder passes it to the unique longest, or to nobody on a tie', () => {
+test('Longest Route: a broken holder passes it to the unique longest, or to nobody on a tie', () => {
   const st = blank();
   const [, w1] = lines(st, [0, 7, 5]);
   nudge(st);
@@ -799,7 +799,7 @@ test('Longest Trade Route: a broken holder passes it to the unique longest, or t
 
 // ------------------------------------------------------------------ trading
 console.log('trading');
-test('bank 4:1, generic harbor 3:1, resource harbor 2:1', () => {
+test('bank 4:1, generic port 3:1, resource port 2:1', () => {
   const st = blank();
   const topo = E.topo(st);
   eq(E.tradeRatio(st, 0, 'wood'), 4);
@@ -811,9 +811,9 @@ test('bank 4:1, generic harbor 3:1, resource harbor 2:1', () => {
   eq(E.tradeRatio(st, 0, 'ore'), 2);
   eq(E.tradeRatio(st, 0, 'wool'), 3);
   give(st, 0, { ore: 2 });
-  E.apply(st, { t: 'bank_trade', give: 'ore', get: 'brick' });
+  E.apply(st, { t: 'supply_trade', give: 'ore', get: 'brick' });
   eq([st.players[0].hand.ore, st.players[0].hand.brick], [0, 1]);
-  throws(() => E.apply(st, { t: 'bank_trade', give: 'ore', get: 'brick' }));
+  throws(() => E.apply(st, { t: 'supply_trade', give: 'ore', get: 'brick' }));
 });
 test('domestic trade: offer, accept or decline', () => {
   const st = blank();

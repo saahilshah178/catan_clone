@@ -25,7 +25,7 @@
  * The level comes from state.players[p].bot ('easy' | 'medium' | 'hard'; anything else plays as hard).
  *
  * The bots read only what a player at the table can see: the chart as explored, buildings, ships and
- * their cargo, the pirate, the mission tracks, everyone's gold and hand SIZE, the bank, and their own hand.
+ * their cargo, the pirate, the mission tracks, everyone's gold and hand SIZE, the supply, and their own hand.
  * They never look at the region bags, the lair stack, the dice generator, the seed or the log, so they
  * play the same on E.viewFor(state, p) as on the full state. Noise is seeded from (artSeed, turn, seq, p).
  *
@@ -56,7 +56,7 @@
       noise: 0.6, pick: 3, // picks at random among its top `pick` ideas
       pipV: 0.9, cardV: 2.2, disc: 0.7, smooth: 3, exploreV: 6, plan: 0, idle: 0.3,
       offers: 1, offerP: 0.15, accept: 0.1, tradeMargin: 0, refuseGap: 0, deepPirate: false, buyMove: false,
-      bankOk: false, goldSave: 99, chase: 0.5, settleAccept: 0.5, coastSetup: 0, setupNoise: 6,
+      supplyOk: false, goldSave: 99, chase: 0.5, settleAccept: 0.5, coastSetup: 0, setupNoise: 6,
       ship2: 11, ship3: 5, crewFarm: 9, crewLair: 6, settlerF: 0.75, port: 5,
     },
     medium: {
@@ -64,7 +64,7 @@
       noise: 0.15, pick: 1,
       pipV: 1.2, cardV: 2.75, disc: 0.75, smooth: 4, exploreV: 7, plan: 0.5, idle: 0,
       offers: 1, accept: 1, tradeMargin: 0.5, refuseGap: 2, deepPirate: false, buyMove: true,
-      bankOk: true, goldSave: 4, chase: 1, settleAccept: 0.75, coastSetup: 2, setupNoise: 1.5,
+      supplyOk: true, goldSave: 4, chase: 1, settleAccept: 0.75, coastSetup: 2, setupNoise: 1.5,
       ship2: 11, ship3: 5, crewFarm: 9, crewLair: 6, settlerF: 0.75, port: 5,
     },
     hard: {
@@ -72,7 +72,7 @@
       noise: 0, pick: 1,
       pipV: 1.4, cardV: 2.2, disc: 0.8, smooth: 6, exploreV: 7, plan: 1, idle: 0,
       offers: 1, accept: 1, tradeMargin: 0.3, refuseGap: 3, deepPirate: true, buyMove: true,
-      bankOk: true, goldSave: 3, chase: 1, settleAccept: 0.85, coastSetup: 3, setupNoise: 0,
+      supplyOk: true, goldSave: 3, chase: 1, settleAccept: 0.85, coastSetup: 3, setupNoise: 0,
       ship2: 11, ship3: 10, crewFarm: 9, crewLair: 9, settlerF: 0.9, port: 5,
       tileW: 1, defend: 1, progress: true, setupW: false, race: false, smartOffer: false,
     },
@@ -138,7 +138,7 @@
       RECENT.set(gk, mem.recent.slice());
       if (RECENT.size > 200) RECENT.delete(RECENT.keys().next().value);
     }
-    if (a.type === 'bank_trade') { mem.gave[a.give] = 1; mem.got[a.get] = 1; }
+    if (a.type === 'supply_trade') { mem.gave[a.give] = 1; mem.got[a.get] = 1; }
   }
 
   // ---------------------------------------------------------------- topology extras
@@ -502,7 +502,7 @@
     let gold = c.gold;
     let buys = EP.MAX_GOLD_BUYS - st.flags.goldBuys;
     let fg = Math.max(0, c.abil.fastgold - st.flags.fastGold);
-    const bank = Object.assign({}, st.bank);
+    const bank = Object.assign({}, st.supply);
     const steps = [];
     let penalty = 0;
     const missing = [];
@@ -535,7 +535,7 @@
           if (!t || c.resW[k] < c.resW[t]) t = k;
         }
         if (t) {
-          steps.push({ type: 'bank_trade', give: t, get: r });
+          steps.push({ type: 'supply_trade', give: t, get: r });
           hand[t] -= 3; hand[r]++; bank[r]--; penalty += 2 * c.resW[t] * c.cardV;
           continue;
         }
@@ -954,7 +954,7 @@
     const feas = [];
     for (const g of goals) {
       if (g.score <= 0 && !(L.easy && g.value > 0)) continue;
-      const plan = payPlan(c, g.cost, L.bankOk);
+      const plan = payPlan(c, g.cost, L.supplyOk);
       if (!plan) continue;
       if (L.easy && plan.steps.length > 1) continue;
       feas.push({ g, plan, s: g.score - plan.penalty });
@@ -1001,13 +1001,13 @@
         for (const r of RES) if ((top.cost[r] || 0) === 0 && (c.hand[r] || 0) - need[r] >= 3 && !(c.mem && c.mem.got[r]) && (!spare || c.hand[r] > c.hand[spare])) spare = r;
         if (spare) {
           for (const r of RES) {
-            if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.bank[r] > 0 && !(c.mem && c.mem.gave[r])) return { a: { type: 'bank_trade', give: spare, get: r }, why: 'Trade 3 spare ' + lc(spare) + ' to the supply for 1 ' + lc(r) + ' toward ' + goalName(top) + '.' };
+            if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.supply[r] > 0 && !(c.mem && c.mem.gave[r])) return { a: { type: 'supply_trade', give: spare, get: r }, why: 'Trade 3 spare ' + lc(spare) + ' to the supply for 1 ' + lc(r) + ' toward ' + goalName(top) + '.' };
           }
         }
       }
       if (c.gold >= L.goldSave && st.flags.goldBuys < EP.MAX_GOLD_BUYS && c.handSize < 7) {
         for (const r of RES) {
-          if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.bank[r] > 0) return { a: { type: 'gold_buy', get: r }, why: 'Buy 1 ' + lc(r) + ' with 2 gold toward ' + goalName(top) + '.' };
+          if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.supply[r] > 0) return { a: { type: 'gold_buy', get: r }, why: 'Buy 1 ' + lc(r) + ' with 2 gold toward ' + goalName(top) + '.' };
         }
       }
     }
@@ -1019,7 +1019,7 @@
   function convWhy(c, a, g) {
     const toward = goalName(g);
     if (a.type === 'gold_buy') return 'Buy 1 ' + lc(a.get) + ' with 2 gold, so you can afford ' + toward + '. ' + g.why;
-    if (a.type === 'bank_trade') return 'Trade 3 ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get) + ', so you can afford ' + toward + '. ' + g.why;
+    if (a.type === 'supply_trade') return 'Trade 3 ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get) + ', so you can afford ' + toward + '. ' + g.why;
     if (a.type === 'fast_gold') return 'Sell 1 ' + lc(a.give) + ' for 1 gold (Fast Gold) to make up 2 gold for a purchase toward ' + toward + '.';
     return g.why;
   }
@@ -1032,8 +1032,8 @@
     for (const r of RES) if ((c.hand[r] || 0) - need[r] >= 3 && (!spare || c.hand[r] > c.hand[spare])) spare = r;
     if (spare && !(c.mem && c.mem.got[spare])) {
       let want = null;
-      for (const r of RES) if (r !== spare && st.bank[r] > 0 && (c.hand[r] || 0) < need[r] && (!want || c.resW[r] > c.resW[want])) want = r;
-      return { a: { type: 'bank_trade', give: spare, get: want || 'gold' }, why: 'You hold ' + c.handSize + ' cards: trade 3 ' + lc(spare) + ' for 1 ' + (want ? lc(want) : 'gold') + ' so a 7 costs you less.' };
+      for (const r of RES) if (r !== spare && st.supply[r] > 0 && (c.hand[r] || 0) < need[r] && (!want || c.resW[r] > c.resW[want])) want = r;
+      return { a: { type: 'supply_trade', give: spare, get: want || 'gold' }, why: 'You hold ' + c.handSize + ' cards: trade 3 ' + lc(spare) + ' for 1 ' + (want ? lc(want) : 'gold') + ' so a 7 costs you less.' };
     }
     if (st.flags.fastGold < c.abil.fastgold) {
       let r = null;
@@ -1381,7 +1381,7 @@
       case 'build_ship': return 'Build a ship';
       case 'build_settler': return 'Build a settler';
       case 'build_crew': return 'Build a crew';
-      case 'bank_trade': return 'Trade 3 ' + lc(a.give) + ' for 1 ' + lc(a.get);
+      case 'supply_trade': return 'Trade 3 ' + lc(a.give) + ' for 1 ' + lc(a.get);
       case 'gold_buy': return 'Buy 1 ' + lc(a.get) + ' for 2 gold';
       case 'fast_gold': return 'Sell 1 ' + lc(a.give) + ' for 1 gold';
       case 'offer_trade': return 'Offer ' + cardsText(a.give) + ' for ' + cardsText(a.get);

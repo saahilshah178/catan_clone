@@ -40,7 +40,7 @@
   // what is in the box (per player)
   TB.LIMITS = { roads: 15, settlements: 5, cities: 4 };
   TB.SC_LIMITS = { rivers: { bridges: 3 }, barbarians: { knights: 6 }, traders: { wagons: 1 } };
-  TB.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
+  TB.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
   TB.TILE_BAG = [
     'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'pasture',
     'fields', 'fields', 'fields', 'fields', 'hills', 'hills', 'hills', 'mountains', 'mountains', 'mountains', 'desert',
@@ -59,12 +59,12 @@
   TB.TARGETS = { base: 10, fishing: 10, rivers: 10, caravans: 12, barbarians: 12, traders: 13 };
   TB.TARGET = 10;
   TB.ARMY_MIN = 3;    // knights needed for Largest Army
-  TB.ROAD_MIN = 5;    // road segments needed for Longest Road
+  TB.ROAD_MIN = 5;    // road segments needed for Longest Route
   TB.AWARD_VP = 2;
   TB.HAND_LIMIT = 7;  // more than this when a 7 is rolled and you discard half
-  TB.PORTS_MIN = 3;   // harbors variant: Strongest Ports needs 3 VP of buildings on harbors
+  TB.PORTS_MIN = 3;   // ports variant: Strongest Ports needs 3 VP of buildings on ports
   TB.PORTS_VP = 2;
-  TB.HARBORS_TARGET_BONUS = 1;
+  TB.PORTS_TARGET_BONUS = 1;
   TB.FRIENDLY_VP = 2; // friendly robber: players with this many points or fewer are left alone
 
   // ------------------------------------------------------------------ coins (rivers, barbarians, traders)
@@ -78,11 +78,11 @@
   TB.DEV = {
     // the classic 25
     knight: { kind: 'knight', name: 'Knight',
-      text: 'Move the robber, then take 1 random resource card from a player with a settlement or city beside it. Stays face up in front of you and counts toward Largest Army.' },
+      text: 'Activate the robber: move it, then take 1 random resource card from a player with a settlement or city beside it. Stays face up in front of you and counts toward Largest Army.' },
     victory_point: { kind: 'vp', name: 'Victory Point',
       text: 'Worth 1 victory point. Keep it hidden; it counts toward your total the moment you draw it, so it can win you the game on your turn.' },
-    road_building: { kind: 'progress', name: 'Road Building', text: 'Place 2 roads for free, following the normal rules for roads.' },
-    year_of_plenty: { kind: 'progress', name: 'Year of Plenty', text: 'Take any 2 resource cards from the bank. You may use them to build this turn.' },
+    road_building: { kind: 'progress', name: 'Road Building', text: 'Build 2 roads at no cost, following the normal rules for roads.' },
+    invention: { kind: 'progress', name: 'Invention', text: 'Take any 2 resource cards from the supply. You may use them to build this turn.' },
     monopoly: { kind: 'progress', name: 'Monopoly', text: 'Name 1 resource. Every other player must give you all of their cards of that resource.' },
     // Barbarian Attack (each is played the moment it is bought)
     capture: { kind: 'progress', name: 'Capture',
@@ -95,7 +95,7 @@
     swift_journey: { kind: 'progress', name: 'Swift Journey', text: 'After you move your wagon this turn, you may move it a second time.' },
   };
   TB.DEV_DECKS = {
-    base: { knight: 14, victory_point: 5, road_building: 2, year_of_plenty: 2, monopoly: 2 },
+    base: { knight: 14, victory_point: 5, road_building: 2, invention: 2, monopoly: 2 },
     barbarians: { capture: 4, knighthood: 14, swift_knight: 4, treason: 4 },
     traders: { knight: 16, road_building: 3, swift_journey: 3, victory_point: 3 },
   };
@@ -106,9 +106,7 @@
       victory_point: 'Worth 1 victory point. Keep it hidden; it counts toward your total the moment you draw it.',
     },
   };
-  TB.DEV_IDS = ['knight', 'victory_point', 'road_building', 'year_of_plenty', 'monopoly'];
-  TB.VP_NAMES = ['Guildhall', 'Lighthouse', 'Granary', 'Scriptorium', 'Clocktower'];
-  TB.VP_NAMES_TRADERS = ['Stonecutting', 'Glassblowing', 'Toolmaking'];
+  TB.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
   /* The cards of a deck in a fixed order (base: exactly the classic order). */
   TB.devDeckList = function (deck) {
     const counts = TB.DEV_DECKS[deck] || TB.DEV_DECKS.base;
@@ -126,16 +124,16 @@
   // ------------------------------------------------------------------ event cards (variant)
   TB.EVENTS = {
     beautiful_day: { name: 'A Beautiful Day', text: 'Nothing special happens. Hexes produce as normal.' },
-    plentiful_year: { name: 'Plentiful Year', text: 'Every player takes 1 resource of their choice from the bank.' },
+    plentiful_year: { name: 'Plentiful Year', text: 'Every player takes 1 resource of their choice from the supply.' },
     conflict: { name: 'Conflict', text: 'The Largest Army holder takes 1 random resource from a player of their choice. Without a holder, a player with more knights than everyone else does so.' },
     robber_flees: { name: 'Robber Flees', text: 'The robber goes back to the desert without stealing (off the board if there is no desert).' },
-    trade_advantage: { name: 'Trade Advantage', text: 'The Longest Road holder takes 1 random resource from a player of their choice.' },
-    tournament: { name: 'Tournament', text: 'The player(s) with the most knights face up each take 1 resource of their choice from the bank.' },
+    trade_advantage: { name: 'Trade Advantage', text: 'The Longest Route holder takes 1 random resource from a player of their choice.' },
+    tournament: { name: 'Tournament', text: 'The player(s) with the most knights face up each take 1 resource of their choice from the supply.' },
     epidemic: { name: 'Epidemic', text: 'This time cities only produce 1 resource each.' },
-    earthquake: { name: 'Earthquake', text: 'Each player damages one of their own roads. You cannot build roads until all yours are repaired (1 brick and 1 wood each), and nobody may settle on a corner of a damaged road. Damaged roads still count for Longest Road.' },
+    earthquake: { name: 'Earthquake', text: 'Each player damages one of their own roads. You cannot build roads until all yours are repaired (1 brick and 1 wood each), and nobody may settle on a corner of a damaged road. Damaged roads still count for Longest Route.' },
     good_neighbors: { name: 'Good Neighbors', text: 'Every player gives 1 resource of their choice to the player on their left (if they have any).' },
     robber_attacks: { name: 'Robber Attacks', text: 'Resolve a 7: big hands lose half, then the robber moves.' },
-    calm_seas: { name: 'Calm Seas', text: 'The player(s) with the most buildings on harbors each take 1 resource of their choice from the bank.' },
+    calm_seas: { name: 'Calm Seas', text: 'The player(s) with the most buildings on ports each take 1 resource of their choice from the supply.' },
     helpful_neighbor: { name: 'Helpful Neighbor', text: 'The player(s) with the most points each give 1 resource of their choice to a player with fewer points.' },
     new_year: { name: 'New Year', text: 'The deck is rebuilt and the next card is revealed.' },
   };

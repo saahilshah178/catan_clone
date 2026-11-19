@@ -148,7 +148,7 @@ async function rig(store, code, fn, people) {
   ok(await store.put(room, room.v), 'rigging the room was refused');
   for (const p of people || []) await p.poll();
 }
-const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].hand[k] += cards[k]; st.bank[k] -= cards[k]; } };
+const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].hand[k] += cards[k]; st.supply[k] -= cards[k]; } };
 
 (async () => {
   console.log('lobby');

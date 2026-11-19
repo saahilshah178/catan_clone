@@ -52,7 +52,7 @@
     }
     const decks = TRACK_IDS.map((t) =>
       `<div class="deck d-${t}" title="${TRACKS[t].name} deck: ${st.decks[t].length} cards left"><span class="deck-back">${icon(t)}</span><b>${st.decks[t].length}</b><small>${TRACKS[t].name}</small></div>`).join('');
-    const bank = ALL.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('');
+    const bank = ALL.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('');
     return (
       `<div class="panel-head"><h2>Dice tray</h2><span class="muted">${d ? esc(st.players[st.cur].name) + ' rolled' : 'no roll yet'}</span></div>` +
       `<div class="felt${rolling ? ' rolling' : ''}${d ? '' : ' idle'}">` +
@@ -60,7 +60,7 @@
       `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Red plus yellow">${d ? a + b : ''}</span></div>` +
       `<p class="tray-cap">${cap}</p>` +
       `<div class="decks" aria-label="Progress card decks">${decks}</div>` +
-      `<div class="bank" aria-label="Cards left in the supply">${bank}</div>`
+      `<div class="supply" aria-label="Cards left in the supply">${bank}</div>`
     );
   };
 

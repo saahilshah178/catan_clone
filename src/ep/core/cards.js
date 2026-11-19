@@ -37,7 +37,7 @@
 
   // pieces each player owns (cities and the robber are not used)
   EP.LIMITS = { roads: 15, settlements: 5, harbors: 4, ships: 3, settlers: 2, crews: 9 };
-  EP.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
+  EP.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
   EP.START_GOLD = 2;
   EP.FISH_HAULS = 6;
   EP.SPICE_SACKS = 24;
@@ -58,7 +58,7 @@
   // the two unexplored regions (17 hexes each in the box; one sea hex per region goes back, leaving 16)
   EP.REGIONS = {
     parrot: {
-      name: 'Parrot waters',
+      name: 'Parrot hexes',
       tiles: ['hills', 'forest', 'pasture', 'fields', 'mountains', 'mountains', 'sea',
         'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
       shoals: [1, 2, 3],
@@ -67,7 +67,7 @@
       pirateBonus: 5,
     },
     goose: {
-      name: 'Goose waters',
+      name: 'Goose hexes',
       tiles: ['hills', 'forest', 'pasture', 'fields', 'fields', 'mountains', 'sea',
         'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
       shoals: [4, 5, 6],

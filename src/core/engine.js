@@ -55,8 +55,8 @@
       knights: new Array(topo.verts.length).fill(null),
       robber: -1, caravan: null, fleet: 0, raids: 0, lastRaid: null,
       decks: {}, halls: { science: null, trade: null, politics: null },
-      greatRoad: null, roadLen: [],
-      bank: Object.assign({}, BH.BANK_START),
+      longestRoute: null, roadLen: [],
+      supply: Object.assign({}, BH.SUPPLY_START),
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0,
       dice: null, rolls: new Array(13).fill(0), flags: { winds: [], offers: 0 },
       pending: [], steps: [], winner: null, log: [], seq: 0,
@@ -147,6 +147,12 @@
     if (Object.prototype.hasOwnProperty.call(state, 'bandit') && !Object.prototype.hasOwnProperty.call(state, 'robber')) {
       state.robber = state.bandit; delete state.bandit; dirty = true;
     }
+    // a game saved before the bank became the supply and the award the Longest Route
+    if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
+    if (Object.prototype.hasOwnProperty.call(state, 'greatRoad')) {
+      if (!Object.prototype.hasOwnProperty.call(state, 'longestRoute')) state.longestRoute = state.greatRoad;
+      delete state.greatRoad; dirty = true;
+    }
     return walkOld(state) || dirty;
   };
 
@@ -214,7 +220,7 @@
     const pl = state.players[p];
     out.tokens = pl.tokens;
     out.cards = pl.vpCards.length;
-    if (state.greatRoad === p) out.road = 2;
+    if (state.longestRoute === p) out.road = 2;
     if (state.caravan && state.caravan.p === p) out.caravan = 1;
     out.total = out.settlements + out.cities + out.halls + out.tokens + out.cards + out.road + out.caravan;
     return out;
@@ -468,21 +474,21 @@
   function updateGreatRoad(state) {
     const lens = state.players.map((pl) => E.roadLength(state, pl.id));
     state.roadLen = lens;
-    const holder = state.greatRoad;
+    const holder = state.longestRoute;
     const max = Math.max.apply(null, lens);
     if (max < 5) {
       if (holder != null) log(state, name(state, holder) + ' loses the Longest Route.', { kind: 'award', p: holder });
-      state.greatRoad = null;
+      state.longestRoute = null;
       return;
     }
     if (holder != null && lens[holder] === max) return;
     const leaders = state.players.filter((pl) => lens[pl.id] === max).map((pl) => pl.id);
     if (leaders.length === 1) {
-      state.greatRoad = leaders[0];
+      state.longestRoute = leaders[0];
       log(state, name(state, leaders[0]) + ' holds the Longest Route (' + max + ' roads, 2 points).', { kind: 'award', p: leaders[0] });
     } else {
       if (holder != null) log(state, name(state, holder) + ' loses the Longest Route. Nobody holds it.', { kind: 'award', p: holder });
-      state.greatRoad = null;
+      state.longestRoute = null;
     }
   }
 
@@ -492,11 +498,11 @@
     for (const k in cost) {
       need((h[k] || 0) >= cost[k], 'Not enough ' + LABEL[k].toLowerCase() + '.');
     }
-    for (const k in cost) { h[k] -= cost[k]; state.bank[k] += cost[k]; }
+    for (const k in cost) { h[k] -= cost[k]; state.supply[k] += cost[k]; }
   }
   function gain(state, p, res, n) {
-    const got = Math.min(n, state.bank[res]);
-    state.bank[res] -= got;
+    const got = Math.min(n, state.supply[res]);
+    state.supply[res] -= got;
     state.players[p].hand[res] += got;
     return got;
   }
@@ -660,9 +666,9 @@
       for (const r of ALL) {
         const want = gains.map((g) => g[r]);
         const total = want.reduce((a, b) => a + b, 0);
-        if (!total || total <= state.bank[r]) continue;
+        if (!total || total <= state.supply[r]) continue;
         const takers = want.filter((w) => w > 0).length;
-        if (takers === 1) gains[want.findIndex((w) => w > 0)][r] = state.bank[r];
+        if (takers === 1) gains[want.findIndex((w) => w > 0)][r] = state.supply[r];
         else {
           for (const g of gains) g[r] = 0;
           log(state, 'The supply is short of ' + LABEL[r].toLowerCase() + ': nobody receives any.', { kind: 'info' });
@@ -713,7 +719,7 @@
         return false;
       }
       case 'pick_resource':
-        if (!RES.some((r) => state.bank[r] > 0)) { state.pending.shift(); return true; }
+        if (!RES.some((r) => state.supply[r] > 0)) { state.pending.shift(); return true; }
         return false;
       case 'deck_choice':
         if (!TRACK_IDS.some((t) => state.decks[t].length)) { state.pending.shift(); return true; }
@@ -1141,7 +1147,7 @@
     discard(state, d, a) {
       need(a.t === 'discard', 'Discard ' + d.count + ' cards.');
       checkCards(state, d.player, a.cards, d.count);
-      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.bank[k] += a.cards[k]; }
+      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.supply[k] += a.cards[k]; }
       state.pending.shift();
       log(state, name(state, d.player) + ' discards ' + d.count + ' card' + (d.count === 1 ? '' : 's') + '.', { kind: 'discard', p: d.player, cards: a.cards });
     },
@@ -1158,7 +1164,7 @@
     },
     pick_resource(state, d, a) {
       need(a.t === 'pick' && RES.includes(a.res), 'Choose a resource.');
-      need(state.bank[a.res] > 0, 'The supply has none of that left.');
+      need(state.supply[a.res] > 0, 'The supply has none of that left.');
       state.pending.shift();
       gain(state, d.player, a.res, 1);
       log(state, name(state, d.player) + ' takes 1 ' + LABEL[a.res].toLowerCase() + ' with the Aqueduct.', { kind: 'gain', p: d.player });
@@ -1373,13 +1379,13 @@
           need(TRACK_IDS.includes(a.track), 'Unknown track.');
           doImprove(state, p, a.track, 0);
           break;
-        case 'bank_trade': {
+        case 'supply_trade': {
           need(ALL.includes(a.give) && ALL.includes(a.get) && a.give !== a.get, 'Choose what to give and what to take.');
           const ratio = E.tradeRatio(state, p, a.give);
           need(pl.hand[a.give] >= ratio, 'You need ' + ratio + ' ' + LABEL[a.give].toLowerCase() + ' for that trade.');
-          need(state.bank[a.get] > 0, 'The supply has no ' + LABEL[a.get].toLowerCase() + ' left.');
+          need(state.supply[a.get] > 0, 'The supply has no ' + LABEL[a.get].toLowerCase() + ' left.');
           pl.hand[a.give] -= ratio;
-          state.bank[a.give] += ratio;
+          state.supply[a.give] += ratio;
           gain(state, p, a.get, 1);
           log(state, name(state, p) + ' trades ' + ratio + ' ' + LABEL[a.give].toLowerCase() + ' to the supply for 1 ' + LABEL[a.get].toLowerCase() + '.', { kind: 'trade', p });
           break;
@@ -1484,7 +1490,7 @@
         for (const q of d.options) out.push({ t: 'steal', target: q });
         break;
       case 'pick_resource':
-        for (const r of RES) if (state.bank[r] > 0) out.push({ t: 'pick', res: r });
+        for (const r of RES) if (state.supply[r] > 0) out.push({ t: 'pick', res: r });
         break;
       case 'raze_choice':
         for (const v of d.options) out.push({ t: 'raze', v });
@@ -1545,7 +1551,7 @@
         for (const t of TRACK_IDS) if (E.improveInfo(state, p, t, 0).ok) out.push({ t: 'improve', track: t });
         for (const g of ALL) {
           if (pl.hand[g] < E.tradeRatio(state, p, g)) continue;
-          for (const r of ALL) if (r !== g && state.bank[r] > 0) out.push({ t: 'bank_trade', give: g, get: r });
+          for (const r of ALL) if (r !== g && state.supply[r] > 0) out.push({ t: 'supply_trade', give: g, get: r });
         }
         for (const c of new Set(pl.cards)) {
           for (const o of E.playOptions(state, p, c)) out.push(Object.assign({ t: 'play', card: c }, o));

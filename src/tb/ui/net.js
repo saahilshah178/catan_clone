@@ -28,7 +28,7 @@
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const VARIANTS = [
     ['friendlyRobber', 'Friendly robber', 'The robber leaves alone anyone with 2 points or fewer.'],
-    ['harbors', 'Harbors (Strongest Ports)', 'Buildings on harbors score toward a 2-point card; you play to 1 point more.'],
+    ['ports', 'Harbors (Strongest Ports)', 'Buildings on ports score toward a 2-point card; you play to 1 point more.'],
     ['events', 'Event cards', 'A deck of event cards replaces the dice; each card has a number and something happening.'],
     ['two', 'Two players', 'Two seats, with two neutral colours you both build for. Two productions a turn, trade tokens.'],
   ];
@@ -525,7 +525,7 @@
   // the options of the solo New game dialog, held by the server: the host changes them, the others look
   function optsHTML(v) {
     const host = v.host === v.you, o = v.opts;
-    const vars = Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, o.variants);
+    const vars = Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, o.variants);
     const lock = host ? '' : ' disabled';
     const scen = o.scenario || 'base';
     const fixed = (U.FIXED && U.FIXED[scen]) || {};
@@ -543,12 +543,12 @@
       `<div class="field f-var"><span>Variants</span>` +
       VARIANTS.map(([k, label, note]) => check('data-tbv', k, vars[k], label, note, '')).join('') + `</div>` +
       `<div class="field f-island"><span>The island</span>` +
-      check('data-ropt', 'shuffleTiles', o.shuffleTiles, 'Shuffle the terrain', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
+      check('data-ropt', 'shuffleTiles', o.shuffleTiles, 'Shuffle the hexes', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
       check('data-ropt', 'shuffleNumbers', o.shuffleNumbers, 'Shuffle the numbers', 'Off: the number discs always go down the same way.') +
       `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (A–R)', 'Laid round from a corner towards the centre.')}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       (fixed.numberMode ? `<p class="muted small">${esc(fixed.numberMode)}</p>` : '') +
-      check('data-ropt', 'shufflePorts', o.shufflePorts, 'Shuffle the harbors', '') +
+      check('data-ropt', 'shufflePorts', o.shufflePorts, 'Shuffle the ports', '') +
       check('data-ropt', 'fair', o.fair, 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and over-rich corners.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
       `<option value="0"${!o.target ? ' selected' : ''}>Scenario default (${dflt})</option>` +

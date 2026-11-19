@@ -30,7 +30,7 @@
  *   trade_response {from, give, get, offer}, over.
  * Actions ({type, ...}): place {v}|{e}, roll {fixed?:[a,b]}, discard {cards}, pirate {hex}, steal {victim},
  *   build_road {e}, build_settlement {v}, build_harbor {v}, build_ship {e, scrap?}, build_settler {to, evict?},
- *   build_crew {to, evict?}, bank_trade {give, get}, gold_buy {get}, fast_gold {give},
+ *   build_crew {to, evict?}, supply_trade {give, get}, gold_buy {get}, fast_gold {give},
  *   offer_trade {to: p|'all', give, get}, trade_reply {accept}, end_actions, buy_move {ship},
  *   move_ship {ship, e}, chase {ship, fixed?}, fish_roll {fixed?}, exchange {ship, v, toShip, toHarbor},
  *   crew_to_lair {ship, hex}, crew_to_farm {ship, hex}, load_spice {ship, hex}, load_fish {ship, hex},
@@ -103,8 +103,8 @@
       target: opts.target || EP.TARGET,
       grid: null, hexes: null, bags: null, council: -1,
       buildings: null, roads: null, ships: [], nextShip: 1, pirate: null,
-      supply: { fish: EP.FISH_HAULS, spice: EP.SPICE_SACKS },
-      bank: Object.assign({}, EP.BANK_START),
+      cargo: { fish: EP.FISH_HAULS, spice: EP.SPICE_SACKS },
+      supply: Object.assign({}, EP.SUPPLY_START),
       missions: {}, missionAt: {}, arrivals: 0,
       players: [],
       phase: 'setup', step: null, setup: null, turn: 0, cur: 0, first: 0,
@@ -323,7 +323,7 @@
   };
   E.vp = (state, p) => E.vpBreakdown(state, p).total;
 
-  /* Raw yield of a dice sum, before any bank shortage: {gains:[hand per player], gold:[per player]}. */
+  /* Raw yield of a dice sum, before any supply shortage: {gains:[hand per player], gold:[per player]}. */
   E.production = function (state, sum) {
     const topo = T(state);
     const gains = state.players.map(() => emptyHand());
@@ -663,12 +663,12 @@
     const pl = state.players[p];
     for (const k in cost) {
       if (k === 'gold') pl.gold -= cost[k];
-      else { pl.hand[k] -= cost[k]; state.bank[k] += cost[k]; }
+      else { pl.hand[k] -= cost[k]; state.supply[k] += cost[k]; }
     }
   }
   function gain(state, p, res, n) {
-    const got = Math.min(n, state.bank[res]);
-    state.bank[res] -= got;
+    const got = Math.min(n, state.supply[res]);
+    state.supply[res] -= got;
     state.players[p].hand[res] += got;
     return got;
   }
@@ -713,8 +713,8 @@
   }
   // return a piece taken off the board to where it belongs (player pieces simply vanish from the board)
   function toSupply(state, piece) {
-    if (piece === 'fish') state.supply.fish++;
-    else if (piece === 'spice') state.supply.spice++;
+    if (piece === 'fish') state.cargo.fish++;
+    else if (piece === 'spice') state.cargo.spice++;
   }
 
   // ---------------------------------------------------------------- missions
@@ -760,8 +760,8 @@
     if (tile.terrain === 'spice') {
       x.spice = tile.spice;
       if (tile.spice === 'pirate') x.bonus = R ? R.pirateBonus : 5;
-      const n = Math.min(state.players.length, state.supply.spice);
-      state.supply.spice -= n;
+      const n = Math.min(state.players.length, state.cargo.spice);
+      state.cargo.spice -= n;
       x.sacks = n;
       x.crews = [];
       x.taken = [];
@@ -790,7 +790,7 @@
     const x = state.hexes[hex];
     if (x.terrain === 'fish' && x.fish) {
       x.fish = false;
-      state.supply.fish++;
+      state.cargo.fish++;
       log(state, 'The pirate scatters the fish haul on that shoal.', { kind: 'info', hex });
     }
     const victims = E.pirateVictims(state, p, hex);
@@ -824,14 +824,14 @@
     for (const r of RES) {
       const want = gains.map((g) => g[r]);
       const total = want.reduce((x, y) => x + y, 0);
-      if (!total || total <= state.bank[r]) continue;
+      if (!total || total <= state.supply[r]) continue;
       const takers = want.filter((w) => w > 0).length;
       if (takers === 1) {
-        gains[want.findIndex((w) => w > 0)][r] = state.bank[r];
-        log(state, 'The bank is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
+        gains[want.findIndex((w) => w > 0)][r] = state.supply[r];
+        log(state, 'The supply is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
       } else {
         for (const g of gains) g[r] = 0;
-        log(state, 'The bank does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
+        log(state, 'The supply does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
       }
     }
     for (const q of orderFrom(state, p)) {
@@ -1011,7 +1011,7 @@
     discard(state, d, a) {
       need(a.type === 'discard', 'Discard ' + plural(d.count, 'card') + '.');
       checkCards(state, d.p, a.cards, d.count);
-      for (const k in a.cards) { state.players[d.p].hand[k] -= a.cards[k]; state.bank[k] += a.cards[k]; }
+      for (const k in a.cards) { state.players[d.p].hand[k] -= a.cards[k]; state.supply[k] += a.cards[k]; }
       state.pending.shift();
       log(state, name(state, d.p) + ' discards ' + plural(d.count, 'card') + '.', { kind: 'discard', p: d.p, cards: a.cards });
     },
@@ -1113,12 +1113,12 @@
           log(state, name(state, p) + ' recruits a ' + piece + (to.v != null ? ' at a harbor settlement.' : ' aboard a ship.'), { kind: 'build', p, piece, v: to.v, ship: to.ship });
           break;
         }
-        case 'bank_trade': {
+        case 'supply_trade': {
           need(RES.includes(a.give) && (RES.includes(a.get) || a.get === 'gold') && a.give !== a.get, 'Choose what to give and what to take.');
           need(pl.hand[a.give] >= 3, 'You need 3 ' + low(a.give) + ' for that trade.');
-          if (a.get !== 'gold') need(state.bank[a.get] > 0, 'The bank has no ' + low(a.get) + ' left.');
+          if (a.get !== 'gold') need(state.supply[a.get] > 0, 'The supply has no ' + low(a.get) + ' left.');
           pl.hand[a.give] -= 3;
-          state.bank[a.give] += 3;
+          state.supply[a.give] += 3;
           if (a.get === 'gold') pl.gold++; else gain(state, p, a.get, 1);
           log(state, name(state, p) + ' trades 3 ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p });
           break;
@@ -1127,7 +1127,7 @@
           need(RES.includes(a.get), 'Name a resource.');
           need(state.flags.goldBuys < EP.MAX_GOLD_BUYS, 'You may buy with gold only twice per turn.');
           need(pl.gold >= 2, 'You need 2 gold.');
-          need(state.bank[a.get] > 0, 'The bank has no ' + low(a.get) + ' left.');
+          need(state.supply[a.get] > 0, 'The supply has no ' + low(a.get) + ' left.');
           pl.gold -= 2;
           gain(state, p, a.get, 1);
           state.flags.goldBuys++;
@@ -1138,7 +1138,7 @@
           need(state.flags.fastGold < E.abilities(state, p).fastgold, 'Fast Gold needs your crew on a Fast Gold farm, once per farm per turn.');
           need(pl.hand[a.give] >= 1, 'You have no ' + low(a.give) + '.');
           pl.hand[a.give]--;
-          state.bank[a.give]++;
+          state.supply[a.give]++;
           pl.gold++;
           state.flags.fastGold++;
           log(state, name(state, p) + ' sells 1 ' + low(a.give) + ' for 1 gold (Fast Gold).', { kind: 'trade', p });
@@ -1253,9 +1253,9 @@
           state.flags.fishRolled = true;
           const h = state.hexes.findIndex((x) => !x.hidden && x.terrain === 'fish' && x.shoal === n);
           const x = h >= 0 ? state.hexes[h] : null;
-          if (x && !x.fish && !(state.pirate && state.pirate.hex === h) && state.supply.fish > 0) {
+          if (x && !x.fish && !(state.pirate && state.pirate.hex === h) && state.cargo.fish > 0) {
             x.fish = true;
-            state.supply.fish--;
+            state.cargo.fish--;
             log(state, name(state, p) + ' rolls ' + n + ' for fish: a fish haul gathers on shoal ' + n + '.', { kind: 'fish', p, die: n, hex: h });
           } else {
             log(state, name(state, p) + ' rolls ' + n + ' for fish: nothing gathers.', { kind: 'fish', p, die: n });
@@ -1344,8 +1344,8 @@
           const spice = s.cargo.filter((c) => c === 'spice').length;
           need(fish + spice > 0, 'The ship carries no fish or spice.');
           s.cargo = s.cargo.filter((c) => c !== 'fish' && c !== 'spice');
-          state.supply.fish += fish;
-          state.supply.spice += spice;
+          state.cargo.fish += fish;
+          state.cargo.spice += spice;
           log(state, name(state, p) + ' delivers ' + [fish ? plural(fish, 'fish haul') : '', spice ? plural(spice, 'spice sack') : ''].filter(Boolean).join(' and ') + ' to the Council.', { kind: 'deliver', p, ship: s.id, fish, spice });
           if (fish) advance(state, p, 'fish', fish);
           if (spice) advance(state, p, 'spice', spice);
@@ -1468,10 +1468,10 @@
         if (E.canAfford(state, p, COST.crew) && pc.crews > 0) for (const o of E.crewTargets(state, p)) out.push(Object.assign({ type: 'build_crew' }, o));
         for (const g of RES) {
           if (pl.hand[g] < 3) continue;
-          for (const r of RES) if (r !== g && state.bank[r] > 0) out.push({ type: 'bank_trade', give: g, get: r });
-          out.push({ type: 'bank_trade', give: g, get: 'gold' });
+          for (const r of RES) if (r !== g && state.supply[r] > 0) out.push({ type: 'supply_trade', give: g, get: r });
+          out.push({ type: 'supply_trade', give: g, get: 'gold' });
         }
-        if (pl.gold >= 2 && state.flags.goldBuys < EP.MAX_GOLD_BUYS) for (const r of RES) if (state.bank[r] > 0) out.push({ type: 'gold_buy', get: r });
+        if (pl.gold >= 2 && state.flags.goldBuys < EP.MAX_GOLD_BUYS) for (const r of RES) if (state.supply[r] > 0) out.push({ type: 'gold_buy', get: r });
         if (state.flags.fastGold < E.abilities(state, p).fastgold) for (const r of RES) if (pl.hand[r] > 0) out.push({ type: 'fast_gold', give: r });
         if (state.flags.offers < 24) {
           for (const g of RES) {
@@ -1567,7 +1567,7 @@
   const WEIGHTS = {
     // action phase
     end_actions: 3, build_settlement: 40, build_harbor: 40, build_ship: 12, build_settler: 10, build_crew: 14,
-    build_road: 5, bank_trade: 4, gold_buy: 5, fast_gold: 2, offer_trade: 0.4,
+    build_road: 5, supply_trade: 4, gold_buy: 5, fast_gold: 2, offer_trade: 0.4,
     // movement phase
     end_turn: 3, fish_roll: 8, buy_move: 2, move_ship: 25, chase: 6, exchange: 12,
     crew_to_lair: 60, crew_to_farm: 60, load_spice: 60, load_fish: 60, load_crew: 30, deliver: 200, settle: 200,
@@ -1620,5 +1620,16 @@
       return byShip[id][BH.randInt(box, byShip[id].length)];
     }
     return opts[BH.randInt(box, opts.length)];
+  };
+
+  // A game saved, or an online room started, before the bank became the supply. Back then `supply`
+  // held the fish hauls and spice sacks, which are `cargo` now, so that moves out first. Returns
+  // true if anything changed; a current game is left alone.
+  E.migrate = function (state) {
+    if (!state || typeof state !== 'object' || !state.bank) return false;
+    if (!state.cargo) state.cargo = state.supply;
+    state.supply = state.bank;
+    delete state.bank;
+    return true;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

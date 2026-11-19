@@ -20,7 +20,7 @@
   const ACTS = [
     { what: 'remove_robber', name: 'Chase the robber', text: 'The robber leaves the board until the next 7 or knight.', ic: 'robber' },
     { what: 'steal', name: 'Steal a resource', text: 'Take 1 random resource card from a player of your choice.', ic: 'swap' },
-    { what: 'take', name: 'Take a resource', text: '1 resource of your choice from the bank.', ic: 'cards' },
+    { what: 'take', name: 'Take a resource', text: '1 resource of your choice from the supply.', ic: 'cards' },
     { what: 'road', name: 'Build a free road', text: 'Place a road anywhere you could build one.', ic: 'road' },
     { what: 'dev', name: 'Free development card', text: 'Draw the top card; play it from your next turn.', ic: 'devcard' },
   ];
@@ -58,7 +58,7 @@
     switch (what) {
       case 'remove_robber': return 'The robber is not on the board.';
       case 'steal': return 'Nobody else holds a resource card.';
-      case 'take': return 'The bank is out of every resource.';
+      case 'take': return 'The supply is out of every resource.';
       case 'road': return E().pieces(st, me).roads <= 0 ? 'You have no roads left.' : 'No open path touches your roads or buildings.';
       case 'dev': return 'The development deck is empty.';
     }
@@ -165,8 +165,8 @@
       ready = ready && m.target != null && tg.includes(m.target);
     } else if (m.what === 'take') {
       const rs = opts.map((a) => a.res);
-      body += `<p class="dlg-label">Take from the bank</p><div class="chips">` + RES.map((k) =>
-        `<button class="chip pickable r-${k}${m.res === k ? ' on' : ''}" data-act="tbf-res" data-k="${k}" ${rs.includes(k) ? '' : 'disabled'} title="${LABEL[k]}: ${st.bank[k]} in the bank">${icon(k)}<b>${st.bank[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>`;
+      body += `<p class="dlg-label">Take from the supply</p><div class="chips">` + RES.map((k) =>
+        `<button class="chip pickable r-${k}${m.res === k ? ' on' : ''}" data-act="tbf-res" data-k="${k}" ${rs.includes(k) ? '' : 'disabled'} title="${LABEL[k]}: ${st.supply[k]} in the supply">${icon(k)}<b>${st.supply[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>`;
       ready = ready && rs.includes(m.res);
     } else if (m.what === 'road') {
       body += `<p class="noteline">Next, click a glowing path on the board for your road. ${plural(opts.length, 'path')} ${opts.length === 1 ? 'is' : 'are'} open to you.</p>`;

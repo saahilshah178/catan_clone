@@ -420,7 +420,7 @@
     }
     const host = v.host === v.you;
     return `<div class="ng-preview lobby-chart"><svg viewBox="${chartCache.vb}" class="preview-board ep-preview" id="lobby-chart" role="img" aria-label="The chart this game will be played on">${chartCache.svg}</svg>` +
-      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on. Parrot waters and Goose waters stay unexplored until a ship gets there.</span></div></div>`;
+      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on. Parrot hexes and Goose hexes stay unexplored until a ship gets there.</span></div></div>`;
   }
 
   function optsHTML(v) {

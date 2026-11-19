@@ -1,6 +1,6 @@
 /* Oakhaven — artwork for the classic island game, drawn in SVG.
  * Land hexes reuse the illustrated terrain of BH.Art; this file adds the water of the sea frame (each
- * stretch of it seeds its own little RNG, so no two look alike), the number discs, the harbor signs
+ * stretch of it seeds its own little RNG, so no two look alike), the number discs, the port signs
  * and the small icons the table uses. */
 (function (root) {
   'use strict';

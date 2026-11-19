@@ -590,7 +590,7 @@ body {
 }
 .deck b { grid-area: n; font-family: var(--font-display); font-weight: 800; font-size: 18px; line-height: 1; align-self: end; font-variant-numeric: tabular-nums; }
 .deck small { grid-area: l; color: var(--ink-2); font-size: 11px; align-self: start; }
-.bank { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.supply { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bk { display: inline-flex; align-items: center; gap: 2px; }
 .bk.out { color: var(--warn); font-weight: 700; }
 
@@ -850,7 +850,7 @@ select:disabled { opacity: 0.75; }
 
 /* ---------- panels ---------- */
 .sf .hand-chips.sf-hand { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.sf .sf-bank { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.sf .sf-supply { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .sf .tray .hist { margin-top: 12px; }
 .vpline { font-size: 12px; color: var(--ink-2); }
 .seg { display: inline-flex; gap: 0; }
@@ -869,7 +869,7 @@ select:disabled { opacity: 0.75; }
 .dv-knight .dv-head { background: #8a2b3a; }
 .dv-victory_point .dv-head { background: #8f6200; }
 .dv-road_building .dv-head { background: #2d6a45; }
-.dv-year_of_plenty .dv-head { background: #2a7f86; }
+.dv-invention .dv-head { background: #2a7f86; }
 .dv-monopoly .dv-head { background: #5a3d8a; }
 .dv-head strong { font-family: var(--font-display); font-size: 13px; }
 .dv-head b { margin-left: auto; font-family: var(--font-display); }
@@ -1625,24 +1625,24 @@ select:disabled { opacity: 0.75; }
   };
 
   SF.LIMITS = { roads: 15, ships: 15, settlements: 5, cities: 4 };
-  SF.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
+  SF.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
   SF.ARMY_MIN = 3;   // knights needed for Largest Army
-  SF.ROUTE_MIN = 5;  // roads + ships needed for Longest Trade Route
+  SF.ROUTE_MIN = 5;  // roads + ships needed for Longest Route
   SF.AWARD_VP = 2;
 
   SF.DEV = {
     knight: { n: 14, name: 'Knight',
-      text: 'Move the robber or the pirate, then take 1 random card from a player beside it. Counts toward Largest Army.' },
+      text: 'Activate the robber or the pirate: move it, then take 1 random card from a player beside it. Counts toward Largest Army.' },
     victory_point: { n: 5, name: 'Victory Point',
       text: 'Worth 1 victory point. It counts for you as soon as you draw it; keep it hidden.' },
     road_building: { n: 2, name: 'Road Building',
       text: 'Place 2 roads, 2 ships, or one of each for free.' },
-    year_of_plenty: { n: 2, name: 'Year of Plenty',
-      text: 'Take any 2 resources from the bank.' },
+    invention: { n: 2, name: 'Invention',
+      text: 'Take any 2 resource cards from the supply. You may use them to build this turn.' },
     monopoly: { n: 2, name: 'Monopoly',
       text: 'Name a resource. Every other player hands you all of theirs.' },
   };
-  SF.DEV_IDS = ['knight', 'victory_point', 'road_building', 'year_of_plenty', 'monopoly'];
+  SF.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
 
   SF.devDeckList = function () {
     const out = [];
@@ -1915,7 +1915,7 @@ select:disabled { opacity: 0.75; }
 
 // ---- src/sf/core/boardgen.js
 /* Saltwind Isles — fair board generation for a scenario.
- * Tiles, numbers and harbors are each shuffled from the game's seed when asked to; anything not
+ * Tiles, numbers and ports are each shuffled from the game's seed when asked to; anything not
  * shuffled comes from a fixed house seed for that scenario, run through the same fair generator.
  * Needs src/core/boardgen.js (BH.rand, BH.randInt, BH.shuffle, BH.PIPS). */
 (function (root) {
@@ -2200,7 +2200,7 @@ select:disabled { opacity: 0.75; }
       out.sort((x, y) => ang(x) - ang(y));
       return out;
     });
-    // share the harbors out by coast length (every target island gets at least one when possible)
+    // share the ports out by coast length (every target island gets at least one when possible)
     const totalCoast = coasts.reduce((s, c) => s + c.length, 0);
     const raw = coasts.map((c) => (types.length * c.length) / Math.max(1, totalCoast));
     const counts = raw.map(Math.floor);
@@ -2338,7 +2338,7 @@ select:disabled { opacity: 0.75; }
       buildings: null, roads: null, ships: null, shipsNew: [], shipMoved: false,
       robber: -1, pirate: -1, devDeck: [], players: [],
       largestArmy: null, longestRoute: null, routeLen: [],
-      bank: Object.assign({}, SF.BANK_START),
+      supply: Object.assign({}, SF.SUPPLY_START),
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0,
       dice: null, rolls: new Array(13).fill(0), flags: { devPlayed: false, offers: 0 },
       pending: [], winner: null, lastTrade: null, log: [], seq: 0,
@@ -2504,7 +2504,7 @@ select:disabled { opacity: 0.75; }
     return true;
   };
 
-  /* Raw yield of a dice sum, before any bank shortage: {gains:[hand per player], gold:[picks per player]}. */
+  /* Raw yield of a dice sum, before any supply shortage: {gains:[hand per player], gold:[picks per player]}. */
   E.production = function (state, sum) {
     const topo = T(state);
     const gains = state.players.map(() => emptyHand());
@@ -2679,7 +2679,7 @@ select:disabled { opacity: 0.75; }
     return Array.from(set).sort((a, b) => a - b);
   };
 
-  // ---------------------------------------------------------------- longest trade route
+  // ---------------------------------------------------------------- longest route
   /* Longest chain of p's roads and ships. A rival building cuts it; a road and a ship only chain
    * through a vertex holding p's own building. */
   E.routeLength = function (state, p) {
@@ -2757,7 +2757,7 @@ select:disabled { opacity: 0.75; }
     const holder = state.longestRoute;
     const max = Math.max.apply(null, lens);
     if (max < SF.ROUTE_MIN) {
-      if (holder != null) log(state, name(state, holder) + ' no longer has the Longest Trade Route.', { kind: 'award', p: holder });
+      if (holder != null) log(state, name(state, holder) + ' no longer has the Longest Route.', { kind: 'award', p: holder });
       state.longestRoute = null;
       return;
     }
@@ -2765,10 +2765,10 @@ select:disabled { opacity: 0.75; }
     const leaders = state.players.filter((pl) => lens[pl.id] === max).map((pl) => pl.id);
     if (leaders.length === 1) {
       state.longestRoute = leaders[0];
-      log(state, name(state, leaders[0]) + ' now holds the Longest Trade Route (' + max + ' roads and ships, 2 points)'
+      log(state, name(state, leaders[0]) + ' now holds the Longest Route (' + max + ' roads and ships, 2 points)'
         + (holder != null ? ', taking it from ' + name(state, holder) : '') + '.', { kind: 'award', p: leaders[0] });
     } else if (holder != null) {
-      log(state, name(state, holder) + ' loses the Longest Trade Route. It is tied, so nobody holds it.', { kind: 'award', p: holder });
+      log(state, name(state, holder) + ' loses the Longest Route. It is tied, so nobody holds it.', { kind: 'award', p: holder });
       state.longestRoute = null;
     }
   }
@@ -2788,11 +2788,11 @@ select:disabled { opacity: 0.75; }
   function pay(state, p, cost) {
     const h = state.players[p].hand;
     for (const k in cost) need((h[k] || 0) >= cost[k], 'Not enough ' + low(k) + '.');
-    for (const k in cost) { h[k] -= cost[k]; state.bank[k] += cost[k]; }
+    for (const k in cost) { h[k] -= cost[k]; state.supply[k] += cost[k]; }
   }
   function gain(state, p, res, n) {
-    const got = Math.min(n, state.bank[res]);
-    state.bank[res] -= got;
+    const got = Math.min(n, state.supply[res]);
+    state.supply[res] -= got;
     state.players[p].hand[res] += got;
     return got;
   }
@@ -2808,7 +2808,7 @@ select:disabled { opacity: 0.75; }
     for (const k in cards) {
       need(RES.includes(k), 'Unknown card type.');
       need(Number.isInteger(cards[k]) && cards[k] >= 0, 'Bad card count.');
-      if (limit) need(limit[k] >= cards[k], 'The bank does not have that many ' + low(k) + '.');
+      if (limit) need(limit[k] >= cards[k], 'The supply does not have that many ' + low(k) + '.');
       else need(state.players[p].hand[k] >= cards[k], 'You do not hold those cards.');
       n += cards[k];
     }
@@ -2933,11 +2933,11 @@ select:disabled { opacity: 0.75; }
         return false;
       }
       case 'gold_pick': {
-        const have = RES.reduce((s, r) => s + state.bank[r], 0);
+        const have = RES.reduce((s, r) => s + state.supply[r], 0);
         if (d.count > have) d.count = have;
         if (d.count <= 0) {
           state.pending.shift();
-          log(state, 'The bank is empty, so ' + name(state, d.player) + ' gets nothing from the gold.', { kind: 'info', p: d.player });
+          log(state, 'The supply is empty, so ' + name(state, d.player) + ' gets nothing from the gold.', { kind: 'info', p: d.player });
           return true;
         }
         return false;
@@ -2999,14 +2999,14 @@ select:disabled { opacity: 0.75; }
     for (const r of RES) {
       const want = gains.map((g) => g[r]);
       const total = want.reduce((x, y) => x + y, 0);
-      if (!total || total <= state.bank[r]) continue;
+      if (!total || total <= state.supply[r]) continue;
       const takers = want.filter((w) => w > 0).length;
       if (takers === 1) {
-        gains[want.findIndex((w) => w > 0)][r] = state.bank[r];
-        log(state, 'The bank is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
+        gains[want.findIndex((w) => w > 0)][r] = state.supply[r];
+        log(state, 'The supply is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
       } else {
         for (const g of gains) g[r] = 0;
-        log(state, 'The bank does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
+        log(state, 'The supply does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
       }
     }
     let any = false;
@@ -3064,12 +3064,12 @@ select:disabled { opacity: 0.75; }
       case 'knight': return [{}];
       case 'road_building':
         return E.roadSpots(state, p).length || E.shipSpots(state, p).length ? [{}] : [];
-      case 'year_of_plenty': {
+      case 'invention': {
         const out = [];
         for (let i = 0; i < 5; i++) {
           for (let j = i; j < 5; j++) {
             const a = RES[i], b = RES[j];
-            if (a === b ? state.bank[a] >= 2 : state.bank[a] >= 1 && state.bank[b] >= 1) out.push({ res: [a, b] });
+            if (a === b ? state.supply[a] >= 2 : state.supply[a] >= 1 && state.supply[b] >= 1) out.push({ res: [a, b] });
           }
         }
         return out;
@@ -3094,11 +3094,11 @@ select:disabled { opacity: 0.75; }
       case 'road_building':
         need(E.roadSpots(state, p).length || E.shipSpots(state, p).length, 'There is nowhere to place a free road or ship.');
         break;
-      case 'year_of_plenty': {
+      case 'invention': {
         need(Array.isArray(a.res) && a.res.length === 2 && a.res.every((r) => RES.includes(r)), 'Name two resources.');
         const want = {};
         for (const r of a.res) want[r] = (want[r] || 0) + 1;
-        for (const r in want) need(state.bank[r] >= want[r], 'The bank does not have enough ' + low(r) + '.');
+        for (const r in want) need(state.supply[r] >= want[r], 'The supply does not have enough ' + low(r) + '.');
         break;
       }
       case 'monopoly':
@@ -3118,10 +3118,10 @@ select:disabled { opacity: 0.75; }
       case 'road_building':
         state.pending.unshift({ type: 'free_route', player: p, count: 2 });
         break;
-      case 'year_of_plenty': {
+      case 'invention': {
         const g = emptyHand();
         for (const r of a.res) g[r] += gain(state, p, r, 1);
-        log(state, name(state, p) + ' takes ' + listCards(g) + ' from the bank.', { kind: 'gain', p, cards: g });
+        log(state, name(state, p) + ' takes ' + listCards(g) + ' from the supply.', { kind: 'gain', p, cards: g });
         break;
       }
       case 'monopoly': {
@@ -3187,7 +3187,7 @@ select:disabled { opacity: 0.75; }
     discard(state, d, a) {
       need(a.t === 'discard', 'Discard ' + plural(d.count, 'card') + '.');
       checkCards(state, d.player, a.cards, d.count);
-      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.bank[k] += a.cards[k]; }
+      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.supply[k] += a.cards[k]; }
       state.pending.shift();
       log(state, name(state, d.player) + ' discards ' + plural(d.count, 'card') + '.', { kind: 'discard', p: d.player, cards: a.cards });
     },
@@ -3206,8 +3206,8 @@ select:disabled { opacity: 0.75; }
       stealRandom(state, a.target, d.player);
     },
     gold_pick(state, d, a) {
-      need(a.t === 'gold', 'Choose ' + plural(d.count, 'resource') + ' from the bank.');
-      checkCards(state, d.player, a.cards, d.count, state.bank);
+      need(a.t === 'gold', 'Choose ' + plural(d.count, 'resource') + ' from the supply.');
+      checkCards(state, d.player, a.cards, d.count, state.supply);
       state.pending.shift();
       const g = emptyHand();
       for (const k in a.cards) g[k] += gain(state, d.player, k, a.cards[k]);
@@ -3304,15 +3304,15 @@ select:disabled { opacity: 0.75; }
           placeRoute(state, p, a.to, 'ship');
           break;
         }
-        case 'bank_trade': {
+        case 'supply_trade': {
           need(RES.includes(a.give) && RES.includes(a.get) && a.give !== a.get, 'Choose what to give and what to take.');
           const ratio = E.tradeRatio(state, p, a.give);
           need(pl.hand[a.give] >= ratio, 'You need ' + ratio + ' ' + low(a.give) + ' for that trade.');
-          need(state.bank[a.get] > 0, 'The bank has no ' + low(a.get) + ' left.');
+          need(state.supply[a.get] > 0, 'The supply has no ' + low(a.get) + ' left.');
           pl.hand[a.give] -= ratio;
-          state.bank[a.give] += ratio;
+          state.supply[a.give] += ratio;
           gain(state, p, a.get, 1);
-          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the bank for 1 ' + low(a.get) + '.', { kind: 'trade', p });
+          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p });
           break;
         }
         case 'offer_trade': {
@@ -3422,7 +3422,7 @@ select:disabled { opacity: 0.75; }
         for (const q of d.options) out.push({ t: 'steal', target: q });
         break;
       case 'gold_pick':
-        for (const c of multisets(d.count, state.bank)) out.push({ t: 'gold', cards: c });
+        for (const c of multisets(d.count, state.supply)) out.push({ t: 'gold', cards: c });
         break;
       case 'free_route':
         for (const e of E.roadSpots(state, p)) out.push({ t: 'place_road', e });
@@ -3443,7 +3443,7 @@ select:disabled { opacity: 0.75; }
         for (const from of E.movableShips(state, p)) for (const to of E.shipMoveTargets(state, p, from)) out.push({ t: 'move_ship', from, to });
         for (const g of RES) {
           if (pl.hand[g] < E.tradeRatio(state, p, g)) continue;
-          for (const r of RES) if (r !== g && state.bank[r] > 0) out.push({ t: 'bank_trade', give: g, get: r });
+          for (const r of RES) if (r !== g && state.supply[r] > 0) out.push({ t: 'supply_trade', give: g, get: r });
         }
         for (const c of E.playableCards(state, p)) for (const o of E.playOptions(state, p, c)) out.push(Object.assign({ t: 'play', card: c }, o));
         break;
@@ -3464,9 +3464,33 @@ select:disabled { opacity: 0.75; }
   E.randomAction = function (state, box) {
     const d = E.decision(state);
     if (d.type === 'discard') return { t: 'discard', cards: E.sampleCards(state.players[d.player].hand, d.count, box) };
-    if (d.type === 'gold_pick') return { t: 'gold', cards: E.sampleCards(state.bank, d.count, box) };
+    if (d.type === 'gold_pick') return { t: 'gold', cards: E.sampleCards(state.supply, d.count, box) };
     const list = E.actions(state);
     return list[BH.randInt(box, list.length)];
+  };
+
+  // A game saved, or an online room started, before the bank became the supply and Year of Plenty
+  // Invention:
+  // rewrite those names in place. Returns true if anything changed; a current game is left alone.
+  function renameCard(list, from, to) {
+    let dirty = false;
+    if (Array.isArray(list)) for (let i = 0; i < list.length; i++) if (list[i] === from) { list[i] = to; dirty = true; }
+    return dirty;
+  }
+  E.migrate = function (state) {
+    if (!state || typeof state !== 'object') return false;
+    let dirty = false;
+    if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
+    for (const k of ['devDeck']) dirty = renameCard(state[k], 'year_of_plenty', 'invention') || dirty;
+    for (const pl of state.players || []) {
+      for (const k of ['dev', 'devNew', 'played']) dirty = renameCard(pl[k], 'year_of_plenty', 'invention') || dirty;
+    }
+    for (const en of state.log || []) {
+      if (!en || typeof en !== 'object') continue;
+      if (en.card === 'year_of_plenty') { en.card = 'invention'; dirty = true; }
+      if (en.kind === 'trade' && en.bank) { en.supply = en.bank; delete en.bank; dirty = true; }
+    }
+    return dirty;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -3517,7 +3541,7 @@ select:disabled { opacity: 0.75; }
       id: 'medium',
       noise: 0.25, // how much its valuations wobble from turn to turn
       plan: 0.6, // how heavily a purchase is charged for delaying what it is saving for
-      maxBank: 2, // bank trades per turn
+      maxSupply: 2, // bank trades per turn
       offers: 1, offer2: 0, // one plain 1-for-1 offer a turn at most
       tradeMargin: 0.8, accept2: 0, refuseGap: 1, // incoming offers: how good they must be; refuses who is within refuseGap of winning
       deep: false, // robber/pirate: simple "hit the leader"; no ship moves; plain dev-card timing
@@ -3530,7 +3554,7 @@ select:disabled { opacity: 0.75; }
       id: 'hard',
       noise: 0,
       plan: 1,
-      maxBank: 6,
+      maxSupply: 6,
       offers: 4, offer2: 1, perRival: 2, // up to four offers a turn (two per bot, one to a human), 2-for-1 when it has cards to burn
       tradeMargin: 1.2, accept2: 1, refuseGap: 2,
       deep: true,
@@ -3569,7 +3593,7 @@ select:disabled { opacity: 0.75; }
     let m = MEM.get(k);
     if (m && state.seq < m.seq) { MEM.delete(k); m = null; } // the game went back in time: a restart or an undo
     if (!m) {
-      m = { bank: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0, moved: 0, seq: state.seq };
+      m = { supply: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0, moved: 0, seq: state.seq };
       if (create) {
         MEM.set(k, m);
         if (MEM.size > 60) MEM.delete(MEM.keys().next().value);
@@ -3584,13 +3608,16 @@ select:disabled { opacity: 0.75; }
     return m ? JSON.parse(JSON.stringify(m)) : null;
   };
   Bots.loadMem = function (state, p, m) {
-    if (m && typeof m === 'object') MEM.set(memKey(state, p), JSON.parse(JSON.stringify(m)));
+    if (!m || typeof m !== 'object') return;
+    const c = JSON.parse(JSON.stringify(m));
+    if (c.supply == null && c.bank != null) { c.supply = c.bank; delete c.bank; } // notes taken before the bank became the supply
+    MEM.set(memKey(state, p), c);
   };
   function note(mem, d, a, state) {
     mem.seq = state.seq;
     if (!a || d.type !== 'main') return;
     mem.acts++;
-    if (a.t === 'bank_trade') { mem.bank++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
+    if (a.t === 'supply_trade') { mem.supply++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
     if (a.t === 'play') mem.plays++;
     if (a.t === 'move_ship') mem.moved++;
     if (a.t === 'offer_trade') {
@@ -3862,7 +3889,7 @@ select:disabled { opacity: 0.75; }
   }
   function plans(c) { if (!c.plans) c.plans = routePlans(c); return c.plans; }
 
-  /* Longest Trade Route: which free edge (road or ship) lengthens my route most, and what that is worth. */
+  /* Longest Route: which free edge (road or ship) lengthens my route most, and what that is worth. */
   function longRoute(c, rSpots, sSpots) {
     const st = c.state, p = c.p;
     const lens = st.routeLen && st.routeLen.length ? st.routeLen : st.players.map((x) => E.routeLength(st, x.id));
@@ -3943,7 +3970,7 @@ select:disabled { opacity: 0.75; }
     if (!tot) return 2;
     const vpV = winBonus(c, 1) ? 1000 : 10;
     const knightV = 4 + armyValue(c, 1);
-    const v = (left.victory_point * vpV + left.knight * knightV + left.road_building * 8 + left.year_of_plenty * 6 + left.monopoly * 6) / tot;
+    const v = (left.victory_point * vpV + left.knight * knightV + left.road_building * 8 + left.invention * 6 + left.monopoly * 6) / tot;
     return v * (c.L.devW || 1);
   }
 
@@ -4070,7 +4097,7 @@ select:disabled { opacity: 0.75; }
       goals.push({ kind: 'settlement', key: 'settlement', cost: COST.settlement, value: bs + winBonus(c, 1 + isl * st.islandBonus),
         a: { t: 'build_settlement', v: bv },
         why: isl ? 'Settle on this new island: a point, more income and +' + st.islandBonus * isl + ' island bonus points.'
-          : 'Found a settlement here: a point and more income' + (c.vport[bv] ? ', plus a harbor.' : '.') });
+          : 'Found a settlement here: a point and more income' + (c.vport[bv] ? ', plus a port.' : '.') });
     }
 
     // roads and ships
@@ -4094,8 +4121,8 @@ select:disabled { opacity: 0.75; }
       const lr = longRoute(c, rSpots, sSpots);
       if (lr) {
         per[lr.mode][lr.e] = (per[lr.mode][lr.e] || 0) + lr.value;
-        whyOf[lr.mode][lr.e] = st.longestRoute === p ? 'Lengthen your trade route: a rival is close to taking the Longest Trade Route from you.'
-          : lr.takes ? 'This gives you the Longest Trade Route, worth 2 points.' : 'Lengthen your line of roads and ships towards the Longest Trade Route (2 points).';
+        whyOf[lr.mode][lr.e] = st.longestRoute === p ? 'Lengthen your trade route: a rival is close to taking the Longest Route from you.'
+          : lr.takes ? 'This gives you the Longest Route, worth 2 points.' : 'Lengthen your line of roads and ships towards the Longest Route (2 points).';
       }
       for (const mode of ['road', 'ship']) {
         let be = -1, bv = 0;
@@ -4136,10 +4163,10 @@ select:disabled { opacity: 0.75; }
     const missing = [];
     for (const k in cost) for (let i = hand[k]; i < cost[k]; i++) missing.push(k);
     if (!missing.length) return { trades: [], waste: 0 };
-    if (missing.length > c.L.maxBank - mem.bank) return null;
+    if (missing.length > c.L.maxSupply - mem.supply) return null;
     const needN = {};
     for (const k of missing) needN[k] = (needN[k] || 0) + 1;
-    for (const k in needN) if (st.bank[k] < needN[k] || mem.gave[k]) return null;
+    for (const k in needN) if (st.supply[k] < needN[k] || mem.gave[k]) return null;
     const sets = [];
     for (const k of RES) {
       if (mem.got[k]) continue;
@@ -4154,7 +4181,7 @@ select:disabled { opacity: 0.75; }
     const trades = [];
     let waste = 0;
     for (let i = 0; i < missing.length; i++) {
-      trades.push({ t: 'bank_trade', give: sets[i].k, get: missing[i] });
+      trades.push({ t: 'supply_trade', give: sets[i].k, get: missing[i] });
       waste += sets[i].waste;
     }
     return { trades, waste };
@@ -4243,7 +4270,7 @@ select:disabled { opacity: 0.75; }
     }
     return out;
   }
-  /* `n` cards to take from `pool` (the bank) that help me most. */
+  /* `n` cards to take from `pool` (the supply) that help me most. */
   function mostUseful(c, pool, n) {
     const h = Object.assign({}, c.hand), lim = Object.assign({}, pool), out = {};
     for (let i = 0; i < n; i++) {
@@ -4298,8 +4325,8 @@ select:disabled { opacity: 0.75; }
         if (best <= 0) continue;
         out.push({ a: { t: 'play', card }, score: 1.8 * best + 2 - 6,
           why: 'Play Road Building: two free roads or ships, straight towards your next settlement site.' });
-      } else if (card === 'year_of_plenty') {
-        const take = mostUseful(c, st.bank, 2);
+      } else if (card === 'invention') {
+        const take = mostUseful(c, st.supply, 2);
         const res = [];
         for (const k in take) for (let i = 0; i < take[k]; i++) res.push(k);
         if (res.length !== 2) continue;
@@ -4315,7 +4342,7 @@ select:disabled { opacity: 0.75; }
         }
         s = Math.max(s, 4) - 5;
         out.push({ a: { t: 'play', card, res }, score: s,
-          why: 'Play Year of Plenty for ' + E.listCards(take) + (G ? ': it gets you closer to ' + goalName(G) + '.' : '.') });
+          why: 'Play Invention for ' + E.listCards(take) + (G ? ': it gets you closer to ' + goalName(G) + '.' : '.') });
       } else if (card === 'monopoly') {
         let bk = null, bv = -Infinity, best = 0;
         for (const k of RES) {
@@ -4423,7 +4450,7 @@ select:disabled { opacity: 0.75; }
     }
     if (!best) return null;
     return { a: { t: 'offer_trade', to: best.q, give: one(best.give, best.n), get: one(best.get) },
-      why: 'Offer ' + pname(st, best.q) + ' ' + best.n + ' ' + lc(best.give) + ' for 1 ' + lc(best.get) + ': cheaper than the bank, and it gets you closer to ' + forWhat + '.' };
+      why: 'Offer ' + pname(st, best.q) + ' ' + best.n + ' ' + lc(best.give) + ' for 1 ' + lc(best.get) + ': cheaper than the supply, and it gets you closer to ' + forWhat + '.' };
   }
 
   function spareKinds(c, G) {
@@ -4463,18 +4490,18 @@ select:disabled { opacity: 0.75; }
   /* Bank trades that only make progress (or shrink a hand that a 7 would halve). */
   function progressTrade(c) {
     const mem = c.mem, st = c.state;
-    if (mem.bank >= c.L.maxBank) return null;
+    if (mem.supply >= c.L.maxSupply) return null;
     const over = c.handSize > 7;
     const f1 = c.F1, f2 = c.F2;
     const wants = [];
     for (const G of [f1, f2]) {
       if (!G) continue;
-      for (const k in G.cost) if (c.hand[k] < G.cost[k] && st.bank[k] > 0 && !mem.gave[k] && wants.indexOf(k) < 0) wants.push(k);
+      for (const k in G.cost) if (c.hand[k] < G.cost[k] && st.supply[k] > 0 && !mem.gave[k] && wants.indexOf(k) < 0) wants.push(k);
     }
     if (!wants.length) {
       if (!over) return null;
       let lk = null;
-      for (const k of RES) if (st.bank[k] > 0 && !mem.gave[k] && (lk == null || c.rate[k] < c.rate[lk])) lk = k;
+      for (const k of RES) if (st.supply[k] > 0 && !mem.gave[k] && (lk == null || c.rate[k] < c.rate[lk])) lk = k;
       if (lk) wants.push(lk);
     }
     let best = null;
@@ -4493,7 +4520,7 @@ select:disabled { opacity: 0.75; }
     const get = wants.find((k) => k !== best.k);
     if (!get) return null;
     const G = f1 && f1.cost[get] ? f1 : f2;
-    return { a: { t: 'bank_trade', give: best.k, get },
+    return { a: { t: 'supply_trade', give: best.k, get },
       why: 'Trade ' + c.ratio[best.k] + ' spare ' + lc(best.k) + ' for 1 ' + lc(get) + (over ? ': you hold more than 7 cards, so a 7 would cost you half' : '') + (G ? ', and it moves you towards ' + goalName(G) + '.' : '.') };
   }
 
@@ -4521,7 +4548,7 @@ select:disabled { opacity: 0.75; }
           if (off) return off;
         }
         const more = g.plan.trades.length > 1 ? ' (' + g.plan.trades.length + ' trades needed)' : '';
-        return { a: tr, why: 'Trade ' + c.ratio[tr.give] + ' ' + lc(tr.give) + ' to the bank for 1 ' + lc(tr.get) + ': that lets you afford ' + goalName(g) + ' this turn' + more + '.' };
+        return { a: tr, why: 'Trade ' + c.ratio[tr.give] + ' ' + lc(tr.give) + ' to the supply for 1 ' + lc(tr.get) + ': that lets you afford ' + goalName(g) + ' this turn' + more + '.' };
       }
       return { a: g.a, why: g.why };
     }
@@ -4633,7 +4660,7 @@ select:disabled { opacity: 0.75; }
       if (s > bs) { bs = s; bv = v; }
     }
     return { a: { t: 'place_building', v: bv }, why: 'Found your settlement here: the best mix of likely numbers and different resources still open'
-      + (c.vport[bv] ? ', with a harbor' : '') + '.' };
+      + (c.vport[bv] ? ', with a port' : '') + '.' };
   }
 
   function setupRoute(c, d) {
@@ -4692,7 +4719,7 @@ select:disabled { opacity: 0.75; }
         return { a: { t: 'discard', cards: leastUseful(c, c.hand, d.count) }, why: 'Discard the cards your plans need least.' };
       case 'gold_pick': {
         prepare(c);
-        const cards = mostUseful(c, st.bank, d.count);
+        const cards = mostUseful(c, st.supply, d.count);
         return { a: { t: 'gold', cards }, why: 'Take ' + E.listCards(cards) + ': ' + (c.F1 ? 'it brings ' + goalName(c.F1) + ' closer.' : 'the cards you are shortest of.') };
       }
       case 'move_thief':
@@ -4719,7 +4746,7 @@ select:disabled { opacity: 0.75; }
   /* Easy: counts the dots (with a little thought for variety), builds whatever it can afford in a sensible
    * order, heads for the nearest site by road or ship (picking among the closer ones at random), buys a
    * development card now and then, plays cards when it has them, sends the robber anywhere off its own
-   * hexes, swaps its biggest pile at the bank when a card or two short and asks a rival for a straight swap. */
+   * hexes, swaps its biggest pile at the supply when a card or two short and asks a rival for a straight swap. */
   function easyDecide(c, d) {
     const st = c.state, p = c.p, box = c.box;
     const coin = (kind) => hash01(seedOf(st), st.turn * 8 + p, strHash(kind));
@@ -4776,7 +4803,7 @@ select:disabled { opacity: 0.75; }
       }
       case 'gold_pick': {
         // whatever it has least of
-        const h = Object.assign({}, c.hand), lim = Object.assign({}, st.bank), out = {};
+        const h = Object.assign({}, c.hand), lim = Object.assign({}, st.supply), out = {};
         for (let i = 0; i < d.count; i++) {
           let bk = null;
           for (const k of RES) if (lim[k] > 0 && (bk == null || h[k] < h[bk] || (h[k] === h[bk] && BH.rand(box) < 0.4))) bk = k;
@@ -4833,16 +4860,16 @@ select:disabled { opacity: 0.75; }
     if (wishes.length > 1 && coin('muddle') < 0.25) wishes.push(wishes.shift());
     for (const w of wishes) if (E.canAfford(st, p, w.cost)) { const a = w.a(); return { a, why: Bots.describe(st, a) + '.' }; }
 
-    // a card or two short: swap the biggest spare pile at the bank (only when that finishes the job, or the hand is fat)
+    // a card or two short: swap the biggest spare pile at the supply (only when that finishes the job, or the hand is fat)
     const fat = c.handSize >= 8;
     const missingOf = (cost) => { let m = 0; for (const k in cost) m += Math.max(0, cost[k] - c.hand[k]); return m; };
-    if (mem.bank < (fat ? 3 : 2) && coin('bank') < 0.9) {
+    if (mem.supply < (fat ? 3 : 2) && coin('bank') < 0.9) {
       const order = wishes.slice().sort((a, b) => missingOf(a.cost) - missingOf(b.cost));
       for (const w of order) {
         const missing = [];
         for (const k in w.cost) for (let j = c.hand[k]; j < w.cost[k]; j++) missing.push(k);
-        if (!missing.length || st.bank[missing[0]] <= 0 || mem.gave[missing[0]]) continue;
-        if (!fat && missing.length > 2 - mem.bank) continue;
+        if (!missing.length || st.supply[missing[0]] <= 0 || mem.gave[missing[0]]) continue;
+        if (!fat && missing.length > 2 - mem.supply) continue;
         let give = null, pile = 0, sets = 0;
         for (const k of RES) {
           if (mem.got[k]) continue;
@@ -4851,7 +4878,7 @@ select:disabled { opacity: 0.75; }
           if (spare >= c.ratio[k] && spare > pile) { pile = spare; give = k; }
         }
         if (give && (fat || sets >= missing.length)) {
-          const a = { t: 'bank_trade', give, get: missing[0] };
+          const a = { t: 'supply_trade', give, get: missing[0] };
           return { a, why: Bots.describe(st, a) + '.' };
         }
       }
@@ -4915,7 +4942,7 @@ select:disabled { opacity: 0.75; }
     if (d.type === 'trade_response') tries.push({ t: 'respond', accept: false });
     if (d.type === 'free_route') tries.push({ t: 'skip' });
     if (d.type === 'discard') tries.push({ t: 'discard', cards: E.sampleCards(state.players[d.player].hand, d.count, { rng: state.seq | 0 }) });
-    if (d.type === 'gold_pick') tries.push({ t: 'gold', cards: E.sampleCards(state.bank, d.count, { rng: state.seq | 0 }) });
+    if (d.type === 'gold_pick') tries.push({ t: 'gold', cards: E.sampleCards(state.supply, d.count, { rng: state.seq | 0 }) });
     for (const a of tries) if (legal(state, a)) return a;
     const box = { rng: (seedOf(state) ^ Math.imul(state.seq + 3, 40503)) | 0 };
     for (let i = 0; i < 12; i++) {
@@ -5013,12 +5040,12 @@ select:disabled { opacity: 0.75; }
       case 'play': {
         const nm = DEV[a.card] ? DEV[a.card].name : a.card;
         let s = 'Play ' + nm;
-        if (a.card === 'year_of_plenty' && a.res) s += ' (' + a.res.map(lc).join(' and ') + ')';
+        if (a.card === 'invention' && a.res) s += ' (' + a.res.map(lc).join(' and ') + ')';
         else if (a.card === 'monopoly' && a.res) s += ' on ' + lc(a.res);
         return s;
       }
       case 'discard': return 'Discard ' + E.listCards(a.cards);
-      case 'gold': return 'Take ' + E.listCards(a.cards) + ' from the bank';
+      case 'gold': return 'Take ' + E.listCards(a.cards) + ' from the supply';
       case 'move_robber': return 'Send the robber to the ' + hexText(st, a.hex);
       case 'move_pirate': return 'Send the pirate to these waters';
       case 'steal': return 'Rob ' + pname(st, a.target);
@@ -5030,7 +5057,7 @@ select:disabled { opacity: 0.75; }
       case 'build_city': return 'Raise a settlement into a city';
       case 'buy_dev': return 'Buy a development card';
       case 'move_ship': return 'Move a ship';
-      case 'bank_trade': return 'Trade ' + E.tradeRatio(st, me, a.give) + ' ' + lc(a.give) + ' to the bank for 1 ' + lc(a.get);
+      case 'supply_trade': return 'Trade ' + E.tradeRatio(st, me, a.give) + ' ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get);
       case 'offer_trade': return 'Offer ' + pname(st, a.to) + ' ' + E.listCards(a.give) + ' for ' + E.listCards(a.get);
       case 'end_turn': return 'End your turn';
       default: return String(a.t || '');
@@ -5041,7 +5068,7 @@ select:disabled { opacity: 0.75; }
 // ---- src/sf/ui/art.js
 /* Saltwind Isles — artwork for the seafaring game, drawn in SVG.
  * Land hexes reuse the illustrated terrain of BH.Art; this file adds the sea (shallow and deep),
- * gold fields, fog banks, ships, the pirate ship and the harbor signs. Every tile seeds its own
+ * gold fields, fog banks, ships, the pirate ship and the port signs. Every tile seeds its own
  * little RNG, so no two stretches of water look alike. */
 (function (root) {
   'use strict';
@@ -5310,7 +5337,7 @@ select:disabled { opacity: 0.75; }
     const cx = mx + nx * 30, cy = my + ny * 30;
     const va = T.verts[e.a], vb = T.verts[e.b];
     const ratio = p.type === 'any' ? '3:1' : '2:1';
-    const text = p.type === 'any' ? '3:1 harbor: trade any 3 matching cards for 1' : label(p.type) + ' harbor: trade 2 ' + label(p.type).toLowerCase() + ' for 1';
+    const text = p.type === 'any' ? '3:1 port: trade any 3 matching cards for 1' : label(p.type) + ' port: trade 2 ' + label(p.type).toLowerCase() + ' for 1';
     let s = `<g class="port"><title>${esc(text + '. Build a settlement or city on either end of this edge to use it.')}</title>`;
     s += `<path d="M${f(va.x * S)} ${f(va.y * S)}L${f(cx)} ${f(cy)}L${f(vb.x * S)} ${f(vb.y * S)}" class="pier"/>`;
     s += `<g transform="translate(${f(cx)},${f(cy)}) scale(${PK})"><rect x="-15" y="-15" width="30" height="30" rx="8" class="port-sign"/>`;
@@ -5497,7 +5524,7 @@ select:disabled { opacity: 0.75; }
         <tr><td>Settlement</td><td>1 point each (${L().settlements} pieces)</td></tr>
         <tr><td>City</td><td>2 points each (${L().cities} pieces)</td></tr>
         <tr><td>Island bonus</td><td>usually 2 points, each time you settle an island that is new to you</td></tr>
-        <tr><td>Longest Trade Route</td><td>2 points for the longest unbroken line of 5 or more roads and ships</td></tr>
+        <tr><td>Longest Route</td><td>2 points for the longest unbroken line of 5 or more roads and ships</td></tr>
         <tr><td>Largest Army</td><td>2 points for the first player to play 3 knights, until someone plays more</td></tr>
         <tr><td>Victory Point cards</td><td>1 point each, kept hidden until the end</td></tr>
       </tbody></table>
@@ -5509,7 +5536,7 @@ select:disabled { opacity: 0.75; }
         <tr><td>Pasture</td><td>${icon('wool', 'sm')} wool</td></tr>
         <tr><td>Fields</td><td>${icon('wheat', 'sm')} wheat</td></tr>
         <tr><td>Mountains</td><td>${icon('ore', 'sm')} ore</td></tr>
-        <tr><td>Gold field</td><td>${icon('gold', 'sm')} any resource you choose, taken from the bank</td></tr>
+        <tr><td>Gold field</td><td>${icon('gold', 'sm')} any resource you choose, taken from the supply</td></tr>
         <tr><td>Desert</td><td>nothing</td></tr>
         <tr><td>Sea</td><td>nothing, but ships sail along its edges</td></tr>
         <tr><td>Fog</td><td>unknown until someone builds next to it (some scenarios only)</td></tr>
@@ -5530,24 +5557,24 @@ select:disabled { opacity: 0.75; }
       <h3>1. Roll</h3>
       <p>You may play one development card before rolling (a Knight, to chase the robber off your hex). Then roll both dice.</p>
       <h3>2. Production</h3>
-      <p>Every land hex showing the total pays the buildings on its corners, unless the robber stands on it. A <b>gold field</b> pays any resource you like instead: 1 per settlement, 2 per city, chosen one by one from the bank.</p>
-      <p>The bank holds 19 of each resource. If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; then they take what is left.</p>
+      <p>Every land hex showing the total pays the buildings on its corners, unless the robber stands on it. A <b>gold field</b> pays any resource you like instead: 1 per settlement, 2 per city, chosen one by one from the supply.</p>
+      <p>The supply holds 19 of each resource. If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; then they take what is left.</p>
       <h3>A roll of 7</h3>
       <ul>
         <li>Nothing is produced.</li>
-        <li>Everyone holding more than 7 cards returns half of them, rounded down, to the bank.</li>
+        <li>Everyone holding more than 7 cards returns half of them, rounded down, to the supply.</li>
         <li>You then move <b>either the robber or the pirate</b>. The robber goes to any other land hex: it stops that hex producing, and you take 1 random card from a player with a building on its corners. The pirate goes to any other open sea hex: you take 1 random card from a player with a ship on one of its edges.</li>
       </ul>
       <h3>3. Trade and build</h3>
       <p>In any order, as often as you can pay:</p>
       <ul>
-        <li><b>Trade</b> with the bank, with a harbor or with the other players.</li>
+        <li><b>Trade</b> with the supply, with a port or with the other players.</li>
         <li><b>Build</b> roads, ships, settlements and cities, and buy development cards.</li>
         <li><b>Move one ship</b> (see Ships and the sea).</li>
         <li><b>Play one development card</b> if you did not play one before rolling.</li>
       </ul>
       <h3>Trading</h3>
-      <p>The bank swaps 4 matching cards for any 1. A settlement or city on a <b>harbor</b> edge improves your rate: a 3:1 harbor for any resource, a 2:1 harbor for the resource shown on its sign. Harbors sit on the coast, with a little pier reaching out into the water.</p>
+      <p>The supply swaps 4 matching cards for any 1. A settlement or city on a <b>port</b> edge improves your rate: a 3:1 port for any resource, a 2:1 port for the resource shown on its sign. Ports sit on the coast, with a little pier reaching out into the water.</p>
       <p>On your turn you can also offer any trade to another player; they may accept or decline. The computer players sometimes make offers to you on their own turn too.</p>
       <h3>Winning</h3>
       <p>The moment you have the target number of points on your own turn, you win. Points you reach on someone else's turn count once your turn comes round.</p>`,
@@ -5566,7 +5593,7 @@ select:disabled { opacity: 0.75; }
       <h3>Fog</h3>
       <p>In the Sea of Mist the eastern waters are hidden. A fog hex counts as sea until someone places a road or ship (built, free or moved) on an edge with a corner touching it. Then it is turned over: land, gold or open sea. Whoever reveals land takes 1 matching resource as a finder's reward (a gold field lets them choose); land gets the next number disc from the fog pile. New land joins any island it touches, or becomes an island of its own.</p>
       <h3>Gold fields</h3>
-      <p>Gold fields never carry a 6 or an 8 on a fair chart. When one produces, you choose each resource from the bank, so it fills whatever gap your hand has.</p>`,
+      <p>Gold fields never carry a 6 or an 8 on a fair chart. When one produces, you choose each resource from the supply, so it fills whatever gap your hand has.</p>`,
 
     cards: () => {
       let s = `<h3>Buying and playing</h3>
@@ -5579,7 +5606,7 @@ select:disabled { opacity: 0.75; }
       s += `</tbody></table>
       <h3>Special cards</h3>
       <div class="rule-track"><div><strong>Largest Army</strong> <span class="muted">2 points</span><p>The first player to have played 3 Knights takes it. Someone else takes it from them only by playing strictly more Knights.</p></div></div>
-      <div class="rule-track"><div><strong>Longest Trade Route</strong> <span class="muted">2 points</span><p>The first player with an unbroken line of at least 5 roads and ships takes it. A rival's building on a corner cuts a line there, and a road and a ship only count as one line where your own building joins them. Someone else takes it only with a strictly longer line. If the holder's line is cut and nobody is clearly longest, nobody holds it.</p></div></div>`;
+      <div class="rule-track"><div><strong>Longest Route</strong> <span class="muted">2 points</span><p>The first player with an unbroken line of at least 5 roads and ships takes it. A rival's building on a corner cuts a line there, and a road and a ship only count as one line where your own building joins them. Someone else takes it only with a strictly longer line. If the holder's line is cut and nobody is clearly longest, nobody holds it.</p></div></div>`;
       return s;
     },
 
@@ -5588,7 +5615,7 @@ select:disabled { opacity: 0.75; }
       <ul>
         <li><b>Count pips, then count variety.</b> Good openings total 9 or more pips across the two settlements and touch at least four different resources. Wood is doubly important here: roads <i>and</i> ships both need it.</li>
         <li><b>Point one opening at the sea.</b> A coastal second settlement with an opening ship is a head start towards the outer islands. Wool matters too: every ship costs one.</li>
-        <li><b>Mind the harbors.</b> A 2:1 harbor on a resource you will produce a lot of is a second income.</li>
+        <li><b>Mind the ports.</b> A 2:1 port on a resource you will produce a lot of is a second income.</li>
       </ul>
       <h3>Going to sea</h3>
       <ul>
@@ -5613,11 +5640,11 @@ select:disabled { opacity: 0.75; }
       <h3>Trading</h3>
       <ul>
         <li>The bots accept trades that help them and refuse to feed a leader. Offer a little more when you are behind.</li>
-        <li>Ask the bank last; a 2:1 or 3:1 harbor is usually the better deal.</li>
+        <li>Ask the supply last; a 2:1 or 3:1 port is usually the better deal.</li>
       </ul>`,
 
     scenarios: () => {
-      let s = `<p>Every scenario is its own chart. Unless you untick the shuffle options, land hexes, numbers and harbors are dealt fresh each game, and "Keep the shuffle fair" keeps the deal balanced.</p>`;
+      let s = `<p>Every scenario is its own chart. Unless you untick the shuffle options, land hexes, numbers and ports are dealt fresh each game, and "Keep the shuffle fair" keeps the deal balanced.</p>`;
       for (const sc of SF.SCENARIOS || []) {
         s += `<div class="rule-track"><div><strong>${esc(sc.name)}</strong> <span class="muted">${sc.target} points · island bonus +${sc.islandBonus} · ${sc.setup === 'home' ? 'opening settlements on the home island' : 'opening settlements anywhere'}</span><p>${esc(sc.blurb)}</p></div></div>`;
       }
@@ -5792,6 +5819,7 @@ select:disabled { opacity: 0.75; }
     }
     const st = store.get(SAVE);
     if (playable(st)) {
+      if (E().migrate(st)) store.set(SAVE, st);
       U.state = st;
       if (!st.log) st.log = [];
       U.me = 0;
@@ -6193,7 +6221,7 @@ select:disabled { opacity: 0.75; }
       if (pc.roads + pc.ships <= 0) return 'You have no roads or ships left to place.';
       if (!E().roadSpots(st, me).length && !E().shipSpots(st, me).length) return 'There is nowhere to place a road or ship right now.';
     }
-    if (card === 'year_of_plenty' && RES.every((k) => !st.bank[k])) return 'The bank is empty.';
+    if (card === 'invention' && RES.every((k) => !st.supply[k])) return 'The supply is empty.';
     return '';
   };
   function canPlayAny() {
@@ -6228,7 +6256,7 @@ select:disabled { opacity: 0.75; }
       const sum = a + b;
       cap = `<b>${a} + ${b} = ${sum}.</b> ` + (sum === 7 ? 'A seven: nothing is produced, big hands are halved and the robber or the pirate moves.' : 'Every hex showing ' + sum + ' pays the buildings around it.');
     }
-    const bank = RES.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the bank: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('') +
+    const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
       `<span class="bk" title="Development cards left in the deck: ${(st.devDeck || []).length}">${icon('devcard', 'sm')}${(st.devDeck || []).length}</span>`;
     let hist = '';
     const rolls = st.rolls || [];
@@ -6249,7 +6277,7 @@ select:disabled { opacity: 0.75; }
       cube('red', a, 'First die: ' + a, 0) + cube('yellow', b, 'Second die: ' + b, 40) +
       `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Total">${d ? a + b : ''}</span></div>` +
       `<p class="tray-cap">${cap}</p>` +
-      `<div class="bank sf-bank" aria-label="Cards left in the bank">${bank}</div>` + hist
+      `<div class="supply sf-supply" aria-label="Cards left in the supply">${bank}</div>` + hist
     );
   }
 
@@ -6276,7 +6304,7 @@ select:disabled { opacity: 0.75; }
       const v = safe(() => E_.vpBreakdown(st, p.id), {});
       const devHeld = (p.dev || []).length + (p.devNew || []).length + (p.vpCards || 0);
       const tags = [];
-      if (st.longestRoute === p.id) tags.push('<span class="tag gold" title="Longest Trade Route: 2 points">Longest Trade Route</span>');
+      if (st.longestRoute === p.id) tags.push('<span class="tag gold" title="Longest Route: 2 points">Longest Route</span>');
       if (st.largestArmy === p.id) tags.push('<span class="tag gold" title="Largest Army: 2 points">Largest Army</span>');
       if ((p.bonusIslands || []).length) tags.push(`<span class="tag good" title="Island bonus: ${st.islandBonus} points for each new island settled">Islands +${(p.bonusIslands || []).length * (st.islandBonus || 0)}</span>`);
       if (p.id === U.me && p.vpCards) tags.push(`<span class="tag" title="Your hidden victory point cards">VP card ×${p.vpCards}</span>`);
@@ -6382,7 +6410,7 @@ select:disabled { opacity: 0.75; }
     const total = (pl.dev || []).length + (pl.devNew || []).length + (pl.vpCards || 0);
     let s = `<div class="panel-head"><h2>Development cards</h2><span class="muted">${total ? plural(total, 'card') : 'none yet'} · knights played ${pl.knights || 0}</span></div>`;
     const ids = SF.DEV_IDS.filter((c) => (c === 'victory_point' ? pl.vpCards : count[c] || fresh[c]));
-    if (!ids.length) return s + `<p class="empty">Buy one for ${U.costHTML(COST.dev)}: knights, victory points, free roads and ships, a Year of Plenty or a Monopoly.</p>`;
+    if (!ids.length) return s + `<p class="empty">Buy one for ${U.costHTML(COST.dev)}: knights, victory points, free roads and ships, an Invention or a Monopoly.</p>`;
     s += `<div class="devs">`;
     for (const c of ids) {
       const C = SF.DEV[c];
@@ -7006,7 +7034,7 @@ select:disabled { opacity: 0.75; }
       `<p class="scen-now">${esc(sc.blurb)} <span class="scen-meta">${sc.setup === 'home' ? 'Start on the home island' : 'Start anywhere'} · island bonus +${sc.islandBonus}.</span></p>` +
       chartHTML(v) +
       `<div class="field"><span>Chart</span>` +
-      check('shuffleTiles', 'Shuffle the land hexes') + check('shuffleNumbers', 'Shuffle the number discs') + check('shufflePorts', 'Shuffle the harbors') +
+      check('shuffleTiles', 'Shuffle the land hexes') + check('shuffleNumbers', 'Shuffle the number discs') + check('shufflePorts', 'Shuffle the ports') +
       `<label class="check"><input type="checkbox" id="ro-fair" data-ropt="fair"${o.fair ? ' checked' : ''}${lock}><span><strong>Keep the shuffle fair</strong><small>No 6 beside an 8, gold never on 6 or 8, and the home island holds every resource.</small></span></label></div>` +
       `<label class="field"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
       `<option value="0"${!o.target ? ' selected' : ''}>Scenario default (${sc.target})</option>` +
@@ -7253,7 +7281,7 @@ select:disabled { opacity: 0.75; }
     return `<div class="chips">${s || '<span class="muted">nothing</span>'}</div>`;
   };
 
-  // pick `count` cards out of `pool` into ui.pick (a hand to discard from, or the bank to take from)
+  // pick `count` cards out of `pool` into ui.pick (a hand to discard from, or the supply to take from)
   function picker(pool, count, verb, poolName) {
     const n = sum(ui.pick);
     let avail = '', chosen = '';
@@ -7277,7 +7305,7 @@ select:disabled { opacity: 0.75; }
       case 'discard':
         return {
           title: 'Discard ' + plural(d.count, 'card'), peekable: true,
-          body: `<p>A 7 was rolled and you hold ${U.handSize(st, me)} cards, more than 7, so half of them (rounded down) go back to the bank. You choose which.</p>` + picker(pl.hand, d.count, 'Discarding'),
+          body: `<p>A 7 was rolled and you hold ${U.handSize(st, me)} cards, more than 7, so half of them (rounded down) go back to the supply. You choose which.</p>` + picker(pl.hand, d.count, 'Discarding'),
           actions: btn('Discard', 'submit-discard', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
         };
       case 'steal':
@@ -7290,7 +7318,7 @@ select:disabled { opacity: 0.75; }
         const why = { production: 'Your gold field came up.', setup: 'Your second settlement stands beside a gold field.', discovery: 'You discovered a gold field in the mist.' }[d.reason] || 'A gold field pays you.';
         return {
           title: 'Gold: take ' + plural(d.count, 'resource'), peekable: true,
-          body: `<p>${why} Choose any ${d.count === 1 ? 'resource' : d.count + ' resources'} from the bank.</p>` + picker(st.bank, d.count, 'Taking', 'The bank'),
+          body: `<p>${why} Choose any ${d.count === 1 ? 'resource' : d.count + ' resources'} from the supply.</p>` + picker(st.supply, d.count, 'Taking', 'The supply'),
           actions: btn('Take them', 'submit-gold', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
         };
       }
@@ -7313,10 +7341,10 @@ select:disabled { opacity: 0.75; }
     const st = U.state, me = U.me;
     const C = SF.DEV[m.card];
     const n = sum(ui.pick);
-    if (m.card === 'year_of_plenty') {
+    if (m.card === 'invention') {
       return {
-        title: 'Play Year of Plenty',
-        body: `<p class="cardtext">${esc(C.text)}</p>` + picker(st.bank, 2, 'Taking', 'The bank') + `<p class="muted">You may take two of the same.</p>`,
+        title: 'Play Invention',
+        body: `<p class="cardtext">${esc(C.text)}</p>` + picker(st.supply, 2, 'Taking', 'The supply') + `<p class="muted">You may take two of the same.</p>`,
         actions: btn('Cancel', 'close-modal') + btn('Take them', 'dev-yop', 'primary', n === 2 ? '' : 'disabled'),
       };
     }
@@ -7336,7 +7364,7 @@ select:disabled { opacity: 0.75; }
     if (why) { U.toast(why, 'err'); return; }
     ui.mode = null;
     ui.hint = null;
-    if (card === 'year_of_plenty' || card === 'monopoly') {
+    if (card === 'invention' || card === 'monopoly') {
       ui.pick = {};
       ui.pickKey = 'dev';
       ui.modal = { type: 'dev', card };
@@ -7349,7 +7377,7 @@ select:disabled { opacity: 0.75; }
   // ------------------------------------------------------------ trading
   // Offers are answered in their own time: a bot at once, a person when they get to it. The offer
   // stays out until state.lastTrade moves on; then the answer is shown and the queue goes on.
-  const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, msgs: [], queue: null, offer: null, waiting: null, sending: null });
+  const newTrade = () => ({ tab: 'supply', give: null, get: null, og: {}, ow: {}, msgs: [], queue: null, offer: null, waiting: null, sending: null });
   // while an offer is with a rival nothing else can be traded; the line sits beside the buttons, always in view
   const waitLine = (t) => (t.waiting ? `<span class="dlg-note waitline" role="status">Waiting for ${esc(U.state.players[t.waiting.to].name)} to answer...</span>` : '');
   function tradeModal() {
@@ -7357,21 +7385,21 @@ select:disabled { opacity: 0.75; }
     const t = ui.trade;
     const h = st.players[me].hand;
     let body = `<div class="tabs" role="tablist">` +
-      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Bank and harbors</button>` +
+      `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">Supply and ports</button>` +
       `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Other players</button></div>`;
     let actions = '';
-    if (t.tab === 'bank') {
+    if (t.tab === 'supply') {
       const ratio = t.give ? E_.tradeRatio(st, me, t.give) : 0;
       body += `<p class="dlg-label">You give</p><div class="chips">` + RES.map((k) => {
         const r = E_.tradeRatio(st, me, k);
-        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
+        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="supply-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
       }).join('') + `</div><p class="dlg-label">You take</p><div class="chips">` + RES.map((k) =>
-        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}: ${st.bank[k]} left in the bank">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>`;
+        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="supply-get" data-k="${k}" ${k !== t.give && st.supply[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}: ${st.supply[k]} left in the supply">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>`;
       const ports = Object.keys(U.safe(() => E_.ports(st, me), {}) || {});
       const list = ports.length ? ports.map((p) => (p === 'any' ? '3:1 on anything' : '2:1 ' + low(p))).join(', ') : 'none yet';
-      body += `<p class="muted">The bank swaps 4 matching cards for 1. A settlement or city on a harbor improves that: a 3:1 harbor for anything, a 2:1 harbor for its own resource. Your harbors: ${list}.</p>`;
+      body += `<p class="muted">The supply swaps 4 matching cards for 1. A settlement or city on a port improves that: a 3:1 port for anything, a 2:1 port for its own resource. Your ports: ${list}.</p>`;
       const ready = t.give && t.get && h[t.give] >= ratio && !t.waiting;
-      actions = waitLine(t) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : t.waiting ? 'An offer is out' : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
+      actions = waitLine(t) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : t.waiting ? 'An offer is out' : 'Choose what to give and take', 'supply-trade', 'primary', ready ? '' : 'disabled');
     } else {
       const g = sum(t.og), w = sum(t.ow);
       const out = t.waiting; // an offer is with a rival: nothing changes until they answer
@@ -7482,7 +7510,7 @@ select:disabled { opacity: 0.75; }
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field f-scen"><span>Scenario</span><div class="choices">${scen}</div></div>` +
       `<div class="field f-late"><span>Chart</span>` +
-      check('shuffleTiles', 'Shuffle the land hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the harbors', '') +
+      check('shuffleTiles', 'Shuffle the land hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No 6 beside an 8, no matching numbers side by side, no corner above 12 pips, gold never on 6 or 8, and the home island holds every resource.') + `</div>` +
       `<label class="field f-late"><span>Points to win</span><select id="ng-target" data-bind="target">` +
       `<option value="0" ${!s.target ? 'selected' : ''}>Scenario default (${sc.target})</option>` +
@@ -7649,16 +7677,16 @@ select:disabled { opacity: 0.75; }
       const res = [];
       for (const k of RES) for (let i = 0; i < (ui.pick[k] || 0); i++) res.push(k);
       ui.modal = null;
-      U.act({ t: 'play', card: 'year_of_plenty', res });
+      U.act({ t: 'play', card: 'invention', res });
     },
     'dev-mono'(ds) { ui.modal = null; U.act({ t: 'play', card: 'monopoly', res: ds.k }); },
 
     'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
-    'bank-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
-    'bank-get'(ds) { ui.trade.get = ds.k; U.render(); },
-    'bank-trade'() {
+    'supply-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
+    'supply-get'(ds) { ui.trade.get = ds.k; U.render(); },
+    'supply-trade'() {
       const t = ui.trade;
-      U.act({ t: 'bank_trade', give: t.give, get: t.get }).then((ok) => {
+      U.act({ t: 'supply_trade', give: t.give, get: t.get }).then((ok) => {
         const st = U.state;
         if (ok && t.give && st.players[U.me].hand[t.give] < E().tradeRatio(st, U.me, t.give)) { t.give = null; U.render(); }
       });

@@ -7,7 +7,7 @@
 //
 // A room plays one of five games, fixed when it is created: `cities` (Cities & Knights, the
 // default, and what every room stored before there was a choice plays), `seafarers` (Saltwind
-// Isles), `classic` (Oakhaven, the classic island game), `explorers` (Corsair Reach) or `traders`
+// `classic` (Oakhaven, the classic island game), `explorers` (Corsair Reach) or `traders`
 // (Traders & Barbarians). Everything that differs between them goes through GAMES below. A room has
 // 4 seats, except a Traders & Barbarians room set for two players, which has 2 (the host's options
 // add and remove the last two seats in the lobby).
@@ -106,7 +106,7 @@ const GAMES = {
     saveMem: (st, p, turn) => SF.Bots.saveMem({ seed: st.seed, scenario: st.scenario, turn }, p),
     loadMem: (st, p, m) => SF.Bots.loadMem(st, p, m),
     advise(st, p) { const h = SF.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => SF.E.migrate(st),
   },
 
   // Oakhaven deals its island in the lobby too, so the host sees it (and can deal again) before
@@ -158,7 +158,7 @@ const GAMES = {
     saveMem: (st, p, turn) => CL.Bots.saveMem({ artSeed: st.artSeed, seed: st.seed, turn }, p),
     loadMem: (st, p, m) => CL.Bots.loadMem(st, p, m),
     advise(st, p) { const h = CL.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => CL.E.migrate(st),
   },
   // Corsair Reach also deals in the lobby. Its unexplored hexes hold nothing in the state (what
   // lies under them is drawn from the region bags when a ship gets there), and the lobby gets only
@@ -187,7 +187,7 @@ const GAMES = {
       const none = () => ({ lairs: [], fish: [], spice: [] });
       room.preview = {
         game: 'explorers', grid: v.grid, hexes: v.hexes, council: v.council, target: v.target,
-        buildings: v.buildings, roads: v.roads, ships: [], pirate: null, supply: v.supply,
+        buildings: v.buildings, roads: v.roads, ships: [], pirate: null, cargo: v.cargo,
         missions: none(), missionAt: none(), phase: 'setup', players: [], artSeed: art, deal: room.deal.id,
       };
     },
@@ -214,7 +214,7 @@ const GAMES = {
     saveMem: (st, p, turn) => EP.Bots.saveMem({ seed: st.seed, turn }, p),
     loadMem: (st, p, m) => EP.Bots.loadMem(st, p, m),
     advise(st, p) { const h = EP.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => EP.E.migrate(st),
   },
   // Traders & Barbarians: one of six scenarios plus four variants. Like Saltwind Isles it deals the
   // island in the lobby (the seed stays here; the lobby gets the board as an onlooker sees it, with
@@ -225,7 +225,7 @@ const GAMES = {
     E: TB.E,
     botNames: ['Tamsin', 'Bram', 'Odile', 'Pell'],
     defaultOpts: () => ({
-      scenario: 'base', variants: { friendlyRobber: false, harbors: false, events: false, two: false },
+      scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false },
       target: 0, shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral', shufflePorts: true, fair: true,
     }),
     cleanOpts(o, base) {
@@ -265,10 +265,10 @@ const GAMES = {
     saveMem: (st, p, turn) => TB.Bots.saveMem({ artSeed: st.artSeed, seed: st.seed, turn }, p),
     loadMem: (st, p, m) => TB.Bots.loadMem(st, p, m),
     advise(st, p) { const h = TB.Bots.hint(TB.E.viewFor(st, p), p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => TB.E.migrate(st),
   },
 };
-const TB_VARIANTS = ['friendlyRobber', 'harbors', 'events', 'two'];
+const TB_VARIANTS = ['friendlyRobber', 'ports', 'events', 'two'];
 // what the lobby shows of a fresh Traders & Barbarians deal: the board and the pieces already on it
 // (Catan for Two's neutral settlements, the barbarians of Traders & Barbarians), nothing about the game
 const TB_PREVIEW = ['scenario', 'variants', 'target', 'grid', 'extras', 'hexes', 'ports', 'robber', 'layout', 'numberMode', 'spiralStart', 'buildings', 'roads', 'neutrals', 'barbarians', 'trains'];
@@ -300,6 +300,20 @@ function epGame(o, seed, players) {
   });
 }
 const gameOf = (room) => GAMES[room && room.game] || GAMES.cities;
+// A room stored before a rename is rewritten in place: the game state by its engine, and the two
+// lobby fields that changed name (the Traders & Barbarians `harbors` variant is `ports`; the fish
+// and spice stock on a Corsair Reach preview is `cargo`). Returns true if anything changed.
+function upgrade(room) {
+  let dirty = !!(room.state && gameOf(room).migrate(room.state));
+  const vr = room.opts && room.opts.variants;
+  if (room.game === 'traders' && vr && vr.harbors != null) {
+    if (vr.ports == null) vr.ports = !!vr.harbors;
+    delete vr.harbors; dirty = true;
+  }
+  const pv = room.preview;
+  if (room.game === 'explorers' && pv && pv.supply && !pv.cargo) { pv.cargo = pv.supply; delete pv.supply; dirty = true; }
+  return dirty;
+}
 // what a request says it plays (old clients, and the Cities & Knights page, say nothing)
 const asked = (g) => (g === 'seafarers' || g === 'classic' || g === 'explorers' || g === 'traders' ? g : 'cities');
 // a code that belongs to another game: say which, so the page can send the player there
@@ -393,7 +407,7 @@ async function mutate(store, code, fn) {
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
     const v = room.v;
-    const migrated = !!(room.state && gameOf(room).migrate(room.state));
+    const migrated = upgrade(room);
     const out = fn(room) || {};
     if (out.unchanged && !migrated) return { room, out };
     if (out.remove) { await store.del(code); return { room: null, out }; }
@@ -533,7 +547,7 @@ const OPS = {
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
     sameGame(room, b);
-    if (room.state && gameOf(room).migrate(room.state)) await store.put(room, room.v);
+    if (upgrade(room)) await store.put(room, room.v);
     const seat = seatOf(room, b.token);
     need(seat >= 0, 'forbidden', 'You are no longer seated in this room.', 403);
     const first = !(Number.isInteger(b.since) && b.since >= 0);
@@ -648,7 +662,7 @@ const OPS = {
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
     const G = gameOf(room);
-    if (room.state && G.migrate(room.state)) await store.put(room, room.v);
+    if (upgrade(room)) await store.put(room, room.v);
     const me = mustSit(room, b.token);
     if (room.phase !== 'playing' || G.E.decision(room.state).player !== me) return { ok: true, hint: null };
     let hint = null;

@@ -81,7 +81,7 @@
       buildings: null, roads: null, ships: null, shipsNew: [], shipMoved: false,
       robber: -1, pirate: -1, devDeck: [], players: [],
       largestArmy: null, longestRoute: null, routeLen: [],
-      bank: Object.assign({}, SF.BANK_START),
+      supply: Object.assign({}, SF.SUPPLY_START),
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0,
       dice: null, rolls: new Array(13).fill(0), flags: { devPlayed: false, offers: 0 },
       pending: [], winner: null, lastTrade: null, log: [], seq: 0,
@@ -247,7 +247,7 @@
     return true;
   };
 
-  /* Raw yield of a dice sum, before any bank shortage: {gains:[hand per player], gold:[picks per player]}. */
+  /* Raw yield of a dice sum, before any supply shortage: {gains:[hand per player], gold:[picks per player]}. */
   E.production = function (state, sum) {
     const topo = T(state);
     const gains = state.players.map(() => emptyHand());
@@ -422,7 +422,7 @@
     return Array.from(set).sort((a, b) => a - b);
   };
 
-  // ---------------------------------------------------------------- longest trade route
+  // ---------------------------------------------------------------- longest route
   /* Longest chain of p's roads and ships. A rival building cuts it; a road and a ship only chain
    * through a vertex holding p's own building. */
   E.routeLength = function (state, p) {
@@ -500,7 +500,7 @@
     const holder = state.longestRoute;
     const max = Math.max.apply(null, lens);
     if (max < SF.ROUTE_MIN) {
-      if (holder != null) log(state, name(state, holder) + ' no longer has the Longest Trade Route.', { kind: 'award', p: holder });
+      if (holder != null) log(state, name(state, holder) + ' no longer has the Longest Route.', { kind: 'award', p: holder });
       state.longestRoute = null;
       return;
     }
@@ -508,10 +508,10 @@
     const leaders = state.players.filter((pl) => lens[pl.id] === max).map((pl) => pl.id);
     if (leaders.length === 1) {
       state.longestRoute = leaders[0];
-      log(state, name(state, leaders[0]) + ' now holds the Longest Trade Route (' + max + ' roads and ships, 2 points)'
+      log(state, name(state, leaders[0]) + ' now holds the Longest Route (' + max + ' roads and ships, 2 points)'
         + (holder != null ? ', taking it from ' + name(state, holder) : '') + '.', { kind: 'award', p: leaders[0] });
     } else if (holder != null) {
-      log(state, name(state, holder) + ' loses the Longest Trade Route. It is tied, so nobody holds it.', { kind: 'award', p: holder });
+      log(state, name(state, holder) + ' loses the Longest Route. It is tied, so nobody holds it.', { kind: 'award', p: holder });
       state.longestRoute = null;
     }
   }
@@ -531,11 +531,11 @@
   function pay(state, p, cost) {
     const h = state.players[p].hand;
     for (const k in cost) need((h[k] || 0) >= cost[k], 'Not enough ' + low(k) + '.');
-    for (const k in cost) { h[k] -= cost[k]; state.bank[k] += cost[k]; }
+    for (const k in cost) { h[k] -= cost[k]; state.supply[k] += cost[k]; }
   }
   function gain(state, p, res, n) {
-    const got = Math.min(n, state.bank[res]);
-    state.bank[res] -= got;
+    const got = Math.min(n, state.supply[res]);
+    state.supply[res] -= got;
     state.players[p].hand[res] += got;
     return got;
   }
@@ -551,7 +551,7 @@
     for (const k in cards) {
       need(RES.includes(k), 'Unknown card type.');
       need(Number.isInteger(cards[k]) && cards[k] >= 0, 'Bad card count.');
-      if (limit) need(limit[k] >= cards[k], 'The bank does not have that many ' + low(k) + '.');
+      if (limit) need(limit[k] >= cards[k], 'The supply does not have that many ' + low(k) + '.');
       else need(state.players[p].hand[k] >= cards[k], 'You do not hold those cards.');
       n += cards[k];
     }
@@ -676,11 +676,11 @@
         return false;
       }
       case 'gold_pick': {
-        const have = RES.reduce((s, r) => s + state.bank[r], 0);
+        const have = RES.reduce((s, r) => s + state.supply[r], 0);
         if (d.count > have) d.count = have;
         if (d.count <= 0) {
           state.pending.shift();
-          log(state, 'The bank is empty, so ' + name(state, d.player) + ' gets nothing from the gold.', { kind: 'info', p: d.player });
+          log(state, 'The supply is empty, so ' + name(state, d.player) + ' gets nothing from the gold.', { kind: 'info', p: d.player });
           return true;
         }
         return false;
@@ -742,14 +742,14 @@
     for (const r of RES) {
       const want = gains.map((g) => g[r]);
       const total = want.reduce((x, y) => x + y, 0);
-      if (!total || total <= state.bank[r]) continue;
+      if (!total || total <= state.supply[r]) continue;
       const takers = want.filter((w) => w > 0).length;
       if (takers === 1) {
-        gains[want.findIndex((w) => w > 0)][r] = state.bank[r];
-        log(state, 'The bank is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
+        gains[want.findIndex((w) => w > 0)][r] = state.supply[r];
+        log(state, 'The supply is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
       } else {
         for (const g of gains) g[r] = 0;
-        log(state, 'The bank does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
+        log(state, 'The supply does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
       }
     }
     let any = false;
@@ -807,12 +807,12 @@
       case 'knight': return [{}];
       case 'road_building':
         return E.roadSpots(state, p).length || E.shipSpots(state, p).length ? [{}] : [];
-      case 'year_of_plenty': {
+      case 'invention': {
         const out = [];
         for (let i = 0; i < 5; i++) {
           for (let j = i; j < 5; j++) {
             const a = RES[i], b = RES[j];
-            if (a === b ? state.bank[a] >= 2 : state.bank[a] >= 1 && state.bank[b] >= 1) out.push({ res: [a, b] });
+            if (a === b ? state.supply[a] >= 2 : state.supply[a] >= 1 && state.supply[b] >= 1) out.push({ res: [a, b] });
           }
         }
         return out;
@@ -837,11 +837,11 @@
       case 'road_building':
         need(E.roadSpots(state, p).length || E.shipSpots(state, p).length, 'There is nowhere to place a free road or ship.');
         break;
-      case 'year_of_plenty': {
+      case 'invention': {
         need(Array.isArray(a.res) && a.res.length === 2 && a.res.every((r) => RES.includes(r)), 'Name two resources.');
         const want = {};
         for (const r of a.res) want[r] = (want[r] || 0) + 1;
-        for (const r in want) need(state.bank[r] >= want[r], 'The bank does not have enough ' + low(r) + '.');
+        for (const r in want) need(state.supply[r] >= want[r], 'The supply does not have enough ' + low(r) + '.');
         break;
       }
       case 'monopoly':
@@ -861,10 +861,10 @@
       case 'road_building':
         state.pending.unshift({ type: 'free_route', player: p, count: 2 });
         break;
-      case 'year_of_plenty': {
+      case 'invention': {
         const g = emptyHand();
         for (const r of a.res) g[r] += gain(state, p, r, 1);
-        log(state, name(state, p) + ' takes ' + listCards(g) + ' from the bank.', { kind: 'gain', p, cards: g });
+        log(state, name(state, p) + ' takes ' + listCards(g) + ' from the supply.', { kind: 'gain', p, cards: g });
         break;
       }
       case 'monopoly': {
@@ -930,7 +930,7 @@
     discard(state, d, a) {
       need(a.t === 'discard', 'Discard ' + plural(d.count, 'card') + '.');
       checkCards(state, d.player, a.cards, d.count);
-      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.bank[k] += a.cards[k]; }
+      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.supply[k] += a.cards[k]; }
       state.pending.shift();
       log(state, name(state, d.player) + ' discards ' + plural(d.count, 'card') + '.', { kind: 'discard', p: d.player, cards: a.cards });
     },
@@ -949,8 +949,8 @@
       stealRandom(state, a.target, d.player);
     },
     gold_pick(state, d, a) {
-      need(a.t === 'gold', 'Choose ' + plural(d.count, 'resource') + ' from the bank.');
-      checkCards(state, d.player, a.cards, d.count, state.bank);
+      need(a.t === 'gold', 'Choose ' + plural(d.count, 'resource') + ' from the supply.');
+      checkCards(state, d.player, a.cards, d.count, state.supply);
       state.pending.shift();
       const g = emptyHand();
       for (const k in a.cards) g[k] += gain(state, d.player, k, a.cards[k]);
@@ -1047,15 +1047,15 @@
           placeRoute(state, p, a.to, 'ship');
           break;
         }
-        case 'bank_trade': {
+        case 'supply_trade': {
           need(RES.includes(a.give) && RES.includes(a.get) && a.give !== a.get, 'Choose what to give and what to take.');
           const ratio = E.tradeRatio(state, p, a.give);
           need(pl.hand[a.give] >= ratio, 'You need ' + ratio + ' ' + low(a.give) + ' for that trade.');
-          need(state.bank[a.get] > 0, 'The bank has no ' + low(a.get) + ' left.');
+          need(state.supply[a.get] > 0, 'The supply has no ' + low(a.get) + ' left.');
           pl.hand[a.give] -= ratio;
-          state.bank[a.give] += ratio;
+          state.supply[a.give] += ratio;
           gain(state, p, a.get, 1);
-          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the bank for 1 ' + low(a.get) + '.', { kind: 'trade', p });
+          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p });
           break;
         }
         case 'offer_trade': {
@@ -1165,7 +1165,7 @@
         for (const q of d.options) out.push({ t: 'steal', target: q });
         break;
       case 'gold_pick':
-        for (const c of multisets(d.count, state.bank)) out.push({ t: 'gold', cards: c });
+        for (const c of multisets(d.count, state.supply)) out.push({ t: 'gold', cards: c });
         break;
       case 'free_route':
         for (const e of E.roadSpots(state, p)) out.push({ t: 'place_road', e });
@@ -1186,7 +1186,7 @@
         for (const from of E.movableShips(state, p)) for (const to of E.shipMoveTargets(state, p, from)) out.push({ t: 'move_ship', from, to });
         for (const g of RES) {
           if (pl.hand[g] < E.tradeRatio(state, p, g)) continue;
-          for (const r of RES) if (r !== g && state.bank[r] > 0) out.push({ t: 'bank_trade', give: g, get: r });
+          for (const r of RES) if (r !== g && state.supply[r] > 0) out.push({ t: 'supply_trade', give: g, get: r });
         }
         for (const c of E.playableCards(state, p)) for (const o of E.playOptions(state, p, c)) out.push(Object.assign({ t: 'play', card: c }, o));
         break;
@@ -1207,8 +1207,32 @@
   E.randomAction = function (state, box) {
     const d = E.decision(state);
     if (d.type === 'discard') return { t: 'discard', cards: E.sampleCards(state.players[d.player].hand, d.count, box) };
-    if (d.type === 'gold_pick') return { t: 'gold', cards: E.sampleCards(state.bank, d.count, box) };
+    if (d.type === 'gold_pick') return { t: 'gold', cards: E.sampleCards(state.supply, d.count, box) };
     const list = E.actions(state);
     return list[BH.randInt(box, list.length)];
+  };
+
+  // A game saved, or an online room started, before the bank became the supply and Year of Plenty
+  // Invention:
+  // rewrite those names in place. Returns true if anything changed; a current game is left alone.
+  function renameCard(list, from, to) {
+    let dirty = false;
+    if (Array.isArray(list)) for (let i = 0; i < list.length; i++) if (list[i] === from) { list[i] = to; dirty = true; }
+    return dirty;
+  }
+  E.migrate = function (state) {
+    if (!state || typeof state !== 'object') return false;
+    let dirty = false;
+    if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
+    for (const k of ['devDeck']) dirty = renameCard(state[k], 'year_of_plenty', 'invention') || dirty;
+    for (const pl of state.players || []) {
+      for (const k of ['dev', 'devNew', 'played']) dirty = renameCard(pl[k], 'year_of_plenty', 'invention') || dirty;
+    }
+    for (const en of state.log || []) {
+      if (!en || typeof en !== 'object') continue;
+      if (en.card === 'year_of_plenty') { en.card = 'invention'; dirty = true; }
+      if (en.kind === 'trade' && en.bank) { en.supply = en.bank; delete en.bank; dirty = true; }
+    }
+    return dirty;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

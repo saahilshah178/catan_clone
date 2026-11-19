@@ -21,7 +21,7 @@
  *
  * JUDGEMENT CALLS:
  * - Bridges are road-like pieces (core edgePiece hook): they block roads, connect your roads/settlements and
- *   count for Longest Road, and a rival's building cuts them like a road. No road may stand on a bridge site,
+ *   count for Longest Route, and a rival's building cuts them like a road. No road may stand on a bridge site,
  *   for anyone (neutrals included). A bridge is not a "road": building one does not trigger a neutral road in
  *   Catan for Two, and an Earthquake-damaged road does not stop you building bridges.
  * - Wealthiest (+1) and Poor (-2) are computed live from gold among the seated players (never neutrals): at

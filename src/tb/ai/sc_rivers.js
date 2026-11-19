@@ -8,7 +8,7 @@
  * - Buying gold: spare cards become gold when that lifts you out of Poor or makes you Wealthiest at a fair
  *   price (or wins the game on the spot).
  * - Bridges: a purchase worth its 3 gold, the settlement sites it brings closer than any road could (the river
- *   is otherwise a wall), and its length for the Longest Road (a bridge counts as a road).
+ *   is otherwise a wall), and its length for the Longest Route (a bridge counts as a road).
  * - River gold: corners on river tiles (+1 gold) in setup and settling, and roads along river tiles (+1 gold)
  *   in setup and when such a road is as short a way to the next site as the planner's own.
  * Easy plays simply: a bridge now and then when it can afford one.
@@ -156,7 +156,7 @@
   }
   function bridgeRoad(c, e) {
     const st = c.state;
-    if (H.cfg(st, 'longestRoad', true) === false) return 0;
+    if (H.cfg(st, 'longestRoute', true) === false) return 0;
     const lens0 = H.roadLens(c).slice();
     const old = st.bridges[e];
     st.bridges[e] = c.p;
@@ -171,7 +171,7 @@
       for (let q = 0; q < lens0.length; q++) if (q !== c.p) rmax = Math.max(rmax, lens0[q] || 0);
       if (len >= rmax - 1 && len >= 3) v = 3;
     }
-    if (v > 0 && st.longestRoad !== c.p && v >= 15) v += H.winBonus(c, TB.AWARD_VP);
+    if (v > 0 && st.longestRoute !== c.p && v >= 15) v += H.winBonus(c, TB.AWARD_VP);
     return v;
   }
   function bridgeGoals(c) {
@@ -188,7 +188,7 @@
     }
     if (!best || best.value <= 0) return [];
     const why = best.br.val > Math.max(best.lr, best.gold) ? 'Build a bridge: it crosses the river towards a good settlement site and earns ' + G.bridge + ' gold.'
-      : best.lr > best.gold ? 'Build a bridge: it lengthens your road towards the Longest Road and earns ' + G.bridge + ' gold.'
+      : best.lr > best.gold ? 'Build a bridge: it lengthens your road towards the Longest Route and earns ' + G.bridge + ' gold.'
         : 'Build a bridge for the ' + G.bridge + ' gold it earns' + (standDelta(c, c.gold + G.bridge) > 0 ? ': that improves your gold standing.' : '.');
     return [{ key: 'bridge', kind: 'bridge', cost: E.cost(st, c.p, 'bridge'), value: best.value, a: { t: 'build_bridge', e: best.e }, why }];
   }

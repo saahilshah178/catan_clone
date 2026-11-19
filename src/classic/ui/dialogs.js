@@ -21,7 +21,7 @@
   // a compact "3 wood, 1 ore" with icons, for replies and choices
   const inline = (o) => RES.filter((k) => o && o[k]).map((k) => `<span class="ic-n">${icon(k, 'sm')}${o[k]} ${low(k)}</span>`).join(', ') || 'nothing';
 
-  // pick `count` cards out of `pool` into ui.pick (a hand to discard from, or the bank to take from)
+  // pick `count` cards out of `pool` into ui.pick (a hand to discard from, or the supply to take from)
   function picker(pool, count, verb, poolName) {
     const n = sum(ui.pick);
     let avail = '', chosen = '';
@@ -62,7 +62,7 @@
       case 'discard':
         return {
           title: 'Discard ' + plural(d.count, 'card'), peekable: true,
-          body: `<p>A 7 was rolled and you hold ${U.handSize(st, me)} cards, more than 7, so half of them (rounded down) go back to the bank. You choose which.</p>` + picker(pl.hand, d.count, 'Discarding'),
+          body: `<p>A 7 was rolled and you hold ${U.handSize(st, me)} cards, more than 7, so half of them (rounded down) go back to the supply. You choose which.</p>` + picker(pl.hand, d.count, 'Discarding'),
           actions: btn('Discard', 'submit-discard', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
         };
       case 'steal':
@@ -107,10 +107,10 @@
     const st = U.state, me = U.me;
     const C = CL.DEV[m.card];
     const n = sum(ui.pick);
-    if (m.card === 'year_of_plenty') {
+    if (m.card === 'invention') {
       return {
-        title: 'Play Year of Plenty',
-        body: `<p class="cardtext">${esc(C.text)}</p>` + picker(st.bank, 2, 'Taking', 'The bank') + `<p class="muted">Two of the same kind are fine.</p>`,
+        title: 'Play Invention',
+        body: `<p class="cardtext">${esc(C.text)}</p>` + picker(st.supply, 2, 'Taking', 'The supply') + `<p class="muted">Two of the same kind are fine.</p>`,
         actions: btn('Cancel', 'close-modal') + btn('Take them', 'dev-yop', 'primary', n === 2 ? '' : 'disabled'),
       };
     }
@@ -130,7 +130,7 @@
     if (why) { U.toast(why, 'err'); return; }
     ui.mode = null;
     ui.hint = null;
-    if (card === 'year_of_plenty' || card === 'monopoly') {
+    if (card === 'invention' || card === 'monopoly') {
       ui.pick = {};
       ui.pickKey = 'dev';
       ui.modal = { type: 'dev', card };
@@ -143,7 +143,7 @@
   // ------------------------------------------------------------ trading
   // `sent` marks the latest offer (the log position it went out at); `told` once its outcome is shown.
   // Offers are answered in their own time: a bot at once, a person (online) when they get to it.
-  const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, sent: null, told: false });
+  const newTrade = () => ({ tab: 'supply', give: null, get: null, og: {}, ow: {}, sent: null, told: false });
   // the player your offer is with right now, or -1 (the asked answer one at a time, in seat order)
   function offerOut() {
     const d = E().decision(U.state);
@@ -161,7 +161,7 @@
     for (const en of st.log) {
       if (en.n < t.sent.n) continue;
       if (en.kind === 'offer' && en.p === me) { if (started) break; started = true; continue; }
-      if (!started || en.kind !== 'trade' || en.p !== me || en.bank) continue;
+      if (!started || en.kind !== 'trade' || en.p !== me || en.supply) continue;
       const who = en.q != null ? U.pname(en.q) : '';
       if (en.reply === 'accept') out.push({ cls: 'yes', text: who + ' would take it.' });
       else if (en.accepted && en.q != null) out.push({ cls: 'done', text: 'Traded with ' + who + ': you gave ' + inline(en.give) + ' and got ' + inline(en.get) + '.' });
@@ -182,23 +182,23 @@
     const t = ui.trade;
     const h = st.players[me].hand;
     let body = `<div class="tabs" role="tablist">` +
-      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Bank and harbors</button>` +
+      `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">Supply and ports</button>` +
       `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Other players</button></div>`;
     let actions = '';
     const open = U.safe(() => E_.canTrade(st, me), false);
     const out = offerOut(); // an offer is still being answered: nothing else until it is settled
-    if (t.tab === 'bank') {
+    if (t.tab === 'supply') {
       const ratio = t.give ? E_.tradeRatio(st, me, t.give) : 0;
       body += `<p class="dlg-label">You give (your rate for each)</p><div class="chips">` + RES.map((k) => {
         const r = E_.tradeRatio(st, me, k);
-        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
+        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="supply-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
       }).join('') + `</div><p class="dlg-label">You take 1</p><div class="chips">` + RES.map((k) =>
-        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}: ${st.bank[k]} left in the bank">${icon(k)}<b>${st.bank[k]}</b><span>in bank</span></button>`).join('') + `</div>`;
+        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="supply-get" data-k="${k}" ${k !== t.give && st.supply[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}: ${st.supply[k]} left in the supply">${icon(k)}<b>${st.supply[k]}</b><span>in supply</span></button>`).join('') + `</div>`;
       const ports = Object.keys(U.safe(() => E_.ports(st, me), {}) || {});
       const list = ports.length ? ports.map((p) => (p === 'any' ? '3:1 on anything' : '2:1 ' + low(p))).join(', ') : 'none yet';
-      body += `<p class="muted">The bank always swaps 4 cards of one kind for 1 of your choice. A settlement or city on a harbor improves that: a 3:1 harbor for any kind, a 2:1 harbor for its own resource. Your harbors: ${list}.</p>`;
+      body += `<p class="muted">The supply always swaps 4 cards of one kind for 1 of your choice. A settlement or city on a port improves that: a 3:1 port for any kind, a 2:1 port for its own resource. Your ports: ${list}.</p>`;
       const ready = t.give && t.get && h[t.give] >= ratio && open && out < 0;
-      actions = waitLine(out) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : out >= 0 ? 'An offer is out' : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
+      actions = waitLine(out) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : out >= 0 ? 'An offer is out' : 'Choose what to give and take', 'supply-trade', 'primary', ready ? '' : 'disabled');
     } else {
       const g = sum(t.og), w = sum(t.ow);
       body += offerEditor({ give: t.og, get: t.ow }, h, 'tr', !open || out >= 0);
@@ -268,10 +268,10 @@
       `<div class="field"><span>Your three rivals</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field f-island"><span>The island</span>` +
-      check('shuffleTiles', 'Shuffle the terrain', 'Off: always the same Oakhaven house island.') +
+      check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same Oakhaven house island.') +
       `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (A–R)', 'The rulebook order: discs A to R laid round from a corner towards the centre, skipping the desert.')}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
-      check('shufflePorts', 'Shuffle the harbors', '') +
+      check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and corners over 12 pips.') + `</div>` +
       `<div class="field f-late"><span>Rules</span>` +
       `<label class="field inline"><span>Points to win</span><select id="ng-target" data-bind="target">` +
@@ -294,14 +294,13 @@
     const w = st.winner != null ? st.winner : st.cur;
     const rows = st.players.slice().sort((a, b) => E_.vp(st, b.id) - E_.vp(st, a.id)).map((p) => {
       const v = U.safe(() => E_.vpBreakdown(st, p.id), {});
-      const names = U.vpNames(st, p.id);
       return `<tr class="${p.id === w ? 'win' : ''}"><td>${U.pname(p.id)}${p.bot ? ` <span class="muted">${U.LEVEL_LABEL[p.bot] || p.bot}</span>` : ''}` +
-        (names.length ? `<div class="vpreveal">${names.map((n) => `<span class="tag gold">${icon('star', 'sm')} ${esc(n)}</span>`).join(' ')}</div>` : '') + `</td>` +
+        (v.vpCards ? `<div class="vpreveal"><span class="tag gold">${icon('star', 'sm')} Victory Point${v.vpCards > 1 ? ' ×' + v.vpCards : ''}</span></div>` : '') + `</td>` +
         [v.settlements, v.cities, v.road, v.army, v.vpCards].map((n) => `<td class="num">${n || '·'}</td>`).join('') + `<td class="num total">${E_.vp(st, p.id)}</td></tr>`;
     }).join('');
     let body =
       `<p>${w === U.me ? 'Oakhaven is yours.' : esc(st.players[w].name) + ' reached ' + st.target + ' points first, on their own turn.'} The game took ${st.turn} turns. Every hidden victory point card is now turned face up.</p>` +
-      `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Longest Road</th><th class="num">Largest Army</th><th class="num">VP cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Longest Route</th><th class="num">Largest Army</th><th class="num">VP cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     let actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary');
     if (net.on && net.view) {
       // in a room the table belongs to everyone: the host deals again, anyone may leave
@@ -425,7 +424,7 @@
     'open-trade'() {
       ui.mode = null;
       // the tab you used last stays open; a new offer starts empty
-      const tab = ui.trade ? ui.trade.tab : 'bank';
+      const tab = ui.trade ? ui.trade.tab : 'supply';
       ui.trade = Object.assign(newTrade(), { tab });
       ui.modal = { type: 'trade' };
       U.render();
@@ -445,18 +444,18 @@
       const res = [];
       for (const k of RES) for (let i = 0; i < (ui.pick[k] || 0); i++) res.push(k);
       ui.modal = null;
-      U.act({ t: 'play', card: 'year_of_plenty', res });
+      U.act({ t: 'play', card: 'invention', res });
     },
     'dev-mono'(ds) { ui.modal = null; U.act({ t: 'play', card: 'monopoly', res: ds.k }); },
 
     'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
-    'bank-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
-    'bank-get'(ds) { ui.trade.get = ds.k; U.render(); },
-    'bank-trade'() {
+    'supply-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
+    'supply-get'(ds) { ui.trade.get = ds.k; U.render(); },
+    'supply-trade'() {
       const t = ui.trade;
-      U.act({ t: 'bank_trade', give: t.give, get: t.get }).then((ok) => {
+      U.act({ t: 'supply_trade', give: t.give, get: t.get }).then((ok) => {
         const st = U.state;
-        if (ok) U.toast('You trade ' + E().tradeRatio(st, U.me, t.give) + ' ' + low(t.give) + ' to the bank for 1 ' + low(t.get) + '.', 'good');
+        if (ok) U.toast('You trade ' + E().tradeRatio(st, U.me, t.give) + ' ' + low(t.give) + ' to the supply for 1 ' + low(t.get) + '.', 'good');
         if (ok && t.give && st.players[U.me].hand[t.give] < E().tradeRatio(st, U.me, t.give)) { t.give = null; U.render(); }
       });
     },

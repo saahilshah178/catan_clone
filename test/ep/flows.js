@@ -95,7 +95,7 @@ const SHOTS = process.env.SHOTS || '';
     const list = E.actions(st).filter((a) => !(d.type === 'trade_response' && a.accept && !E.canAfford(st, 0, d.get)));
     if (d.type === 'action' || d.type === 'movement') {
       const W = {
-        build_settlement: 60, build_harbor: 60, build_ship: 8, build_road: 6, build_crew: 10, build_settler: 8, bank_trade: 2, gold_buy: 4, fast_gold: 2, offer_trade: 0.6, end_actions: 4,
+        build_settlement: 60, build_harbor: 60, build_ship: 8, build_road: 6, build_crew: 10, build_settler: 8, supply_trade: 2, gold_buy: 4, fast_gold: 2, offer_trade: 0.6, end_actions: 4,
         move_ship: 20, buy_move: 2, chase: 6, fish_roll: 6, exchange: 6, crew_to_lair: 40, crew_to_farm: 40, load_spice: 40, load_fish: 40, load_crew: 10, deliver: 100, settle: 100, end_turn: 3,
       };
       let tot = 0;
@@ -142,11 +142,11 @@ const SHOTS = process.env.SHOTS || '';
         }
         return true;
       }
-      case 'bank_trade':
+      case 'supply_trade':
         await go('[data-act="open-trade"]');
-        await go(`.dialog [data-act="bank-give"][data-k="${a.give}"]`);
-        await go(`.dialog [data-act="bank-get"][data-k="${a.get}"]`);
-        await go('.dialog [data-act="bank-trade"]');
+        await go(`.dialog [data-act="supply-give"][data-k="${a.give}"]`);
+        await go(`.dialog [data-act="supply-get"][data-k="${a.get}"]`);
+        await go('.dialog [data-act="supply-trade"]');
         return go('.dialog [data-act="close-modal"]');
       case 'gold_buy':
         await go('[data-act="open-trade"]');
@@ -261,7 +261,7 @@ const SHOTS = process.env.SHOTS || '';
       E.apply(st, a);
     }
     const me = st.players[0];
-    if (opts.hand != null) for (const k of EP.RES) { const want = opts.hand - me.hand[k]; const m = Math.max(-me.hand[k], Math.min(want, st.bank[k])); st.bank[k] -= m; me.hand[k] += m; }
+    if (opts.hand != null) for (const k of EP.RES) { const want = opts.hand - me.hand[k]; const m = Math.max(-me.hand[k], Math.min(want, st.supply[k])); st.supply[k] -= m; me.hand[k] += m; }
     if (opts.gold != null) me.gold = opts.gold;
     U.ui.logN = st.log.length ? st.log[st.log.length - 1].n : st.seq; U.ui.mode = null; U.ui.sel = null; U.render();
     return E.decision(st).type;
@@ -424,9 +424,9 @@ const SHOTS = process.env.SHOTS || '';
   const tr0 = await snap();
   await go('[data-act="open-trade"]');
   await shot('trade-supply-' + W);
-  await go('.dialog [data-act="bank-give"][data-k="wood"]');
-  await go('.dialog [data-act="bank-get"][data-k="gold"]');
-  await go('.dialog [data-act="bank-trade"]');
+  await go('.dialog [data-act="supply-give"][data-k="wood"]');
+  await go('.dialog [data-act="supply-get"][data-k="gold"]');
+  await go('.dialog [data-act="supply-trade"]');
   const tr1 = await snap();
   note('supply trade: 3 wood for 1 gold', tr1.hand.wood === tr0.hand.wood - 3 && tr1.gold === tr0.gold + 1, JSON.stringify([tr0.hand.wood, tr1.hand.wood, tr0.gold, tr1.gold]));
   await go('.dialog [data-act="gold-buy"][data-k="ore"]');

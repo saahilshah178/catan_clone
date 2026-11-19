@@ -66,7 +66,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     };
   });
   // the public position, as this page sees it
-  const pub = (who) => who.page.evaluate(() => { const st = CL.UI.state; return JSON.stringify({ buildings: st.buildings, roads: st.roads, robber: st.robber, hexes: st.hexes, ports: st.ports, turn: st.turn, bank: st.bank }); });
+  const pub = (who) => who.page.evaluate(() => { const st = CL.UI.state; return JSON.stringify({ buildings: st.buildings, roads: st.roads, robber: st.robber, hexes: st.hexes, ports: st.ports, turn: st.turn, supply: st.supply }); });
   const hand = (who) => who.page.evaluate(() => { const h = Object.assign({}, CL.UI.state.players[CL.UI.me].hand); delete h.hidden; return h; });
   const total = (h) => Object.keys(h).reduce((n, k) => n + h[k], 0);
   // wait until the table is waiting for a person and every page holds the same version of it

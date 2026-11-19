@@ -37,13 +37,13 @@ const N = levels.length;
 function check(state, where) {
   const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
   for (const r of EP.RES) {
-    let n = state.bank[r];
-    if (state.bank[r] < 0) bad('negative bank ' + r);
+    let n = state.supply[r];
+    if (state.supply[r] < 0) bad('negative bank ' + r);
     for (const p of state.players) {
       if (p.hand[r] < 0) bad('negative hand ' + r);
       n += p.hand[r];
     }
-    if (n !== EP.BANK_START[r]) bad('card count drift for ' + r + ': ' + n);
+    if (n !== EP.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + n);
   }
   for (const p of state.players) {
     if (!(p.gold >= 0)) bad('negative gold');

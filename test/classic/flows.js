@@ -70,7 +70,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
     if (d.type === 'discard') return { t: 'discard', cards: E.sampleCards(st.players[0].hand, d.count, box) };
     const list = E.actions(st);
     if (d.type === 'main') {
-      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 8, build_road: 6, play: 6, bank_trade: 1.2, end_turn: 3 };
+      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 8, build_road: 6, play: 6, supply_trade: 1.2, end_turn: 3 };
       const pl = st.players[0];
       // now and then offer a trade: 1 of my most plentiful for 1 I lack, to one rival or everyone
       if (E.canTrade(st, 0) && r() < 0.05) {
@@ -109,7 +109,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
       case 'buy_dev': return go('[data-act="buy-dev"]');
       case 'play':
         await go(`[data-act="play-dev"][data-card="${a.card}"]`);
-        if (a.card === 'year_of_plenty') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
+        if (a.card === 'invention') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
         if (a.card === 'monopoly') return go(`[data-act="dev-mono"][data-k="${a.res}"]`);
         return true;
       case 'move_robber': return go(`#board [data-h="${a.hex}"]`);
@@ -117,12 +117,12 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
       case 'discard': await pickCards(a.cards); return go('[data-act="submit-discard"]');
       case 'respond': return go(`.dialog [data-act="respond"][data-ok="${a.accept ? 1 : 0}"]`);
       case 'choose_trade': return go(`.dialog [data-act="choose-trade"][data-i="${a.pick}"]`);
-      case 'bank_trade':
+      case 'supply_trade':
         await go('[data-act="open-trade"]');
-        await go('.dialog [data-act="trade-tab"][data-tab="bank"]');
-        await go(`.dialog [data-act="bank-give"][data-k="${a.give}"]`);
-        await go(`.dialog [data-act="bank-get"][data-k="${a.get}"]`);
-        await go('.dialog [data-act="bank-trade"]');
+        await go('.dialog [data-act="trade-tab"][data-tab="supply"]');
+        await go(`.dialog [data-act="supply-give"][data-k="${a.give}"]`);
+        await go(`.dialog [data-act="supply-get"][data-k="${a.get}"]`);
+        await go('.dialog [data-act="supply-trade"]');
         return go('.dialog [data-act="close-modal"]');
       case 'offer_trade': {
         await go('[data-act="open-trade"]');
@@ -208,7 +208,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
       E.apply(st, a);
     }
     const me = st.players[0];
-    for (const k of CL.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(0, Math.min(want, st.bank[k])); st.bank[k] -= m; me.hand[k] += m; }
+    for (const k of CL.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(0, Math.min(want, st.supply[k])); st.supply[k] -= m; me.hand[k] += m; }
     U.ui.logN = st.seq; U.ui.mode = null; U.ui.trade = null; U.render();
     return E.decision(st).type;
   }, opts);
@@ -242,12 +242,12 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   }
   const canSettle = await ev(() => CL.E.settlementSpots(CL.UI.state, 0).length > 0);
   if (canSettle) {
-    await ev(() => { const st = CL.UI.state, me = st.players[0]; for (const k of CL.RES) if (me.hand[k] < 2) { me.hand[k] += 2; st.bank[k] -= 2; } CL.UI.render(); });
+    await ev(() => { const st = CL.UI.state, me = st.players[0]; for (const k of CL.RES) if (me.hand[k] < 2) { me.hand[k] += 2; st.supply[k] -= 2; } CL.UI.render(); });
     await modeOn('settlement');
     const v = await ev(() => { const el = document.querySelector('#board .tgt-v'); return el && +el.dataset.v; });
     await go(`#board [data-v="${v}"]`);
   }
-  await ev(() => { const st = CL.UI.state, me = st.players[0]; me.hand.ore += 3; me.hand.wheat += 2; st.bank.ore -= 3; st.bank.wheat -= 2; CL.UI.render(); });
+  await ev(() => { const st = CL.UI.state, me = st.players[0]; me.hand.ore += 3; me.hand.wheat += 2; st.supply.ore -= 3; st.supply.wheat -= 2; CL.UI.render(); });
   await page.keyboard.press('c'); // C: the city button
   const vc = await ev(() => { const el = document.querySelector('#board .tgt-v.over'); return el && +el.dataset.v; });
   await go(`#board [data-v="${vc}"]`);
@@ -256,21 +256,21 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   note('build a road, a settlement and a city from the cost card; pieces left count down (15/5/4)',
     pc1.roads < pc0.roads && (!canSettle || pc1.settlements <= pc0.settlements) && pc1.cities === pc0.cities - 1 && lbl === pc1.roads + '/15', JSON.stringify({ pc0, pc1, lbl, canSettle }));
 
-  // development cards: bought this turn, Year of Plenty, one per turn, a Knight before rolling
+  // development cards: bought this turn, Invention, one per turn, a Knight before rolling
   await toMain({});
   await give(['monopoly'], true);
   const why = await ev(() => { const b = document.querySelector('[data-act="play-dev"][data-card="monopoly"]'); return b && b.dataset.why; });
   note('a card bought this turn is marked new and explains why it cannot be played', /bought this card this turn/.test(why || '') && (await has('.dv-monopoly .dv-new')), why);
-  await give(['year_of_plenty', 'knight', 'road_building', 'victory_point']);
+  await give(['invention', 'knight', 'road_building', 'victory_point']);
   const vpc = await ev(() => Array.from(document.querySelectorAll('.dv-victory_point strong')).map((x) => x.textContent));
-  note('a Victory Point card shows face up to you with its building name, hidden from the others', vpc.length === 1 && (await ev((n) => CL.VP_NAMES.includes(n), vpc[0])) && (await ev(() => CL.UI.visibleVP(CL.UI.state, 0) === CL.E.vp(CL.UI.state, 0) && CL.E.publicVp(CL.UI.state, 0) === CL.E.vp(CL.UI.state, 0) - 1)), JSON.stringify(vpc));
+  note('a Victory Point card shows face up to you, hidden from the others', vpc.length === 1 && vpc[0] === 'Victory Point' && (await ev(() => CL.UI.visibleVP(CL.UI.state, 0) === CL.E.vp(CL.UI.state, 0) && CL.E.publicVp(CL.UI.state, 0) === CL.E.vp(CL.UI.state, 0) - 1)), JSON.stringify(vpc));
   let s0 = await snap();
-  await go('[data-act="play-dev"][data-card="year_of_plenty"]');
+  await go('[data-act="play-dev"][data-card="invention"]');
   await go('.dialog [data-act="pick-add"][data-k="ore"]');
   await go('.dialog [data-act="pick-add"][data-k="ore"]');
   await go('[data-act="dev-yop"]');
   let s1 = await snap();
-  note('Year of Plenty: pick two cards from the bank in a dialog', s1.hand.ore === s0.hand.ore + 2, s0.hand.ore + ' -> ' + s1.hand.ore);
+  note('Invention: pick two cards from the supply in a dialog', s1.hand.ore === s0.hand.ore + 2, s0.hand.ore + ' -> ' + s1.hand.ore);
   const why2 = await ev(() => { const b = document.querySelector('[data-act="play-dev"][data-card="knight"]'); return b && b.dataset.why; });
   note('only one development card per turn, and the button says so', /already played/.test(why2 || ''), why2);
   await go('#banner [data-act="end"]');
@@ -318,7 +318,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
 
   // Monopoly
   await give(['monopoly']);
-  await ev(() => { const st = CL.UI.state; st.flags.devPlayed = false; for (const q of [1, 2, 3]) { if (st.bank.wool > 0) { st.players[q].hand.wool++; st.bank.wool--; } } CL.UI.render(); });
+  await ev(() => { const st = CL.UI.state; st.flags.devPlayed = false; for (const q of [1, 2, 3]) { if (st.supply.wool > 0) { st.players[q].hand.wool++; st.supply.wool--; } } CL.UI.render(); });
   const others = await ev(() => [1, 2, 3].reduce((n, q) => n + CL.UI.state.players[q].hand.wool, 0));
   s0 = await snap();
   await doUI({ t: 'play', card: 'monopoly', res: 'wool' });
@@ -349,10 +349,10 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   const d8 = await snap();
   note('a 7 with more than 7 cards opens the discard dialog and takes half', /Discard/.test(dlg) && sum(d8.hand) === sum(d7.hand) - needD, dlg + ' ' + sum(d7.hand) + ' -> ' + sum(d8.hand));
 
-  // trade: the bank at your best rate
+  // trade: the supply at your best rate
   await toMain({ seed: 12, turn: 2, hand: 5 });
   const tr0 = await snap();
-  await doUI({ t: 'bank_trade', give: 'wood', get: 'ore' });
+  await doUI({ t: 'supply_trade', give: 'wood', get: 'ore' });
   const tr1 = await snap();
   note('bank trade through the trade dialog at your best ratio', tr1.hand.wood === tr0.hand.wood - (await ev(() => CL.E.tradeRatio(CL.UI.state, 0, 'wood'))) && tr1.hand.ore === tr0.hand.ore + 1, JSON.stringify([tr0.hand, tr1.hand]));
 
@@ -360,7 +360,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   let replies = null;
   for (let sd = 12; sd < 30 && !replies; sd++) {
     await toMain({ seed: sd, turn: 2, hand: 4 });
-    await ev(() => { const st = CL.UI.state, me = st.players[0]; me.hand.wool += 4; st.bank.wool -= 4; me.hand.ore = 0; CL.UI.render(); });
+    await ev(() => { const st = CL.UI.state, me = st.players[0]; me.hand.wool += 4; st.supply.wool -= 4; me.hand.ore = 0; CL.UI.render(); });
     await go('[data-act="open-trade"]');
     await go('.dialog [data-act="trade-tab"][data-tab="rivals"]');
     for (let i = 0; i < 3; i++) await go('.dialog [data-act="tr-give-add"][data-k="wool"]');
@@ -383,7 +383,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   const otherOre = () => ev(() => CL.UI.state.players.map((p) => p.hand.ore));
   await ev(() => {
     const st = CL.UI.state;
-    for (const q of [1, 2]) { st.players[q].hand.ore += 2; st.bank.ore -= 2; }
+    for (const q of [1, 2]) { st.players[q].hand.ore += 2; st.supply.ore -= 2; }
     st.trade = { id: ++st.tradeSeq, from: 0, give: { wool: 1 }, get: { ore: 1 }, to: [1, 2, 3], replies: { 1: 'accept', 2: 'accept', 3: 'decline' } };
     st.pending.unshift({ type: 'trade_choose', player: 0, offer: st.trade.id, options: [
       { player: 1, give: { wool: 1 }, get: { ore: 1 } },
@@ -402,7 +402,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   // a rival offers you a trade: accept
   const offer = (give, get) => ev(([give, get]) => {
     const st = CL.UI.state;
-    for (const k in give) { st.players[1].hand[k] += give[k]; st.bank[k] -= give[k]; }
+    for (const k in give) { st.players[1].hand[k] += give[k]; st.supply[k] -= give[k]; }
     st.trade = { id: ++st.tradeSeq, from: 1, give, get, to: [0], replies: {} };
     st.pending.unshift({ type: 'trade_response', player: 0, from: 1, give, get, offer: st.trade.id, to: [0] });
     CL.UI.ui.modalHTML = ''; CL.UI.render();

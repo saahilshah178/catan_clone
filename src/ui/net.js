@@ -292,7 +292,7 @@
     dropPoll();
     clearTimeout(net.tickTimer);
     clearTimeout(net.copyTimer);
-    const st = net.solo || store.get('brackenhold.save');
+    const st = net.solo || store.get(U.SAVE);
     Object.assign(net, { on: false, solo: null, view: null, v: -1, code: null, token: null, seat: -1, ticking: false });
     store.del(KEY);
     setLost(false);

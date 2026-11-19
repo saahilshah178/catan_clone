@@ -1,5 +1,5 @@
 /* Saltwind Isles — fair board generation for a scenario.
- * Tiles, numbers and harbors are each shuffled from the game's seed when asked to; anything not
+ * Tiles, numbers and ports are each shuffled from the game's seed when asked to; anything not
  * shuffled comes from a fixed house seed for that scenario, run through the same fair generator.
  * Needs src/core/boardgen.js (BH.rand, BH.randInt, BH.shuffle, BH.PIPS). */
 (function (root) {
@@ -284,7 +284,7 @@
       out.sort((x, y) => ang(x) - ang(y));
       return out;
     });
-    // share the harbors out by coast length (every target island gets at least one when possible)
+    // share the ports out by coast length (every target island gets at least one when possible)
     const totalCoast = coasts.reduce((s, c) => s + c.length, 0);
     const raw = coasts.map((c) => (types.length * c.length) / Math.max(1, totalCoast));
     const counts = raw.map(Math.floor);

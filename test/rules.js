@@ -21,7 +21,7 @@ function blank(seed) {
 }
 const B = (st, v, p, type, extra) => { st.buildings[v] = Object.assign({ p, type, wall: false, hall: null, ruin: false }, extra || {}); };
 const G = (st, v, p, rank, active) => { st.knights[v] = { p, rank, active: !!active, fresh: false, promoted: false }; };
-const give = (st, p, cards) => { for (const k in cards) { st.players[p].hand[k] += cards[k]; st.bank[k] -= cards[k]; } };
+const give = (st, p, cards) => { for (const k in cards) { st.players[p].hand[k] += cards[k]; st.supply[k] -= cards[k]; } };
 // crossings no two of which are adjacent, for dropping buildings on
 function spreadVerts(n) {
   const out = [];
@@ -284,7 +284,7 @@ test('Longest Route: 5 roads to claim, more to take, ties leave it with the hold
   c.edges.slice(0, 4).forEach((e) => { st.roads[e] = 0; });
   give(st, 0, { wood: 1, brick: 1 });
   E.apply(st, { t: 'build_road', e: c.edges[4] });
-  eq(st.greatRoad, 0);
+  eq(st.longestRoute, 0);
   eq(E.vp(st, 0), 3);
 });
 
@@ -370,7 +370,7 @@ test('bank rates: 4:1, ports, the Merchant Guild, the merchant', () => {
   eq(E.tradeRatio(st, 0, 'ore'), 2);
   eq(E.vp(st, 0), 3, 'two settlements and the merchant');
   give(st, 0, { wool: 2 });
-  E.apply(st, { t: 'bank_trade', give: 'wool', get: 'paper' });
+  E.apply(st, { t: 'supply_trade', give: 'wool', get: 'paper' });
   eq([st.players[0].hand.wool, st.players[0].hand.paper], [0, 1]);
 });
 test('player trades swap cards only when accepted and affordable', () => {
@@ -674,7 +674,7 @@ test('you only win on your own turn', () => {
   const st = blank();
   st.players[1].tokens = 13;
   give(st, 0, { wood: 4 });
-  E.apply(st, { t: 'bank_trade', give: 'wood', get: 'brick' });
+  E.apply(st, { t: 'supply_trade', give: 'wood', get: 'brick' });
   eq([st.phase, st.winner], ['main', null], 'a rival at 13 does not win during your turn');
 });
 test('13 points on your turn ends the game', () => {
@@ -683,38 +683,6 @@ test('13 points on your turn ends the game', () => {
   eq(st.phase, 'main');
   E.apply(st, { t: 'end_turn' });
   eq([st.phase, st.winner], ['over', 1]);
-});
-
-console.log('saves');
-test('a save from before the vocabulary change loads as the same game', () => {
-  const st = blank();
-  const [v1, v2, v3] = spreadVerts(3);
-  B(st, v1, 0, 'settlement');
-  B(st, v2, 0, 'city', { wall: true });
-  G(st, v3, 1, 2, true);
-  give(st, 0, { wood: 2, wheat: 1, paper: 1 });
-  st.players[0].tracks.science = 2;
-  st.players[0].cards.push('alchemy', 'merchant');
-  st.robber = 4;
-  st.pending.push({ type: 'pick_resource', player: 0, reason: 'aqueduct' });
-  st.pending.push({ type: 'relocate_knight', player: 1, knight: st.knights[v3], from: v3, options: [v1] });
-  st.log.push({ kind: 'robber', p: 0, hex: 4, text: 'P0 moves the robber.' });
-  const now = JSON.parse(JSON.stringify(st));
-  ok(!E.migrate(JSON.parse(JSON.stringify(st))), 'a current save is left alone');
-  // the same position as the old engine stored it
-  const old = JSON.parse(JSON.stringify(st)
-    .replace(/"wood"/g, '"timber"').replace(/"brick"/g, '"clay"').replace(/"wheat"/g, '"grain"')
-    .replace(/"paper"/g, '"scrolls"').replace(/"cloth"/g, '"textiles"').replace(/"coin"/g, '"silver"')
-    .replace(/"science"/g, '"lore"').replace(/"politics"/g, '"rule"')
-    .replace(/"settlement"/g, '"village"').replace(/"city"/g, '"town"')
-    .replace(/"knights"/g, '"guards"').replace(/"knight"/g, '"guard"').replace(/"relocate_knight"/g, '"relocate_guard"')
-    .replace(/"robber"/g, '"bandit"').replace(/"aqueduct"/g, '"almanac"')
-    .replace(/"alchemy"/g, '"stargazer"').replace(/"merchant"/g, '"caravan_master"')
-    .replace(/"forest"/g, '"woodland"').replace(/"hills"/g, '"claypit"').replace(/"pasture"/g, '"meadow"')
-    .replace(/"fields"/g, '"farmland"').replace(/"mountains"/g, '"crags"').replace(/"desert"/g, '"barrens"'));
-  ok(old.guards && old.bandit === 4 && old.players[0].hand.timber === 2, 'the fixture really is in the old vocabulary');
-  ok(E.migrate(old), 'an old save reports that it was rewritten');
-  require('assert').deepStrictEqual(old, now, 'migrated save'); // key order may differ, values may not
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

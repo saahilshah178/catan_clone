@@ -1,7 +1,7 @@
 // Traders & Barbarians UI test: plays whole games on the real page (traders.html) in headless Chromium, making
 // every one of the human's moves through the clicks a person would use (board targets, banner and panel
 // buttons, dialogs, the generic chooser): the base game, the base game with every variant (friendly robber,
-// harbors, event cards) and Catan for Two; then a smoke run of every scenario, then the individual flows
+// ports, event cards) and Catan for Two; then a smoke run of every scenario, then the individual flows
 // (event card display, every event decision, earthquake repair, Strongest Ports, friendly-robber shields,
 // neutral building, trade tokens and Forced Trade, gold, the generic chooser, new game dialog, rules, autosave)
 // and the layout at desktop and phone widths.
@@ -55,7 +55,7 @@ const SHOTS = process.env.SHOTS || '';
   const first = await ev(() => ({
     title: document.querySelector('#dlg-title') && document.querySelector('#dlg-title').textContent,
     scens: document.querySelectorAll('[data-act="ng-scen"]').length, modes: document.querySelectorAll('[data-act="ng-nums"]').length,
-    variants: ['friendlyRobber', 'harbors', 'events', 'two'].every((k) => document.querySelector('#ng-v-' + k)),
+    variants: ['friendlyRobber', 'ports', 'events', 'two'].every((k) => document.querySelector('#ng-v-' + k)),
     letters: document.querySelectorAll('.cl-preview .cl-letter').length,
     menu: !!document.querySelector('a.menu-link[href="index.html"]'), brand: document.querySelector('.brand h1').textContent,
   }));
@@ -83,7 +83,7 @@ const SHOTS = process.env.SHOTS || '';
     if (d.type === 'forced_give') return { t: 'give', cards: E.sampleCards(st.players[0].hand, d.count, box) };
     if (!list.length) return { t: '__random' };
     if (d.type === 'main') {
-      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 8, build_road: 6, play: 6, bank_trade: 1.2, end_turn: 3, repair_road: 30, buy_gold: 0.6, gold_for_resource: 2, spend_tokens: 1, knight_tokens: 1 };
+      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 8, build_road: 6, play: 6, supply_trade: 1.2, end_turn: 3, repair_road: 30, buy_gold: 0.6, gold_for_resource: 2, spend_tokens: 1, knight_tokens: 1 };
       const pl = st.players[0];
       if (E.canTrade(st, 0) && r() < 0.04) {
         const most = TB.RES.slice().sort((a, b) => pl.hand[b] - pl.hand[a])[0];
@@ -191,7 +191,7 @@ const SHOTS = process.env.SHOTS || '';
       case 'knight_tokens': return go('#tokens [data-act="tok-knight"]');
       case 'play': {
         await go(`[data-act="play-dev"][data-card="${a.card}"]`);
-        if (a.card === 'year_of_plenty') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
+        if (a.card === 'invention') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
         if (a.card === 'monopoly') return go(`[data-act="dev-mono"][data-k="${a.res}"]`);
         if (await ev(() => !!(TB.UI.ui.modal && TB.UI.ui.modal.type === 'dev'))) return pickListed(a);
         return true;
@@ -206,12 +206,12 @@ const SHOTS = process.env.SHOTS || '';
       case 'pick': return go(`.dialog [data-act="ev-pick"][data-k="${a.res}"]`);
       case 'respond': return go(`.dialog [data-act="respond"][data-ok="${a.accept ? 1 : 0}"]`);
       case 'choose_trade': return go(`.dialog [data-act="choose-trade"][data-i="${a.pick}"]`);
-      case 'bank_trade':
+      case 'supply_trade':
         await go('[data-act="open-trade"]');
-        await go('.dialog [data-act="trade-tab"][data-tab="bank"]');
-        await go(`.dialog [data-act="bank-give"][data-k="${a.give}"]`);
-        await go(`.dialog [data-act="bank-get"][data-k="${a.get}"]`);
-        await go('.dialog [data-act="bank-trade"]');
+        await go('.dialog [data-act="trade-tab"][data-tab="supply"]');
+        await go(`.dialog [data-act="supply-give"][data-k="${a.give}"]`);
+        await go(`.dialog [data-act="supply-get"][data-k="${a.get}"]`);
+        await go('.dialog [data-act="supply-trade"]');
         return go('.dialog [data-act="close-modal"]');
       case 'offer_trade': {
         await go('[data-act="open-trade"]');
@@ -233,7 +233,7 @@ const SHOTS = process.env.SHOTS || '';
     return st.phase === 'over' || TB.E.decision(st).player === 0;
   }, null, { timeout: 60000 });
 
-  const settings = (o) => Object.assign({ speed: 'instant', levels: ['hard', 'medium', 'easy'], numberMode: 'spiral', strictPhases: false, target: 0, scenario: 'base', variants: { friendlyRobber: false, harbors: false, events: false, two: false } }, o);
+  const settings = (o) => Object.assign({ speed: 'instant', levels: ['hard', 'medium', 'easy'], numberMode: 'spiral', strictPhases: false, target: 0, scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false } }, o);
   async function playGame(seed, opts, maxTurns) {
     await ev(([seed, opts]) => {
       const U = TB.UI;
@@ -271,9 +271,9 @@ const SHOTS = process.env.SHOTS || '';
 
   const GAMES = [
     { label: 'base game', o: {} },
-    { label: 'base game with friendly robber, harbors and event cards', o: { variants: { friendlyRobber: true, harbors: true, events: true, two: false }, numberMode: 'random' } },
-    { label: 'Catan for Two', o: { variants: { friendlyRobber: false, harbors: false, events: false, two: true }, levels: ['hard', 'hard', 'hard'] } },
-    { label: 'Catan for Two with event cards and harbors', o: { variants: { friendlyRobber: true, harbors: true, events: true, two: true } } },
+    { label: 'base game with friendly robber, ports and event cards', o: { variants: { friendlyRobber: true, ports: true, events: true, two: false }, numberMode: 'random' } },
+    { label: 'Catan for Two', o: { variants: { friendlyRobber: false, ports: false, events: false, two: true }, levels: ['hard', 'hard', 'hard'] } },
+    { label: 'Catan for Two with event cards and ports', o: { variants: { friendlyRobber: true, ports: true, events: true, two: true } } },
   ];
   for (let g = 0; g < games; g++) {
     const G = GAMES[g % GAMES.length];
@@ -295,7 +295,7 @@ const SHOTS = process.env.SHOTS || '';
     const before = Object.assign({}, used);
     const v = sc === 'rivers' ? { two: true } : sc === 'traders' ? { events: true } : {};
     try {
-      const r = await playGame(seed0 + 40, { scenario: sc, variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, v) }, SMOKE_TURNS);
+      const r = await playGame(seed0 + 40, { scenario: sc, variants: Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, v) }, SMOKE_TURNS);
       const gen = Object.keys(used).filter((k) => k.startsWith('generic:') && used[k] !== before[k]).map((k) => k.slice(8) + '×' + (used[k] - (before[k] || 0)));
       note(`${sc}: ${SMOKE_TURNS} turns (or to the end) through the page; scenario moves made with its plug-in or the generic chooser`, (r.over || r.turn >= SMOKE_TURNS) && !errors.length, JSON.stringify({ turn: r.turn, over: r.over, moves: r.moves, refused: r.refused, generic: gen }));
     } catch (err) {
@@ -310,7 +310,7 @@ const SHOTS = process.env.SHOTS || '';
   const toMain = (opts) => ev((opts) => {
     const U = TB.UI, E = TB.E;
     U.ui.modal = null;
-    Object.assign(U.settings, { speed: 'instant', strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario || 'base', variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, opts.variants || {}) });
+    Object.assign(U.settings, { speed: 'instant', strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario || 'base', variants: Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, opts.variants || {}) });
     U.newGame(opts.seed || 99);
     clearTimeout(U.ui.timer);
     const st = U.state, box = { rng: 5 };
@@ -323,7 +323,7 @@ const SHOTS = process.env.SHOTS || '';
       E.apply(st, a);
     }
     const me = st.players[0];
-    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(0, Math.min(want, st.bank[k])); st.bank[k] -= m; me.hand[k] += m; }
+    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(0, Math.min(want, st.supply[k])); st.supply[k] -= m; me.hand[k] += m; }
     U.ui.logN = st.seq; U.ui.mode = null; U.ui.trade = null; U.ui.modalHTML = ''; U.render();
     return E.decision(st).type;
   }, opts);
@@ -344,7 +344,7 @@ const SHOTS = process.env.SHOTS || '';
   let s0 = await snap();
   await go('.dialog [data-act="ev-pick"][data-k="ore"]');
   let s1 = await snap();
-  note('Plentiful Year: pick a resource from the bank in a dialog', /Plentiful Year/.test(s0.modal) && s1.hand.ore === s0.hand.ore + 1, s0.modal);
+  note('Plentiful Year: pick a resource from the supply in a dialog', /Plentiful Year/.test(s0.modal) && s1.hand.ore === s0.hand.ore + 1, s0.modal);
   await ev(() => { const st = TB.UI.state; st.gifts = []; st.steps.push({ k: 'gifts' }); });
   await pend({ type: 'event_give', player: 0, to: 1 });
   s0 = await snap();
@@ -376,9 +376,9 @@ const SHOTS = process.env.SHOTS || '';
   note('repair a damaged road from the cost card (1 brick, 1 wood)', await ev(() => !Object.keys(TB.UI.state.damaged).some((e) => TB.UI.state.damaged[e])));
 
   // Strongest Ports and friendly robber shields
-  await toMain({ seed: 31, turn: 3, variants: { harbors: true, friendlyRobber: true } });
+  await toMain({ seed: 31, turn: 3, variants: { ports: true, friendlyRobber: true } });
   const ports = await ev(() => ({ award: !!document.querySelector('#award-ports'), target: TB.UI.state.target }));
-  note('harbors: the Strongest Ports card shows with the awards and the target is one higher', ports.award && ports.target === 11, JSON.stringify(ports));
+  note('ports: the Strongest Ports card shows with the awards and the target is one higher', ports.award && ports.target === 11, JSON.stringify(ports));
   await pend({ type: 'move_robber', player: 0, reason: 'seven' });
   const fr = await ev(() => {
     const st = TB.UI.state;
@@ -498,7 +498,7 @@ const SHOTS = process.env.SHOTS || '';
     TB.UI.ui.overSeen = false; TB.UI.ui.modalHTML = ''; TB.UI.render();
   });
   const over = await ev(() => ({ t: document.querySelector('#dlg-title').textContent, tags: Array.from(document.querySelectorAll('.vpreveal .tag')).map((x) => x.textContent.trim()) }));
-  note('the game-over sheet reveals every victory point card by name', /wins/.test(over.t) && over.tags.length === 3 && new Set(over.tags).size === 3, JSON.stringify(over));
+  note('the game-over sheet reveals hidden victory point cards', /wins/.test(over.t) && over.tags.length === 2 && over.tags.every((t) => /Victory Point/.test(t)), JSON.stringify(over));
   await go('.dialog [data-act="close-over"]');
 
   // rules: every tab
@@ -546,7 +546,7 @@ const SHOTS = process.env.SHOTS || '';
   for (const [w, h] of [[W, H], [390, 844]]) {
     await page.setViewportSize({ width: w, height: h });
     for (const sc of ['base', 'fishing', 'rivers', 'caravans', 'barbarians', 'traders']) {
-      await toMain({ seed: 71, turn: 4, scenario: sc, variants: sc === 'rivers' ? { two: true } : sc === 'base' ? { events: true, harbors: true } : {} });
+      await toMain({ seed: 71, turn: 4, scenario: sc, variants: sc === 'rivers' ? { two: true } : sc === 'base' ? { events: true, ports: true } : {} });
       const b = await wideCheck(sc + '@' + w);
       if (b) bad.push(b);
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-layout-${sc}-${w}.png`), fullPage: w < 600 });

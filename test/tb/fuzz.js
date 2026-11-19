@@ -14,11 +14,11 @@ const maxActions = parseInt(process.argv[3] || '30000', 10);
 const filter = process.argv[4] || '';
 const only = process.argv[5] != null ? parseInt(process.argv[5], 10) : -1;
 
-const ALL = { friendlyRobber: true, harbors: true, events: true };
+const ALL = { friendlyRobber: true, ports: true, events: true };
 const CONFIGS = [
   { name: 'base', scenario: 'base', variants: {} },
   { name: 'base+friendly', scenario: 'base', variants: { friendlyRobber: true } },
-  { name: 'base+harbors', scenario: 'base', variants: { harbors: true } },
+  { name: 'base+ports', scenario: 'base', variants: { ports: true } },
   { name: 'base+events', scenario: 'base', variants: { events: true } },
   { name: 'base+two', scenario: 'base', variants: { two: true } },
   { name: 'base+all', scenario: 'base', variants: ALL },
@@ -60,15 +60,15 @@ function check(state, where, start) {
   const n = state.players.length;
   const m = TB.SC[state.scenario] || {};
   const seats = E.seats(state);
-  // resources: 19 of each in the bank and hands together
+  // resources: 19 of each in the supply and hands together
   for (const r of RES) {
-    let total = state.bank[r];
-    if (state.bank[r] < 0) bad('negative bank ' + r);
+    let total = state.supply[r];
+    if (state.supply[r] < 0) bad('negative bank ' + r);
     for (const p of state.players) {
       if (!Number.isInteger(p.hand[r]) || p.hand[r] < 0) bad('bad hand ' + r);
       total += p.hand[r];
     }
-    if (total !== TB.BANK_START[r]) bad('card count drift for ' + r + ': ' + total);
+    if (total !== TB.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + total);
   }
   for (const p of state.players) if (!Number.isInteger(p.gold) || p.gold < 0) bad('bad gold ' + p.gold);
   // development cards: nothing appears or vanishes
@@ -126,7 +126,7 @@ function check(state, where, start) {
       let vp = pl.vpCards;
       for (const x of state.buildings) if (x && x.p === pl.id) vp += x.type === 'city' ? 2 : 1;
       if (state.largestArmy === pl.id) vp += 2;
-      if (state.longestRoad === pl.id) vp += 2;
+      if (state.longestRoute === pl.id) vp += 2;
       if (state.strongestPorts === pl.id) vp += 2;
       if (vp !== E.vp(state, pl.id)) bad('vp mismatch for ' + pl.id);
       if (E.publicVp(state, pl.id) !== vp - pl.vpCards) bad('public vp');
@@ -149,7 +149,7 @@ function check(state, where, start) {
       if (k !== mk) bad('army holder is not (tied for) the largest');
     } else if (mk >= TB.ARMY_MIN && ks.filter((k) => k === mk).length === 1) bad('nobody holds the army although a sole leader has ' + mk);
   }
-  // Longest Road
+  // Longest Route
   const sig = state.roads.join() + '|' + state.buildings.map((b) => (b ? b.p + b.type[0] : '')).join() + '|' + (m.roadSig ? m.roadSig(state) : '');
   if (sig !== state._sig) {
     for (const p of seats) {
@@ -162,12 +162,12 @@ function check(state, where, start) {
   const lens = state.roadLen;
   if (lens.length !== seats.length) bad('road lengths for every seat');
   const max = Math.max.apply(null, lens);
-  if (m.longestRoad === false) { if (state.longestRoad != null) bad('road held although switched off'); } else if (state.longestRoad != null) {
-    if (lens[state.longestRoad] < TB.ROAD_MIN) bad('road holder below 5');
-    if (lens[state.longestRoad] !== max) bad('road holder is not (tied for) the longest');
-  } else if (max >= TB.ROAD_MIN && lens.filter((l) => l === max).length === 1) bad('a sole longest road of ' + max + ' holds no card');
+  if (m.longestRoute === false) { if (state.longestRoute != null) bad('road held although switched off'); } else if (state.longestRoute != null) {
+    if (lens[state.longestRoute] < TB.ROAD_MIN) bad('road holder below 5');
+    if (lens[state.longestRoute] !== max) bad('road holder is not (tied for) the longest');
+  } else if (max >= TB.ROAD_MIN && lens.filter((l) => l === max).length === 1) bad('a sole longest route of ' + max + ' holds no card');
   // Strongest Ports
-  if (state.variants.harbors) {
+  if (state.variants.ports) {
     const pv = state.players.map((p) => E.portBuildings(state, p.id).vp);
     const mp = Math.max.apply(null, pv);
     if (state.strongestPorts != null) {
@@ -226,12 +226,12 @@ const junk = [
   { t: 'build_road', e: -1 }, { t: 'build_road', e: 99999 }, { t: 'build_settlement', v: null }, { t: 'build_city', v: {} },
   { t: 'move_robber', hex: -2 }, { t: 'move_robber', hex: 1.5 }, { t: 'steal', target: 'a' }, { t: 'steal' },
   { t: 'discard' }, { t: 'discard', cards: null }, { t: 'discard', cards: { wood: -1 } }, { t: 'discard', cards: { gold: 1 } }, { t: 'discard', cards: { wood: 1.5 } },
-  { t: 'bank_trade' }, { t: 'bank_trade', give: 'wood', get: 'wood' }, { t: 'bank_trade', give: {}, get: [] },
+  { t: 'supply_trade' }, { t: 'supply_trade', give: 'wood', get: 'wood' }, { t: 'supply_trade', give: {}, get: [] },
   { t: 'offer_trade' }, { t: 'offer_trade', to: 'everyone', give: { wood: 1 }, get: { ore: 1 } }, { t: 'offer_trade', to: 1, give: { gold: 999 }, get: { ore: 1 } },
   { t: 'offer_trade', to: 1, give: null, get: null }, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { wood: 1 } },
   { t: 'respond' }, { t: 'respond', accept: true, counter: 5 }, { t: 'respond', accept: false, counter: { give: null, get: null } },
   { t: 'choose_trade', pick: 99 }, { t: 'play' }, { t: 'play', card: 'victory_point' }, { t: 'play', card: '__proto__' }, { t: 'play', card: 'toString' },
-  { t: 'play', card: 'year_of_plenty', res: ['wood'] }, { t: 'skip' }, { t: 'roll', fixed: [9, 9] }, { t: 'roll', fixed: [[1, 2], [7, 1]] },
+  { t: 'play', card: 'invention', res: ['wood'] }, { t: 'skip' }, { t: 'roll', fixed: [9, 9] }, { t: 'roll', fixed: [[1, 2], [7, 1]] },
   { t: 'pick', res: 'gold' }, { t: 'give', res: 'nothing' }, { t: 'give', cards: { ore: 99 } }, { t: 'damage', e: -1 }, { t: 'repair_road', e: 0 },
   { t: 'place_road', n: 7, e: 0 }, { t: 'place_building', n: 2, v: -1 }, { t: 'spend_tokens', what: 'gold' }, { t: 'buy_gold', give: 'x' },
   { t: 'gold_for_resource', get: 'gold' }, { t: 'constructor' }, { t: '__proto__' }, { t: 'hasOwnProperty' },
@@ -255,7 +255,7 @@ for (let g = 0; g < games; g++) {
     // an unregistered scenario plays base rules, so it gets the base target (its own can be out of reach)
     // random play in two-player Traders & Barbarians rarely reaches 13 (no wagon planning, the board fills with
     // neutral roads), so that one configuration is played to 11
-    target: TB.SC[conf.scenario] ? (conf.name === 'traders+two' ? 11 : undefined) : TB.TARGET + (conf.variants.harbors ? 1 : 0),
+    target: TB.SC[conf.scenario] ? (conf.name === 'traders+two' ? 11 : undefined) : TB.TARGET + (conf.variants.ports ? 1 : 0),
     board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle, numberMode: mode, fair: g % 6 !== 5 },
   });
   let devTotal = state.devDeck.length;
@@ -303,7 +303,7 @@ for (let g = 0; g < games; g++) {
   }
   totalActions += n;
   turns += state.turn;
-  if (state.phase !== 'over') console.error('unfinished: game ' + g + ' ' + conf.name + ' turn ' + state.turn + ' vp ' + state.players.map((p) => E.vp(state, p.id)).join('/') + ' pieces ' + JSON.stringify(state.players.map((p) => E.pieces(state, p.id))) + ' bank ' + JSON.stringify(state.bank));
+  if (state.phase !== 'over') console.error('unfinished: game ' + g + ' ' + conf.name + ' turn ' + state.turn + ' vp ' + state.players.map((p) => E.vp(state, p.id)).join('/') + ' pieces ' + JSON.stringify(state.players.map((p) => E.pieces(state, p.id))) + ' bank ' + JSON.stringify(state.supply));
   const c = (byConf[conf.name] = byConf[conf.name] || { games: 0, finished: 0 });
   c.games++;
   if (state.phase === 'over') { finished++; c.finished++; }

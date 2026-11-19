@@ -9,7 +9,7 @@ const RES = TB.RES;
 
 const games = parseInt(process.argv[2] || '1', 10);
 const SCENARIOS = ['base'].concat(Object.keys(TB.SC).sort());
-const VARIANTS = ['friendlyRobber', 'harbors', 'events', 'two'];
+const VARIANTS = ['friendlyRobber', 'ports', 'events', 'two'];
 let passed = 0, failed = 0;
 const eq = (a, b, msg) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((msg || 'expected') + ': ' + JSON.stringify(b) + ', got ' + JSON.stringify(a)); };
 const ok = (c, msg) => { if (!c) throw new Error(msg || 'assertion failed'); };
@@ -199,17 +199,17 @@ async function playOutUntil(lead, until, others) {
   throw new Error('condition never reached');
 }
 const variantsOf = (bits) => { const v = {}; VARIANTS.forEach((k, i) => { v[k] = !!(bits & (1 << i)); }); return v; };
-const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc]) + (v.harbors ? 1 : 0);
+const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc]) + (v.ports ? 1 : 0);
 
 (async () => {
   console.log('lobby');
   await test('create a traders room: cleaned options, the real island to look at, people join', async () => {
     const store = memoryStore();
     const a = client(store), b = client(store);
-    const cr = await a.create('Ann', { scenario: 'traders', variants: { events: true, harbors: 'yes', junk: true }, numberMode: 'random', target: 14, fair: false, junk: 1 });
+    const cr = await a.create('Ann', { scenario: 'traders', variants: { events: true, ports: 'yes', junk: true }, numberMode: 'random', target: 14, fair: false, junk: 1 });
     ok(cr.ok && /^[A-HJ-NP-Z2-9]{5}$/.test(cr.code), 'code ' + cr.code);
     eq([a.view.game, a.view.phase, a.view.seats.map((s) => s.kind)], ['traders', 'lobby', ['human', 'open', 'open', 'open']]);
-    eq(a.view.opts, { scenario: 'traders', variants: { friendlyRobber: false, harbors: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false });
+    eq(a.view.opts, { scenario: 'traders', variants: { friendlyRobber: false, ports: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false });
     const pv = a.view.preview;
     ok(pv && pv.scenario === 'traders' && pv.hexes.length >= 37 && pv.grid && Number.isInteger(pv.deal), 'the lobby carries the island');
     ok(pv.extras.plazas.length === 3 && pv.barbarians.length === 3 && pv.layout.commodity, 'with its plazas, commodity hexes and barbarians');
@@ -220,7 +220,7 @@ const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc
       { numberMode: 'fixed' }, { variants: { two: 1 } }, { variants: 'two' }, { fair: 'no' }]) {
       ok((await a.call('opts', { opts: junk })).ok);
     }
-    eq(a.view.opts, { scenario: 'traders', variants: { friendlyRobber: false, harbors: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false }, 'nothing junk got in');
+    eq(a.view.opts, { scenario: 'traders', variants: { friendlyRobber: false, ports: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false }, 'nothing junk got in');
     eq(a.view.preview.deal, pv.deal, 'and nothing junk dealt a new island');
     ok((await a.call('opts', { opts: { target: 0 } })).ok);
     eq([a.view.opts.target, a.view.preview.deal], [0, pv.deal], 'the points to win do not deal a new island');
@@ -230,8 +230,8 @@ const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc
     ok((await a.call('opts', { opts: { numberMode: 'spiral' } })).ok);
     ok(a.view.preview.deal !== d1 && a.view.preview.numberMode === 'spiral', 'so does a board switch');
     d1 = a.view.preview.deal;
-    ok((await a.call('opts', { opts: { variants: { harbors: true } } })).ok);
-    eq([a.view.opts.variants, a.view.preview.variants.harbors], [{ friendlyRobber: false, harbors: true, events: true, two: false }, true], 'variants merge');
+    ok((await a.call('opts', { opts: { variants: { ports: true } } })).ok);
+    eq([a.view.opts.variants, a.view.preview.variants.ports], [{ friendlyRobber: false, ports: true, events: true, two: false }, true], 'variants merge');
     d1 = a.view.preview.deal;
     ok((await a.call('opts', { opts: {}, redeal: true })).ok);
     ok(a.view.preview.deal !== d1, 'the host can deal again');
@@ -248,7 +248,7 @@ const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc
     ok((await a.call('start')).ok);
     ok(!a.view.preview, 'no lobby island once the game is on');
     eq(JSON.stringify([a.view.state.hexes, a.view.state.ports, a.view.state.layout]), island, 'the game is played on the island shown in the lobby');
-    eq([a.view.state.scenario, a.view.state.target, a.view.state.variants], ['fishing', defaultTarget('fishing', { harbors: true }), { friendlyRobber: false, harbors: true, events: true, two: false }], 'target 0 is the scenario default (+1 with harbors)');
+    eq([a.view.state.scenario, a.view.state.target, a.view.state.variants], ['fishing', defaultTarget('fishing', { ports: true }), { friendlyRobber: false, ports: true, events: true, two: false }], 'target 0 is the scenario default (+1 with ports)');
     eq(a.view.state.players.map((p) => [p.name, p.color, p.bot]), [['Ann', 'crimson', null], ['Bobby', 'ivory', null], ['Odile', 'azure', 'hard'], ['Pell', 'onyx', 'medium']]);
   });
 
@@ -520,8 +520,8 @@ const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc
   console.log('whole games (a policy for people, ticks for bots; every view checked against the real game)');
   const mixes = [
     [1, {}, 'one person and three bots'],
-    [2, { friendlyRobber: true, harbors: true, events: true }, 'two people and two bots, friendly robber + harbors + events'],
-    [4, { harbors: true }, 'four people, harbors'],
+    [2, { friendlyRobber: true, ports: true, events: true }, 'two people and two bots, friendly robber + ports + events'],
+    [4, { ports: true }, 'four people, ports'],
     [1, { two: true }, 'Catan for Two: one person and a bot'],
     [2, { two: true, events: true }, 'Catan for Two: two people, events'],
   ];

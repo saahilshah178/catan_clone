@@ -141,7 +141,7 @@
     s += at(sp.x, sp.y + 31, `<g transform="scale(1.4)">${A.crew(C.ivory)}</g>`);
     s += at(fl.x, fl.y, A.disc(8));
     s += at(fi.x, fi.y, A.shoalBadge(2) + `<g transform="translate(0,6) scale(1.45)">${A.fishHaul()}</g>`);
-    // a harbor on the gold field's shore, a ship with crews heading east, the pirate out on the water
+    // a port on the gold field's shore, a ship with crews heading east, the pirate out on the water
     s += at(g.x, g.y - S, `<g transform="scale(1.4)">${A.harbor(C.crimson)}</g>`);
     s += at(g.x + W / 2, g.y + 2, `<g transform="scale(1.5)">${A.ship(C.crimson, { cargo: ['crew', 'crew'] })}</g>`);
     s += at(pir.x, pir.y + 8, `<g transform="scale(1.5)">${A.pirate(C.onyx)}</g>`);

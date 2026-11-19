@@ -39,7 +39,7 @@
       id: 'medium',
       noise: 0.22, // how much its valuations wobble from turn to turn
       plan: 0.6, // how heavily a purchase is charged for delaying what it is saving for
-      maxBank: 2, trackTrade: false, // bank trades per turn; never buys commodities from the supply
+      maxSupply: 2, trackTrade: false, // bank trades per turn; never buys commodities from the supply
       offers: 0, offer2: 0, // never proposes a trade
       tradeMargin: 0.8, accept2: 0, refuseVp: 11, // how good an incoming offer must be; who is too close to winning
       deep: false, firstKnight: 0, reserve: 0, knightW: 1, // raids: one knight, activated when the fleet is 3 steps out
@@ -51,7 +51,7 @@
       id: 'hard',
       noise: 0,
       plan: 1,
-      maxBank: 6, trackTrade: true,
+      maxSupply: 6, trackTrade: true,
       offers: 2, offer2: 1, // up to two offers a turn, 2-for-1 when it has cards to burn
       tradeMargin: 1.2, accept2: 1, refuseVp: 10,
       deep: true, firstKnight: 1, reserve: 1, knightW: 0.8, // raids: models who gets pillaged and who wins the token
@@ -104,7 +104,7 @@
     let m = MEM.get(k);
     if (m && state.seq < m.seq) { MEM.delete(k); m = null; } // the game went back in time: a restart or an undo
     if (!m) {
-      m = { bank: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0, seq: state.seq };
+      m = { supply: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0, seq: state.seq };
       if (create) {
         MEM.set(k, m);
         if (MEM.size > 40) MEM.delete(MEM.keys().next().value);
@@ -119,14 +119,17 @@
     return m ? JSON.parse(JSON.stringify(m)) : null;
   };
   Bot.loadMem = function (state, p, m) {
-    if (m && typeof m === 'object') MEM.set(state.seed + ':' + state.turn + ':' + p, JSON.parse(JSON.stringify(m)));
+    if (!m || typeof m !== 'object') return;
+    const c = JSON.parse(JSON.stringify(m));
+    if (c.supply == null && c.bank != null) { c.supply = c.bank; delete c.bank; } // notes taken before the bank became the supply
+    MEM.set(state.seed + ':' + state.turn + ':' + p, c);
   };
 
   function note(mem, d, a, state) {
     mem.seq = state.seq;
     if (!a || d.type !== 'main') return;
     mem.acts++;
-    if (a.t === 'bank_trade') { mem.bank++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
+    if (a.t === 'supply_trade') { mem.supply++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
     if (a.t === 'play') mem.plays++;
     if (a.t === 'offer_trade') {
       mem.nOffers++;
@@ -407,14 +410,14 @@
     return best;
   }
 
-  function greatRoad(c, spots) {
+  function longestRoute(c, spots) {
     const st = c.state, p = c.p;
     const lens = st.roadLen && st.roadLen.length ? st.roadLen : [];
     const mine = lens[p] || 0;
     let rivalMax = 0;
     for (const q of c.rivals) rivalMax = Math.max(rivalMax, lens[q] || 0);
     let value, need;
-    if (st.greatRoad === p) {
+    if (st.longestRoute === p) {
       const lead = mine - rivalMax;
       if (lead <= 0) value = 12; else if (lead === 1) value = 5; else return null;
       need = mine + 1;
@@ -435,7 +438,7 @@
       if (len > bl) { bl = len; best = e; }
     }
     if (best < 0) return null;
-    return { e: best, value, takes: st.greatRoad !== p && bl >= need };
+    return { e: best, value, takes: st.longestRoute !== p && bl >= need };
   }
 
   // ---------------------------------------------------------------- city improvement tracks
@@ -507,10 +510,10 @@
           whyOf[plan.e] = 'Lay a road towards a good settlement site' + (plan.d > 1 ? ' (' + plan.d + ' roads away).' : '.');
           c.roadTarget = plan.v;
         }
-        const gr = greatRoad(c, rSpots);
+        const gr = longestRoute(c, rSpots);
         if (gr) {
           per[gr.e] = (per[gr.e] || 0) + gr.value;
-          whyOf[gr.e] = st.greatRoad === p ? 'Lengthen your route: a rival is close to taking the Longest Route from you.'
+          whyOf[gr.e] = st.longestRoute === p ? 'Lengthen your route: a rival is close to taking the Longest Route from you.'
             : gr.takes ? 'This road gives you the Longest Route, worth 2 points.' : 'Lengthen your route towards the Longest Route (2 points).';
         }
         let be = -1, bv = 0;
@@ -664,10 +667,10 @@
     const missing = [];
     for (const k in cost) for (let i = hand[k]; i < cost[k]; i++) missing.push(k);
     if (!missing.length) return { trades: [], waste: 0 };
-    if (missing.length > c.L.maxBank - mem.bank) return null;
+    if (missing.length > c.L.maxSupply - mem.supply) return null;
     const needN = {};
     for (const k of missing) needN[k] = (needN[k] || 0) + 1;
-    for (const k in needN) if (st.bank[k] < needN[k] || mem.gave[k]) return null;
+    for (const k in needN) if (st.supply[k] < needN[k] || mem.gave[k]) return null;
     const sets = [];
     for (const k of ALL) {
       if (mem.got[k]) continue;
@@ -683,7 +686,7 @@
     const trades = [];
     let waste = 0;
     for (let i = 0; i < missing.length; i++) {
-      trades.push({ t: 'bank_trade', give: sets[i].k, get: missing[i] });
+      trades.push({ t: 'supply_trade', give: sets[i].k, get: missing[i] });
       waste += sets[i].waste;
     }
     return { trades, waste };
@@ -821,7 +824,7 @@
       case 'irrigation': case 'mining': {
         const terr = card === 'irrigation' ? 'fields' : 'mountains';
         const res = TERRAIN[terr].res;
-        const got = Math.min(2 * tilesOf(c, terr), st.bank[res]);
+        const got = Math.min(2 * tilesOf(c, terr), st.supply[res]);
         if (got <= 0) return null;
         return { a: play(), score: got * 2.4 + 1, why: 'Play ' + nm + ': it brings in ' + got + ' ' + lc(res) + ' at once.' };
       }
@@ -896,7 +899,7 @@
         return { a: play({ res: best.k }), score: best.extra * 4, why: 'Play Merchant Fleet on ' + lc(best.k) + ': 2:1 bank trades this turn get you to ' + goalName(G) + '.' };
       }
       case 'diplomacy': {
-        const holder = st.greatRoad;
+        const holder = st.longestRoute;
         if (holder == null || holder === p) return null;
         const cur = st.roadLen[holder];
         let best = null;
@@ -1176,18 +1179,18 @@
   /* Bank trades that only make progress (or shrink a hand that a 7 would halve). */
   function progressTrade(c) {
     const mem = c.mem, st = c.state;
-    if (mem.bank >= c.L.maxBank) return null;
+    if (mem.supply >= c.L.maxSupply) return null;
     const over = c.handSize > c.limit;
     const f1 = c.F1, f2 = c.F2;
     const wants = [];
     for (const G of [f1, f2]) {
       if (!G) continue;
-      for (const k in G.cost) if (c.hand[k] < G.cost[k] && st.bank[k] > 0 && !mem.gave[k] && wants.indexOf(k) < 0) wants.push(k);
+      for (const k in G.cost) if (c.hand[k] < G.cost[k] && st.supply[k] > 0 && !mem.gave[k] && wants.indexOf(k) < 0) wants.push(k);
     }
     if (!wants.length) {
       if (!over) return null;
       let lk = null;
-      for (const k of RES) if (st.bank[k] > 0 && !mem.gave[k] && (lk == null || c.rate[k] < c.rate[lk])) lk = k;
+      for (const k of RES) if (st.supply[k] > 0 && !mem.gave[k] && (lk == null || c.rate[k] < c.rate[lk])) lk = k;
       if (lk) wants.push(lk);
     }
     let best = null;
@@ -1209,7 +1212,7 @@
     const get = wants.find((k) => k !== best.k);
     if (!get) return null;
     const G = f1 && f1.cost[get] ? f1 : f2;
-    return { a: { t: 'bank_trade', give: best.k, get },
+    return { a: { t: 'supply_trade', give: best.k, get },
       why: 'Trade ' + c.ratio[best.k] + ' spare ' + lc(best.k) + ' for 1 ' + lc(get) + (over ? ': you hold more cards than a 7 would let you keep' : '') + (G ? ', and it moves you towards ' + goalName(G) + '.' : '.') };
   }
 
@@ -1423,7 +1426,7 @@
         prepare(c);
         let bk = null, bv = -Infinity;
         for (const k of RES) {
-          if (st.bank[k] <= 0) continue;
+          if (st.supply[k] <= 0) continue;
           const v = copyValue(c, k, c.hand[k] + 1) + 0.1 * c.regain[k];
           if (v > bv) { bv = v; bk = k; }
         }
@@ -1714,14 +1717,14 @@
     // short of a wish: swap its biggest spare pile at the supply for a missing card, nearest wish first. It
     // only bothers when that finishes the job, or when its hand has grown so big that a 7 would hurt.
     const fat = c.handSize >= 7;
-    if (mem.bank < (fat ? 3 : 2) && coin('bank') < 0.9) {
+    if (mem.supply < (fat ? 3 : 2) && coin('bank') < 0.9) {
       const order = wishes.slice().sort((a, b) => missingOf(a.cost) - missingOf(b.cost));
       for (const w of order) {
         const cost = w.cost;
         const missing = [];
         for (const k in cost) for (let j = c.hand[k]; j < cost[k]; j++) missing.push(k);
-        if (missing.length < 1 || st.bank[missing[0]] <= 0) continue;
-        if (!fat && missing.length > 2 - mem.bank) continue;
+        if (missing.length < 1 || st.supply[missing[0]] <= 0) continue;
+        if (!fat && missing.length > 2 - mem.supply) continue;
         let give = null, sets = 0, pile = 0;
         for (const k of ALL) {
           const spare = c.hand[k] - (cost[k] || 0);
@@ -1730,7 +1733,7 @@
           if (spare >= c.ratio[k] && size > pile) { pile = size; give = k; }
         }
         if (give && (fat || sets >= missing.length)) {
-          const a = { t: 'bank_trade', give, get: missing[0] };
+          const a = { t: 'supply_trade', give, get: missing[0] };
           return { a, why: Bot.describe(st, a) + '.' };
         }
       }
@@ -1913,7 +1916,7 @@
         const nm = lvl >= 1 && lvl <= 5 ? TRACKS[a.track].levels[lvl - 1] : null;
         return 'Improve ' + TRACKS[a.track].name + (nm ? ' to level ' + lvl + ' (' + nm + ')' : '');
       }
-      case 'bank_trade': {
+      case 'supply_trade': {
         const d = E.decision(st);
         const r = d ? E.tradeRatio(st, d.player, a.give) : 4;
         return 'Trade ' + r + ' ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get);

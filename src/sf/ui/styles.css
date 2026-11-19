@@ -49,7 +49,7 @@
 
 /* ---------- panels ---------- */
 .sf .hand-chips.sf-hand { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.sf .sf-bank { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.sf .sf-supply { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .sf .tray .hist { margin-top: 12px; }
 .vpline { font-size: 12px; color: var(--ink-2); }
 .seg { display: inline-flex; gap: 0; }
@@ -68,7 +68,7 @@
 .dv-knight .dv-head { background: #8a2b3a; }
 .dv-victory_point .dv-head { background: #8f6200; }
 .dv-road_building .dv-head { background: #2d6a45; }
-.dv-year_of_plenty .dv-head { background: #2a7f86; }
+.dv-invention .dv-head { background: #2a7f86; }
 .dv-monopoly .dv-head { background: #5a3d8a; }
 .dv-head strong { font-family: var(--font-display); font-size: 13px; }
 .dv-head b { margin-left: auto; font-family: var(--font-display); }

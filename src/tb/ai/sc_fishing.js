@@ -4,7 +4,7 @@
  * - Corners by the water: a corner on a fishing ground or the lake is worth its expected fish tokens per roll
  *   (a token is about 1.8 fish, roughly four fifths of a resource card), in setup, settling and cities.
  * - Spending fish (hard / medium): take the one resource that completes a build (4), a free road where the
- *   planner wants one (5, towards a site or the Longest Road), a development card (7), a steal from the leader
+ *   planner wants one (5, towards a site or the Longest Route), a development card (7), a steal from the leader
  *   when the tokens pile up (3), and taking the robber off the board when it blocks your hexes (2, before the
  *   roll). Payments always use the cheapest set of tokens (least overpay, then fewest tokens).
  * - The 7-token cap: swap the smallest token when a fresh draw is worth more (the unseen tokens are counted
@@ -162,12 +162,12 @@
         const miss = missingOf(c, g);
         if (!miss || !miss.length || miss.length > (hard ? 2 : 1)) continue;
         const r = miss[0];
-        if (!(st.bank[r] > 0)) continue;
+        if (!(st.supply[r] > 0)) continue;
         const p1 = payFor(c, 'take', fish);
         if (!p1) continue;
         let paid = p1.paid;
         if (miss.length === 2) {
-          if (!(st.bank[miss[1]] > (miss[1] === r ? 1 : 0))) continue;
+          if (!(st.supply[miss[1]] > (miss[1] === r ? 1 : 0))) continue;
           const p2 = payFor(c, 'take', minus(fish, p1.pay));
           if (!p2) continue;
           paid += p2.paid;
@@ -200,7 +200,7 @@
       if (pf && spots.includes(c.roadGoal.a.e)) {
         const viaCards = H.holds(c, c.roadGoal.cost) ? 1.6 : 0;
         out.push({ a: { t: 'fish', what: 'road', e: c.roadGoal.a.e, pay: pf.pay }, score: c.roadGoal.value + 0.6 - pf.paid * fpt - viaCards,
-          why: 'Spend ' + fishWords(pf.paid) + ' on a free road: ' + (/Longest Road/.test(c.roadGoal.why || '') ? 'it lengthens your road towards the Longest Road.' : 'it heads for your next settlement site.') });
+          why: 'Spend ' + fishWords(pf.paid) + ' on a free road: ' + (/Longest Route/.test(c.roadGoal.why || '') ? 'it lengthens your road towards the Longest Route.' : 'it heads for your next settlement site.') });
       }
     }
 
@@ -225,7 +225,7 @@
 
     // tokens at the cap: turn fish into a useful card rather than waste the next catch
     if (fish.length >= TB.FISH_MAX && total >= 4 && c.handSize < 7) {
-      const take = H.mostUseful(c, st.bank, 1);
+      const take = H.mostUseful(c, st.supply, 1);
       const r = Object.keys(take)[0];
       const pf = payFor(c, 'take', fish);
       if (r && pf) out.push({ a: { t: 'fish', what: 'take', res: r, pay: pf.pay }, score: 0.9 + 0.1 * H.copyValue(c, r, c.hand[r] + 1),
@@ -276,8 +276,8 @@
     }
     if (total >= 7 && st.devDeck.length && coin('dev') < 0.6) return { a: { t: 'fish', what: 'dev' }, why: 'Trade fish for a development card.' };
     if (total >= 4 && (fish.length >= TB.FISH_MAX || coin('take') < 0.25)) {
-      const opts = RES.filter((k) => st.bank[k] > 0 && !c.prod.rate[p][k]);
-      const pool = opts.length ? opts : RES.filter((k) => st.bank[k] > 0);
+      const opts = RES.filter((k) => st.supply[k] > 0 && !c.prod.rate[p][k]);
+      const pool = opts.length ? opts : RES.filter((k) => st.supply[k] > 0);
       if (pool.length) return { a: { t: 'fish', what: 'take', res: pool[Math.floor(coin('res') * pool.length)] }, why: 'Trade fish for a resource.' };
     }
     return null;

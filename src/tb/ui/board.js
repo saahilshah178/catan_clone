@@ -5,7 +5,7 @@
  * commodity hexes with paths, plaza and X markers, fishing grounds on the frame notches, and the robber
  * beside the board when it is off it.
  *
- * Layer order: sea frame & shore -> harbors -> tiles -> rivers -> [tiles] -> discs -> fishing grounds,
+ * Layer order: sea frame & shore -> ports -> tiles -> rivers -> [tiles] -> discs -> fishing grounds,
  * bridge sites, X markers -> [marks] -> hex targets -> robber -> roads, bridges, trains -> [edges] -> edge
  * targets -> buildings, wagons, knights, barbarians -> [pieces] -> vertex targets -> hints -> [top].
  * The bracketed names are extra layers: the scenario UI plug-in (TB.UI.scenarios[id].layers(ctx, state))
@@ -105,7 +105,7 @@
     const cx = mx + nx * 30, cy = my + ny * 30;
     const va = T.verts[e.a], vb = T.verts[e.b];
     const any = p.type === 'any';
-    const text = any ? '3:1 harbor: trade 3 matching cards of any one kind for 1 card' : label(p.type) + ' harbor: trade 2 ' + label(p.type).toLowerCase() + ' for 1 card of any kind';
+    const text = any ? '3:1 port: trade 3 matching cards of any one kind for 1 card' : label(p.type) + ' port: trade 2 ' + label(p.type).toLowerCase() + ' for 1 card of any kind';
     let s = `<g class="port"><title>${esc(text + '. A settlement or city on either end of this coast lets you use it.')}</title>`;
     s += `<path d="M${f(va.x * S)} ${f(va.y * S)}L${f(cx)} ${f(cy)}L${f(vb.x * S)} ${f(vb.y * S)}" class="pier"/>`;
     s += `<g transform="translate(${f(cx)},${f(cy)}) scale(${PK})"><rect x="-15" y="-15" width="30" height="30" rx="8" class="port-sign${any ? ' any' : ''}"/>`;
@@ -419,7 +419,7 @@
     const m = TB.SC && TB.SC[state.scenario];
     if (m && m[k] !== undefined) return m[k] !== false;
     // the scenarios without a robber (or awards), before their module has loaded
-    const OFF = { robber: ['barbarians', 'traders'], largestArmy: ['barbarians'], longestRoad: ['traders'], gold: [] };
+    const OFF = { robber: ['barbarians', 'traders'], largestArmy: ['barbarians'], longestRoute: ['traders'], gold: [] };
     return !(OFF[k] && OFF[k].includes(state.scenario));
   }
   Board.cfgOn = cfgOn;

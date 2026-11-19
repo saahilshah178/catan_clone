@@ -29,7 +29,7 @@
 
   // what is in the box
   CL.LIMITS = { roads: 15, settlements: 5, cities: 4 };
-  CL.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
+  CL.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
   CL.TILE_BAG = [
     'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'pasture',
     'fields', 'fields', 'fields', 'fields', 'hills', 'hills', 'hills', 'mountains', 'mountains', 'mountains', 'desert',
@@ -41,25 +41,23 @@
 
   CL.TARGET = 10;    // victory points to win, on your own turn
   CL.ARMY_MIN = 3;   // knights needed for Largest Army
-  CL.ROAD_MIN = 5;   // road segments needed for Longest Road
+  CL.ROAD_MIN = 5;   // road segments needed for Longest Route
   CL.AWARD_VP = 2;
   CL.HAND_LIMIT = 7; // more than this when a 7 is rolled and you discard half
 
   CL.DEV = {
     knight: { n: 14, kind: 'knight', name: 'Knight',
-      text: 'Move the robber, then take 1 random resource card from a player with a settlement or city beside it. Stays face up in front of you and counts toward Largest Army.' },
+      text: 'Activate the robber: move it, then take 1 random resource card from a player with a settlement or city beside it. Stays face up in front of you and counts toward Largest Army.' },
     victory_point: { n: 5, kind: 'vp', name: 'Victory Point',
       text: 'Worth 1 victory point. Keep it hidden; it counts toward your total the moment you draw it, so it can win you the game on your turn.' },
     road_building: { n: 2, kind: 'progress', name: 'Road Building',
-      text: 'Place 2 roads for free, following the normal rules for roads.' },
-    year_of_plenty: { n: 2, kind: 'progress', name: 'Year of Plenty',
-      text: 'Take any 2 resource cards from the bank. You may use them to build this turn.' },
+      text: 'Build 2 roads at no cost, following the normal rules for roads.' },
+    invention: { n: 2, kind: 'progress', name: 'Invention',
+      text: 'Take any 2 resource cards from the supply. You may use them to build this turn.' },
     monopoly: { n: 2, kind: 'progress', name: 'Monopoly',
       text: 'Name 1 resource. Every other player must give you all of their cards of that resource.' },
   };
-  CL.DEV_IDS = ['knight', 'victory_point', 'road_building', 'year_of_plenty', 'monopoly'];
-  // the five victory point cards each show a different building
-  CL.VP_NAMES = ['Guildhall', 'Lighthouse', 'Granary', 'Scriptorium', 'Clocktower'];
+  CL.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
 
   CL.devDeckList = function () {
     const out = [];

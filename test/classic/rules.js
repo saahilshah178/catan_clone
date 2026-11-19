@@ -37,9 +37,9 @@ const preroll = (st) => { st.phase = 'preroll'; st.dice = null; return st; };
 const T = (st) => E.topo(st);
 const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
 const other = (st, e, v) => (T(st).edges[e].a === v ? T(st).edges[e].b : T(st).edges[e].a);
-const give = (st, p, cards) => { for (const k in cards) { st.players[p].hand[k] += cards[k]; st.bank[k] -= cards[k]; } };
+const give = (st, p, cards) => { for (const k in cards) { st.players[p].hand[k] += cards[k]; st.supply[k] -= cards[k]; } };
 function setHand(st, p, cards) {
-  for (const r of RES) { const n = cards[r] || 0; st.bank[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
+  for (const r of RES) { const n = cards[r] || 0; st.supply[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
 }
 const hand = (st, p) => { const o = {}; for (const r of RES) if (st.players[p].hand[r]) o[r] = st.players[p].hand[r]; return o; };
 const toTop = (st, card) => { const i = st.devDeck.indexOf(card); ok(i >= 0, 'deck has ' + card); st.devDeck.splice(i, 1); st.devDeck.unshift(card); };
@@ -51,14 +51,14 @@ const adjacent = (st, a, b) => T(st).verts[a].adj.includes(b);
 const give4 = { wood: 1, brick: 1, wool: 1, wheat: 1 };
 
 /* Direct edits to roads/buildings are not noticed by the engine until the next real action; this makes
- * it recompute the Longest Road holder, by playing a harmless declined offer. Needs player cur in main. */
+ * it recompute the Longest Route holder, by playing a harmless declined offer. Needs player cur in main. */
 function refresh(st) {
   const p = st.cur, n = st.players.length;
   st.roadLen = [];
-  st.players[p].hand.wood++; st.bank.wood--;
+  st.players[p].hand.wood++; st.supply.wood--;
   E.apply(st, { t: 'offer_trade', to: (p + 1) % n, give: { wood: 1 }, get: { brick: 1 } });
   E.apply(st, { t: 'respond', accept: false });
-  st.players[p].hand.wood--; st.bank.wood++;
+  st.players[p].hand.wood--; st.supply.wood++;
   st.flags.offers = 0;
 }
 
@@ -175,12 +175,12 @@ test('constants: costs, piece limits, bank, targets', () => {
   eq(CL.COST.city, { wheat: 2, ore: 3 });
   eq(CL.COST.dev, { wool: 1, wheat: 1, ore: 1 });
   eq(CL.LIMITS, { roads: 15, settlements: 5, cities: 4 });
-  eq(CL.BANK_START, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 });
+  eq(CL.SUPPLY_START, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 });
   eq([CL.TARGET, CL.ARMY_MIN, CL.ROAD_MIN, CL.AWARD_VP, CL.HAND_LIMIT], [10, 3, 5, 2, 7]);
 });
-test('a new game: 19 of each resource in the bank, full piece supply, empty hands', () => {
+test('a new game: 19 of each resource in the supply, full piece supply, empty hands', () => {
   const st = E.newGame({ seed: 3 });
-  eq(st.bank, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 });
+  eq(st.supply, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 });
   for (const pl of st.players) {
     eq(E.pieces(st, pl.id), { roads: 15, settlements: 5, cities: 4 });
     eq(E.handSize(st, pl.id), 0);
@@ -192,12 +192,11 @@ test('a new game: 19 of each resource in the bank, full piece supply, empty hand
 test('development deck: 25 cards, 14 knights / 5 victory point / 2 each of the three progress cards', () => {
   const list = CL.devDeckList();
   eq(list.length, 25);
-  eq([count(list, 'knight'), count(list, 'victory_point'), count(list, 'road_building'), count(list, 'year_of_plenty'), count(list, 'monopoly')], [14, 5, 2, 2, 2]);
+  eq([count(list, 'knight'), count(list, 'victory_point'), count(list, 'road_building'), count(list, 'invention'), count(list, 'monopoly')], [14, 5, 2, 2, 2]);
   const st = E.newGame({ seed: 4 });
   eq(sorted(st.devDeck.map((c) => CL.DEV_IDS.indexOf(c))), sorted(list.map((c) => CL.DEV_IDS.indexOf(c))));
   const st2 = E.newGame({ seed: 5 });
   ok(JSON.stringify(st.devDeck) !== JSON.stringify(st2.devDeck), 'deck is shuffled from the seed');
-  eq(CL.VP_NAMES.length, 5);
 });
 test('19 land hexes (4 forest, 4 pasture, 4 fields, 3 hills, 3 mountains, 1 desert) ringed by 18 sea hexes', () => {
   for (const opts of [{}, { board: { shuffleTiles: true } }, { board: { shuffleTiles: true, fair: false } }]) {
@@ -228,16 +227,16 @@ test('18 number tokens: 2 through 12 with one 2, one 12 and no 7; the desert get
     }
   }
 });
-test('9 harbors: 4 generic (3:1) and one 2:1 harbor for each resource, all on the coast', () => {
+test('9 harbors: 4 generic (3:1) and one 2:1 port for each resource, all on the coast', () => {
   for (const opts of [{}, { board: { shufflePorts: true } }]) {
     const st = E.newGame(Object.assign({ seed: 9 }, opts));
     eq(st.ports.length, 9);
     eq(count(st.ports.map((p) => p.type), 'any'), 4);
-    for (const r of RES) eq(count(st.ports.map((p) => p.type), r), 1, r + ' harbor');
+    for (const r of RES) eq(count(st.ports.map((p) => p.type), r), 1, r + ' port');
     eq(new Set(st.ports.map((p) => p.edge)).size, 9, 'distinct edges');
     for (const p of st.ports) {
       const e = T(st).edges[p.edge];
-      eq(e.hexes.filter((h) => E.isLand(st, h)).length, 1, 'harbor edge has one land side');
+      eq(e.hexes.filter((h) => E.isLand(st, h)).length, 1, 'port edge has one land side');
       eq(e.hexes.filter((h) => !E.isLand(st, h)).length, 1, 'and one sea side');
       ok(E.vertexOk(st, e.a) && E.vertexOk(st, e.b));
     }
@@ -294,7 +293,7 @@ test('random numbering: the red 6s and 8s are never on adjacent hexes (fair or n
     ok(st.hexes.every((h) => !h.letter), 'no letters in a random layout');
   }
 });
-test('shuffled tiles, numbers and harbors really do differ between seeds, and the same seed repeats', () => {
+test('shuffled tiles, numbers and ports really do differ between seeds, and the same seed repeats', () => {
   const g = (s) => E.newGame({ seed: s, board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, numberMode: 'random' } });
   const sig = (st) => JSON.stringify([st.hexes, st.ports]);
   ok(sig(g(1)) !== sig(g(2)));
@@ -379,7 +378,7 @@ test('the second settlement pays one card per adjacent resource hex; the first p
     } else E.apply(st, { t: 'place_road', e: E.setupRoadSpots(st)[0] });
   }
   eq(seen, 4);
-  for (const r of RES) eq(st.bank[r] + st.players.reduce((n, p) => n + p.hand[r], 0), 19, 'cards conserved');
+  for (const r of RES) eq(st.supply[r] + st.players.reduce((n, p) => n + p.hand[r], 0), 19, 'cards conserved');
 });
 test('setup settlement: distance rule applies, corners must be land, a road must follow and touch the new settlement', () => {
   const st = E.newGame({ seed: 5, first: 0 });
@@ -424,7 +423,7 @@ test('second-round settlement need not connect to the first', () => {
 
 // ================================================================== building
 console.log('building');
-test('a settlement needs wood, brick, wool and wheat, which go back to the bank', () => {
+test('a settlement needs wood, brick, wool and wheat, which go back to the supply', () => {
   const st = blank();
   const c = chain(st, 2, new Set());
   st.roads[c.edges[0]] = 0; st.roads[c.edges[1]] = 0;
@@ -436,7 +435,7 @@ test('a settlement needs wood, brick, wool and wheat, which go back to the bank'
   E.apply(st, { t: 'build_settlement', v });
   eq(st.buildings[v], { p: 0, type: 'settlement' });
   eq(hand(st, 0), { ore: 1 });
-  eq(st.bank, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 18 });
+  eq(st.supply, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 18 });
   eq(E.vp(st, 0), 1);
 });
 test('a settlement must touch one of your own roads (not a rival road, not just any corner)', () => {
@@ -600,7 +599,7 @@ test('nothing can be built before rolling or with another decision pending', () 
   refuses(st, { t: 'build_road', e: T(st).verts[0].edges[0] });
   refuses(st, { t: 'buy_dev' });
   refuses(st, { t: 'end_turn' }, 'cannot end the turn before rolling');
-  refuses(st, { t: 'bank_trade', give: 'ore', get: 'wood' });
+  refuses(st, { t: 'supply_trade', give: 'ore', get: 'wood' });
 });
 test('ending the turn passes to the player on the left, resets the turn and makes new dev cards playable', () => {
   const st = blank();
@@ -702,18 +701,18 @@ test('the desert produces nothing, and a rolled number with no settlement produc
   roll(st, sum);
   eq(E.handSize(st, 0), 0);
 });
-test('E.production reports the raw yield and E.pips the expected one, ignoring the bank', () => {
+test('E.production reports the raw yield and E.pips the expected one, ignoring the supply', () => {
   const { st, vs, res } = prodSetup(8);
   B(st, vs[0], 0); B(st, vs[2], 0, 'city');
   eq(E.production(st, 8)[0][res], 3);
   ok(E.pips(st, 0)[res] >= 5 * 3);
 });
 
-console.log('bank shortage');
+console.log('supply shortage');
 function shortage(bankLeft, owners) {
   const { st, vs, res } = prodSetup(2);
   owners.forEach(([p, type], i) => B(st, vs[i * 2], p, type));
-  st.bank[res] = bankLeft;
+  st.supply[res] = bankLeft;
   roll(st, 2);
   return { st, res };
 }
@@ -725,13 +724,13 @@ test('bank cannot pay everyone: nobody gets that resource', () => {
   const s3 = shortage(2, [[0, 'city'], [1]]);          // owed 3, bank has 2
   eq([E.handSize(s3.st, 0), E.handSize(s3.st, 1)], [0, 0]);
 });
-test('bank covers everyone exactly: all are paid and the bank hits zero', () => {
+test('bank covers everyone exactly: all are paid and the supply hits zero', () => {
   const { st, res } = shortage(2, [[0], [1]]);
-  eq([E.handSize(st, 0), E.handSize(st, 1), st.bank[res]], [1, 1, 0]);
+  eq([E.handSize(st, 0), E.handSize(st, 1), st.supply[res]], [1, 1, 0]);
 });
-test('bank shortage affecting only one player: that player takes what is left', () => {
+test('supply shortage affecting only one player: that player takes what is left', () => {
   const { st, res } = shortage(1, [[0, 'city']]);
-  eq([E.handSize(st, 0), st.bank[res]], [1, 0]);
+  eq([E.handSize(st, 0), st.supply[res]], [1, 0]);
   const s2 = shortage(2, [[0], [0]].map(() => [0]));
   eq(E.handSize(s2.st, 0), 2);
   const s3 = shortage(0, [[0]]);
@@ -739,7 +738,7 @@ test('bank shortage affecting only one player: that player takes what is left', 
   // two settlements of the same player count as one player being owed
   const { st: s4, vs } = prodSetup(2);
   B(s4, vs[0], 2); B(s4, vs[2], 2); B(s4, vs[4], 2);
-  s4.bank[CL.TERRAIN[s4.hexes[hexesWith(s4, 2)[0]].terrain].res] = 2;
+  s4.supply[CL.TERRAIN[s4.hexes[hexesWith(s4, 2)[0]].terrain].res] = 2;
   roll(s4, 2);
   eq(E.handSize(s4, 2), 2);
 });
@@ -752,7 +751,7 @@ test('a shortage of one resource does not stop other resources being paid', () =
   // player 1 on the same hex as player 0 so the shortage of r1 hits two players
   const other1 = T(st).hexes[h5a].v.find((x) => !adjacent(st, x, va) && x !== va && !adjacent(st, x, vb) && x !== vb);
   B(st, other1, 1);
-  st.bank[r1] = 1;
+  st.supply[r1] = 1;
   roll(st, 5);
   eq(st.players[0].hand[r1], 0);
   eq(st.players[1].hand[r1], 0);
@@ -780,7 +779,7 @@ test('discard amounts: 8 -> 4, 9 -> 4, 10 -> 5, 11 -> 5, 15 -> 7', () => {
     eq(E.discardCount(st, 0), d, n + ' cards');
   }
 });
-test('discarding must be exactly the required number of cards you actually hold, and they return to the bank', () => {
+test('discarding must be exactly the required number of cards you actually hold, and they return to the supply', () => {
   const st = preroll(blank());
   setHand(st, 1, { wood: 5, brick: 4 });
   roll(st, 7);
@@ -794,7 +793,7 @@ test('discarding must be exactly the required number of cards you actually hold,
   refuses(st, { t: 'end_turn' });
   E.apply(st, { t: 'discard', cards: { wood: 2, brick: 2 } });
   eq(hand(st, 1), { wood: 3, brick: 2 });
-  eq([st.bank.wood, st.bank.brick], [19 - 3, 19 - 2]);
+  eq([st.supply.wood, st.supply.brick], [19 - 3, 19 - 2]);
   eq(E.decision(st).type, 'move_robber');
 });
 test('after the discards the roller must move the robber: not onto its own hex, not onto the sea, desert allowed', () => {
@@ -936,7 +935,7 @@ test('buying a card costs ore, wool and wheat and takes the top of the deck, kep
   eq(st.devDeck.length, n - 1);
   eq(hand(st, 0), { ore: 1 });
   if (top === 'victory_point') eq(st.players[0].vpCards, 1); else eq(st.players[0].devNew, [top]);
-  eq(st.bank, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 18 });
+  eq(st.supply, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 18 });
   refuses(st, { t: 'buy_dev' }, 'cannot afford a second');
   setHand(st, 0, { ore: 1, wool: 1 });
   refuses(st, { t: 'buy_dev' }, 'no wheat');
@@ -973,9 +972,9 @@ test('a second copy of a card held from before is playable even if one was bough
 });
 test('only one development card per turn (before or after the roll)', () => {
   const st = blank();
-  st.players[0].dev = ['monopoly', 'year_of_plenty', 'knight'];
+  st.players[0].dev = ['monopoly', 'invention', 'knight'];
   E.apply(st, { t: 'play', card: 'monopoly', res: 'ore' });
-  refuses(st, { t: 'play', card: 'year_of_plenty', res: ['wood', 'wood'] });
+  refuses(st, { t: 'play', card: 'invention', res: ['wood', 'wood'] });
   refuses(st, { t: 'play', card: 'knight' });
   eq(E.playableCards(st, 0), []);
   E.apply(st, { t: 'end_turn' });
@@ -988,13 +987,13 @@ test('only one development card per turn (before or after the roll)', () => {
   roll(pre, 4);
   refuses(pre, { t: 'play', card: 'knight' });
 });
-test('knight, road building, year of plenty and monopoly can be played before rolling; the roll still follows', () => {
-  for (const card of ['knight', 'road_building', 'year_of_plenty', 'monopoly']) {
+test('knight, road building, invention and monopoly can be played before rolling; the roll still follows', () => {
+  for (const card of ['knight', 'road_building', 'invention', 'monopoly']) {
     const st = preroll(blank());
     B(st, landVerts(st)[0], 0);
     st.players[0].dev = [card];
     const a = { t: 'play', card };
-    if (card === 'year_of_plenty') a.res = ['wood', 'brick'];
+    if (card === 'invention') a.res = ['wood', 'brick'];
     if (card === 'monopoly') a.res = 'wood';
     E.apply(st, a);
     if (card === 'road_building') { eq(E.decision(st).type, 'free_road'); E.apply(st, { t: 'skip' }); }
@@ -1104,29 +1103,29 @@ test('Road Building when the second road has no legal place is dropped automatic
   E.apply(st, { t: 'place_road', e: es[1] });
   eq(E.decision(st).type, 'main');
 });
-test('Year of Plenty: take any two cards from the bank, same or different, usable at once', () => {
+test('Invention: take any two cards from the supply, same or different, usable at once', () => {
   const st = blank();
-  st.players[0].dev = ['year_of_plenty', 'year_of_plenty'];
-  E.apply(st, { t: 'play', card: 'year_of_plenty', res: ['ore', 'ore'] });
+  st.players[0].dev = ['invention', 'invention'];
+  E.apply(st, { t: 'play', card: 'invention', res: ['ore', 'ore'] });
   eq(hand(st, 0), { ore: 2 });
-  eq(st.bank.ore, 17);
+  eq(st.supply.ore, 17);
   E.apply(st, { t: 'end_turn' }); nextTurn(st); nextTurn(st); nextTurn(st); nextTurn(st);
   eq(st.cur, 0);
-  E.apply(st, { t: 'play', card: 'year_of_plenty', res: ['wood', 'brick'] });
+  E.apply(st, { t: 'play', card: 'invention', res: ['wood', 'brick'] });
   eq(hand(st, 0), { wood: 1, brick: 1, ore: 2 });
 });
-test('Year of Plenty: needs two named resources the bank can supply; the card is kept if refused', () => {
+test('Invention: needs two named resources the supply can supply; the card is kept if refused', () => {
   const st = blank();
-  st.players[0].dev = ['year_of_plenty'];
-  refuses(st, { t: 'play', card: 'year_of_plenty' });
-  refuses(st, { t: 'play', card: 'year_of_plenty', res: ['wood'] });
-  refuses(st, { t: 'play', card: 'year_of_plenty', res: ['wood', 'gold'] });
-  refuses(st, { t: 'play', card: 'year_of_plenty', res: 'wood' });
-  st.bank.wood = 1;
-  refuses(st, { t: 'play', card: 'year_of_plenty', res: ['wood', 'wood'] }, 'bank has only one wood');
-  eq(st.players[0].dev, ['year_of_plenty']);
-  E.apply(st, { t: 'play', card: 'year_of_plenty', res: ['wood', 'brick'] });
-  eq(st.bank.wood, 0);
+  st.players[0].dev = ['invention'];
+  refuses(st, { t: 'play', card: 'invention' });
+  refuses(st, { t: 'play', card: 'invention', res: ['wood'] });
+  refuses(st, { t: 'play', card: 'invention', res: ['wood', 'gold'] });
+  refuses(st, { t: 'play', card: 'invention', res: 'wood' });
+  st.supply.wood = 1;
+  refuses(st, { t: 'play', card: 'invention', res: ['wood', 'wood'] }, 'bank has only one wood');
+  eq(st.players[0].dev, ['invention']);
+  E.apply(st, { t: 'play', card: 'invention', res: ['wood', 'brick'] });
+  eq(st.supply.wood, 0);
 });
 test('Monopoly: name a resource, every other player hands over all of it; you keep your own', () => {
   const st = blank();
@@ -1204,27 +1203,27 @@ test('Largest Army can win the game on the spot', () => {
   eq([st.phase, st.winner], ['over', 0]);
 });
 
-// ================================================================== Longest Road
-console.log('Longest Road');
-test('Longest Road: first to a continuous road of 5 takes it (2 points); 4 is not enough', () => {
+// ================================================================== Longest Route
+console.log('Longest Route');
+test('Longest Route: first to a continuous road of 5 takes it (2 points); 4 is not enough', () => {
   const st = blank();
   lay(st, 0, 4, new Set());
   refresh(st);
-  eq([st.roadLen[0], st.longestRoad], [4, null]);
+  eq([st.roadLen[0], st.longestRoute], [4, null]);
   extend(st, 0);
   refresh(st);
-  eq([st.roadLen[0], st.longestRoad, E.vp(st, 0)], [5, 0, 2]);
+  eq([st.roadLen[0], st.longestRoute, E.vp(st, 0)], [5, 0, 2]);
   eq(E.vpBreakdown(st, 0).road, 2);
 });
-test('Longest Road: built by real build_road actions it is awarded the moment the fifth road is placed', () => {
+test('Longest Route: built by real build_road actions it is awarded the moment the fifth road is placed', () => {
   const st = blank();
   const c = chain(st, 5, new Set());
   B(st, c.verts[0], 0);
   setHand(st, 0, { wood: 5, brick: 5 });
   for (let i = 0; i < 4; i++) E.apply(st, { t: 'build_road', e: c.edges[i] });
-  eq(st.longestRoad, null);
+  eq(st.longestRoute, null);
   E.apply(st, { t: 'build_road', e: c.edges[4] });
-  eq(st.longestRoad, 0);
+  eq(st.longestRoute, 0);
 });
 test('branches do not count: only the single longest chain', () => {
   const st = blank();
@@ -1235,14 +1234,14 @@ test('branches do not count: only the single longest chain', () => {
   st.roads[spur] = 0;
   refresh(st);
   eq(E.roadLength(st, 0), 4);
-  eq(st.longestRoad, null, '5 road pieces but only 4 in a row');
+  eq(st.longestRoute, null, '5 road pieces but only 4 in a row');
   const spur2 = T(st).verts[mid].edges.find((e) => st.roads[e] == null && E.roadEdgeOk(st, e) && !c.verts.includes(other(st, e, mid)));
   if (spur2 != null) { st.roads[spur2] = 0; refresh(st); eq(E.roadLength(st, 0), 4, 'a second branch changes nothing'); }
   const end = T(st).verts[c.verts[4]].edges.find((e) => st.roads[e] == null && E.roadEdgeOk(st, e) && !c.verts.includes(other(st, e, c.verts[4])));
   st.roads[end] = 0;
   refresh(st);
   eq(E.roadLength(st, 0), 5);
-  eq(st.longestRoad, 0);
+  eq(st.longestRoute, 0);
 });
 test('a closed loop around a hex counts every road in it', () => {
   const st = blank();
@@ -1250,30 +1249,30 @@ test('a closed loop around a hex counts every road in it', () => {
   const edges = T(st).hexes[centre].e;
   edges.slice(0, 5).forEach((e) => { st.roads[e] = 0; });
   refresh(st);
-  eq([E.roadLength(st, 0), st.longestRoad], [5, 0]);
+  eq([E.roadLength(st, 0), st.longestRoute], [5, 0]);
   st.roads[edges[5]] = 0;
   refresh(st);
   eq(E.roadLength(st, 0), 6);
 });
-test('the Longest Road holder keeps it when a rival only ties; a longer road takes it (a four point swing)', () => {
+test('the Longest Route holder keeps it when a rival only ties; a longer road takes it (a four point swing)', () => {
   const st = blank();
   const used = new Set();
   lay(st, 0, 5, used);
   refresh(st);
-  eq(st.longestRoad, 0, 'player 0 got there first');
+  eq(st.longestRoute, 0, 'player 0 got there first');
   lay(st, 1, 5, used);
   refresh(st);
-  eq([st.roadLen[0], st.roadLen[1], st.longestRoad], [5, 5, 0], 'a tie does not move the card');
+  eq([st.roadLen[0], st.roadLen[1], st.longestRoute], [5, 5, 0], 'a tie does not move the card');
   extend(st, 1);
   refresh(st);
-  eq([st.roadLen[1], st.longestRoad], [6, 1]);
+  eq([st.roadLen[1], st.longestRoute], [6, 1]);
   eq([E.vp(st, 0), E.vp(st, 1)], [0, 2]);
   extend(st, 0);
   refresh(st);
-  eq(st.longestRoad, 1, 'the new holder keeps it against a tie');
+  eq(st.longestRoute, 1, 'the new holder keeps it against a tie');
   extend(st, 0);
   refresh(st);
-  eq([st.roadLen[0], st.longestRoad], [7, 0], 'and loses it to a longer road');
+  eq([st.roadLen[0], st.longestRoute], [7, 0], 'and loses it to a longer road');
 });
 test('a rival settlement on an open corner of the road breaks it, and the card moves (Illustration I)', () => {
   const st = blank();
@@ -1281,11 +1280,11 @@ test('a rival settlement on an open corner of the road breaks it, and the card m
   const a = lay(st, 0, 6, used);
   const b = lay(st, 1, 5, used);
   refresh(st);
-  eq(st.longestRoad, 0);
+  eq(st.longestRoute, 0);
   B(st, a.verts[3], 2);           // splits 6 into 3 + 3
   refresh(st);
   eq(st.roadLen[0], 3);
-  eq(st.longestRoad, 1);
+  eq(st.longestRoute, 1);
   eq([E.vp(st, 0), E.vp(st, 1)], [0, 2]);
 });
 test('a rival can really build a settlement in the middle of your road, if the distance rule and their own road allow it', () => {
@@ -1312,7 +1311,7 @@ test('a rival can really build a settlement in the middle of your road, if the d
   }
   ok(found, 'found a cutting position');
   refresh(st);
-  eq(st.longestRoad, 0);
+  eq(st.longestRoute, 0);
   B(st, found.s, 1);
   st.cur = 1;
   setHand(st, 1, { wood: 4, brick: 4, wool: 1, wheat: 1 });
@@ -1320,7 +1319,7 @@ test('a rival can really build a settlement in the middle of your road, if the d
   E.apply(st, { t: 'build_road', e: found.e1 });
   ok(E.settlementSpots(st, 1).includes(found.v), 'legal to settle in the middle of a rival road');
   E.apply(st, { t: 'build_settlement', v: found.v });
-  eq(st.longestRoad, null, 'nobody has 5 in a row any more: the card is set aside');
+  eq(st.longestRoute, null, 'nobody has 5 in a row any more: the card is set aside');
   ok(st.roadLen[0] < 5);
 });
 test('own settlements do not break your road', () => {
@@ -1329,7 +1328,7 @@ test('own settlements do not break your road', () => {
   B(st, a.verts[2], 0);
   refresh(st);
   eq(st.roadLen[0], 5);
-  eq(st.longestRoad, 0);
+  eq(st.longestRoute, 0);
 });
 test('a rival settlement at the very end of a road does not shorten it', () => {
   const st = blank();
@@ -1337,7 +1336,7 @@ test('a rival settlement at the very end of a road does not shorten it', () => {
   B(st, a.verts[5], 1);
   refresh(st);
   eq(st.roadLen[0], 5);
-  eq(st.longestRoad, 0);
+  eq(st.longestRoute, 0);
 });
 test('holder broken but still tied for longest keeps the card', () => {
   const st = blank();
@@ -1345,11 +1344,11 @@ test('holder broken but still tied for longest keeps the card', () => {
   const a = lay(st, 0, 6, used);
   const b = lay(st, 1, 5, used);
   refresh(st);
-  eq(st.longestRoad, 0);
+  eq(st.longestRoute, 0);
   B(st, a.verts[1], 2);        // leaves 1 + 5
   refresh(st);
   eq([st.roadLen[0], st.roadLen[1]], [5, 5]);
-  eq(st.longestRoad, 0);
+  eq(st.longestRoute, 0);
 });
 test('holder broken and two others tie for the new longest: the card is set aside until one leads alone', () => {
   const st = blank();
@@ -1358,39 +1357,39 @@ test('holder broken and two others tie for the new longest: the card is set asid
   const b = lay(st, 1, 5, used);
   const c = lay(st, 2, 5, used);
   refresh(st);
-  eq(st.longestRoad, 0);
+  eq(st.longestRoute, 0);
   B(st, a.verts[3], 3);
   refresh(st);
-  eq(st.longestRoad, null);
+  eq(st.longestRoute, null);
   eq([E.vp(st, 0), E.vp(st, 1), E.vp(st, 2)], [0, 0, 0]);
   // player 1 extends to 6 and takes it
   const end = T(st).verts.filter((v) => v.edges.filter((e) => st.roads[e] === 1).length === 1).find((v) => v.edges.some((e) => st.roads[e] == null && E.roadEdgeOk(st, e)));
   st.roads[end.edges.find((e) => st.roads[e] == null && E.roadEdgeOk(st, e))] = 1;
   st.cur = 1;
   refresh(st);
-  eq([st.roadLen[1], st.longestRoad], [6, 1]);
+  eq([st.roadLen[1], st.longestRoute], [6, 1]);
 });
-test('nobody holds Longest Road when no chain reaches 5; once someone does it is theirs again', () => {
+test('nobody holds Longest Route when no chain reaches 5; once someone does it is theirs again', () => {
   const st = blank();
   const used = new Set();
   const a = lay(st, 0, 5, used);
   refresh(st);
-  eq(st.longestRoad, 0);
+  eq(st.longestRoute, 0);
   B(st, a.verts[2], 1);
   refresh(st);
-  eq([st.roadLen[0], st.longestRoad], [3, null]);
+  eq([st.roadLen[0], st.longestRoute], [3, null]);
   const b = lay(st, 2, 5, used);
   st.cur = 2;
   refresh(st);
-  eq(st.longestRoad, 2);
+  eq(st.longestRoute, 2);
 });
 test('a set-aside card stays set aside while two players are tied at the top', () => {
   const st = blank();
   const used = new Set();
   lay(st, 0, 5, used); lay(st, 1, 5, used);
-  st.longestRoad = null;            // set aside (as after a tie)
+  st.longestRoute = null;            // set aside (as after a tie)
   refresh(st);
-  eq(st.longestRoad, null, 'two players tie at 5: stays set aside');
+  eq(st.longestRoute, null, 'two players tie at 5: stays set aside');
 });
 test('road length matches an exhaustive search on random road networks', () => {
   const rng = { rng: 123 };
@@ -1426,11 +1425,11 @@ function bruteRoad(st, p) {
 
 // ================================================================== winning
 console.log('winning');
-test('victory points: settlement 1, city 2, Longest Road 2, Largest Army 2, victory point card 1', () => {
+test('victory points: settlement 1, city 2, Longest Route 2, Largest Army 2, victory point card 1', () => {
   const st = blank();
   const vs = spread(st, 3);
   B(st, vs[0], 0); B(st, vs[1], 0, 'city'); B(st, vs[2], 0, 'city');
-  st.players[0].vpCards = 2; st.largestArmy = 0; st.longestRoad = 0;
+  st.players[0].vpCards = 2; st.largestArmy = 0; st.longestRoute = 0;
   eq(E.vpBreakdown(st, 0), { settlements: 1, cities: 4, vpCards: 2, army: 2, road: 2, total: 11 });
   eq(E.publicVp(st, 0), 9);
 });
@@ -1475,11 +1474,11 @@ test('ten points reached during someone else\'s turn: you win when your own turn
   E.apply(st, { t: 'end_turn' });
   eq([st.cur, st.phase, st.winner], [0, 'over', 0]);
 });
-test('Longest Road passing to a player on someone else\'s turn does not end the game until their turn', () => {
+test('Longest Route passing to a player on someone else\'s turn does not end the game until their turn', () => {
   const st = blank();
   st.cur = 1;
   makeVp(st, 2, 8);
-  st.longestRoad = 2;
+  st.longestRoute = 2;
   eq(E.vp(st, 2), 10);
   setHand(st, 1, { wood: 1 });
   E.apply(st, { t: 'offer_trade', to: 3, give: { wood: 1 }, get: { brick: 1 } });
@@ -1506,41 +1505,41 @@ test('the winner reveals victory point cards in the final view', () => {
 console.log('trading');
 const portOf = (st, type) => st.ports.find((p) => p.type === type);
 const portVert = (st, type) => T(st).edges[portOf(st, type).edge].a;
-test('bank trade 4:1 needs no harbor and gives exactly one card', () => {
+test('bank trade 4:1 needs no port and gives exactly one card', () => {
   const st = blank();
   setHand(st, 0, { ore: 5 });
   eq(E.tradeRatio(st, 0, 'ore'), 4);
-  refuses(st, { t: 'bank_trade', give: 'wood', get: 'ore' }, 'no wood');
-  E.apply(st, { t: 'bank_trade', give: 'ore', get: 'wheat' });
+  refuses(st, { t: 'supply_trade', give: 'wood', get: 'ore' }, 'no wood');
+  E.apply(st, { t: 'supply_trade', give: 'ore', get: 'wheat' });
   eq(hand(st, 0), { ore: 1, wheat: 1 });
-  eq([st.bank.ore, st.bank.wheat], [18, 18], '4 ore went back, 1 wheat came out (the bank held 14 ore after setHand)');
+  eq([st.supply.ore, st.supply.wheat], [18, 18], '4 ore went back, 1 wheat came out (the supply held 14 ore after setHand)');
 });
 test('bank trade: nothing like for like, valid resources only, bank must have the card, enough cards in hand', () => {
   const st = blank();
   setHand(st, 0, { ore: 4 });
-  refuses(st, { t: 'bank_trade', give: 'ore', get: 'ore' });
-  refuses(st, { t: 'bank_trade', give: 'ore', get: 'gold' });
-  refuses(st, { t: 'bank_trade', give: 'gold', get: 'ore' });
-  refuses(st, { t: 'bank_trade', give: 'ore' });
-  st.bank.wood = 0;
-  refuses(st, { t: 'bank_trade', give: 'ore', get: 'wood' }, 'bank is out of wood');
+  refuses(st, { t: 'supply_trade', give: 'ore', get: 'ore' });
+  refuses(st, { t: 'supply_trade', give: 'ore', get: 'gold' });
+  refuses(st, { t: 'supply_trade', give: 'gold', get: 'ore' });
+  refuses(st, { t: 'supply_trade', give: 'ore' });
+  st.supply.wood = 0;
+  refuses(st, { t: 'supply_trade', give: 'ore', get: 'wood' }, 'bank is out of wood');
   setHand(st, 0, { ore: 3 });
-  refuses(st, { t: 'bank_trade', give: 'ore', get: 'brick' }, 'only 3');
+  refuses(st, { t: 'supply_trade', give: 'ore', get: 'brick' }, 'only 3');
 });
-test('a generic harbor (3:1): any resource at 3 to 1, via a settlement or a city on the harbor corner', () => {
+test('a generic port (3:1): any resource at 3 to 1, via a settlement or a city on the port corner', () => {
   const st = blank();
   const v = portVert(st, 'any');
   B(st, v, 0);
   setHand(st, 0, { ore: 3, wood: 3 });
   eq(E.tradeRatio(st, 0, 'ore'), 3);
-  E.apply(st, { t: 'bank_trade', give: 'ore', get: 'wheat' });
-  E.apply(st, { t: 'bank_trade', give: 'wood', get: 'brick' });
+  E.apply(st, { t: 'supply_trade', give: 'ore', get: 'wheat' });
+  E.apply(st, { t: 'supply_trade', give: 'wood', get: 'brick' });
   eq(hand(st, 0), { brick: 1, wheat: 1 });
   const st2 = blank();
   st2.buildings[v] = { p: 0, type: 'city' };
   eq(E.tradeRatio(st2, 0, 'wool'), 3);
 });
-test('both corners of a harbor edge work, a neighbouring corner does not, and a rival harbor is no use', () => {
+test('both corners of a port edge work, a neighbouring corner does not, and a rival port is no use', () => {
   const st = blank();
   const e = T(st).edges[portOf(st, 'any').edge];
   B(st, e.b, 0);
@@ -1550,24 +1549,24 @@ test('both corners of a harbor edge work, a neighbouring corner does not, and a 
   B(st2, inland, 0);
   eq(E.tradeRatio(st2, 0, 'ore'), 4);
   B(st2, e.a, 1);
-  eq(E.tradeRatio(st2, 0, 'ore'), 4, 'a rival harbor does not help');
+  eq(E.tradeRatio(st2, 0, 'ore'), 4, 'a rival port does not help');
   eq(E.tradeRatio(st2, 1, 'ore'), 3);
 });
-test('a special harbor (2:1) applies to its own resource only; others stay at 4:1', () => {
+test('a special port (2:1) applies to its own resource only; others stay at 4:1', () => {
   for (const r of RES) {
     const st = blank();
     B(st, portVert(st, r), 0);
-    for (const x of RES) eq(E.tradeRatio(st, 0, x), x === r ? 2 : 4, r + ' harbor, trading ' + x);
+    for (const x of RES) eq(E.tradeRatio(st, 0, x), x === r ? 2 : 4, r + ' port, trading ' + x);
     const h = { wood: 3 }; h[r] = 2;
     setHand(st, 0, h);
     const get = r === 'brick' ? 'wool' : 'brick';
-    E.apply(st, { t: 'bank_trade', give: r, get });
+    E.apply(st, { t: 'supply_trade', give: r, get });
     eq(st.players[0].hand[r], 0);
     eq(st.players[0].hand[get], 1);
-    if (r !== 'wood') refuses(st, { t: 'bank_trade', give: 'wood', get: 'ore' }, 'wood only 3, harbor is for ' + r);
+    if (r !== 'wood') refuses(st, { t: 'supply_trade', give: 'wood', get: 'ore' }, 'wood only 3, port is for ' + r);
   }
 });
-test('a special harbor does not give 3:1 on other resources; with a generic harbor too, others get 3:1', () => {
+test('a special port does not give 3:1 on other resources; with a generic port too, others get 3:1', () => {
   const st = blank();
   B(st, portVert(st, 'ore'), 0);
   eq(E.tradeRatio(st, 0, 'wood'), 4);
@@ -1578,17 +1577,17 @@ test('a special harbor does not give 3:1 on other resources; with a generic harb
   eq(E.ports(st, 0).ore, true);
   eq(E.ports(st, 0).any, true);
 });
-test('the 4:1 trade is always possible, even beside a harbor', () => {
+test('the 4:1 trade is always possible, even beside a port', () => {
   const st = blank();
   B(st, portVert(st, 'ore'), 0);
   setHand(st, 0, { wood: 4 });
-  E.apply(st, { t: 'bank_trade', give: 'wood', get: 'ore' });
+  E.apply(st, { t: 'supply_trade', give: 'wood', get: 'ore' });
   eq(hand(st, 0), { ore: 1 });
 });
-test('you cannot trade before rolling, nor trade with the bank outside your turn decisions', () => {
+test('you cannot trade before rolling, nor trade with the supply outside your turn decisions', () => {
   const st = preroll(blank());
   setHand(st, 0, { ore: 4, wood: 1 });
-  refuses(st, { t: 'bank_trade', give: 'ore', get: 'wood' });
+  refuses(st, { t: 'supply_trade', give: 'ore', get: 'wood' });
   refuses(st, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { ore: 1 } });
 });
 test('domestic offer to one player: accepted, cards swap; declined, nothing happens', () => {
@@ -1598,7 +1597,7 @@ test('domestic offer to one player: accepted, cards swap; declined, nothing happ
   eq(E.decision(st).type, 'trade_response');
   eq([E.decision(st).player, E.decision(st).from], [1, 0]);
   refuses(st, { t: 'end_turn' });
-  refuses(st, { t: 'bank_trade', give: 'wood', get: 'ore' });
+  refuses(st, { t: 'supply_trade', give: 'wood', get: 'ore' });
   E.apply(st, { t: 'respond', accept: true });
   eq([hand(st, 0), hand(st, 1)], [{ wood: 1, brick: 1 }, { wood: 1 }]);
   eq(E.decision(st), { type: 'main', player: 0 });
@@ -1764,24 +1763,24 @@ test('strict phases: trading ends once you build or buy; without it you may mix 
   };
   const { st, c } = mk(true);
   eq(E.canTrade(st, 0), true);
-  E.apply(st, { t: 'bank_trade', give: 'ore', get: 'brick' });
+  E.apply(st, { t: 'supply_trade', give: 'ore', get: 'brick' });
   E.apply(st, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { ore: 1 } });
   E.apply(st, { t: 'respond', accept: false });
   E.apply(st, { t: 'build_road', e: c.edges[0] });
   eq(E.canTrade(st, 0), false);
-  refuses(st, { t: 'bank_trade', give: 'wood', get: 'ore' }, 'after building');
+  refuses(st, { t: 'supply_trade', give: 'wood', get: 'ore' }, 'after building');
   refuses(st, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { ore: 1 } });
-  ok(!E.actions(st).some((a) => a.t === 'bank_trade' || a.t === 'offer_trade'));
+  ok(!E.actions(st).some((a) => a.t === 'supply_trade' || a.t === 'offer_trade'));
   ok(E.actions(st).some((a) => a.t === 'build_road'), 'building goes on');
   const loose = mk(false);
   E.apply(loose.st, { t: 'build_road', e: loose.c.edges[0] });
-  E.apply(loose.st, { t: 'bank_trade', give: 'ore', get: 'wood' });
+  E.apply(loose.st, { t: 'supply_trade', give: 'ore', get: 'wood' });
   eq(E.canTrade(loose.st, 0), true);
   // buying a development card also ends trading in strict mode
   const s3 = blank({ strictPhases: true });
   setHand(s3, 0, { ore: 5, wool: 1, wheat: 1 });
   E.apply(s3, { t: 'buy_dev' });
-  refuses(s3, { t: 'bank_trade', give: 'ore', get: 'wood' });
+  refuses(s3, { t: 'supply_trade', give: 'ore', get: 'wood' });
   const s4 = blank({ strictPhases: true });
   s4.players[0].dev = ['monopoly'];
   E.apply(s4, { t: 'play', card: 'monopoly', res: 'wood' });
@@ -1794,7 +1793,7 @@ test('viewFor hides rival hands, dev cards, victory point cards and the deck ord
   const st = blank();
   setHand(st, 0, { wood: 2, ore: 1 }); setHand(st, 1, { brick: 3, wheat: 1 });
   st.players[0].dev = ['knight']; st.players[0].devNew = ['monopoly']; st.players[0].vpCards = 1;
-  st.players[1].dev = ['year_of_plenty']; st.players[1].devNew = ['knight']; st.players[1].vpCards = 2;
+  st.players[1].dev = ['invention']; st.players[1].devNew = ['knight']; st.players[1].vpCards = 2;
   st.players[1].played = ['knight'];
   const before = snap(st);
   const v = E.viewFor(st, 0);

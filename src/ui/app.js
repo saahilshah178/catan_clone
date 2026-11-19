@@ -36,17 +36,19 @@
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
   // ------------------------------------------------------------ storage
+  const SAVE = 'brackenhold.save', SETTINGS = 'brackenhold.settings';
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window: play on without saving */ } },
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
   };
   function save() {
-    store.set('brackenhold.settings', U.settings);
-    if (U.state && !net.on) store.set('brackenhold.save', U.state); // an online game lives on the server
+    store.set(SETTINGS, U.settings);
+    if (U.state && !net.on) store.set(SAVE, U.state); // an online game lives on the server
   }
   U.store = store;
   U.save = save;
+  U.SAVE = SAVE;
   const playable = (st) => !!(st && st.version === 1 && st.players && st.hexes);
   U.playable = playable;
 
@@ -81,11 +83,11 @@
   U.resetUi = resetUi;
 
   U.boot = function (data) {
-    const saved = store.get('brackenhold.settings');
+    const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
-    const st = (data && data.state) || store.get('brackenhold.save');
+    const st = (data && data.state) || store.get(SAVE);
     if (playable(st)) {
-      if (E.migrate(st)) store.set('brackenhold.save', st);
+      if (E.migrate(st)) store.set(SAVE, st);
       U.state = st;
       if (!st.log) st.log = [];
       U.me = 0;
@@ -612,7 +614,7 @@
       const pc = E.pieces(st, p.id);
       const gs = E.knightStrength(st, p.id, true), gt = E.knightStrength(st, p.id, false);
       const tags = [];
-      if (st.greatRoad === p.id) tags.push('<span class="tag gold" title="Longest Route: 2 points">Longest Route</span>');
+      if (st.longestRoute === p.id) tags.push('<span class="tag gold" title="Longest Route: 2 points">Longest Route</span>');
       if (st.caravan && st.caravan.p === p.id) tags.push('<span class="tag" title="Merchant: 1 point">Merchant</span>');
       if (p.tokens) tags.push(`<span class="tag gold" title="VP token: 1 victory point">Defender ×${p.tokens}</span>`);
       if (p.vpCards.length) tags.push(`<span class="tag" title="${esc(p.vpCards.map((x) => CARDS[x].name).join(', '))}">Point card ×${p.vpCards.length}</span>`);

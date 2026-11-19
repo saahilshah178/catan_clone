@@ -200,7 +200,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const code = (await text(H, '#room-code')).trim();
   const lobby0 = await H.page.evaluate(() => ({
     game: TB.UI.net.view.game, seats: TB.UI.net.view.seats.length, scens: document.querySelectorAll('[data-act="tbn-scen"]').length,
-    variants: ['friendlyRobber', 'harbors', 'events', 'two'].every((k) => document.querySelector('#ro-' + k)), modes: document.querySelectorAll('[data-act="tbn-nums"]').length,
+    variants: ['friendlyRobber', 'ports', 'events', 'two'].every((k) => document.querySelector('#ro-' + k)), modes: document.querySelectorAll('[data-act="tbn-nums"]').length,
     stored: JSON.parse(localStorage.getItem('traders.room') || 'null'), banner: document.querySelector('#banner').textContent,
   }));
   const isl0 = await islandOf(H);

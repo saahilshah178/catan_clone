@@ -1,5 +1,5 @@
 // Traders & Barbarians: rules tests for the "Traders & Barbarians" scenario module (src/tb/core/sc_traders.js),
-// alone and combined with the variants (event cards, Catan for Two, friendly robber, harbors).
+// alone and combined with the variants (event cards, Catan for Two, friendly robber, ports).
 // Usage: node test/tb/sc_traders.js
 const TB = require('./load.js');
 const E = TB.E;
@@ -34,7 +34,7 @@ const preroll = (st) => { st.phase = 'preroll'; st.dice = null; return st; };
 const T = (st) => E.topo(st);
 const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
 function setHand(st, p, cards) {
-  for (const r of RES) { const n = cards[r] || 0; st.bank[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
+  for (const r of RES) { const n = cards[r] || 0; st.supply[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
 }
 const hand = (st, p) => { const o = {}; for (const r of RES) if (st.players[p].hand[r]) o[r] = st.players[p].hand[r]; return o; };
 const otherEnd = (st, e, v) => (T(st).edges[e].a === v ? T(st).edges[e].b : T(st).edges[e].a);
@@ -59,15 +59,15 @@ function innerCorner(st, avoid) {
 }
 
 console.log('Traders & Barbarians');
-test('config: target 13, 5 gold each, no robber, no Longest Road, Largest Army on, 25-card deck, 3 barbarians', () => {
+test('config: target 13, 5 gold each, no robber, no Longest Route, Largest Army on, 25-card deck, 3 barbarians', () => {
   const st = game();
   eq([st.target, st.coins, st.robber, st.devDeck.length], [13, true, -1, 25]);
   eq(st.players.map((p) => p.gold), [5, 5, 5, 5]);
-  eq([M.longestRoad, M.largestArmy, M.robber], [false, undefined, false]);
+  eq([M.longestRoute, M.largestArmy, M.robber], [false, undefined, false]);
   eq(st.barbarians, st.layout.barbarianStarts);
   for (const k of ['quarry', 'glassworks', 'ccastle']) eq(st.stacks[k].slice().sort(), TB.stackList(k).sort());
   eq(st.players.map((p) => [p.wagon.level, p.wagon.cargo, p.delivered]), [[1, null, 0], [1, null, 0], [1, null, 0], [1, null, 0]]);
-  eq(game({ variants: { harbors: true } }).target, 14);
+  eq(game({ variants: { ports: true } }).target, 14);
 });
 test('setup: second placement is a city and the wagon starts on its corner; no plaza or dead-end corners', () => {
   const st = game();
@@ -347,7 +347,7 @@ test('neutral roads: the gold goes half to the supply (rounded up), half to the 
 
 console.log('random play');
 test('every listed action is accepted and refused ones change nothing (all variants, two players)', () => {
-  for (const variants of [{}, { events: true, harbors: true, friendlyRobber: true }, { two: true, events: true }]) {
+  for (const variants of [{}, { events: true, ports: true, friendlyRobber: true }, { two: true, events: true }]) {
     const st = E.newGame({ seed: 78, scenario: 'traders', variants });
     const box = { rng: 4 };
     for (let n = 0; n < 2500 && st.phase !== 'over'; n++) {

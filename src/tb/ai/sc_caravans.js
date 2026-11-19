@@ -3,9 +3,9 @@
  * A wagon location {train, e} is valued for every seat (W, points): +1 VP now for a building whose corner gets
  * its second wagon edge, a likely +1 later for a building on the new head of the train (the next wagon of that
  * train starts there), a little for buildings one step further, settlement sites between two wagons that the
- * seat can reach, and the Longest Road (a wagon on a road adds 1 to its length). My utility of a location is my
+ * seat can reach, and the Longest Route (a wagon on a road adds 1 to its length). My utility of a location is my
  * W minus the rivals' W weighted by how dangerous they are (a rival reaching the target is a loss), plus the
- * Longest Road change.
+ * Longest Route change.
  * - Placing (train_place): the location with the best utility.
  * - Bidding (train_bid): what controlling the wagon is worth to me (best location vs the one the likely
  *   controller would pick), against the wool/wheat it costs; the bids already made are public, later bids are
@@ -42,7 +42,7 @@
   }
   const live = (c) => (c.state.wagonsLeft || 0) > 0;
 
-  /* Effects of a wagon at spot {train, e}: per-seat points W, plus my Longest Road change. */
+  /* Effects of a wagon at spot {train, e}: per-seat points W, plus my Longest Route change. */
   function effects(c, spot) {
     if (!c.sc.eff) c.sc.eff = {};
     const key = spot.train + ':' + spot.e;
@@ -83,10 +83,10 @@
         }
       }
     }
-    // Longest Road: a wagon on a road edge adds 1 to that road
+    // Longest Route: a wagon on a road edge adds 1 to that road
     let lr = 0;
     const o = c.edgeOwner[spot.e];
-    if (o != null && H.cfg(st, 'longestRoad', true) !== false) {
+    if (o != null && H.cfg(st, 'longestRoute', true) !== false) {
       const lens0 = H.roadLens(c).slice();
       const had = st.wagons[spot.e];
       st.wagons[spot.e] = spot.train;
@@ -143,7 +143,7 @@
     const ef = effects(c, s);
     const p = c.p;
     if (ef.vp[p]) return verb + ': one of your buildings ends up between two wagons, worth a point.';
-    if (ef.lr > 2) return verb + ': the wagon lengthens your road towards the Longest Road.';
+    if (ef.lr > 2) return verb + ': the wagon lengthens your road towards the Longest Route.';
     if (ef.W[p] > 3) return verb + ': the train heads towards your buildings, so they can earn a point later.';
     return verb + ': it gives your rivals the least.';
   }

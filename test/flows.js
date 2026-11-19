@@ -36,7 +36,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   }, turn);
   const stock = (card) => ev((card) => {
     const U = BH.UI, st = U.state, me = st.players[0];
-    for (const k of BH.ALL) { const want = 6 - me.hand[k]; const n = Math.max(0, Math.min(want, st.bank[k])); st.bank[k] -= n; me.hand[k] += n; }
+    for (const k of BH.ALL) { const want = 6 - me.hand[k]; const n = Math.max(0, Math.min(want, st.supply[k])); st.supply[k] -= n; me.hand[k] += n; }
     if (card) {
       for (const c of me.cards.splice(0)) st.decks[BH.CARDS[c].deck].push(c);
       const deck = st.decks[BH.CARDS[card].deck];
@@ -131,7 +131,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
     const st = BH.UI.state, me = st.players[0];
     st.buildings.forEach((b) => { if (b && b.p === 0 && b.type === 'settlement' && !b.ruin) b.type = 'city'; });
     me.tracks.trade = 3;
-    const n = Math.min(4, st.bank.cloth); st.bank.cloth -= n; me.hand.cloth += n;
+    const n = Math.min(4, st.supply.cloth); st.supply.cloth -= n; me.hand.cloth += n;
     BH.UI.render();
   });
   const vp0 = await ev(() => BH.E.vp(BH.UI.state, 0));
@@ -157,7 +157,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   await stock(null);
   let h0 = (await snap()).hand;
   await click('[data-act="open-trade"]');
-  await click('[data-act="bank-give"][data-k="wood"]'); await click('[data-act="bank-get"][data-k="ore"]'); await click('[data-act="bank-trade"]');
+  await click('[data-act="supply-give"][data-k="wood"]'); await click('[data-act="supply-get"][data-k="ore"]'); await click('[data-act="supply-trade"]');
   let h1 = (await snap()).hand;
   note('bank trade', h1.ore === h0.ore + 1 && h1.wood < h0.wood, 'wood ' + h0.wood + ' -> ' + h1.wood);
   await click('[data-act="trade-tab"][data-tab="rivals"]');
@@ -201,7 +201,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   note('Smithing promotes two knights clicked in either order', two.length === 2 && s.ranks.join() === '2,2' && !s.held && /2 knights/.test(dmLabel || ''), JSON.stringify({ s, dmLabel }));
 
   // ---- every progress card
-  await ev(() => { const st = BH.UI.state, me = st.players[0]; for (const k of BH.ALL) { st.bank[k] += me.hand[k]; me.hand[k] = 0; } BH.UI.act({ t: 'end_turn' }); });
+  await ev(() => { const st = BH.UI.state, me = st.players[0]; for (const k of BH.ALL) { st.supply[k] += me.hand[k]; me.hand[k] = 0; } BH.UI.act({ t: 'end_turn' }); });
   await toMyMain(30);
   await ev(() => { BH.UI.state.target = 99; }); // the card tour hands out points; do not let it end the game
   const cards = await ev(() => Object.keys(BH.CARDS).filter((c) => BH.CARDS[c].when === 'main'));
@@ -236,7 +236,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
       let shown = true;
       if (cv.res) {
         await click('[data-act="open-trade"]');
-        shown = (await ev((k) => { const el = document.querySelector('[data-act="bank-give"][data-k="' + k + '"] span'); return el && el.textContent; }, cv.res)) === '2:1';
+        shown = (await ev((k) => { const el = document.querySelector('[data-act="supply-give"][data-k="' + k + '"] span'); return el && el.textContent; }, cv.res)) === '2:1';
         await click('.dlg-actions [data-act="close-modal"]');
       }
       note('caravan: placed beside my building, 1 point, 2:1 shown in the trade dialog', cv.p === 0 && cv.vp === 1 && cv.beside && (cv.ratio === 2 || !cv.res) && shown, JSON.stringify(cv));
