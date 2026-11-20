@@ -223,10 +223,21 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   });
   const sum = (h) => CL_sum(h);
 
-  // the roll-off for first player, shown on the banner while setting up
+  // the roll-off for turn order, shown on the banner while setting up; the standings list the players in that order
   await ev(() => { CL.UI.ui.modal = null; CL.UI.settings.speed = 'relaxed'; CL.UI.newGame(4321); });
-  const ro = await ev(() => ({ text: (document.querySelector('.rolloff') || {}).textContent || '', rolls: CL.UI.state.startRolls.length, first: CL.UI.state.players[CL.UI.state.first].name }));
-  note('the roll for first player is shown on the banner (and in the log)', ro.rolls >= 4 && /rolled highest and starts/.test(ro.text) && ro.text.includes(ro.first), ro.text);
+  const ro = await ev(() => {
+    const st = CL.UI.state;
+    return {
+      text: (document.querySelector('.rolloff') || {}).textContent || '', rolls: st.startRolls.length, order: st.order.slice(),
+      names: st.order.map((p) => st.players[p].name), setup: st.setup.order.slice(0, 4),
+      rows: Array.from(document.querySelectorAll('#standings .prow')).map((el) => +el.dataset.p),
+      log: st.log.some((en) => /^Turn order: /.test(en.text)),
+    };
+  });
+  note('the roll for turn order is shown on the banner (and in the log), highest roller first',
+    ro.rolls >= 4 && /Roll for turn order/.test(ro.text) && ro.text.includes('Highest goes first: ' + ro.names.join(', ') + '.') && ro.log, ro.text);
+  note('the rolled order is the order of play, and the standings list the players in it',
+    JSON.stringify(ro.setup) === JSON.stringify(ro.order) && JSON.stringify(ro.rows) === JSON.stringify(ro.order) && ro.order.slice().sort().join() === '0,1,2,3', JSON.stringify([ro.order, ro.rows]));
 
   // build each piece with the cost card and the board
   await toMain({ seed: 21, turn: 2, hand: 6 });

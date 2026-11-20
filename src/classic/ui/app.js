@@ -392,14 +392,18 @@
     trade_response: 'is weighing an offer', trade_choose: 'is choosing between the answers to their offer',
   };
 
-  /* Who rolled what for the first turn: "You 7, Wren 9, Osric 4, Maud 9; tie: Wren 6, Maud 11". */
+  /* Who rolled what for the turn order, and the order it gives: "Roll for turn order: You 7, Wren 9,
+   * Osric 4, Maud 9; tie-break: Wren 6, Maud 11. Highest goes first: Maud, Wren, You, Osric." */
   U.rollOffHTML = function (st) {
     const rolls = st.startRolls || [];
     if (!rolls.length) return '';
     const rounds = [];
     for (const r of rolls) (rounds[r.round] = rounds[r.round] || []).push(r);
     const parts = rounds.map((list, i) => (i ? 'tie-break: ' : '') + list.map((r) => U.pname(r.p) + ' ' + (r.a + r.b)).join(', '));
-    return 'Roll for first player: ' + parts.join('; ') + '. ' + U.pname(st.first) + ' rolled highest and starts.';
+    // a game saved before the roll set the whole order: only its first player came from the dice
+    if (!st.order || st.order.length !== st.players.length) return 'Roll for first player: ' + parts.join('; ') + '. ' + U.pname(st.first) + ' rolled highest and starts.';
+    // the order sits in one span so the row's flex gap does not part the names from their commas
+    return 'Roll for turn order: ' + parts.join('; ') + '. <span>Highest goes first: ' + st.order.map((p) => U.pname(p)).join(', ') + '.</span>';
   };
 
   function rollSummary() {
@@ -626,7 +630,8 @@
   function standingsHTML(d) {
     const st = U.state, E_ = E();
     let rows = '';
-    for (const p of st.players) {
+    // listed in turn order, so the row below the player on turn is who plays next
+    for (const p of E_.turnOrder(st).map((q) => st.players[q])) {
       const c = Art.COLORS[p.color];
       const vp = U.visibleVP(st, p.id);
       const v = safe(() => E_.vpBreakdown(st, p.id), {});
@@ -656,7 +661,7 @@
         (tags.length ? `<div class="prow-tags">${tags.join('')}</div>` : '') +
         `</li>`;
     }
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target} on their own turn</span></div>` + awardsHTML() + `<ul class="prows">${rows}</ul>`;
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target} on their own turn</span></div>` + awardsHTML() + `<ul class="prows" title="Players are listed in turn order">${rows}</ul>`;
   }
 
   function logHTML() {

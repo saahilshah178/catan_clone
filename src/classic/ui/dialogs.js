@@ -144,7 +144,7 @@
   // `sent` marks the latest offer (the log position it went out at); `told` once its outcome is shown.
   // Offers are answered in their own time: a bot at once, a person (online) when they get to it.
   const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, sent: null, told: false });
-  // the player your offer is with right now, or -1 (the asked answer one at a time, in seat order)
+  // the player your offer is with right now, or -1 (the asked answer one at a time, in turn order)
   function offerOut() {
     const d = E().decision(U.state);
     return d.type === 'trade_response' && d.from === U.me ? d.player : -1;
@@ -278,7 +278,7 @@
       targets.map((n) => `<option value="${n}" ${(s.target || 10) === n ? 'selected' : ''}>${n}${n === 10 ? ' (standard)' : ''}</option>`).join('') + `</select></label>` +
       check('strictPhases', 'Strict turn order', 'Trade first, then build: once you build or buy, no more trading that turn. (The usual rule lets you mix them.)') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
-      `<p class="scen-now">${mode === 'spiral' ? 'The letters show the order the discs were laid in.' : 'Discs dealt at random.'} The player who rolls highest places first.</p>` +
+      `<p class="scen-now">${mode === 'spiral' ? 'The letters show the order the discs were laid in.' : 'Discs dealt at random.'} Everyone rolls for the turn order: highest goes first.</p>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Settle the island, gather wood, brick, wool, wheat and ore, and trade your way to ${s.target || 10} victory points before your three rivals. New to the game? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';

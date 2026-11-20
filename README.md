@@ -41,7 +41,7 @@ Oakhaven:
   shuffle the terrain, lay the number discs in the rulebook spiral (A to R) or at random (red numbers
   never touching), shuffle the harbors, keep the shuffle fair, points to win (10 by default) and an
   optional strict turn order (trade, then build). A live preview shows the island; everyone rolls for
-  who starts, and the roll-off is shown on the banner and in the log.
+  the turn order (highest first, ties roll again), and the roll-off is shown on the banner and in the log.
 - The table: a dice tray with a histogram of this game's rolls against the odds, the bank (19 of
   each resource) and the development deck (25), your hand, the building costs card with pieces left
   (15 roads, 5 settlements, 4 cities), your development cards (new ones marked, Victory Point cards

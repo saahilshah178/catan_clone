@@ -265,7 +265,9 @@ const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].han
     eq((await a.call('opts', { opts: { target: 15 } })).reason, 'bad_request', 'options are fixed once the game starts');
     eq((await a.call('me', { color: 'onyx' })).reason, 'bad_request', 'so are colours');
     await b.poll();
-    ok(a.view.state.startRolls.length >= 4, 'the roll for first player is in the view');
+    ok(a.view.state.startRolls.length >= 4, 'the roll for turn order is in the view');
+    eq([a.view.state.order.slice().sort(), a.view.state.first, a.view.state.setup.order.slice(0, 4)], [[0, 1, 2, 3], a.view.state.order[0], a.view.state.order], 'so is the turn order it gave, and setup follows it');
+    eq(b.view.state.order, a.view.state.order, 'everyone sees the same turn order');
     while (a.view.seats[E.decision(a.view.state).player].kind !== 'human') await a.call('tick', { since: a.view.v });
     await b.poll();
     const d = E.decision(a.view.state);
@@ -341,11 +343,12 @@ const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].han
     await a.call('seat', { seat: 3, kind: 'bot', level: 'hard' });
     await a.call('start');
     await playOutUntil(a, (st) => st.phase === 'main' && E.decision(st).type === 'main' && E.decision(st).player === 0, [b, c]);
-    await rig(store, a.code, (st) => { giveCards(st, 0, { wool: 3 }); giveCards(st, 1, { ore: 2 }); giveCards(st, 2, { ore: 2 }); }, [a, b, c]);
+    // the roll-off set the turn order; put it back in seat order so who is asked when is known below
+    await rig(store, a.code, (st) => { st.order = [0, 1, 2, 3]; giveCards(st, 0, { wool: 3 }); giveCards(st, 1, { ore: 2 }); giveCards(st, 2, { ore: 2 }); }, [a, b, c]);
     const ok0 = await a.call('act', { action: { t: 'offer_trade', to: 'all', give: { wool: 1 }, get: { ore: 1 } } });
     ok(ok0.ok, ok0.error);
     let d = E.decision(a.view.state);
-    eq([d.type, d.player, d.to], ['trade_response', 1, [1, 2, 3]], 'the first asked is the next seat, a person');
+    eq([d.type, d.player, d.to], ['trade_response', 1, [1, 2, 3]], 'the first asked is the next in turn order, a person');
     eq(await a.call('tick', { since: a.view.v }), { ok: true, same: true }, 'a person\'s answer cannot be ticked');
     await b.poll(); await c.poll();
     eq((await c.call('act', { action: { t: 'respond', accept: true } })).reason, 'rule', 'the next person waits for the one before');
@@ -382,11 +385,12 @@ const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].han
     await playOutUntil(a, (st) => st.phase === 'main' && E.decision(st).type === 'main' && E.decision(st).player === 2, [b]);
     // the bot on turn makes an offer to everyone (put on the table directly: when a bot offers is its own business)
     await rig(store, a.code, (st) => {
+      st.order = [0, 1, 2, 3]; // the turn order back in seat order, so who is asked when is known below
       giveCards(st, 2, { brick: 2 }); giveCards(st, 0, { wheat: 2 }); giveCards(st, 1, { wheat: 2 });
       E.apply(st, { t: 'offer_trade', to: 'all', give: { brick: 1 }, get: { wheat: 1 } });
     }, [a, b]);
     let d = E.decision(a.view.state);
-    eq([d.type, d.player, d.from, d.to], ['trade_response', 3, 2, [3, 0, 1]], 'asked in seat order from the bot');
+    eq([d.type, d.player, d.from, d.to], ['trade_response', 3, 2, [3, 0, 1]], 'asked in turn order from the bot');
     const r = await a.call('tick', { since: a.view.v });
     ok(r.ok && r.view, 'the other bot answers on a tick');
     d = E.decision(a.view.state);

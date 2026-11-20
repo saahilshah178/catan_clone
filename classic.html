@@ -1957,7 +1957,7 @@ select:disabled { opacity: 0.75; }
  *              citySpots(state, p), robberHexes(state), robberVictims(state, p, hex)
  *   Cards:     playOptions(state, p, card), canPlay(state, p, card), playableCards(state, p)
  *   Trade:     canTrade(state, p), tradeOk(state, from, to, give, get)
- *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p)
+ *   Misc:      emptyHand(), sumHand(hand), listCards(cards), turnOrder(state), orderFrom(state, p)
  *
  * Decisions (E.decision): setup_building {kind, round}, setup_road {v, round}, preroll, main,
  *   discard {count}, move_robber {reason}, steal {options}, free_road {count},
@@ -2002,17 +2002,27 @@ select:disabled { opacity: 0.75; }
     return entry;
   }
 
+  /* Turn order. state.order lists the players in the order they take their turns, as the roll-off
+   * decided it. (A game saved before the roll-off set the whole order has none and goes round by seat.) */
+  function turnOrder(state) {
+    return Array.isArray(state.order) && state.order.length === state.players.length ? state.order : state.players.map((pl) => pl.id);
+  }
+  // the players in turn order, starting with p
   function orderFrom(state, p) {
-    const n = state.players.length;
+    const o = turnOrder(state), n = o.length;
+    const at = Math.max(0, o.indexOf(p));
     const out = [];
-    for (let i = 0; i < n; i++) out.push((p + i) % n);
+    for (let i = 0; i < n; i++) out.push(o[(at + i) % n]);
     return out;
   }
+  E.turnOrder = turnOrder;
   E.orderFrom = orderFrom;
 
   // ---------------------------------------------------------------- new game
-  /* opts: { seed, players: [{name, color, bot}], first, target, strictPhases,
-   *         board: { shuffleTiles, shuffleNumbers, numberMode, shufflePorts, fair } } */
+  /* opts: { seed, players: [{name, color, bot}], first, order, target, strictPhases,
+   *         board: { shuffleTiles, shuffleNumbers, numberMode, shufflePorts, fair } }
+   * Everyone rolls for the turn order unless `order` (the players in turn order) or `first` (that
+   * player starts and the rest follow by seat) is given. */
   E.newGame = function (opts) {
     opts = opts || {};
     const seed = (opts.seed == null ? Math.floor(Math.random() * 4294967296) : opts.seed) >>> 0;
@@ -2024,7 +2034,7 @@ select:disabled { opacity: 0.75; }
       buildings: null, roads: null, robber: -1, devDeck: [], players: [],
       largestArmy: null, longestRoad: null, roadLen: [],
       bank: Object.assign({}, CL.BANK_START),
-      phase: 'setup', setup: null, cur: 0, first: 0, turn: 0, startRolls: [],
+      phase: 'setup', setup: null, cur: 0, first: 0, order: [], turn: 0, startRolls: [],
       dice: null, rolls: new Array(13).fill(0), flags: { devPlayed: false, offers: 0, built: false },
       pending: [], trade: null, tradeSeq: 0, winner: null, lastTrade: null, log: [], seq: 0,
     };
@@ -2051,25 +2061,38 @@ select:disabled { opacity: 0.75; }
     });
     state.devDeck = BH.shuffle(state, CL.devDeckList());
     log(state, 'The island is laid out. First to ' + state.target + ' victory points on their own turn wins.', { kind: 'info' });
-    if (opts.first == null) {
-      // everyone rolls both dice; the highest roll starts, ties roll again
-      let contenders = state.players.map((pl) => pl.id);
-      for (let round = 0; contenders.length > 1 && round < 50; round++) {
-        const rolls = contenders.map((p) => {
-          const a = 1 + BH.randInt(state, 6), b = 1 + BH.randInt(state, 6);
-          state.startRolls.push({ p, a, b, round });
-          return a + b;
-        });
-        const best = Math.max.apply(null, rolls);
-        log(state, (round ? 'Tie-break: ' : 'Rolling to start: ') + contenders.map((p, i) => name(state, p) + ' ' + rolls[i]).join(', ') + '.', { kind: 'info' });
-        contenders = contenders.filter((p, i) => rolls[i] === best);
-      }
-      state.first = contenders[0];
+    const seats = state.players.map((pl) => pl.id);
+    if (opts.order != null) {
+      need(Array.isArray(opts.order) && opts.order.length === seats.length && seats.every((p) => opts.order.includes(p)), 'The turn order must name every player once.');
+      state.order = opts.order.slice();
+    } else if (opts.first != null) {
+      need(seats.includes(opts.first), 'The first player must be one of the players.');
+      state.order = seats.map((p, i) => seats[(opts.first + i) % seats.length]);
     } else {
-      state.first = opts.first;
+      // Everyone rolls both dice and the turn order runs from the highest total down. Players who
+      // tie roll again among themselves for their places; each roll-off is one `round` of startRolls.
+      let round = 0;
+      const rank = (group) => {
+        if (group.length < 2 || round >= 50) return group;
+        const r = round++;
+        const total = {};
+        for (const p of group) {
+          const a = 1 + BH.randInt(state, 6), b = 1 + BH.randInt(state, 6);
+          state.startRolls.push({ p, a, b, round: r });
+          total[p] = a + b;
+        }
+        log(state, (r ? 'Tie-break: ' : 'Rolling for turn order: ') + group.map((p) => name(state, p) + ' ' + total[p]).join(', ') + '.', { kind: 'info' });
+        const totals = Array.from(new Set(group.map((p) => total[p]))).sort((x, y) => y - x);
+        let out = [];
+        for (const t of totals) out = out.concat(rank(group.filter((p) => total[p] === t)));
+        return out;
+      };
+      state.order = rank(seats);
+      log(state, 'Turn order: ' + state.order.map((p) => name(state, p)).join(', ') + '.', { kind: 'info' });
     }
+    state.first = state.order[0];
     state.cur = state.first;
-    const order = orderFrom(state, state.first);
+    const order = state.order.slice();
     state.setup = { order: order.concat(order.slice().reverse()), i: 0, stage: 'building', v: null };
     state.roadLen = state.players.map(() => 0);
     log(state, name(state, state.first) + ' places the first settlement.', { kind: 'info' });
@@ -2876,7 +2899,7 @@ select:disabled { opacity: 0.75; }
           pl.dev.push(...pl.devNew);
           pl.devNew = [];
           state.flags = { devPlayed: false, offers: 0, built: false };
-          state.cur = (state.cur + 1) % state.players.length;
+          state.cur = orderFrom(state, state.cur)[1 % state.players.length];
           state.turn++;
           state.phase = 'preroll';
           state.dice = null;
@@ -4822,12 +4845,12 @@ select:disabled { opacity: 0.75; }
           </ul></li>
       </ol>
       <p>With <i>Keep the shuffle fair</i> on, Oakhaven also keeps any one terrain from clumping together, and (for random discs) avoids two equal numbers side by side and any corner worth more than 12 pips.</p>
-      <h3>Who starts</h3>
-      <p>Everyone rolls both dice. The highest roll starts; players who tie for highest roll again. The roll-off is shown in the log and on the banner.</p>
+      <h3>Who starts, and the turn order</h3>
+      <p>Everyone rolls both dice. The highest roll starts, the next highest plays second, and so on down to the lowest; players who tie roll again among themselves for their places. (At a table the highest roller starts and play goes clockwise; here there are no chairs, so the dice seat everyone.) The roll-off is shown in the log and on the banner, and the Standings list the players in turn order.</p>
       <h3>The set-up phase: two rounds</h3>
       <ol class="rsteps">
-        <li><b>Round one, clockwise.</b> Starting with the first player, everyone places one settlement on any free intersection and one road touching it.</li>
-        <li><b>Round two, back the other way.</b> The player who went last in round one goes first, then the rest counterclockwise, so the first player places last. Everyone places a second settlement and a road touching <i>that</i> settlement. It does not have to be near the first.</li>
+        <li><b>Round one, in turn order.</b> Starting with the first player, everyone places one settlement on any free intersection and one road touching it.</li>
+        <li><b>Round two, back the other way.</b> The player who went last in round one goes first, then the rest in reverse turn order, so the first player places last. Everyone places a second settlement and a road touching <i>that</i> settlement. It does not have to be near the first.</li>
         <li><b>Starting cards.</b> Your second settlement pays you straight away: 1 resource card for each land hex around it (none for the desert or the sea).</li>
       </ol>
       <p>The <b>distance rule</b> applies from the very first settlement: no settlement may stand on an intersection next to another settlement or city, yours included. Then the first player rolls the dice and the game begins.</p>`,
@@ -5370,14 +5393,18 @@ select:disabled { opacity: 0.75; }
     trade_response: 'is weighing an offer', trade_choose: 'is choosing between the answers to their offer',
   };
 
-  /* Who rolled what for the first turn: "You 7, Wren 9, Osric 4, Maud 9; tie: Wren 6, Maud 11". */
+  /* Who rolled what for the turn order, and the order it gives: "Roll for turn order: You 7, Wren 9,
+   * Osric 4, Maud 9; tie-break: Wren 6, Maud 11. Highest goes first: Maud, Wren, You, Osric." */
   U.rollOffHTML = function (st) {
     const rolls = st.startRolls || [];
     if (!rolls.length) return '';
     const rounds = [];
     for (const r of rolls) (rounds[r.round] = rounds[r.round] || []).push(r);
     const parts = rounds.map((list, i) => (i ? 'tie-break: ' : '') + list.map((r) => U.pname(r.p) + ' ' + (r.a + r.b)).join(', '));
-    return 'Roll for first player: ' + parts.join('; ') + '. ' + U.pname(st.first) + ' rolled highest and starts.';
+    // a game saved before the roll set the whole order: only its first player came from the dice
+    if (!st.order || st.order.length !== st.players.length) return 'Roll for first player: ' + parts.join('; ') + '. ' + U.pname(st.first) + ' rolled highest and starts.';
+    // the order sits in one span so the row's flex gap does not part the names from their commas
+    return 'Roll for turn order: ' + parts.join('; ') + '. <span>Highest goes first: ' + st.order.map((p) => U.pname(p)).join(', ') + '.</span>';
   };
 
   function rollSummary() {
@@ -5604,7 +5631,8 @@ select:disabled { opacity: 0.75; }
   function standingsHTML(d) {
     const st = U.state, E_ = E();
     let rows = '';
-    for (const p of st.players) {
+    // listed in turn order, so the row below the player on turn is who plays next
+    for (const p of E_.turnOrder(st).map((q) => st.players[q])) {
       const c = Art.COLORS[p.color];
       const vp = U.visibleVP(st, p.id);
       const v = safe(() => E_.vpBreakdown(st, p.id), {});
@@ -5634,7 +5662,7 @@ select:disabled { opacity: 0.75; }
         (tags.length ? `<div class="prow-tags">${tags.join('')}</div>` : '') +
         `</li>`;
     }
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target} on their own turn</span></div>` + awardsHTML() + `<ul class="prows">${rows}</ul>`;
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target} on their own turn</span></div>` + awardsHTML() + `<ul class="prows" title="Players are listed in turn order">${rows}</ul>`;
   }
 
   function logHTML() {
@@ -6700,7 +6728,7 @@ select:disabled { opacity: 0.75; }
   // `sent` marks the latest offer (the log position it went out at); `told` once its outcome is shown.
   // Offers are answered in their own time: a bot at once, a person (online) when they get to it.
   const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, sent: null, told: false });
-  // the player your offer is with right now, or -1 (the asked answer one at a time, in seat order)
+  // the player your offer is with right now, or -1 (the asked answer one at a time, in turn order)
   function offerOut() {
     const d = E().decision(U.state);
     return d.type === 'trade_response' && d.from === U.me ? d.player : -1;
@@ -6834,7 +6862,7 @@ select:disabled { opacity: 0.75; }
       targets.map((n) => `<option value="${n}" ${(s.target || 10) === n ? 'selected' : ''}>${n}${n === 10 ? ' (standard)' : ''}</option>`).join('') + `</select></label>` +
       check('strictPhases', 'Strict turn order', 'Trade first, then build: once you build or buy, no more trading that turn. (The usual rule lets you mix them.)') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
-      `<p class="scen-now">${mode === 'spiral' ? 'The letters show the order the discs were laid in.' : 'Discs dealt at random.'} The player who rolls highest places first.</p>` +
+      `<p class="scen-now">${mode === 'spiral' ? 'The letters show the order the discs were laid in.' : 'Discs dealt at random.'} Everyone rolls for the turn order: highest goes first.</p>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Settle the island, gather wood, brick, wool, wheat and ore, and trade your way to ${s.target || 10} victory points before your three rivals. New to the game? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';

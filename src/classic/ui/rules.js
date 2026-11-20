@@ -79,12 +79,12 @@
           </ul></li>
       </ol>
       <p>With <i>Keep the shuffle fair</i> on, Oakhaven also keeps any one terrain from clumping together, and (for random discs) avoids two equal numbers side by side and any corner worth more than 12 pips.</p>
-      <h3>Who starts</h3>
-      <p>Everyone rolls both dice. The highest roll starts; players who tie for highest roll again. The roll-off is shown in the log and on the banner.</p>
+      <h3>Who starts, and the turn order</h3>
+      <p>Everyone rolls both dice. The highest roll starts, the next highest plays second, and so on down to the lowest; players who tie roll again among themselves for their places. (At a table the highest roller starts and play goes clockwise; here there are no chairs, so the dice seat everyone.) The roll-off is shown in the log and on the banner, and the Standings list the players in turn order.</p>
       <h3>The set-up phase: two rounds</h3>
       <ol class="rsteps">
-        <li><b>Round one, clockwise.</b> Starting with the first player, everyone places one settlement on any free intersection and one road touching it.</li>
-        <li><b>Round two, back the other way.</b> The player who went last in round one goes first, then the rest counterclockwise, so the first player places last. Everyone places a second settlement and a road touching <i>that</i> settlement. It does not have to be near the first.</li>
+        <li><b>Round one, in turn order.</b> Starting with the first player, everyone places one settlement on any free intersection and one road touching it.</li>
+        <li><b>Round two, back the other way.</b> The player who went last in round one goes first, then the rest in reverse turn order, so the first player places last. Everyone places a second settlement and a road touching <i>that</i> settlement. It does not have to be near the first.</li>
         <li><b>Starting cards.</b> Your second settlement pays you straight away: 1 resource card for each land hex around it (none for the desert or the sea).</li>
       </ol>
       <p>The <b>distance rule</b> applies from the very first settlement: no settlement may stand on an intersection next to another settlement or city, yours included. Then the first player rolls the dice and the game begins.</p>`,

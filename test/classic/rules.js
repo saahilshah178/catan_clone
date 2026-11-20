@@ -303,28 +303,85 @@ test('shuffled tiles, numbers and harbors really do differ between seeds, and th
 
 // ================================================================== start of play
 console.log('start of play');
-test('roll-off: every player rolls two dice, the highest total starts, ties roll again', () => {
-  let ties = 0;
-  for (let seed = 1; seed <= 80; seed++) {
+/* The turn order the recorded rolls give: highest total first, tied players ranked by their own
+ * roll-off (the next unused round of startRolls). Also checks who rolled in each round. */
+function orderFromRolls(st, tag) {
+  let round = 0, ties = 0;
+  const rank = (group) => {
+    if (group.length < 2) return group;
+    const rs = st.startRolls.filter((r) => r.round === round);
+    round++;
+    eq(rs.map((r) => r.p), group, 'only the tied players roll again, ' + tag);
+    rs.forEach((r) => ok(r.a >= 1 && r.a <= 6 && r.b >= 1 && r.b <= 6));
+    const totals = Array.from(new Set(rs.map((r) => r.a + r.b))).sort((x, y) => y - x);
+    let out = [];
+    for (const t of totals) {
+      const tied = rs.filter((r) => r.a + r.b === t).map((r) => r.p);
+      if (tied.length > 1) ties++;
+      out = out.concat(rank(tied));
+    }
+    return out;
+  };
+  const order = rank(st.players.map((pl) => pl.id));
+  eq(st.startRolls.filter((r) => r.round >= round).length, 0, 'no roll-off beyond the ties, ' + tag);
+  return { order, ties };
+}
+test('roll-off: every player rolls two dice and the turn order runs from the highest total down; ties roll again', () => {
+  let ties = 0, lowTies = 0, notBySeat = 0;
+  for (let seed = 1; seed <= 200; seed++) {
     const st = E.newGame({ seed });
     ok(st.startRolls.length >= 4);
-    let contenders = [0, 1, 2, 3];
-    for (let round = 0; contenders.length > 1; round++) {
-      const rs = st.startRolls.filter((r) => r.round === round);
-      eq(rs.map((r) => r.p), contenders, 'only the tied players roll again, seed ' + seed);
-      rs.forEach((r) => ok(r.a >= 1 && r.a <= 6 && r.b >= 1 && r.b <= 6));
-      const best = Math.max.apply(null, rs.map((r) => r.a + r.b));
-      contenders = rs.filter((r) => r.a + r.b === best).map((r) => r.p);
-      if (contenders.length > 1) ties++;
-    }
-    eq(st.first, contenders[0], 'highest roller starts');
-    eq(st.cur, st.first);
+    const want = orderFromRolls(st, 'seed ' + seed);
+    eq(st.order, want.order, 'turn order by roll, seed ' + seed);
+    eq(sorted(st.order), [0, 1, 2, 3], 'everyone has a place, seed ' + seed);
+    eq([st.first, st.cur], [st.order[0], st.order[0]], 'highest roller starts');
+    const r0 = st.startRolls.filter((r) => r.round === 0).map((r) => r.a + r.b);
+    for (let i = 0; i < 3; i++) ok(r0[st.order[i]] >= r0[st.order[i + 1]], 'nobody plays before a higher roller, seed ' + seed);
+    ties += want.ties;
+    if (want.ties && r0.filter((x) => x === Math.max.apply(null, r0)).length === 1) lowTies++;
+    if (st.order.some((p, i) => p !== (st.first + i) % 4)) notBySeat++;
   }
-  ok(ties > 0, 'a tie-break happened in 80 seeds');
+  ok(ties > 0, 'a tie-break happened in 200 seeds');
+  ok(lowTies > 0, 'a tie below first place was rolled off too');
+  ok(notBySeat > 100, 'the roll, not the seat, sets the order after the first player (' + notBySeat + ' of 200)');
+});
+test('the rolled order is the order of play: the setup snake, then every turn', () => {
+  let seed = 1, st;
+  do st = E.newGame({ seed: seed++ }); while (st.order.every((p, i) => p === (st.first + i) % 4));
+  const order = st.order.slice();
+  const who = runSetup(st);
+  const seq = order.concat(order.slice().reverse());
+  eq(who, [].concat(...seq.map((p) => ['setup_building:' + p, 'setup_road:' + p])), 'setup follows the roll');
+  const turns = [];
+  for (let i = 0; i < 9; i++) {
+    turns.push(st.cur);
+    E.apply(st, { t: 'roll', fixed: [1, 2] });
+    E.apply(st, { t: 'end_turn' });
+  }
+  eq(turns, order.concat(order, order).slice(0, 9), 'turns follow the roll');
+  eq(E.orderFrom(st, order[2]), [order[2], order[3], order[0], order[1]]);
+});
+test('an explicit turn order is used as given, and must name every player once', () => {
+  const st = E.newGame({ seed: 2, order: [2, 0, 3, 1] });
+  eq([st.order, st.first, st.cur, st.startRolls.length], [[2, 0, 3, 1], 2, 2, 0]);
+  eq(st.setup.order, [2, 0, 3, 1, 1, 3, 0, 2]);
+  throws(() => E.newGame({ seed: 2, order: [2, 0, 3] }));
+  throws(() => E.newGame({ seed: 2, order: [2, 0, 3, 3] }));
+});
+test('a game saved before the roll set the whole order still goes round by seat', () => {
+  const st = E.newGame({ seed: 3, first: 2 });
+  runSetup(st);
+  delete st.order;
+  eq(E.turnOrder(st), [0, 1, 2, 3]);
+  eq(E.orderFrom(st, 2), [2, 3, 0, 1]);
+  const turns = [];
+  for (let i = 0; i < 5; i++) { turns.push(st.cur); E.apply(st, { t: 'roll', fixed: [1, 2] }); E.apply(st, { t: 'end_turn' }); }
+  eq(turns, [2, 3, 0, 1, 2]);
 });
 test('an explicit first player skips the roll-off', () => {
   const st = E.newGame({ seed: 2, first: 2 });
   eq([st.first, st.cur, st.startRolls.length], [2, 2, 0]);
+  eq(st.order, [2, 3, 0, 1], 'the rest follow by seat');
 });
 test('setup is a snake: first player forwards, then back the other way, each with a settlement then a road', () => {
   for (const first of [0, 1, 3]) {

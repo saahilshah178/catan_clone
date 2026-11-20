@@ -310,8 +310,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('trade between two people: accepting moves one card each way and the asker is told', !!trade && trade.told && trade.hands);
   note('an offer to everyone reaches the other person on their page; when they accept the cards move (the asker chooses if a bot accepts too)', !!trade && trade.all, trade && (trade.chose ? 'chose; ' : '') + trade.msgs);
   const masked = await H.page.evaluate(() => {
-    const rows = document.querySelectorAll('#standings .prow');
-    return { seat: /Bramble/.test(rows[1].textContent) && !/away/.test(rows[1].textContent), bot: /Hard bot/i.test(rows[2].textContent), cards: rows[1].querySelector('.prow-stats span').textContent.trim() === String(CL.UI.state.players[1].hand.hidden) };
+    // the standings are in turn order, so find each seat's row by its player
+    const row = (p) => document.querySelector('#standings .prow[data-p="' + p + '"]');
+    return { seat: /Bramble/.test(row(1).textContent) && !/away/.test(row(1).textContent), bot: /Hard bot/i.test(row(2).textContent), cards: row(1).querySelector('.prow-stats span').textContent.trim() === String(CL.UI.state.players[1].hand.hidden) };
   });
   note('the standings show the other person, the bots with their levels and the hidden hand as a count', masked.seat && masked.bot && masked.cards, JSON.stringify(masked));
   await shot(H, 'online-game-host-desktop');
@@ -334,7 +335,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const away = r.ok && (await until(H, () => /Bramble is away/.test(document.querySelector('#banner').textContent) && !!document.querySelector('#banner [data-act="room-botify"]'), null, 60000));
   note('the host is told an absent player is away and offered a bot for their seat', away, r.why || (await text(H, '#banner .banner-text')));
   await click(H, '#banner [data-act="room-botify"]');
-  const taken = await until(H, () => CL.UI.net.view.seats[1].kind === 'bot' && /Medium bot/i.test(document.querySelectorAll('#standings .prow')[1].textContent));
+  const taken = await until(H, () => CL.UI.net.view.seats[1].kind === 'bot' && /Medium bot/i.test(document.querySelector('#standings .prow[data-p="1"]').textContent));
   await G.ctx.setOffline(false);
   const kicked = await until(G, () => !CL.UI.net.on && document.querySelector('#netnote').hidden && /no longer seated/.test(document.querySelector('#toast').textContent), null, 20000);
   const home = await G.page.evaluate(() => ({ seed: CL.UI.state.seed, me: CL.UI.me, room: localStorage.getItem('oakhaven.room'), label: document.querySelector('#btn-online').textContent }));

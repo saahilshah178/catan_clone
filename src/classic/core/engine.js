@@ -17,7 +17,7 @@
  *              citySpots(state, p), robberHexes(state), robberVictims(state, p, hex)
  *   Cards:     playOptions(state, p, card), canPlay(state, p, card), playableCards(state, p)
  *   Trade:     canTrade(state, p), tradeOk(state, from, to, give, get)
- *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p)
+ *   Misc:      emptyHand(), sumHand(hand), listCards(cards), turnOrder(state), orderFrom(state, p)
  *
  * Decisions (E.decision): setup_building {kind, round}, setup_road {v, round}, preroll, main,
  *   discard {count}, move_robber {reason}, steal {options}, free_road {count},
@@ -62,17 +62,27 @@
     return entry;
   }
 
+  /* Turn order. state.order lists the players in the order they take their turns, as the roll-off
+   * decided it. (A game saved before the roll-off set the whole order has none and goes round by seat.) */
+  function turnOrder(state) {
+    return Array.isArray(state.order) && state.order.length === state.players.length ? state.order : state.players.map((pl) => pl.id);
+  }
+  // the players in turn order, starting with p
   function orderFrom(state, p) {
-    const n = state.players.length;
+    const o = turnOrder(state), n = o.length;
+    const at = Math.max(0, o.indexOf(p));
     const out = [];
-    for (let i = 0; i < n; i++) out.push((p + i) % n);
+    for (let i = 0; i < n; i++) out.push(o[(at + i) % n]);
     return out;
   }
+  E.turnOrder = turnOrder;
   E.orderFrom = orderFrom;
 
   // ---------------------------------------------------------------- new game
-  /* opts: { seed, players: [{name, color, bot}], first, target, strictPhases,
-   *         board: { shuffleTiles, shuffleNumbers, numberMode, shufflePorts, fair } } */
+  /* opts: { seed, players: [{name, color, bot}], first, order, target, strictPhases,
+   *         board: { shuffleTiles, shuffleNumbers, numberMode, shufflePorts, fair } }
+   * Everyone rolls for the turn order unless `order` (the players in turn order) or `first` (that
+   * player starts and the rest follow by seat) is given. */
   E.newGame = function (opts) {
     opts = opts || {};
     const seed = (opts.seed == null ? Math.floor(Math.random() * 4294967296) : opts.seed) >>> 0;
@@ -84,7 +94,7 @@
       buildings: null, roads: null, robber: -1, devDeck: [], players: [],
       largestArmy: null, longestRoad: null, roadLen: [],
       bank: Object.assign({}, CL.BANK_START),
-      phase: 'setup', setup: null, cur: 0, first: 0, turn: 0, startRolls: [],
+      phase: 'setup', setup: null, cur: 0, first: 0, order: [], turn: 0, startRolls: [],
       dice: null, rolls: new Array(13).fill(0), flags: { devPlayed: false, offers: 0, built: false },
       pending: [], trade: null, tradeSeq: 0, winner: null, lastTrade: null, log: [], seq: 0,
     };
@@ -111,25 +121,38 @@
     });
     state.devDeck = BH.shuffle(state, CL.devDeckList());
     log(state, 'The island is laid out. First to ' + state.target + ' victory points on their own turn wins.', { kind: 'info' });
-    if (opts.first == null) {
-      // everyone rolls both dice; the highest roll starts, ties roll again
-      let contenders = state.players.map((pl) => pl.id);
-      for (let round = 0; contenders.length > 1 && round < 50; round++) {
-        const rolls = contenders.map((p) => {
-          const a = 1 + BH.randInt(state, 6), b = 1 + BH.randInt(state, 6);
-          state.startRolls.push({ p, a, b, round });
-          return a + b;
-        });
-        const best = Math.max.apply(null, rolls);
-        log(state, (round ? 'Tie-break: ' : 'Rolling to start: ') + contenders.map((p, i) => name(state, p) + ' ' + rolls[i]).join(', ') + '.', { kind: 'info' });
-        contenders = contenders.filter((p, i) => rolls[i] === best);
-      }
-      state.first = contenders[0];
+    const seats = state.players.map((pl) => pl.id);
+    if (opts.order != null) {
+      need(Array.isArray(opts.order) && opts.order.length === seats.length && seats.every((p) => opts.order.includes(p)), 'The turn order must name every player once.');
+      state.order = opts.order.slice();
+    } else if (opts.first != null) {
+      need(seats.includes(opts.first), 'The first player must be one of the players.');
+      state.order = seats.map((p, i) => seats[(opts.first + i) % seats.length]);
     } else {
-      state.first = opts.first;
+      // Everyone rolls both dice and the turn order runs from the highest total down. Players who
+      // tie roll again among themselves for their places; each roll-off is one `round` of startRolls.
+      let round = 0;
+      const rank = (group) => {
+        if (group.length < 2 || round >= 50) return group;
+        const r = round++;
+        const total = {};
+        for (const p of group) {
+          const a = 1 + BH.randInt(state, 6), b = 1 + BH.randInt(state, 6);
+          state.startRolls.push({ p, a, b, round: r });
+          total[p] = a + b;
+        }
+        log(state, (r ? 'Tie-break: ' : 'Rolling for turn order: ') + group.map((p) => name(state, p) + ' ' + total[p]).join(', ') + '.', { kind: 'info' });
+        const totals = Array.from(new Set(group.map((p) => total[p]))).sort((x, y) => y - x);
+        let out = [];
+        for (const t of totals) out = out.concat(rank(group.filter((p) => total[p] === t)));
+        return out;
+      };
+      state.order = rank(seats);
+      log(state, 'Turn order: ' + state.order.map((p) => name(state, p)).join(', ') + '.', { kind: 'info' });
     }
+    state.first = state.order[0];
     state.cur = state.first;
-    const order = orderFrom(state, state.first);
+    const order = state.order.slice();
     state.setup = { order: order.concat(order.slice().reverse()), i: 0, stage: 'building', v: null };
     state.roadLen = state.players.map(() => 0);
     log(state, name(state, state.first) + ' places the first settlement.', { kind: 'info' });
@@ -936,7 +959,7 @@
           pl.dev.push(...pl.devNew);
           pl.devNew = [];
           state.flags = { devPlayed: false, offers: 0, built: false };
-          state.cur = (state.cur + 1) % state.players.length;
+          state.cur = orderFrom(state, state.cur)[1 % state.players.length];
           state.turn++;
           state.phase = 'preroll';
           state.dice = null;
