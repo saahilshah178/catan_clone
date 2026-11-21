@@ -153,7 +153,7 @@ async function playOutUntil(lead, until, others) {
     const cr = await a.create('Ann', { target: 15, shuffleNumbers: true, fair: false, scenario: 'mist', shufflePorts: false, junk: 1 });
     ok(cr.ok && /^[A-HJ-NP-Z2-9]{5}$/.test(cr.code), 'code ' + cr.code);
     eq([a.view.game, a.view.phase, a.view.seats.map((s) => s.kind)], ['explorers', 'lobby', ['human', 'open', 'open', 'open']]);
-    eq(a.view.opts, { target: 15, shuffleTiles: true, shuffleNumbers: true, fair: false }, 'only Corsair Reach options are kept');
+    eq(a.view.opts, { players: 4, target: 15, shuffleTiles: true, shuffleNumbers: true, fair: false }, 'only Corsair Reach options are kept');
     const pv = a.view.preview;
     ok(pv && pv.game === 'explorers' && pv.grid && pv.hexes.length === pv.grid.length && Number.isInteger(pv.deal) && Number.isInteger(pv.council), 'the lobby carries the chart');
     eq(pv.hexes.filter((h) => h.region === 'start').length, 15, 'the starting island');
@@ -167,7 +167,7 @@ async function playOutUntil(lead, until, others) {
     ok((await a.call('opts', { opts: { target: 11, shuffleTiles: 'yes' } })).ok);
     ok((await a.call('opts', { opts: { target: 21 } })).ok);
     ok((await a.call('opts', { opts: JSON.parse('{"target":16.5,"__proto__":{"fair":true}}') })).ok);
-    eq(a.view.opts, { target: 15, shuffleTiles: true, shuffleNumbers: true, fair: false }, 'bad options ignored');
+    eq(a.view.opts, { players: 4, target: 15, shuffleTiles: true, shuffleNumbers: true, fair: false }, 'bad options ignored');
     eq(a.view.preview.deal, pv.deal, 'ignored options deal nothing new');
     ok((await a.call('opts', { opts: { target: 17 } })).ok);
     eq([a.view.opts.target, a.view.preview.deal], [17, pv.deal], 'the points to win do not deal a new chart');
@@ -464,6 +464,103 @@ async function playOutUntil(lead, until, others) {
       console.log('        average ' + Math.round(turns / games) + ' turns; people moved ' + JSON.stringify(tally));
     });
   }
+
+  console.log('five and six players');
+  await test('a 5-player room shows the 5-6 chart in the lobby; 6 seats deal it again; the game is paired', async () => {
+    const store = memoryStore();
+    const a = client(store), b = client(store);
+    const cr = await a.create('Ann', { players: 5 });
+    ok(cr.ok, cr.error);
+    eq([a.view.opts.players, a.view.seats.map((s) => s.kind)], [5, ['human', 'open', 'open', 'open', 'open']]);
+    const big = (pv, where) => {
+      eq(pv.hexes.length, 97, where + ': the 5-6 chart');
+      eq(pv.hexes.filter((h) => h.region === 'start').length, 22, where + ': 21 island hexes and the frame pasture');
+      eq([pv.hexes.filter((h) => h.hidden && h.region === 'parrot').length, pv.hexes.filter((h) => h.hidden && h.region === 'goose').length], [20, 20], where + ': both regions face down');
+      eq(pv.hexes.filter((h) => !h.hidden && h.terrain === 'sea').length, 34, where + ': 33 sea hexes and the frame one');
+      eq(pv.hexes[pv.council].terrain, 'council');
+      eq(pv.cargo, { fish: 8, spice: 36 }, where + ': the 5-6 box');
+      ok(pv.hexes.every((h) => !h.hidden || (h.terrain == null && !h.num)), where + ': nothing shows through the face-down hexes');
+    };
+    big(a.view.preview, 'five seats');
+    const d5 = a.view.preview.deal;
+    ok((await b.join(a.code, 'Bo')).ok);
+    eq(b.view.preview.deal, d5, 'everyone sees the same chart');
+    ok((await a.call('opts', { opts: { players: 6 } })).ok);
+    eq(a.view.seats.length, 6);
+    ok(a.view.preview.deal !== d5, 'a new seat count deals a new chart');
+    big(a.view.preview, 'six seats');
+    ok((await a.call('opts', { opts: { players: 4 } })).ok);
+    eq(a.view.preview.hexes.length, 72, 'four seats: the 3-4 chart again');
+    ok((await a.call('opts', { opts: { players: 6 } })).ok);
+    for (let i = 2; i < 6; i++) ok((await a.call('seat', { seat: i, kind: 'bot', level: 'easy' })).ok);
+    eq(a.view.seats.slice(4).map((s) => s.name), ['Emeric', 'Fleur'], 'six bot names');
+    const chart = JSON.stringify(a.view.preview.hexes);
+    ok((await a.call('start')).ok);
+    const st = a.view.state;
+    eq(JSON.stringify(st.hexes), chart, 'the game is played on the chart shown in the lobby');
+    eq([st.players.length, st.paired, st.p2, st.target], [6, true, null, 17]);
+    eq(st.bags, { parrot: { tiles: 20, discs: 9 }, goose: { tiles: 20, discs: 9 }, lairs: 8 }, 'the bags are counts');
+    const room = await store.get(a.code);
+    ok(room.state.bags.parrot.tiles.length === 20 && room.state.bags.lairs.length === 8, 'the bags stay on the server');
+    eq(Object.values(room.state.supply), [24, 24, 24, 24, 24]);
+  });
+
+  await test('player 2\'s part online: the right seat acts, may not offer trades, and the turn passes on', async () => {
+    const store = memoryStore();
+    const people = [];
+    const a = client(store);
+    await a.create('P0', { players: 5 });
+    people.push(a);
+    for (let i = 1; i < 5; i++) { const c = client(store); ok((await c.join(a.code, 'P' + i)).ok); people.push(c); }
+    ok((await a.call('start')).ok);
+    await playOutUntil(a, (st) => st.phase === 'play' && st.p2 != null && E.decision(st).type === 'action', people.slice(1));
+    const st = a.view.state;
+    const p2 = st.p2;
+    eq(p2, (st.cur + 3) % 5, 'three seats to the left of player 1');
+    const d = E.decision(st);
+    eq([d.type, d.player, d.paired], ['action', p2, true]);
+    const who = people.find((c) => c.seat === p2);
+    await who.poll();
+    const other = people.find((c) => c.seat === st.cur);
+    eq((await other.call('act', { action: { t: 'end_actions' } })).reason, 'rule', 'player 1 waits for player 2');
+    const r = await who.call('act', { action: { t: 'offer_trade', to: 'all', give: { gold: 1 }, get: { wood: 1 } } });
+    eq([r.ok, r.reason], [false, 'rule'], 'player 2 may not trade with other players');
+    ok(/supply/.test(r.error), r.error);
+    ok((await who.call('act', { action: { t: 'end_actions' } })).ok);
+    eq(E.decision(who.view.state), { type: 'movement', p: p2, player: p2, paired: true });
+    const cur = who.view.state.cur;
+    ok((await who.call('act', { action: { t: 'end_turn' } })).ok);
+    eq([who.view.state.cur, who.view.state.p2, who.view.state.step], [(cur + 1) % 5, null, 'roll'], 'the next seat rolls');
+  });
+
+  const mixes56 = [[5, 2, 'five seats: two people and three bots'], [6, 6, 'six seats: six people']];
+  for (const [seats, n, label] of mixes56) {
+    await test(games + ' game' + (games === 1 ? '' : 's') + ' with ' + label + ' finish, every seat\'s view stays private', async () => {
+      for (let g = 0; g < games; g++) {
+        const store = memoryStore();
+        const humans = [client(store)];
+        await humans[0].create('P0', { players: seats, shuffleNumbers: g % 2 === 0 });
+        for (let i = 1; i < n; i++) { const c = client(store); ok((await c.join(humans[0].code, 'P' + i)).ok); humans.push(c); }
+        for (let i = n; i < seats; i++) await humans[0].call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][(g + i) % 3] });
+        ok((await humans[0].call('start')).ok);
+        const before = checked;
+        await playOut(humans, g + seats * 37, 30000);
+        const v = humans[0].view;
+        eq(v.phase, 'over', 'game ' + g + ' did not finish (turn ' + v.state.turn + ')');
+        ok(E.vp(v.state, v.state.winner) >= v.state.target, 'the winner reaches the target');
+        for (const h of humans) eq([h.view.v, h.view.phase, h.view.state.winner], [v.v, 'over', v.state.winner], 'players disagree at the end');
+        ok(v.state.log.some((l) => l.kind === 'pair'), 'player 2 took parts');
+        ok(checked - before > 100, 'views were checked along the way');
+        // the end views of every seat: own hand only, the regions' contents never
+        for (const h of humans) checkPrivate(h.view, 'seat ' + h.seat + ' at the end');
+        for (let q = 0; q < seats; q++) {
+          const pv = E.viewFor((await store.get(humans[0].code)).state, q);
+          checkPrivate({ state: pv, you: q, game: 'explorers' }, 'seat ' + q);
+        }
+      }
+    });
+  }
+
 
   console.log(`\n${passed} passed, ${failed} failed (${checked} views checked for privacy)`);
   process.exit(failed ? 1 : 0);

@@ -33,11 +33,15 @@
   const decision = () => (backdrop() ? { type: 'wait', player: -1 } : E().decision(U.state));
   U.decision = decision;
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'],
+    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'],
     shuffleTiles: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 10, strictPhases: false,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  U.BOT_NAMES = ['Wren', 'Osric', 'Maud'];
+  // the rivals' names follow the seats of an online room (Alder is seat 0, the host's chair)
+  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Tilda', 'Fenn'];
+  U.PLAYER_COUNTS = [4, 5, 6];
+  // how many players the table is set for (4, 5 or 6), from the settings
+  U.playerCount = () => { const n = parseInt(U.settings.players, 10); return U.PLAYER_COUNTS.includes(n) ? n : 4; };
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   U.LEVEL_LABEL = LEVEL_LABEL;
   const DEV_NAME = (c) => (CL.DEV[c] && CL.DEV[c].name) || c;
@@ -108,13 +112,24 @@
   U.pipsAt = pipsAt;
   const safe = (fn, dflt) => { try { const r = fn(); return r == null ? dflt : r; } catch (err) { return dflt; } };
   U.safe = safe;
+  // Five or six players (paired players): player 1 is st.cur for the whole turn; player 2, three seats to their
+  // left, takes a second part of their own (st.p2 is their seat while it lasts). These say who is who.
+  U.second = () => { const st = U.state; return st && st.paired ? safe(() => E().second(st), -1) : -1; };
+  U.inPart2 = () => !!(U.state && U.state.p2 != null);
+  U.iAmSecond = () => U.inPart2() && U.state.p2 === U.me;
+  // the total of each resource in the box, and of the development deck, for this table (19 and 25, or 24 and 34)
+  U.boxOf = (st) => {
+    const b = CL.boxFor((st || U.state).players.length);
+    return { res: b.supply.wood, dev: CL.DEV_IDS.reduce((n, id) => n + (b.dev[id] || 0), 0) };
+  };
+  U.PART2_WHY = 'As the second player you trade with the supply only.';
 
   // ------------------------------------------------------------ game lifecycle
   U.newGameOptions = function (seed) {
     const s = U.settings;
     const colors = Object.keys(Art.COLORS).filter((c) => c !== s.color);
     const players = [{ name: (s.name || 'Player').slice(0, 14), color: s.color, bot: null }];
-    U.BOT_NAMES.forEach((n, i) => players.push({ name: n, color: colors[i], bot: s.levels[i] }));
+    U.BOT_NAMES.slice(0, U.playerCount() - 1).forEach((n, i) => players.push({ name: n, color: colors[i], bot: s.levels[i] || 'medium' }));
     return {
       seed, players, target: s.target || CL.TARGET, strictPhases: !!s.strictPhases,
       board: { shuffleTiles: s.shuffleTiles, shuffleNumbers: true, numberMode: s.numberMode === 'random' ? 'random' : 'spiral', shufflePorts: s.shufflePorts, fair: s.fair },
@@ -143,8 +158,12 @@
   U.boot = function () {
     const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
-    if (!Array.isArray(U.settings.levels) || U.settings.levels.length !== 3) U.settings.levels = ['medium', 'medium', 'medium'];
-    if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
+    // settings saved before five and six players hold three levels and no player count
+    if (!Array.isArray(U.settings.levels)) U.settings.levels = [];
+    U.settings.levels = U.settings.levels.slice(0, 5).map((l) => (LEVEL_LABEL[l] ? l : 'medium'));
+    while (U.settings.levels.length < 5) U.settings.levels.push('medium');
+    U.settings.players = U.playerCount();
+    if ([1, 1.6, 2.2, 3].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!CL.E || !CL.E.newGame) {
       $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Oakhaven has no engine.</span></div></div>`;
       return;
@@ -213,6 +232,7 @@
       if (en.kind === 'steal' && en.res && en.p !== me && en.from && en.from[me]) U.toast(st.players[en.p].name + ' plays Monopoly on ' + low(en.res) + ' and takes your ' + en.from[me] + '.', 'warn');
       if (en.kind === 'gain' && en.p === me && en.cards && st.cur !== me && st.phase !== 'setup') U.toast('You collect ' + U.listCards(en.cards) + '.', 'good');
       if (en.kind === 'award' && en.p === me) U.toast(en.text, 'good');
+      if (en.kind === 'pair' && en.p === me) U.toast('You are player 2 this turn: build and trade with the supply, then end your part.', 'good');
       // a rival's offer you accepted went through (when several accepted, they chose you)
       if (en.kind === 'trade' && en.accepted && en.q === me && en.p !== me) {
         U.toast('You trade with ' + st.players[en.p].name + ': you get ' + U.listCards(en.give) + ' for ' + U.listCards(en.get) + '.', 'good');
@@ -419,11 +439,12 @@
       btns = btn('Final scores', 'show-over') + btn('New game', 'open-new', 'primary');
     } else if (!mine) {
       const seat = view && view.seats[d.player];
-      title = esc(who.name) + ' ' + (BOT_VERB[d.type] || 'is deciding');
+      title = esc(who.name) + ' ' + (d.paired && d.type === 'main' ? 'takes the second part of the turn' : BOT_VERB[d.type] || 'is deciding');
       if (st.phase === 'setup') detail = 'Setting up: everyone places a settlement and a road, then a second pair in reverse order.';
-      else detail = st.cur === me ? 'Waiting on them before your turn continues.' : 'Turn ' + st.turn + '. The log on the right shows every move.';
+      else if (d.paired && d.type === 'main') detail = 'Turn ' + st.turn + ': ' + U.pname(st.cur) + ' was player 1, ' + U.pname(d.player) + ' is player 2. No roll and no trading with players in this part: building, supply trades and one development card.';
+      else detail = (st.cur === me ? 'Waiting on them before your turn continues.' : 'Turn ' + st.turn + '. The log on the right shows every move.') + pairLine();
       if (seat && seat.kind === 'human' && seat.online) {
-        if (st.cur !== me) detail = (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'Waiting for ' + esc(who.name) + ' to move.';
+        if (st.cur !== me) detail = (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'Waiting for ' + esc(who.name) + ' to move.' + (d.paired ? ' They are player 2 this turn.' : pairLine());
       } else if (seat && seat.kind === 'human') {
         // a person who has stopped answering holds up the table: the host can seat a bot
         const host = view.host === view.you;
@@ -444,7 +465,7 @@
           break;
         case 'preroll':
           title = 'Your turn';
-          detail = 'Roll to see what the island produces.' + (canPlayAny() ? ' You may play a development card (such as a Knight) before rolling.' : '');
+          detail = 'Roll to see what the island produces.' + (canPlayAny() ? ' You may play a development card (such as a Knight) before rolling.' : '') + pairLine();
           btns = btn('Roll the dice', 'roll', 'primary', 'title="Shortcut: R"');
           break;
         case 'main':
@@ -479,13 +500,28 @@
       `<div class="banner-actions">${btns}</div></div>${hint}`;
   }
 
+  // "Player 2 this turn: Name." at a table of five or six, until player 2's part starts
+  function pairLine() {
+    const st = U.state;
+    const q = U.second();
+    if (q < 0 || st.phase === 'setup' || st.phase === 'over' || st.p2 != null) return '';
+    return ' Player 2 this turn: ' + U.pname(q) + (q === U.me ? ' (you)' : '') + '.';
+  }
+  const endLabel = () => (U.iAmSecond() ? 'End my part' : 'End turn');
   function mainBanner() {
     const st = U.state, m = ui.mode;
-    const done = btn('Done', 'mode-off') + btn('End turn', 'end', 'primary', 'title="Shortcut: E"');
+    const two = U.iAmSecond();
+    const end = btn(endLabel(), 'end', 'primary', 'title="Shortcut: E"');
+    const done = btn('Done', 'mode-off') + end;
     if (!m) {
+      if (two) {
+        return ['Your move as player 2', 'You are player 2 this turn: ' + U.pname(st.cur) + ' took the turn proper. No roll and no trading with players. Trade with the supply, build, buy or play one development card (not one you buy now), then end your part.' +
+          (st.strictPhases ? (st.flags && st.flags.built ? ' Strict order: you have started building, so supply trades are over.' : ' Strict order: trade with the supply before you build.') : ''), end];
+      }
       let what = 'Trade, build, buy or play a development card in any order, then end your turn.';
       if (st.strictPhases) what = st.flags && st.flags.built ? 'Build phase: trading is over for this turn (strict turn order). Build, buy, play a card, then end your turn.' : 'Trade phase: trade first. Once you build or buy, trading ends for this turn (strict turn order).';
-      return ['Your move', rollSummary() + what, btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
+      if (st.paired) what += ' Then ' + U.pname(U.second()) + ' takes the second part of the turn.';
+      return ['Your move', rollSummary() + what, end];
     }
     switch (m.type) {
       case 'road': return ['Build a road', 'Click a glowing path. A road must join one of your roads, settlements or cities.', done];
@@ -506,7 +542,7 @@
     if (!held && fresh) return 'You bought this card this turn. You can play it from your next turn on.';
     if (!held) return 'You do not hold this card.';
     if (st.phase === 'setup') return 'Development cards are played once the game is under way.';
-    if (d.player !== me || st.cur !== me || (d.type !== 'preroll' && d.type !== 'main')) return 'You can play development cards on your own turn, before or after rolling.';
+    if (d.player !== me || (d.type !== 'preroll' && d.type !== 'main')) return 'You can play development cards on your own turn, before or after rolling (or in your part as the second player).';
     if (st.flags && st.flags.devPlayed) return 'You have already played a development card this turn. One per turn.';
     if (card === 'road_building') {
       if (E().pieces(st, me).roads <= 0) return 'You have no roads left to place.';
@@ -542,13 +578,14 @@
     ui.rollAnim = false;
     const a = d ? d.a : 6, b = d ? d.b : 6;
     let cap;
-    if (!d) cap = st.phase === 'setup' ? 'The dice wait until everyone has settled.' : 'The dice are waiting for the next roll.';
+    if (!d) cap = st.phase === 'setup' ? 'The dice wait until everyone has settled.' : st.p2 != null ? 'The second player\'s part has no roll: the dice rest until the next turn.' : 'The dice are waiting for the next roll.';
     else {
       const sum = a + b;
       cap = `<b>${a} + ${b} = ${sum}.</b> ` + (sum === 7 ? 'A seven: nothing is produced, hands over 7 cards are halved and the robber moves.' : 'Every hex showing ' + sum + ' pays the buildings around it.');
     }
-    const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]} of 19">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
-      `<span class="bk" title="Development cards left in the deck: ${(st.devDeck || []).length} of 25">${icon('devcard', 'sm')}${(st.devDeck || []).length}</span>`;
+    const box = U.boxOf(st);
+    const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]} of ${box.res}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
+      `<span class="bk" title="Development cards left in the deck: ${(st.devDeck || []).length} of ${box.dev}">${icon('devcard', 'sm')}${(st.devDeck || []).length}</span>`;
     const rolls = st.rolls || [];
     const total = rolls.reduce((x, y) => x + (y || 0), 0);
     let max = 1;
@@ -567,7 +604,7 @@
     const hist = `<div class="hist cl-hist" role="img" aria-label="How often each total has been rolled this game, against the odds">${bars}</div>` +
       `<p class="tnote">${total ? plural(total, 'roll') + ' so far. Bars: rolled; tick: expected from the odds.' : 'Dots under each total: the ways two dice make it (out of 36).'} 7 comes up most (6 in 36) but produces nothing.</p>`;
     return (
-      `<div class="panel-head"><h2>Dice tray</h2><span class="muted">${d ? esc(st.players[st.cur].name) + ' rolled' : 'no roll yet'}</span></div>` +
+      `<div class="panel-head"><h2>Dice tray</h2><span class="muted">${d ? esc(st.players[st.cur].name) + ' rolled' : st.p2 != null ? 'no roll in part 2' : 'no roll yet'}</span></div>` +
       `<div class="felt${rolling ? ' rolling' : ''}${d ? '' : ' idle'}">` +
       cube('red', a, 'First die: ' + a, 0) + cube('yellow', b, 'Second die: ' + b, 40) +
       `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Total">${d ? a + b : ''}</span></div>` +
@@ -626,9 +663,14 @@
       if (v.road) parts.push('road +2');
       if (v.army) parts.push('army +2');
       if ((p.id === U.me || st.phase === 'over') && v.vpCards) parts.push(v.vpCards + ' VP card' + (v.vpCards === 1 ? '' : 's'));
+      let mark = '';
+      if (st.paired && st.phase !== 'setup' && st.phase !== 'over') {
+        if (p.id === st.cur) mark = '<span class="pmark p1" title="Player 1: takes this turn, with the dice and trades with players">1</span>';
+        else if (p.id === E_.second(st)) mark = `<span class="pmark p2${st.p2 === p.id ? ' now' : ''}" title="Player 2: ${st.p2 === p.id ? 'taking the second part now' : 'takes the second part after player 1 ends the turn'}: building and supply trades, no roll">2</span>`;
+      }
       rows +=
-        `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}" data-p="${p.id}">` +
-        `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
+        `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}" data-p="${p.id}"${st.players.length > 4 && parts.length ? ` title="${esc(parts.join(" · "))}"` : ""}>` +
+        `<div class="prow-top"><span class="pdot"></span>${mark}<span class="pname">${esc(p.name)}</span>` +
         seatLabel(p) +
         `<span class="pvp" title="${p.id === U.me ? 'Your victory points, counting your hidden victory point cards' : 'Victory points everyone can see (hidden victory point cards are not counted)'}">${vp}<small>/${st.target}</small></span></div>` +
         `<div class="prow-stats">` +
@@ -640,7 +682,7 @@
         (tags.length ? `<div class="prow-tags">${tags.join('')}</div>` : '') +
         `</li>`;
     }
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target} on their own turn</span></div>` + awardsHTML() + `<ul class="prows">${rows}</ul>`;
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target} on their own turn${st.paired ? ' or part' : ''}</span></div>` + awardsHTML() + `<ul class="prows${st.players.length > 4 ? ' many' : ''}">${rows}</ul>`;
   }
 
   function logHTML() {
@@ -673,6 +715,7 @@
   function buildHTML(d) {
     const st = U.state, me = U.me, E_ = E();
     const myMain = d.type === 'main' && d.player === me;
+    const box = U.boxOf(st);
     const pc = E_.pieces(st, me);
     const item = (mode, label, ic, cost, spots, left, of, noneMsg, key, pts) => {
       let why = '';
@@ -694,13 +737,13 @@
     else if (!(st.devDeck || []).length) why = 'The deck is empty';
     else if (!afford(st, me, COST.dev)) why = 'Needs ' + U.listCards(COST.dev);
     s += `<button class="build" data-act="buy-dev" ${why ? `aria-disabled="true" data-why="${esc('Development card: ' + why.charAt(0).toLowerCase() + why.slice(1))}." title="${esc(why)}"` : 'title="Shortcut: V"'}>` +
-      `<span class="build-top">${icon('devcard')}<strong>Dev card</strong><em title="Cards left in the deck">${(st.devDeck || []).length}/25</em></span>${U.costHTML(COST.dev)}<span class="build-pts">?</span></button>`;
+      `<span class="build-top">${icon('devcard')}<strong>Dev card</strong><em title="Cards left in the deck">${(st.devDeck || []).length}/${box.dev}</em></span>${U.costHTML(COST.dev)}<span class="build-pts">?</span></button>`;
     const canTrade = myMain && safe(() => E_.canTrade(st, me), false);
     const tradeWhy = !myMain ? 'You can trade during your own turn, after rolling.' : 'Trading is over for this turn: with strict turn order you trade before you build.';
     s += `</div><div class="me-actions">` +
       `<button class="btn" data-act="open-trade" ${canTrade ? 'title="Shortcut: T"' : `aria-disabled="true" data-why="${tradeWhy}" title="${tradeWhy}"`}>${icon('swap', 'sm')} Trade</button>` +
       `<button class="btn" data-act="hint" ${d.player === me && st.phase !== 'over' ? 'title="Shortcut: H"' : 'disabled'}>${icon('bulb', 'sm')} Hint</button>` +
-      `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>End turn</button></div>`;
+      `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>${endLabel()}</button></div>`;
     return s;
   }
 
@@ -750,6 +793,8 @@
     return m;
   }
 
+  // the big island (five or six players) can be zoomed one step further
+  const zoomSteps = () => (U.state && Board.isBig(U.state) ? [1, 1.6, 2.2, 3] : [1, 1.6, 2.2]);
   // ------------------------------------------------------------ render
   U.render = function () {
     const st = U.state;
@@ -760,10 +805,11 @@
     const box = Board.viewBox(st);
     boardEl.setAttribute('viewBox', box.str);
     boardEl.style.setProperty('--ar', (box.w / box.h).toFixed(4));
-    boardEl.style.setProperty('--zoom', ui.zoom);
+    const zoom = Math.min(ui.zoom, zoomSteps()[zoomSteps().length - 1]);
+    boardEl.style.setProperty('--zoom', zoom);
     boardEl.innerHTML = Board.render(st, { targets, fresh: ui.fresh, me: U.me, pulseNum: ui.pulse, marks: ui.hint && hintMarks(ui.hint.action) });
     boardEl.classList.toggle('targeting', !!(onV || onE || onH));
-    $('#board-wrap').classList.toggle('zoomed', ui.zoom > 1);
+    $('#board-wrap').classList.toggle('zoomed', zoom > 1);
     $('#banner').innerHTML = bannerHTML(d);
     $('#tray').innerHTML = trayHTML();
     $('#standings').innerHTML = standingsHTML(d);
@@ -807,8 +853,8 @@
       });
     },
     zoom(ds) {
-      const steps = [1, 1.6, 2.2];
-      const i = Math.max(0, Math.min(steps.length - 1, steps.indexOf(ui.zoom) + parseInt(ds.z, 10)));
+      const steps = zoomSteps();
+      const i = Math.max(0, Math.min(steps.length - 1, Math.min(steps.indexOf(ui.zoom) < 0 ? steps.length - 1 : steps.indexOf(ui.zoom), steps.length - 1) + parseInt(ds.z, 10)));
       if (steps[i] === ui.zoom) return;
       const sc = document.querySelector('.board-scroll');
       const cx = sc && ui.zoom > 1 ? (sc.scrollLeft + sc.clientWidth / 2) / sc.scrollWidth : 0.5;

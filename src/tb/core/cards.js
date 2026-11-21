@@ -160,6 +160,55 @@
   TB.NEW_YEAR = { num: 0, ev: 'new_year' };
   TB.EVENT_DEAL_UNDER = 5; // cards dealt face down under the New Year card when the deck is built
 
+  // ------------------------------------------------------------------ five and six players
+  /* What the 5–6 player boxes add (CATAN 5–6 and Traders & Barbarians 5–6). A game with 5 or 6 players uses
+   * these automatically; 3–4 player games and Catan for Two never read them. */
+  TB.MAX_PLAYERS = 6;
+  // the scenarios that can be played with 5 or 6 players (TB.supportsBig(id) in engine.js)
+  TB.BIG_READY = ['base', 'fishing', 'rivers', 'caravans', 'barbarians', 'traders'];
+  TB.BIG = {
+    supply: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },
+    // the second player of a paired turn is the third seat to the left of the first
+    pairOffset: 3,
+  };
+  // development decks with 5 or 6 players: the 5–6 box makes the classic deck 34 cards; Traders & Barbarians
+  // 5–6 adds 6 Knights, 3 Road Building and 3 Swift Journey to that scenario's deck; Barbarian Attack's own
+  // deck is unchanged
+  TB.DEV_DECKS.base_big = { knight: 20, victory_point: 5, road_building: 3, invention: 3, monopoly: 3 };
+  TB.DEV_DECKS.traders_big = { knight: 22, road_building: 6, swift_journey: 6, victory_point: 3 };
+  TB.DEV_TEXT.traders_big = TB.DEV_TEXT.traders;
+  TB.FISH_TOKENS_BIG = { 1: 15, 2: 15, 3: 13, boot: 1 };  // + 4 one-fish, 5 two-fish, 5 three-fish
+  TB.FISH_GROUND_NUMS_BIG = [4, 5, 5, 6, 8, 9, 9, 10];     // + two grounds showing 5 and 9
+  TB.LAKE_NUMS_BIG = [[2, 3, 11, 12], [4, 10]];           // the second lake fishes on 4 and 10
+  // Rivers 5–6: the island besides the 10 river hexes (2 hills, 3 pasture, 3 mountains and both deserts out)
+  TB.RIVER_TILES_BIG = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture',
+    'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'hills', 'hills', 'hills', 'mountains', 'mountains',
+  ];
+  TB.CARAVAN_WAGONS_BIG = 33;       // + 11 trade wagons
+  // Barbarian Attack 5–6: + 12 barbarians, 6 knights per player as before; terrain and the printed discs
+  TB.BARB_BIG = {
+    barbarians: 48,
+    coastalTiles: ['hills', 'hills', 'hills', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'fields', 'fields', 'mountains', 'mountains'],
+    innerTiles: ['hills', 'hills', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'fields', 'fields', 'fields', 'fields', 'mountains', 'mountains', 'mountains'],
+    coastalNums: [12, 9, 3, 4, 8, 5, 9, 6, 10, 2, 5, 11],
+    innerNums: [5, 10, 11, 6, 3, 8, 10, 4, 6, 3, 8, 11, 4, 9],
+  };
+  // Traders & Barbarians 5–6: + 18 commodity tokens (3 of each kind per stack); still 3 barbarians
+  TB.STACKS_BIG = { quarry: { sand: 9, marble: 9 }, glassworks: { glass: 9, tools: 9 }, ccastle: { tools: 9, sand: 9 } };
+  TB.fishTokenListBig = function () {
+    const out = [];
+    for (const k of [1, 2, 3]) for (let i = 0; i < TB.FISH_TOKENS_BIG[k]; i++) out.push(k);
+    out.push('boot');
+    return out;
+  };
+  TB.stackListBig = function (hex) {
+    const out = [];
+    const s = TB.STACKS_BIG[hex];
+    for (const k in s) for (let i = 0; i < s[k]; i++) out.push(k);
+    return out;
+  };
+
   // ------------------------------------------------------------------ Catan for Two
   TB.TWO = { tokensEach: 5, tokenSupply: 10, desertTokens: 2, coastTokens: 1, knightTokens: 2 };
   TB.NEUTRALS = [{ name: 'Neutral grey', color: 'slate' }, { name: 'Neutral green', color: 'moss' }];

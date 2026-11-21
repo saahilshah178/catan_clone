@@ -802,6 +802,44 @@ body {
 select:disabled { opacity: 0.75; }
 .dlg-note { flex: 1 1 190px; min-width: 0; align-self: center; margin-right: auto; font-size: 13px; color: var(--ink-2); }
 
+/* ================= five and six players (additions only) ================= */
+/* the bigger island is taller and wider than the usual one */
+#board.big { aspect-ratio: 747.5 / 852; width: min(100%, max(430px, calc((100vh - 200px) * 0.877))); }
+.preview-board.big { aspect-ratio: 747.5 / 852; max-width: min(100%, 62vh); justify-self: center; margin: 0 auto; }
+@media (max-width: 640px) { #board.big { width: 100%; } }
+/* the small 1 and 2 beside a name: who takes the turn and who follows with the action phase */
+.seatno {
+  display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--ink); color: var(--panel); border: 1.5px solid var(--ink);
+  font: 800 10.5px/1 var(--font-body); font-style: normal; font-variant-numeric: tabular-nums;
+}
+.seatno.two { background: transparent; color: var(--ink); }
+.turn-dot:has(.seatno) { width: 24px; height: 24px; display: grid; place-items: center; }
+.turn-dot .seatno { width: 100%; height: 100%; border: 0; background: transparent; color: #fff; font-size: 12px; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 3px #000; }
+.panel .tnote .seatno { vertical-align: -3px; }
+.p2-note { margin-top: 6px; }
+.l-pair { font-weight: 700; border-left: 3px solid var(--accent); padding-left: 6px; }
+/* a choice among a few numbers */
+.cnt { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: max-content; max-width: 100%; }
+.cnt-btn { min-width: 48px; min-height: 36px; padding: 4px 14px; background: var(--panel); color: var(--ink); border: 0; border-right: 1px solid var(--line); font: 700 15px var(--font-body); cursor: pointer; }
+.cnt-btn:last-child { border-right: 0; }
+.cnt-btn.on { background: var(--accent); color: var(--accent-ink); }
+.cnt-btn:disabled { cursor: default; opacity: 0.8; }
+.ng-note { display: block; max-width: 46ch; line-height: 1.35; }
+/* six seats and six colours */
+.gchips.many { flex-wrap: wrap; justify-content: flex-end; }
+.gb-pegs.many { flex-wrap: wrap; justify-content: flex-end; max-width: 70%; }
+.swatches.many { flex-wrap: wrap; }
+.tablewrap .score { min-width: 560px; }
+.prows.six { gap: 5px; }
+.prows.six .prow { padding: 6px 9px; }
+[aria-disabled='true'][role='tab'] { opacity: 0.55; cursor: pointer; }
+/* phone: the bigger island is drawn wider than the screen and pans sideways, so discs stay readable */
+@media (max-width: 640px) {
+  .board-wrap:has(#board.big) { overflow-x: auto; justify-items: start; -webkit-overflow-scrolling: touch; }
+  #board.big { width: 135%; max-width: none; flex: none; }
+}
+
 /* The main menu: five games side by side (three then two on medium screens), each a big card with a little painted scene. */
 .menu {
   max-width: 1320px; margin: 0 auto; min-height: 100vh; min-height: 100dvh;
@@ -892,7 +930,7 @@ select:disabled { opacity: 0.75; }
     </svg>
     <div>
       <h1>Choose your game</h1>
-      <p>Five hex-island strategy games, each against computer players. Pick one to start or carry on.</p>
+      <p>Five hex-island strategy games, each against computer players, with up to six at the table. Pick one to start or carry on.</p>
     </div>
   </header>
   <main class="games">
@@ -1210,6 +1248,9 @@ select:disabled { opacity: 0.75; }
     azure: { fill: '#2f80ed', dark: '#174a94', line: '#0a1c3a', text: '#ffffff', name: 'Azure' },
     ivory: { fill: '#f5f0e3', dark: '#bdb49b', line: '#2b2a25', text: '#2b2a25', name: 'Ivory' },
     onyx: { fill: '#3a3f4a', dark: '#1c1f26', line: '#f1ede2', text: '#ffffff', name: 'Onyx' },
+    // the fifth and sixth colours, for games of five or six
+    violet: { fill: '#8f5bd8', dark: '#4d2a8c', line: '#1c0f38', text: '#ffffff', name: 'Violet' },
+    amber: { fill: '#f08c1e', dark: '#9a4f08', line: '#3a1d02', text: '#2b1a05', name: 'Amber' },
   };
 
   Art.settlement = function (c) {
@@ -2172,12 +2213,18 @@ select:disabled { opacity: 0.75; }
     let dots = '';
     const gap = 3.6;
     for (let i = 0; i < pips; i++) dots += `<circle cx="${f((i - (pips - 1) / 2) * gap)}" cy="9.6" r="1.35" class="cl-dot"/>`;
-    const tab = opts.letter ? `<g class="cl-letter" transform="translate(-15,-15)"><circle r="7.4"/><text y="3" text-anchor="middle">${opts.letter}</text></g>` : '';
-    return (
+    // the big island's discs run past Y into two-letter labels (Za, Zb, Zc): those get a wider pill
+    const wide = opts.letter && String(opts.letter).length > 1;
+    const tab = opts.letter
+      ? `<g class="cl-letter${wide ? ' wide' : ''}" transform="translate(-15,-15)">` + (wide ? `<rect x="-11" y="-7.4" width="22" height="14.8" rx="7.4"/>` : `<circle r="7.4"/>`) +
+        `<text y="3" text-anchor="middle">${opts.letter}</text></g>`
+      : '';
+    const body =
       `<g class="cl-disc${hot ? ' hot' : ''}${opts.blocked ? ' blocked' : ''}${opts.pulse ? ' pulse' : ''}">` +
       `<circle cy="1.8" r="17.6" class="cl-disc-edge"/><circle r="17.2" class="cl-disc-bg"/><circle r="14.4" class="cl-disc-rim"/>` +
-      `<text y="${hot ? 4.4 : 4}" text-anchor="middle" class="cl-disc-num">${num}</text>${dots}${tab}</g>`
-    );
+      `<text y="${hot ? 4.4 : 4}" text-anchor="middle" class="cl-disc-num">${num}</text>${dots}${tab}</g>`;
+    // `scale` draws the whole token larger (the big island's board)
+    return opts.scale && opts.scale !== 1 ? `<g transform="scale(${opts.scale})">${body}</g>` : body;
   };
 
   // ------------------------------------------------------------ small icons (sprite symbols, 24×24 like BH.Art)
@@ -2416,7 +2463,10 @@ select:disabled { opacity: 0.75; }
     );
   }
 
-  function lake(rand) {
+  // where the printed numbers sit on the water: four in a square (2, 3, 11, 12), two side by side (the 5–6 lake)
+  const LAKE_SPOTS = { 4: [[-12.5, 13], [12.5, 13], [-12.5, -11], [12.5, -11]], 2: [[-12.5, 1], [12.5, 1]], 1: [[0, 1]], 3: [[-13, 13], [13, 13], [0, -11]] };
+  function lake(rand, nums) {
+    nums = nums && nums.length ? nums : [2, 3, 11, 12];
     let s = bgr('tb-g-meadow') + meadowBits(rand);
     s += `<path d="${blob(0, 3, 58, 54, rand, 14, 0.12)}" fill="#e6d7a0"/>`;
     s += `<path d="${blob(0, 3, 52, 48, rand, 14, 0.12)}" fill="#8cc9b4"/>`;
@@ -2436,7 +2486,8 @@ select:disabled { opacity: 0.75; }
     // reeds round the shore
     s += reeds(-38, -22, rand, 5) + reeds(40, 4, rand, 4) + reeds(-20, 44, rand, 4) + reeds(22, -42, rand, 3);
     // the four numbers printed on the water
-    s += lakeNum(11, -12.5, -11) + lakeNum(12, 12.5, -11) + lakeNum(2, -12.5, 13) + lakeNum(3, 12.5, 13);
+    const spots = LAKE_SPOTS[nums.length] || LAKE_SPOTS[4];
+    nums.slice(0, 4).forEach((n, i) => { s += lakeNum(n, spots[i][0], spots[i][1]); });
     return s;
   }
 
@@ -2666,10 +2717,11 @@ select:disabled { opacity: 0.75; }
     if (terrain === 'sea') return CA ? CA.tile('sea', seed) : '';
     if (!OWN[terrain] && !COMMODITY_HEX[terrain]) return BA.tile(terrain, seed);
     const paths = (info && info.paths) || [];
-    const key = terrain + ':' + seed + ':' + paths.join(',');
+    const nums = (info && info.nums) || null;
+    const key = terrain + ':' + seed + ':' + paths.join(',') + (nums ? ':' + nums.join(',') : '');
     if (!tileCache[key]) {
       const rand = rng(seed + 31);
-      const body = COMMODITY_HEX[terrain] ? commodityHex(terrain, rand, paths) : OWN[terrain](rand);
+      const body = COMMODITY_HEX[terrain] ? commodityHex(terrain, rand, paths) : OWN[terrain](rand, nums);
       tileCache[key] = `<g clip-path="url(#bh-hexclip)">${body}</g>` + rimLines();
     }
     return tileCache[key];

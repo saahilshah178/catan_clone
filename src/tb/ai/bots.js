@@ -266,8 +266,11 @@
     c.two = !!(state.variants && state.variants.two);
     c.rolls = c.two ? 2 : 1;
     c.box = { rng: (seedOf(state) ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    c.myTurn = state.phase === 'main' && state.cur === p && !state.pending.length;
+    // my turn-part: as player 1, or as player 2 of a paired turn (5-6 players), who may not trade with players
+    c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
     c.canTrade = c.myTurn && !(state.strictPhases && state.flags.built);
+    c.canOffer = c.canTrade && state.p2 == null;
+    c.paired = !!state.paired;
     c.setup = state.phase === 'setup';
     c.sizes = []; c.vp = []; c.rivals = []; c.devCount = []; c.tgt = [];
     for (let q = 0; q < P; q++) {
@@ -405,7 +408,7 @@
     return s;
   }
   function winBonus(c, vpGain) {
-    return c.state.cur === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.target ? 1000 : 0;
+    return E.actor(c.state) === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.target ? 1000 : 0;
   }
   const have = (c, k) => (k === 'gold' ? c.gold : c.hand[k] || 0);
   const holdsMe = (c, cards) => { for (const k in cards) if (have(c, k) < cards[k]) return false; return true; };
@@ -1102,7 +1105,7 @@
 
   function makeOffer(c, gets, gives, forWhat) {
     const st = c.state, L = c.L;
-    if (!L.offers || !c.canTrade || st.flags.offers >= 20) return null;
+    if (!L.offers || !c.canOffer || st.flags.offers >= 20) return null;
     const hist = offerHistory(c);
     if (hist.n >= L.offers) return null;
     let best = null;
@@ -1990,7 +1993,7 @@
         }
       }
       const hist = offerHistory(c);
-      if (!hist.n && st.flags.offers < 20 && coin('offer') < 0.6) {
+      if (c.canOffer && !hist.n && st.flags.offers < 20 && coin('offer') < 0.6) {
         for (const w of wishes) {
           if (missingOf(w.cost) !== 1) continue;
           let get = null;

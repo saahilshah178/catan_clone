@@ -402,7 +402,7 @@
     const seat = v.seats[d.player];
     if (!seat || seat.kind !== 'human') return null;
     const who = esc(U.nameOf(d.player));
-    if (seat.online) return st.cur === v.you ? null : { detail: (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'Waiting for ' + who + ' to move.' };
+    if (seat.online) return U.actor(st) === v.you ? null : { detail: (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'Waiting for ' + who + ' to move.' };
     // a person who has stopped answering holds up the table: the host can seat a bot
     const host = v.host === v.you;
     return {
@@ -538,14 +538,21 @@
     const mode = o.numberMode === 'random' ? 'random' : 'spiral';
     const nm = (id, name, note) => `<button class="choice nmode${mode === id && !fixed.numberMode ? ' on' : ''}" data-act="tbn-nums" data-m="${id}" aria-pressed="${mode === id}"${fixed.numberMode || !host ? ' disabled' : ''}><strong>${name}</strong><span class="muted">${note}</span></button>`;
     const dflt = U.defaultTarget(scen, vars);
+    // how many play: 4, 5 or 6 seats (Catan for Two has two, whatever this says)
+    const count = [4, 5, 6].includes(o.players) ? o.players : 4;
+    const pc = (n) => `<button class="choice pcount${!vars.two && count === n ? ' on' : ''}" data-act="tbn-players" data-n="${n}" aria-pressed="${!vars.two && count === n}"${lock}><strong>${n}</strong><span class="muted">${n === 4 ? 'the classic table' : n + ' seats'}</span></button>`;
+    const pnote = vars.two ? 'Two players (Catan for Two) is ticked below: the room has two seats. Picking 4, 5 or 6 switches it off.'
+      : count > 4 ? 'Five or six: ' + esc((U.BIG_NOTES && U.BIG_NOTES[scen]) || 'the bigger island') + '; each turn a second player, three seats on, builds and trades with the supply. Not with two players.'
+        : 'Pick 5 or 6 for the bigger island and the paired turn of the 5–6 extension.';
     return (
+      `<div class="field f-players"><span>Players</span><div class="choices pcounts" role="group" aria-label="Number of players">${[4, 5, 6].map(pc).join('')}</div><p class="muted small" id="ro-pnote">${pnote}</p></div>` +
       `<div class="field f-scen"><span>Scenario</span><div class="choices scens">${host ? ids.map(card).join('') : card(scen)}</div></div>` +
       `<div class="field f-var"><span>Variants</span>` +
       VARIANTS.map(([k, label, note]) => check('data-tbv', k, vars[k], label, note, '')).join('') + `</div>` +
       `<div class="field f-island"><span>The island</span>` +
       check('data-ropt', 'shuffleTiles', o.shuffleTiles, 'Shuffle the hexes', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
       check('data-ropt', 'shuffleNumbers', o.shuffleNumbers, 'Shuffle the numbers', 'Off: the number discs always go down the same way.') +
-      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (A–R)', 'Laid round from a corner towards the centre.')}` +
+      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (!vars.two && count > 4 ? 'A–Zc' : 'A–R') + ')', 'Laid round from a corner towards the centre.')}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       (fixed.numberMode ? `<p class="muted small">${esc(fixed.numberMode)}</p>` : '') +
       check('data-ropt', 'shufflePorts', o.shufflePorts, 'Shuffle the ports', '') +
@@ -607,7 +614,7 @@
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Play one island with up to three friends (or one, in the two-player variant). Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Play one island with up to five friends: a table of 4, 5 or 6 (or two, in the two-player variant). Bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -687,7 +694,7 @@
       if (!m) return;
       // the room starts from the options of the solo New game dialog
       const opts = {
-        scenario: s.scenario, variants: Object.assign({}, s.variants), target: s.target || 0,
+        scenario: s.scenario, variants: Object.assign({}, s.variants), target: s.target || 0, players: U.playerCount(),
         shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers !== false, numberMode: s.numberMode === 'random' ? 'random' : 'spiral', shufflePorts: s.shufflePorts, fair: s.fair,
       };
       enterWith({ op: 'create', name: m.name, opts }, m, false);
@@ -709,6 +716,15 @@
     'lobby-color': (ds) => { set({ op: 'me', color: ds.c }); },
     'lobby-redeal': () => { set({ op: 'opts', opts: {}, redeal: true }); },
     'tbn-scen'(ds) { if (hosting() && ds.s !== net.view.opts.scenario) { ui.keepScroll = true; set({ op: 'opts', opts: { scenario: ds.s } }); } },
+    'tbn-players'(ds) {
+      if (!hosting()) return;
+      const n = parseInt(ds.n, 10) || 4;
+      const o = net.view.opts;
+      if (n === o.players && !(o.variants && o.variants.two)) return;
+      ui.keepScroll = true;
+      // a seat count and Catan for Two exclude each other
+      set({ op: 'opts', opts: { players: n, variants: { two: false } } });
+    },
     'tbn-nums'(ds) { if (hosting()) { ui.keepScroll = true; set({ op: 'opts', opts: { numberMode: ds.m === 'random' ? 'random' : 'spiral' } }); } },
     'room-copy'() {
       const text = link();

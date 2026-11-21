@@ -31,6 +31,8 @@ function checkPrivate(view, where) {
   const st = view.state;
   if (!st) return;
   checked++;
+  eq(st.paired, st.players.length >= 5, where + ': the paired flag follows the player count');
+  ok(st.p2 == null || (st.paired && st.p2 === (st.cur + 3) % st.players.length), where + ': player 2 is out of place');
   eq(view.game, 'classic', where + ': the view names its game');
   eq(st.game, 'classic', where + ': the state names its game');
   ok(!('rng' in st) && !('seed' in st), where + ': the dice generator leaked');
@@ -72,11 +74,11 @@ function policy(c, g) {
     const st = c.view.state;
     const d = E.decision(st);
     const roll = BH.rand(box);
-    if (d.type === 'main' && roll < 0.05 && E.canTrade(st, c.seat)) {
+    if (d.type === 'main' && roll < 0.05 && E.canOffer(st, c.seat)) {
       const h = st.players[c.seat].hand;
       const give = RES.find((k) => h[k] > 0), get = RES.find((k) => k !== give && !h[k]);
       if (give && get) {
-        const to = BH.rand(box) < 0.6 ? 'all' : (c.seat + 1 + Math.floor(BH.rand(box) * 3)) % 4;
+        const to = BH.rand(box) < 0.6 ? 'all' : (c.seat + 1 + Math.floor(BH.rand(box) * (st.players.length - 1))) % st.players.length;
         const r = await c.call('act', { action: { t: 'offer_trade', to, give: { [give]: 1 }, get: { [get]: 1 } } });
         if (r.ok) return to === 'all' ? 'offerAll' : 'offer';
       }
@@ -158,7 +160,7 @@ const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].han
     const cr = await a.create('Ann', { numberMode: 'random', target: 12, fair: false, strictPhases: true, junk: 1, scenario: 'mist' });
     ok(cr.ok && /^[A-HJ-NP-Z2-9]{5}$/.test(cr.code), 'code ' + cr.code);
     eq([a.view.game, a.view.phase, a.view.seats.map((s) => s.kind)], ['classic', 'lobby', ['human', 'open', 'open', 'open']]);
-    eq(a.view.opts, { shuffleTiles: true, numberMode: 'random', shufflePorts: true, fair: false, target: 12, strictPhases: true });
+    eq(a.view.opts, { players: 4, shuffleTiles: true, numberMode: 'random', shufflePorts: true, fair: false, target: 12, strictPhases: true });
     const pv = a.view.preview;
     ok(pv && pv.hexes.length === 37 && pv.hexes.filter((h) => h.terrain !== 'sea').length === 19 && pv.grid && pv.ports.length === 9 && Number.isInteger(pv.deal), 'the lobby carries the island');
     eq(pv.numberMode, 'random');
@@ -402,6 +404,61 @@ const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].han
     ok(lt.from === 2 && (lt.to === 0 || lt.to === 1 || lt.to === 3 || lt.to === -1), 'the bot traded with someone who accepted, or called it off: ' + JSON.stringify(lt));
   });
 
+  console.log('five and six players');
+  for (const n of [5, 6]) {
+    await test('a room for ' + n + ' players: ' + n + ' seats, the big island to look at, six names for bots, the game paired', async () => {
+      const store = memoryStore();
+      const a = client(store), b = client(store);
+      const cr = await a.create('Ann', { players: n, strictPhases: true });
+      ok(cr.ok);
+      eq(a.view.seats.length, n);
+      eq(a.view.opts.players, n);
+      const pv = a.view.preview;
+      ok(pv && pv.hexes.length === 52 && pv.hexes.filter((h) => h.terrain !== 'sea').length === 30 && pv.ports.length === 11, 'the lobby shows the 30-hex island');
+      ok((await b.join(cr.code, 'Bo')).ok);
+      for (let i = 2; i < n; i++) ok((await a.call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][i % 3] })).ok);
+      const island = JSON.stringify([pv.hexes, pv.ports, pv.robber]);
+      ok((await a.call('start')).ok);
+      const st = a.view.state;
+      eq([st.players.length, st.paired, st.p2], [n, true, null]);
+      eq(JSON.stringify([st.hexes, st.ports, st.robber]), island, 'played on the island that was shown');
+      eq(st.supply, { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 });
+      eq(st.devDeck.length, 34);
+      eq(new Set(st.players.map((p) => p.color)).size, n, 'every seat has its own colour');
+      eq(st.players.slice(2).map((p) => p.name), ['Osric', 'Maud', 'Tilda', 'Fenn'].slice(0, n - 2));
+      // a room for fewer seats goes back to four
+      await a.call('rematch');
+      ok((await a.call('opts', { opts: { players: 4 } })).ok);
+      eq([a.view.seats.length, a.view.preview.hexes.filter((h) => h.terrain !== 'sea').length], [4, 19]);
+    });
+  }
+  await test('in player 2\'s part the room refuses an offer from them, and nobody is asked anything', async () => {
+    const store = memoryStore();
+    const a = client(store), d = client(store);
+    await a.create('Ann', { players: 5 });
+    ok((await d.join(a.code, 'Di')).ok);
+    eq(d.seat, 1);
+    for (const i of [2, 3, 4]) await a.call('seat', { seat: i, kind: 'bot', level: 'medium' });
+    ok((await a.call('start')).ok);
+    // run the game (hints for both people, ticks for the bots) until seat 1 is player 2
+    await playOutUntil(a, (st) => st.p2 === 1, [d]);
+    await d.poll();
+    const st = d.view.state;
+    eq(E.decision(st), { type: 'main', player: 1, paired: true });
+    await rig(store, a.code, (s) => { giveCards(s, 1, { wood: 2, brick: 1 }); }, [a, d]);
+    for (const to of ['all', 0, 2]) {
+      const r = await d.call('act', { action: { t: 'offer_trade', to, give: { wood: 1 }, get: { ore: 1 } } });
+      ok(!r.ok && r.reason === 'rule', 'the offer was refused: ' + JSON.stringify(r));
+    }
+    const r2 = await d.call('act', { action: { t: 'roll' } });
+    ok(!r2.ok, 'no roll for player 2');
+    const h = await d.call('hint');
+    ok(h.ok && h.hint.action.t !== 'offer_trade' && h.hint.action.t !== 'roll', 'the hint for player 2 is a part-two move: ' + JSON.stringify(h.hint));
+    ok((await d.call('act', { action: { t: 'end_turn' } })).ok);
+    await a.poll();
+    eq([a.view.state.p2, a.view.state.cur], [null, 4], 'the turn passes to the seat after player 1 (seat 3)');
+  });
+
   console.log('seats');
   await test('leaving mid-game hands the seat to a bot; the host can reopen it and a friend takes over', async () => {
     const store = memoryStore();
@@ -439,7 +496,9 @@ const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].han
   });
 
   console.log('whole games (a policy for people, ticks for bots)');
-  const mixes = [[1, 'one person and three bots', {}], [2, 'two people and two bots', { numberMode: 'random' }], [4, 'four people', { strictPhases: true, target: 8 }]];
+  const mixes = [[1, 'one person and three bots', {}], [2, 'two people and two bots', { numberMode: 'random' }], [4, 'four people', { strictPhases: true, target: 8 }],
+    [2, 'two people and three bots (five players)', { players: 5 }], [3, 'three people and three bots (six players)', { players: 6, strictPhases: true }],
+    [6, 'six people', { players: 6, numberMode: 'random' }]];
   for (const [n, label, opts] of mixes) {
     await test(games + ' game' + (games === 1 ? '' : 's') + ' with ' + label + ' ' + JSON.stringify(opts) + ' finish, nothing private leaks, versions agree', async () => {
       let turns = 0;
@@ -449,7 +508,7 @@ const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].han
         const humans = [client(store)];
         await humans[0].create('P0', opts);
         for (let i = 1; i < n; i++) { const c = client(store); ok((await c.join(humans[0].code, 'P' + i)).ok); humans.push(c); }
-        for (let i = n; i < 4; i++) await humans[0].call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][(g + i) % 3] });
+        for (let i = n; i < (opts.players || 4); i++) await humans[0].call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][(g + i) % 3] });
         ok((await humans[0].call('start')).ok);
         const t = await playOut(humans, g + n * 31);
         for (const k in t) tally[k] = (tally[k] || 0) + t[k];

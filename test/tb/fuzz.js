@@ -1,5 +1,5 @@
 // Traders & Barbarians random-play fuzz test: random legal actions over many seeds for the base game, each
-// variant alone, all variants together, Catan for Two, and every scenario id (with whatever scenario modules
+// variant alone, all variants together, Catan for Two, every scenario with 5 and 6 players, and every scenario id (with whatever scenario modules
 // are present in src/tb/core/sc_*.js; unregistered ids play base rules on their own island), checking the
 // rules' invariants after every single action. Loads the engine and scenario modules, never the bots.
 // Usage: node test/tb/fuzz.js [games] [maxActions] [filter] [only]
@@ -29,6 +29,15 @@ for (const sc of TB.SCENARIOS.slice(1)) {
   CONFIGS.push({ name: sc + '+all', scenario: sc, variants: ALL });
   CONFIGS.push({ name: sc + '+two', scenario: sc, variants: { two: true, events: true } });
 }
+// five and six players (the paired turn, the 5-6 islands): every scenario plain and with every variant, plus
+// each variant alone on the base island; a config cycles between 5 and 6 seats from one round to the next
+for (const sc of TB.SCENARIOS) {
+  CONFIGS.push({ name: sc + '@5', scenario: sc, variants: {}, seats: 5 });
+  CONFIGS.push({ name: sc + '+all@6', scenario: sc, variants: ALL, seats: 6 });
+}
+CONFIGS.push({ name: 'base+friendly@6', scenario: 'base', variants: { friendlyRobber: true }, seats: 6 });
+CONFIGS.push({ name: 'base+ports@5', scenario: 'base', variants: { ports: true }, seats: 5 });
+CONFIGS.push({ name: 'base+events@6', scenario: 'base', variants: { events: true }, seats: 6 });
 const configs = CONFIGS.filter((c) => c.name.includes(filter));
 
 // exhaustive longest-trail search from every vertex over the engine's road network (weights included)
@@ -60,7 +69,8 @@ function check(state, where, start) {
   const n = state.players.length;
   const m = TB.SC[state.scenario] || {};
   const seats = E.seats(state);
-  // resources: 19 of each in the supply and hands together
+  // resources: 19 of each (24 with 5-6 players) in the supply and hands together
+  const supplyStart = state.paired ? TB.BIG.supply : TB.SUPPLY_START;
   for (const r of RES) {
     let total = state.supply[r];
     if (state.supply[r] < 0) bad('negative bank ' + r);
@@ -68,7 +78,7 @@ function check(state, where, start) {
       if (!Number.isInteger(p.hand[r]) || p.hand[r] < 0) bad('bad hand ' + r);
       total += p.hand[r];
     }
-    if (total !== TB.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + total);
+    if (total !== supplyStart[r]) bad('card count drift for ' + r + ': ' + total);
   }
   for (const p of state.players) if (!Number.isInteger(p.gold) || p.gold < 0) bad('bad gold ' + p.gold);
   // development cards: nothing appears or vanishes
@@ -132,11 +142,19 @@ function check(state, where, start) {
       if (E.publicVp(state, pl.id) !== vp - pl.vpCards) bad('public vp');
     }
   }
+  // the paired turn: player 2 (three seats left of player 1) acts only in their own part, after player 1
+  if (state.paired !== (n >= 5)) bad('paired turn with ' + n + ' players');
+  if (state.p2 != null) {
+    if (!state.paired) bad('player 2 in an unpaired game');
+    if (state.p2 !== E.second(state)) bad('player 2 is not three seats left of player 1');
+    if (state.phase !== 'main' && state.phase !== 'endturn' && state.phase !== 'over') bad('player 2 in phase ' + state.phase);
+  }
+  const actor = E.actor(state);
   if (state.phase === 'over') {
-    if (state.winner !== state.cur) bad('winner is not the player whose turn it is');
+    if (state.winner !== actor) bad('winner is not the player whose turn-part it is');
     if (E.vp(state, state.winner) < E.target(state, state.winner)) bad('winner below target');
     if (state.pending.length || state.steps.length) bad('pending decisions after the game ended');
-  } else if (state.phase !== 'setup' && !(E.K.mod(state).holdWin && E.K.mod(state).holdWin(state)) && E.vp(state, state.cur) >= E.target(state, state.cur)) bad('current player has ' + E.vp(state, state.cur) + ' points and the game has not ended');
+  } else if (state.phase !== 'setup' && !(E.K.mod(state).holdWin && E.K.mod(state).holdWin(state)) && E.vp(state, actor) >= E.target(state, actor)) bad('acting player has ' + E.vp(state, actor) + ' points and the game has not ended');
   if (state.steps.length && !state.pending.length) bad('steps left over with nothing to decide: ' + JSON.stringify(state.steps));
   if (state.phase === 'endturn' && !state.pending.length) bad('end of turn with nothing to decide');
   // Largest Army
@@ -178,7 +196,8 @@ function check(state, where, start) {
   const d = E.decision(state);
   if (state.phase !== 'over' && !(d.player >= 0 && d.player < n)) bad('decision has no player: ' + JSON.stringify(d));
   for (const q of state.pending) if (!(q.player >= 0 && q.player < n)) bad('pending decision without player: ' + JSON.stringify(q));
-  if ((state.phase === 'main' || state.phase === 'preroll') && !state.pending.length && d.player !== state.cur) bad('main decision for a player who is not on turn');
+  if ((state.phase === 'main' || state.phase === 'preroll') && !state.pending.length && d.player !== actor) bad('main decision for a player who is not on turn');
+  if (state.p2 != null && !state.pending.length && state.phase === 'main' && !(d.type === 'main' && d.paired === true)) bad('player 2\'s decision is not marked paired');
   if (state.variants.events && state.eventDeck.length > 37) bad('event deck grew');
 }
 
@@ -248,8 +267,8 @@ for (let g = 0; g < games; g++) {
   const k = Math.floor(g / configs.length);
   const mode = (g + k) % 2 ? 'random' : 'spiral';
   const shuffle = (g + k) % 3 !== 0;
-  const nPlayers = conf.variants.two ? 2 : (g % 5 === 4 ? 3 : 4);
-  const defs = ['Ann', 'Bo', 'Cy', 'Di'].slice(0, nPlayers).map((nm, i) => ({ name: nm, color: ['crimson', 'azure', 'ivory', 'violet'][i] }));
+  const nPlayers = conf.seats ? (k % 2 ? 11 - conf.seats : conf.seats) : conf.variants.two ? 2 : (g % 5 === 4 ? 3 : 4);
+  const defs = ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo'].slice(0, nPlayers).map((nm, i) => ({ name: nm, color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'][i] }));
   const state = E.newGame({
     seed: 9000 + g, players: defs, scenario: conf.scenario, variants: conf.variants, strictPhases: g % 7 === 5,
     // an unregistered scenario plays base rules, so it gets the base target (its own can be out of reach)
@@ -287,6 +306,22 @@ for (let g = 0; g < games; g++) {
           if (JSON.stringify(E.clone(state, false)) !== before) throw new Error('refused probe changed the state: ' + JSON.stringify(probe));
           probes++;
         }
+      }
+      // player 2 of a paired turn never rolls and never trades with the other players
+      if (state.p2 != null && d.type === 'main' && BH.rand(box) < 0.2) {
+        const q = (state.p2 + 1) % state.players.length;
+        const has = RES.find((r) => state.players[state.p2].hand[r] > 0);
+        const want = RES.find((r) => r !== has);
+        for (const bad of [{ t: 'roll' }, has ? { t: 'offer_trade', to: q, give: { [has]: 1 }, get: { [want]: 1 } } : null, has ? { t: 'offer_trade', to: 'all', give: { [has]: 1 }, get: { [want]: 1 } } : null]) {
+          if (!bad) continue;
+          const before = JSON.stringify(E.clone(state, false));
+          let refused = false;
+          try { E.apply(state, bad); } catch (err) { if (!err.rule) throw err; refused = true; }
+          if (!refused) throw new Error('player 2 was allowed ' + JSON.stringify(bad));
+          if (JSON.stringify(E.clone(state, false)) !== before) throw new Error('a refused player-2 action changed the state');
+          probes++;
+        }
+        if (E.actions(state).some((x) => x.t === 'offer_trade' || x.t === 'roll')) throw new Error('player 2 is offered a roll or a player trade');
       }
       last = a;
       types[a.t] = (types[a.t] || 0) + 1;

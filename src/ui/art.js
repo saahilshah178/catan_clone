@@ -256,6 +256,9 @@
     azure: { fill: '#2f80ed', dark: '#174a94', line: '#0a1c3a', text: '#ffffff', name: 'Azure' },
     ivory: { fill: '#f5f0e3', dark: '#bdb49b', line: '#2b2a25', text: '#2b2a25', name: 'Ivory' },
     onyx: { fill: '#3a3f4a', dark: '#1c1f26', line: '#f1ede2', text: '#ffffff', name: 'Onyx' },
+    // the fifth and sixth colours, for games of five or six
+    violet: { fill: '#8f5bd8', dark: '#4d2a8c', line: '#1c0f38', text: '#ffffff', name: 'Violet' },
+    amber: { fill: '#f08c1e', dark: '#9a4f08', line: '#3a1d02', text: '#2b1a05', name: 'Amber' },
   };
 
   Art.settlement = function (c) {

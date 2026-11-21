@@ -84,6 +84,7 @@
     const robber = state.robber === id ? '. The robber is here, so it produces nothing' : '';
     const conq = h.conquered ? '. Conquered by the barbarians: it produces nothing and nothing may be built on it' : '';
     const barb = h.barbarians ? '. ' + h.barbarians + ' barbarian' + (h.barbarians === 1 ? '' : 's') + ' on its coast' : '';
+    if (h.terrain === 'lake') return 'A lake: on ' + nums(h).join(', ') + ' it gives fish to every building on its shore' + robber;
     if (SPECIAL[h.terrain] && !T.res) return SPECIAL[h.terrain] + robber + barb + conq;
     const ns = nums(h);
     if (!T.res || !ns.length) return T.name + ': produces nothing' + robber + barb + conq;
@@ -197,7 +198,7 @@
     for (const h of T.hexes) {
       if (!land[h.id]) continue;
       const hs = state.hexes[h.id];
-      const info = TB.TERRAIN[hs.terrain] && TB.TERRAIN[hs.terrain].commodity ? { paths: plazaCorners(state, h.id) } : null;
+      const info = TB.TERRAIN[hs.terrain] && TB.TERRAIN[hs.terrain].commodity ? { paths: plazaCorners(state, h.id) } : hs.terrain === 'lake' ? { nums: nums(hs) } : null;
       s += at(h.id, `<title>${esc(hexTitle(state, h.id))}</title>` + Art.tile(hs.terrain, seed0 + h.id * 7, info), ` class="hex t-${hs.terrain}"`);
     }
     // rivers, flowing hex to hex, spreading into a delta at the mouths
@@ -222,7 +223,10 @@
       }
       const pulse = !!(view.pulseNum && ns.includes(view.pulseNum) && !blocked);
       if (ns.length > 1) s += at(h.id, `<g class="tb-discs${blocked ? ' blocked' : ''}${pulse ? ' pulse' : ''}">${Art.discPair(ns[0], ns[1])}</g>`);
-      else s += at(h.id, CL.Art.disc(ns[0], { blocked, pulse, letter: view.letters ? hs.letter : null }));
+      else {
+        // the 5–6 island's discs run past Y to Za, Zb, Zc: CL.Art.disc draws a two-letter tab as a wider pill
+        s += at(h.id, CL.Art.disc(ns[0], { blocked, pulse, letter: view.letters ? hs.letter : null }));
+      }
     }
 
     // fishing grounds on the frame notches

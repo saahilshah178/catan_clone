@@ -1,4 +1,5 @@
-/* Saltwind Isles — constants, building costs, piece limits and the development deck (25 cards). */
+/* Saltwind Isles — constants, building costs, piece limits and the development deck (25 cards; 34 with
+ * the 5–6 player extension). */
 (function (root) {
   'use strict';
   const SF = (root.SF = root.SF || {});
@@ -48,9 +49,29 @@
   };
   SF.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
 
-  SF.devDeckList = function () {
+  /* The 5–6 player extension adds to the box: 5 more of every resource (24 each in the supply) and
+   * 9 more development cards (6 knights and one each of Road Building, Invention and Monopoly), so
+   * the deck has 34 cards. Pieces stay the same: each colour still has 15 roads, 15 ships, 5
+   * settlements and 4 cities. With 5 or 6 players every turn is a paired turn (see engine.js). */
+  SF.BIG = {
+    SUPPLY_START: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },
+    DEV_N: { knight: 20, victory_point: 5, road_building: 3, invention: 3, monopoly: 3 },
+  };
+  SF.MAX_PLAYERS = 6;
+  SF.isBig = (nPlayers) => nPlayers >= 5;
+  /* The box for a number of players: { big, supply, dev: {card: copies}, devTotal }. */
+  SF.boxFor = function (nPlayers) {
+    const big = SF.isBig(nPlayers || 4);
+    const dev = {};
+    let devTotal = 0;
+    for (const id of SF.DEV_IDS) { dev[id] = big ? SF.BIG.DEV_N[id] : SF.DEV[id].n; devTotal += dev[id]; }
+    return { big, supply: big ? SF.BIG.SUPPLY_START : SF.SUPPLY_START, dev, devTotal };
+  };
+
+  SF.devDeckList = function (nPlayers) {
+    const n = SF.boxFor(nPlayers || 4).dev;
     const out = [];
-    for (const id of SF.DEV_IDS) for (let i = 0; i < SF.DEV[id].n; i++) out.push(id);
+    for (const id of SF.DEV_IDS) for (let i = 0; i < n[id]; i++) out.push(id);
     return out;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

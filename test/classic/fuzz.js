@@ -1,5 +1,6 @@
 // Oakhaven (classic island game) random-play fuzz test: random legal actions over many seeds, in both
-// number modes, with and without strict phases and for three or four players, checking the rules'
+// number modes, with and without strict phases and for three to six players (five and six are paired: every turn has a
+// second part for player 2, and they play on the 30-hex island with the bigger supply and development deck), checking the rules'
 // invariants after every single action. Loads only the rules engine, never the bots.
 // Usage: node test/classic/fuzz.js [games] [maxActions]
 const CL = require('./load-engine.js');
@@ -36,7 +37,8 @@ function check(state, where) {
   const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
   const topo = E.topo(state);
   const n = state.players.length;
-  // cards: 19 of each resource in the supply and hands together
+  const box = CL.boxFor(n);
+  // cards: 19 of each resource in the supply and hands together (24 with five or six players)
   for (const r of RES) {
     let total = state.supply[r];
     if (state.supply[r] < 0) bad('negative bank ' + r);
@@ -44,12 +46,12 @@ function check(state, where) {
       if (!Number.isInteger(p.hand[r]) || p.hand[r] < 0) bad('bad hand ' + r);
       total += p.hand[r];
     }
-    if (total !== CL.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + total);
+    if (total !== box.supply[r]) bad('card count drift for ' + r + ': ' + total);
   }
-  // development cards: deck + hands + this turn's + played (knights, progress) + victory point cards = 25
+  // development cards: deck + hands + this turn's + played (knights, progress) + victory point cards = 25 (34 with five or six players)
   let dev = state.devDeck.length;
   for (const p of state.players) dev += p.dev.length + p.devNew.length + p.vpCards + p.played.length;
-  if (dev !== 25) bad('development cards drifted: ' + dev);
+  if (dev !== CL.devDeckList(n).length) bad('development cards drifted: ' + dev);
   const perKind = {};
   for (const c of state.devDeck) perKind[c] = (perKind[c] || 0) + 1;
   for (const p of state.players) {
@@ -59,7 +61,7 @@ function check(state, where) {
     if (p.knights !== p.played.filter((c) => c === 'knight').length) bad('knight count');
     for (const c of p.dev.concat(p.devNew)) if (c === 'knight' && !CL.DEV.knight) bad('?');
   }
-  for (const id of CL.DEV_IDS) if ((perKind[id] || 0) !== CL.DEV[id].n) bad('development card kind drift for ' + id + ': ' + perKind[id]);
+  for (const id of CL.DEV_IDS) if ((perKind[id] || 0) !== box.dev[id]) bad('development card kind drift for ' + id + ': ' + perKind[id]);
   // pieces
   for (const p of state.players) {
     const pc = E.pieces(state, p.id);
@@ -97,12 +99,23 @@ function check(state, where) {
     if (vp !== E.vp(state, pl.id)) bad('vp mismatch for ' + pl.id);
     if (E.publicVp(state, pl.id) !== vp - pl.vpCards) bad('public vp');
   }
-  // the winner, and only the winner, reaches the target on their own turn
+  // paired players: only five or six players have a player 2, three seats on from player 1
+  if (state.paired !== (n >= 5)) bad('paired flag');
+  if (state.p2 != null && (!state.paired || state.p2 !== (state.cur + 3) % n || state.phase !== 'main')) bad('player 2 out of place: ' + state.p2);
+  if (E.second(state) !== (n >= 5 ? (state.cur + 3) % n : -1)) bad('E.second');
+  if (E.actor(state) !== (state.p2 != null ? state.p2 : state.cur)) bad('E.actor');
+  if (state.grid.length !== (n >= 5 ? 52 : 37)) bad('island size does not match the player count');
+  for (const x of state.hexes) if (x.terrain === 'sea' && x.num) bad('number on the sea');
+  const lands = state.hexes.filter((x) => x.terrain !== 'sea');
+  if (lands.length !== (n >= 5 ? 30 : 19)) bad('land hexes: ' + lands.length);
+  if (state.ports.length !== (n >= 5 ? 11 : 9)) bad('ports: ' + state.ports.length);
+  // the winner, and only the winner, reaches the target on their own turn (player 1, or player 2 in their part)
   if (state.phase === 'over') {
-    if (state.winner !== state.cur) bad('winner is not the player whose turn it is');
+    if (state.winner !== state.cur && state.winner !== E.second(state)) bad('winner is neither player 1 nor player 2');
+    if (state.p2 != null) bad('player 2 still marked after the game ended');
     if (E.vp(state, state.winner) < state.target) bad('winner below target');
     if (state.pending.length) bad('pending decisions after the game ended');
-  } else if (state.phase !== 'setup' && E.vp(state, state.cur) >= state.target) bad('current player has ' + E.vp(state, state.cur) + ' points and the game has not ended');
+  } else if (state.phase !== 'setup' && E.vp(state, E.actor(state)) >= state.target) bad('current player has ' + E.vp(state, E.actor(state)) + ' points and the game has not ended');
   // Largest Army: at least 3, and nobody has more; unheld only while nobody has 3
   const mk = Math.max.apply(null, state.players.map((p) => p.knights));
   if (state.largestArmy != null) {
@@ -130,8 +143,10 @@ function check(state, where) {
   const d = E.decision(state);
   if (state.phase !== 'over' && !(d.player >= 0 && d.player < n)) bad('decision has no player: ' + JSON.stringify(d));
   for (const q of state.pending) if (!(q.player >= 0 && q.player < n)) bad('pending decision without player');
-  if (state.phase !== 'over' && state.phase !== 'setup' && !state.pending.length && d.player !== state.cur) bad('main decision for a player who is not on turn');
-  if (state.devDeck.length > 25) bad('deck grew');
+  if (state.phase !== 'over' && state.phase !== 'setup' && !state.pending.length && d.player !== E.actor(state)) bad('main decision for a player who is not on turn');
+  if (state.p2 != null && !state.pending.length && !d.paired) bad('decision in player 2 part lacks paired');
+  if (state.p2 == null && d.paired) bad('paired flag on a player 1 decision');
+  if (state.devDeck.length > CL.devDeckList(n).length) bad('deck grew');
 }
 
 // the information boundary: a player's view shows rivals only as counts
@@ -188,15 +203,15 @@ const junk = [
   { t: 'skip' }, { t: 'roll', fixed: [9, 9] }, { t: 'roll', fixed: 'ab' },
 ];
 
-let finished = 0, totalActions = 0, turns = 0, sevens = 0, robbed = 0, trades = 0, tradeOffers = 0, probes = 0;
+let finished = 0, totalActions = 0, turns = 0, sevens = 0, robbed = 0, trades = 0, tradeOffers = 0, probes = 0, p2Probes = 0, p2Actions = 0, pairedGames = 0;
 const types = {}, byMode = {}, awards = { army: 0, road: 0 };
 const t0 = Date.now();
 for (let g = 0; g < games; g++) {
   const mode = g % 2 ? 'random' : 'spiral';
   const shuffle = g % 3 !== 0;
   const strict = g % 5 === 4;
-  const nPlayers = g % 4 === 3 ? 3 : 4;
-  const defs = ['Ann', 'Bo', 'Cy', 'Di'].slice(0, nPlayers).map((nm, i) => ({ name: nm, color: ['crimson', 'azure', 'ivory', 'violet'][i] }));
+  const nPlayers = g % 8 === 5 ? 5 : g % 8 === 7 ? 6 : g % 4 === 3 ? 3 : 4;
+  const defs = ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Fay'].slice(0, nPlayers).map((nm, i) => ({ name: nm, color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'][i] }));
   const state = E.newGame({
     seed: 9000 + g, players: defs, strictPhases: strict, target: g % 17 === 16 ? 6 : 10,
     board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle, numberMode: mode, fair: g % 7 !== 6 },
@@ -230,6 +245,24 @@ for (let g = 0; g < games; g++) {
           probes++;
         }
       }
+      // in player 2's part, offers and rolls are refused outright and never listed
+      if (state.p2 != null && d.type === 'main') {
+        if (E.actions(state).some((x) => x.t === 'offer_trade' || x.t === 'roll')) throw new Error('player 2 is offered an offer or a roll');
+        if (a.t === 'offer_trade' || a.t === 'roll') throw new Error('player 2 policy chose ' + a.t);
+        if (BH.rand(box) < 0.1) {
+          const before = JSON.stringify(E.clone(state, false));
+          for (const bad of [{ t: 'offer_trade', to: 'all', give: { wood: 1 }, get: { ore: 1 } }, { t: 'offer_trade', to: state.cur, give: { wood: 1 }, get: { ore: 1 } }, { t: 'roll' }]) {
+            const c = E.clone(state, false);
+            c.log = [];
+            let refused = false;
+            try { E.apply(c, bad); } catch (err) { if (!err.rule) throw err; refused = true; }
+            if (!refused) throw new Error('player 2 was allowed ' + JSON.stringify(bad));
+          }
+          if (JSON.stringify(E.clone(state, false)) !== before) throw new Error('probe changed the state');
+          p2Probes++;
+        }
+      }
+      if (state.p2 != null && d.type === 'main') p2Actions++;
       last = a;
       types[a.t] = (types[a.t] || 0) + 1;
       if (a.t === 'roll') { /* tally below */ }
@@ -245,6 +278,7 @@ for (let g = 0; g < games; g++) {
     console.error(err.stack);
     process.exit(1);
   }
+  if (state.paired) pairedGames++;
   totalActions += n;
   turns += state.turn;
   sevens += state.rolls[7];
@@ -256,7 +290,7 @@ for (let g = 0; g < games; g++) {
   m.games++;
   if (state.phase === 'over') { finished++; m.finished++; }
 }
-console.log(`${games} games, ${totalActions} actions, ${finished} finished, avg ${(turns / games).toFixed(0)} turns, ${sevens} sevens, ${robbed} robber moves, ${trades} player trades (${tradeOffers} offers), ${probes} refused probes, ${Date.now() - t0} ms`);
+console.log(`${games} games, ${totalActions} actions, ${finished} finished, avg ${(turns / games).toFixed(0)} turns, ${sevens} sevens, ${robbed} robber moves, ${trades} player trades (${tradeOffers} offers), ${probes} refused probes, ${pairedGames} paired games (${p2Actions} player-2 actions, ${p2Probes} player-2 refusals), ${Date.now() - t0} ms`);
 console.log('  ' + Object.keys(byMode).map((k) => k + ': ' + byMode[k].finished + '/' + byMode[k].games + ' finished').join(', ') + `; games ending with Largest Army ${awards.army}, Longest Route ${awards.road}`);
 console.log(Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join('  '));
 if (finished < games) {

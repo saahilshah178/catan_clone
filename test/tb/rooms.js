@@ -43,7 +43,7 @@ function checkPrivate(json, where, room) {
   const view = json.view;
   if (!view) return;
   eq(view.game, 'traders', where + ': the view names its game');
-  ok(view.seats.length === (view.opts.variants.two ? 2 : 4), where + ': ' + view.seats.length + ' seats for ' + JSON.stringify(view.opts.variants));
+  ok(view.seats.length === (view.opts.variants.two ? 2 : view.opts.players || 4), where + ': ' + view.seats.length + ' seats for ' + JSON.stringify(view.opts));
   if (view.preview) {
     const pv = view.preview;
     ok(Object.keys(pv).every((k) => PREVIEW_KEYS.includes(k)), where + ': the lobby island carries more than the island: ' + Object.keys(pv).join());
@@ -209,7 +209,7 @@ const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc
     const cr = await a.create('Ann', { scenario: 'traders', variants: { events: true, ports: 'yes', junk: true }, numberMode: 'random', target: 14, fair: false, junk: 1 });
     ok(cr.ok && /^[A-HJ-NP-Z2-9]{5}$/.test(cr.code), 'code ' + cr.code);
     eq([a.view.game, a.view.phase, a.view.seats.map((s) => s.kind)], ['traders', 'lobby', ['human', 'open', 'open', 'open']]);
-    eq(a.view.opts, { scenario: 'traders', variants: { friendlyRobber: false, ports: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false });
+    eq(a.view.opts, { players: 4, scenario: 'traders', variants: { friendlyRobber: false, ports: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false });
     const pv = a.view.preview;
     ok(pv && pv.scenario === 'traders' && pv.hexes.length >= 37 && pv.grid && Number.isInteger(pv.deal), 'the lobby carries the island');
     ok(pv.extras.plazas.length === 3 && pv.barbarians.length === 3 && pv.layout.commodity, 'with its plazas, commodity hexes and barbarians');
@@ -220,7 +220,7 @@ const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc
       { numberMode: 'fixed' }, { variants: { two: 1 } }, { variants: 'two' }, { fair: 'no' }]) {
       ok((await a.call('opts', { opts: junk })).ok);
     }
-    eq(a.view.opts, { scenario: 'traders', variants: { friendlyRobber: false, ports: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false }, 'nothing junk got in');
+    eq(a.view.opts, { players: 4, scenario: 'traders', variants: { friendlyRobber: false, ports: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false }, 'nothing junk got in');
     eq(a.view.preview.deal, pv.deal, 'and nothing junk dealt a new island');
     ok((await a.call('opts', { opts: { target: 0 } })).ok);
     eq([a.view.opts.target, a.view.preview.deal], [0, pv.deal], 'the points to win do not deal a new island');
@@ -553,6 +553,74 @@ const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc
         console.log('        average ' + Math.round(turns / games) + ' turns; people moved ' + JSON.stringify(tally));
       });
     }
+  }
+
+  console.log('five and six players');
+  await test('every scenario in a room of 5 and of 6: the lobby shows the 5-6 island, the game starts paired and plays its first moves', async () => {
+    const store = memoryStore();
+    for (const sc of SCENARIOS) {
+      for (const n of [5, 6]) {
+        const a = client(store), b = client(store);
+        ok((await a.create('Ann', { scenario: sc, players: n, variants: { events: n === 6, friendlyRobber: n === 5 } })).ok);
+        eq([a.view.opts.players, a.view.seats.length], [n, n], sc + ' ' + n);
+        const pv = a.view.preview;
+        eq(pv.hexes.filter((h) => h.terrain !== 'sea').length, sc === 'traders' ? 37 : 30, sc + ': the 5-6 island in the lobby');
+        eq(pv.ports.length, 11);
+        ok((await b.join(a.code, 'Bo')).ok);
+        for (let i = 2; i < n; i++) ok((await a.call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][i % 3] })).ok);
+        ok((await a.call('start')).ok, sc + ' ' + n);
+        const st = a.view.state;
+        eq([st.players.length, st.paired, st.p2], [n, true, null], sc + ' ' + n);
+        eq(JSON.stringify([st.hexes, st.ports, st.barbarians, st.artSeed]), JSON.stringify([pv.hexes, pv.ports, pv.barbarians, pv.artSeed]), sc + ': the lobby island is the game\'s');
+        await b.poll();
+        for (let i = 0; i < 14 && a.view.phase === 'playing'; i++) {
+          const d = E.decision(a.view.state);
+          const who = [a, b].find((c) => c.seat === d.player);
+          if (who) { if (who === b) await b.poll(); const h = await who.call('hint'); ok((await who.call('act', { action: h.hint.action })).ok); }
+          else ok((await a.call('tick', { since: a.view.v })).ok);
+          await a.poll();
+        }
+      }
+    }
+  });
+  await test('5 and 6 seats in the lobby: growing and shrinking the table; Catan for Two still makes a two-seat room', async () => {
+    const store = memoryStore();
+    const a = client(store);
+    await a.create('Ann', { players: 6 });
+    eq(a.view.seats.length, 6);
+    eq(new Set(a.view.seats.map((s) => s.color)).size, 6, 'six different colours');
+    ok((await a.call('opts', { opts: { variants: { two: true } } })).ok);
+    eq([a.view.seats.length, a.view.opts.players, a.view.preview.hexes.filter((h) => h.terrain !== 'sea').length], [2, 6, 19], 'Catan for Two: two seats on the 19-hex island');
+    ok((await a.call('opts', { opts: { variants: { two: false } } })).ok);
+    eq([a.view.seats.length, a.view.preview.hexes.filter((h) => h.terrain !== 'sea').length], [6, 30], 'back to six seats and the big island');
+    ok((await a.call('opts', { opts: { players: 5 } })).ok);
+    eq(a.view.seats.length, 5);
+    ok((await a.call('opts', { opts: { players: 4 } })).ok);
+    eq([a.view.seats.length, a.view.preview.hexes.filter((h) => h.terrain !== 'sea').length], [4, 19]);
+    ok((await a.call('opts', { opts: { players: 5, variants: { two: true } } })).ok);
+    ok((await a.call('start')).ok);
+    eq([a.view.state.players.length, a.view.state.paired, a.view.state.neutrals.length], [2, false, 2]);
+  });
+  for (const [n, people, sc, variants] of [[6, 6, 'base', {}], [5, 2, 'base', { ports: true, events: true }], [6, 1, 'barbarians', {}]]) {
+    await test(sc + ' with ' + n + ' seats (' + people + (people === 1 ? ' person' : ' people') + '): a whole game finishes, every seat\'s view stays private, player 2 plays their part', async () => {
+      const store = memoryStore();
+      const humans = [client(store)];
+      await humans[0].create('P0', { scenario: sc, players: n, variants });
+      for (let i = 1; i < people; i++) { const c = client(store); ok((await c.join(humans[0].code, 'P' + i)).ok); humans.push(c); }
+      for (let i = people; i < n; i++) await humans[0].call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][i % 3] });
+      ok((await humans[0].call('start')).ok);
+      const before = checked;
+      const t = await playOut(humans, n * 7 + people, 30000);
+      const v = humans[0].view;
+      eq(v.phase, 'over', 'the game did not finish (turn ' + v.state.turn + ')');
+      ok(v.state.log.some((l) => l.kind === 'pair'), 'player 2 took their parts');
+      ok(E.vp(v.state, v.state.winner) >= E.target(v.state, v.state.winner));
+      for (const h of humans) eq([h.view.v, h.view.state.winner], [v.v, v.state.winner], 'players disagree at the end');
+      const seen = new Set(humans.map((h) => h.view.you));
+      eq(seen.size, people);
+      ok(checked > before, 'views were checked');
+      console.log('        ' + v.state.turn + ' turns; people moved ' + JSON.stringify(t));
+    });
   }
 
   console.log('bots: ' + JSON.stringify(Object.assign({}, TB.Bots.stats, { lastError: TB.Bots.stats.lastError ? String(TB.Bots.stats.lastError) : null })));

@@ -623,5 +623,89 @@ test('viewFor keeps knights, barbarians and prisoners public', () => {
   eq([v.knights, v.players[1].prisoners, v.barbSupply], [st.knights, 3, 34]);
 });
 
+console.log('Barbarian Attack with 5 and 6 players');
+const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
+const big = (n, o) => blank(Object.assign({ players: seatsOf(n) }, o || {}));
+const coastalNums = (st, n) => st.layout.coastal.filter((h) => st.hexes[h].num === n);
+const sortN = (a) => a.slice().sort((x, y) => x - y);
+test('config 5-6: 48 barbarians (2 on the island), 6 knights each, two castles, the 26-card deck, target 12', () => {
+  for (const n of [5, 6]) {
+    const st = game({ players: seatsOf(n) });
+    eq([st.target, st.coins, st.robber, st.devDeck.length, st.barbSupply], [12, true, -1, 26, 46]);
+    eq(barbs(st).reduce((a, b) => a + b, 0), 2);
+    eq(st.players.map((p) => E.pieces(st, p.id).knights), new Array(n).fill(6));
+    eq(castle(st).length, 12, 'six sides on each of the two castles');
+    eq([coastalNums(st, 5).length, coastalNums(st, 9).length], [2, 2]);
+  }
+});
+test('a 5 or a 9 in an attack lands a barbarian on both coastal hexes with that number (up to 5 per attack)', () => {
+  const st = big(5);
+  const h = st.layout.inner[0];
+  const v = readyToSettle(st, h, 0);
+  st.diceQueue = [[1, 4], [4, 5], [5, 5]];
+  const before = st.barbSupply;
+  E.apply(st, { t: 'build_settlement', v });
+  for (const x of coastalNums(st, 5).concat(coastalNums(st, 9))) eq(st.hexes[x].barbarians, 1);
+  eq(st.hexes[coastalNums(st, 10)[0]].barbarians, 1);
+  eq(st.barbSupply, before - 5);
+  eq(st.log.filter((l) => l.kind === 'attack').length, 5);
+});
+test('Knighthood puts a knight on an empty side of either castle', () => {
+  const st = big(6);
+  const sides = castle(st);
+  for (const e of sides.slice(0, 6)) st.knights[e] = 1;
+  setHand(st, 0, { wool: 1, wheat: 1, ore: 1 });
+  st.devDeck.unshift('knighthood');
+  E.apply(st, { t: 'buy_dev' });
+  eq(E.decision(st).type, 'place_knight');
+  const spots = E.actions(st).map((a) => a.e);
+  eq(sortN(spots), sortN(sides.slice(6)), 'the other castle\'s sides');
+  E.apply(st, { t: 'place_knight', e: spots[0] });
+  eq(st.knights[spots[0]], 0);
+});
+test('player 2 builds (setting off an attack), moves their knights at the end of their part, and the barbarians are expelled', () => {
+  for (const n of [5, 6]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    const h = st.layout.coastOrder[0];
+    st.hexes[h].barbarians = 1;
+    // a knight of player 2 two sides away, ready to join one already on the hex
+    const es = T(st).hexes[h].e.filter((e) => E.roadEdgeOk(st, e));
+    st.knights[es[0]] = p2;
+    const away = M.knightDests(st, es[1], 2).find((x) => x.dist === 2 && !T(st).hexes[h].e.includes(x.to));
+    st.knights[away.to] = p2;
+    endTurn(st);
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    const v = readyToSettle(st, st.layout.inner[3], p2);
+    st.diceQueue = [[3, 3], [4, 4], [2, 2]];
+    E.apply(st, { t: 'build_settlement', v });
+    ok(st.log.some((l) => l.kind === 'attack'), 'player 2\'s building sets off an attack');
+    E.apply(st, { t: 'end_turn' });
+    eq(E.decision(st).type, 'knights');
+    eq(E.decision(st).player, p2);
+    ok(E.actions(st).some((a) => a.t === 'knight_move' && a.from === away.to && a.to === es[1]));
+    st.dieQueue = [1];
+    E.apply(st, { t: 'knight_move', from: away.to, to: es[1] });
+    if (E.decision(st).type === 'knights') E.apply(st, { t: 'knights_done' });
+    eq(st.hexes[h].barbarians, 0, 'expelled at the end of player 2\'s part');
+    eq(st.players[p2].prisoners, 1);
+    eq([st.cur, st.p2, st.phase], [1, null, 'preroll']);
+  }
+});
+test('5-6 expel order: from the 5 beside the left castle clockwise round all twelve coastal hexes', () => {
+  const st = big(6);
+  const order = st.layout.coastOrder;
+  // two knights of player 1 on each of the first and last coastal hex in the order
+  for (const h of [order[0], order[11]]) {
+    st.hexes[h].barbarians = 1;
+    const es = T(st).hexes[h].e.filter((e) => E.roadEdgeOk(st, e) && st.knights[e] == null);
+    st.knights[es[0]] = 0; st.knights[es[1]] = 0;
+  }
+  st.dieQueue = [1, 1];
+  endTurn(st);
+  const ex = st.log.filter((l) => l.kind === 'expel').map((l) => l.hex);
+  eq(ex, [order[0], order[11]]);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

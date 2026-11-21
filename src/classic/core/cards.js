@@ -39,6 +39,39 @@
   CL.SPIRAL = [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11];
   CL.PORT_BAG = ['any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wheat', 'ore'];
 
+  /* The 5–6 player box. With five or six at the table the island grows to 30 hexes (rows of
+   * 3-4-5-6-5-4-3) with two deserts, the 28 discs lettered A to Y, Za, Zb, Zc replace the 18, two ports
+   * are added (a 3:1 and a second wool port), and the supply and the development deck grow. The discs'
+   * numbers follow the box's multiset (two 2s and 12s, three of everything else); their lettered order
+   * is not printed in the rulebook and is a best reconstruction. */
+  CL.BIG = {
+    TILE_BAG: [
+      'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+      'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'hills', 'hills', 'hills', 'hills', 'hills',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'desert', 'desert',
+    ],
+    NUMBER_BAG: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12],
+    SPIRAL: [2, 5, 4, 6, 3, 9, 8, 11, 11, 10, 6, 3, 8, 4, 8, 10, 11, 12, 10, 5, 4, 9, 5, 9, 12, 3, 2, 6],
+    PORT_BAG: ['any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wool', 'wheat', 'ore'],
+    SUPPLY_START: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },
+    DEV_N: { knight: 20, victory_point: 5, road_building: 3, invention: 3, monopoly: 3 },
+  };
+  CL.MAX_PLAYERS = 6;
+  // five or six players use the big box
+  CL.isBig = (nPlayers) => nPlayers >= 5;
+  // the letter on the k-th disc of a spiral: A..R for the base box, A..Y then Za, Zb, Zc for the big one
+  CL.discLetter = (k) => (k < 25 ? String.fromCharCode(65 + k) : 'Z' + String.fromCharCode(97 + k - 25));
+  /* What is in the box for this many players: { big, tiles, numbers, spiral, ports, supply, dev } with
+   * `dev` the number of each development card. */
+  CL.boxFor = function (nPlayers) {
+    const big = CL.isBig(nPlayers);
+    const dev = {};
+    for (const id of CL.DEV_IDS) dev[id] = big ? CL.BIG.DEV_N[id] : CL.DEV[id].n;
+    return big
+      ? { big, tiles: CL.BIG.TILE_BAG, numbers: CL.BIG.NUMBER_BAG, spiral: CL.BIG.SPIRAL, ports: CL.BIG.PORT_BAG, supply: CL.BIG.SUPPLY_START, dev }
+      : { big, tiles: CL.TILE_BAG, numbers: CL.NUMBER_BAG, spiral: CL.SPIRAL, ports: CL.PORT_BAG, supply: CL.SUPPLY_START, dev };
+  };
+
   CL.TARGET = 10;    // victory points to win, on your own turn
   CL.ARMY_MIN = 3;   // knights needed for Largest Army
   CL.ROAD_MIN = 5;   // road segments needed for Longest Route
@@ -59,9 +92,11 @@
   };
   CL.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
 
-  CL.devDeckList = function () {
+  // the development deck for this many players (25 cards, or 34 with five or six)
+  CL.devDeckList = function (nPlayers) {
+    const n = CL.boxFor(nPlayers || 4).dev;
     const out = [];
-    for (const id of CL.DEV_IDS) for (let i = 0; i < CL.DEV[id].n; i++) out.push(id);
+    for (const id of CL.DEV_IDS) for (let i = 0; i < n[id]; i++) out.push(id);
     return out;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

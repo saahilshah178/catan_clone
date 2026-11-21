@@ -126,14 +126,14 @@
     init(state) {
       state.trains = state.layout.trainStarts.map((s) => ({ start: s.k, origin: s.v, edges: [], head: s.v, ended: false }));
       state.wagons = {};
-      state.wagonsLeft = TB.CARAVAN_WAGONS;
+      state.wagonsLeft = state.paired ? TB.CARAVAN_WAGONS_BIG : TB.CARAVAN_WAGONS;
       state.vote = null;
     },
 
     desertHex: () => -1,
 
     onBuild(state, p, piece, where, how) {
-      if (how === 'build' && (piece === 'settlement' || piece === 'city') && !K.isNeutral(state, p) && p === state.cur) state.flags.sc.wagon = true;
+      if (how === 'build' && (piece === 'settlement' || piece === 'city') && !K.isNeutral(state, p) && p === E.actor(state)) state.flags.sc.wagon = true;
     },
 
     roadWeight: (state, e) => (state.wagons && state.wagons[e] != null ? 1 : 0),
@@ -219,7 +219,7 @@
     steps: {
       train_tally(state) {
         const v = state.vote;
-        const cur = state.cur;
+        const cur = E.actor(state); // player 2 is the active player of their own voting round
         const order = K.orderFrom(state, cur);
         const bids = order.map((q) => v.bids[q] || 0);
         const total = bids.reduce((s, x) => s + x, 0);
@@ -256,7 +256,7 @@
       train_resolve(state) {
         const v = state.vote;
         K.step(state, { k: 'train_done' });
-        const cur = state.cur;
+        const cur = E.actor(state);
         const order = K.orderFrom(state, cur);
         const tally = new Map();
         for (const q of order) {

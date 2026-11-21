@@ -114,7 +114,7 @@
     const st = c.state, p = c.p;
     const k = c.L.id === 'hard' ? 0.15 : c.L.id === 'medium' ? 0.1 : 0;
     let u = ef.W[p] + ef.lr;
-    if (ef.vp[p] && c.myVp + ef.vp[p] >= c.target) u += st.cur === p ? 1000 : 200;
+    if (ef.vp[p] && c.myVp + ef.vp[p] >= c.target) u += E.actor(st) === p ? 1000 : 200;
     for (const q of c.rivals) {
       u -= k * (c.threat[q] || 0) * ef.W[q];
       if (ef.vp[q] && c.vp[q] + ef.vp[q] >= c.tgt[q]) u -= c.L.id === 'easy' ? 0 : 300;
@@ -161,7 +161,7 @@
     const spots = mod().wagonSpots(st);
     const zero = { a: { t: 'bid', wool: 0, wheat: 0 }, why: 'Bid nothing: the wagon is not worth your wool and wheat.' };
     if (!spots.length || !v) return zero;
-    const order = E.orderFrom(st, st.cur).filter((q) => isSeat(c, q));
+    const order = E.orderFrom(st, E.actor(st)).filter((q) => isSeat(c, q));
     const idx = order.indexOf(p);
     const prevQ = order.slice(0, idx), later = order.slice(idx + 1);
     let prev = 0, maxPrev = 0, maxPrevQ = -1;
@@ -180,7 +180,7 @@
       if (I > laterI) { laterI = I; laterQ = q; }
     }
     // who places if I stay out
-    let ctrl = st.cur;
+    let ctrl = E.actor(st);
     if (maxPrev > 0) ctrl = maxPrevQ;
     else if (laterQ >= 0 && laterI >= 4 && (hard ? maxLater > 0 : true)) ctrl = laterQ;
     const other = ctrl === p ? best.s : pickFor(c, ctrl, spots);
@@ -228,14 +228,14 @@
     const st = c.state, p = c.p, v = st.vote;
     const spots = mod().wagonSpots(st);
     if (!spots.length) return null;
-    const order = E.orderFrom(st, st.cur).filter((q) => isSeat(c, q));
+    const order = E.orderFrom(st, E.actor(st)).filter((q) => isSeat(c, q));
     const idx = order.indexOf(p);
     const later = order.slice(idx + 1).filter((q) => (v.bids[q] || 0) > 0 && !v.votes[q]);
     const keyOf = (s) => s.train + ':' + s.e;
     const bids = order.map((q) => v.bids[q] || 0);
     const mb = Math.max.apply(null, bids);
     const lead = order.filter((q, i) => bids[i] === mb);
-    const chooser = lead.length === 1 ? lead[0] : st.cur;
+    const chooser = lead.length === 1 ? lead[0] : E.actor(st);
     let best = null;
     for (const s of spots) {
       const tally = new Map();

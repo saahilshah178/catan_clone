@@ -798,6 +798,44 @@ body {
 .check input:disabled + span { color: var(--ink-2); }
 select:disabled { opacity: 0.75; }
 .dlg-note { flex: 1 1 190px; min-width: 0; align-self: center; margin-right: auto; font-size: 13px; color: var(--ink-2); }
+
+/* ================= five and six players (additions only) ================= */
+/* the bigger island is taller and wider than the usual one */
+#board.big { aspect-ratio: 747.5 / 852; width: min(100%, max(430px, calc((100vh - 200px) * 0.877))); }
+.preview-board.big { aspect-ratio: 747.5 / 852; max-width: min(100%, 62vh); justify-self: center; margin: 0 auto; }
+@media (max-width: 640px) { #board.big { width: 100%; } }
+/* the small 1 and 2 beside a name: who takes the turn and who follows with the action phase */
+.seatno {
+  display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--ink); color: var(--panel); border: 1.5px solid var(--ink);
+  font: 800 10.5px/1 var(--font-body); font-style: normal; font-variant-numeric: tabular-nums;
+}
+.seatno.two { background: transparent; color: var(--ink); }
+.turn-dot:has(.seatno) { width: 24px; height: 24px; display: grid; place-items: center; }
+.turn-dot .seatno { width: 100%; height: 100%; border: 0; background: transparent; color: #fff; font-size: 12px; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 3px #000; }
+.panel .tnote .seatno { vertical-align: -3px; }
+.p2-note { margin-top: 6px; }
+.l-pair { font-weight: 700; border-left: 3px solid var(--accent); padding-left: 6px; }
+/* a choice among a few numbers */
+.cnt { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: max-content; max-width: 100%; }
+.cnt-btn { min-width: 48px; min-height: 36px; padding: 4px 14px; background: var(--panel); color: var(--ink); border: 0; border-right: 1px solid var(--line); font: 700 15px var(--font-body); cursor: pointer; }
+.cnt-btn:last-child { border-right: 0; }
+.cnt-btn.on { background: var(--accent); color: var(--accent-ink); }
+.cnt-btn:disabled { cursor: default; opacity: 0.8; }
+.ng-note { display: block; max-width: 46ch; line-height: 1.35; }
+/* six seats and six colours */
+.gchips.many { flex-wrap: wrap; justify-content: flex-end; }
+.gb-pegs.many { flex-wrap: wrap; justify-content: flex-end; max-width: 70%; }
+.swatches.many { flex-wrap: wrap; }
+.tablewrap .score { min-width: 560px; }
+.prows.six { gap: 5px; }
+.prows.six .prow { padding: 6px 9px; }
+[aria-disabled='true'][role='tab'] { opacity: 0.55; cursor: pointer; }
+/* phone: the bigger island is drawn wider than the screen and pans sideways, so discs stay readable */
+@media (max-width: 640px) {
+  .board-wrap:has(#board.big) { overflow-x: auto; justify-items: start; -webkit-overflow-scrolling: touch; }
+  #board.big { width: 135%; max-width: none; flex: none; }
+}
 .menu-link { text-decoration: none; color: var(--ink-2); font-weight: 600; }
 .menu-link:hover { color: var(--ink); }
 </style>
@@ -855,20 +893,31 @@ select:disabled { opacity: 0.75; }
 <script>
 // ---- src/core/topology.js
 /* Catan — board topology.
- * A radius-2 island of pointy-top hexes: 19 tiles, 54 crossings, 72 lanes.
- * Everything here is static geometry shared by every game. */
+ * The usual island is radius 2 of pointy-top hexes: 19 tiles, 54 crossings, 72 lanes, 9 port slots.
+ * Five and six players use the bigger island of the 5–6 player box: 30 tiles in rows of
+ * 3-4-5-6-5-4-3, 80 crossings, 109 lanes and 11 port slots.
+ * Everything here is static geometry, built once per island and shared by every game.
+ *
+ *   BH.topo()          the 19-hex island (what it has always returned)
+ *   BH.topo(true)      the 30-hex island
+ *   BH.topoFor(state)  the island a game is played on (state.big says which) */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
 
   const SQ3 = Math.sqrt(3);
 
-  function build(radius) {
+  // the cells of each island in axial coordinates, row by row from the top, left to right
+  const SMALL = { radius: 2, rows: [-2, 2], cols: [-2, 2], land: (q, r) => Math.abs(-q - r) <= 2 };
+  const BIG = { radius: 3, rows: [-3, 3], cols: [-3, 2], land: (q, r) => q + r >= -3 && q + r <= 2 };
+
+  function build(shape) {
+    const radius = shape.radius;
+    const big = shape === BIG;
     const hexes = [];
-    for (let r = -radius; r <= radius; r++) {
-      for (let q = -radius; q <= radius; q++) {
-        const s = -q - r;
-        if (Math.abs(s) > radius) continue;
+    for (let r = shape.rows[0]; r <= shape.rows[1]; r++) {
+      for (let q = shape.cols[0]; q <= shape.cols[1]; q++) {
+        if (!shape.land(q, r)) continue;
         hexes.push({ id: hexes.length, q, r, x: SQ3 * (q + r / 2), y: 1.5 * r, v: [], e: [], adj: [] });
       }
     }
@@ -922,36 +971,45 @@ select:disabled { opacity: 0.75; }
         hexes[h2].adj.push(h1);
       }
     }
+    // the middle of the island (the origin for the 19-hex one)
+    const snap = (x) => (Math.abs(x) < 1e-9 ? 0 : x);
+    const centre = {
+      x: snap(hexes.reduce((n, h) => n + h.x, 0) / hexes.length),
+      y: snap(hexes.reduce((n, h) => n + h.y, 0) / hexes.length),
+    };
     // coast ring, clockwise from the top
     const coast = edges.filter((e) => e.hexes.length === 1).map((e) => e.id);
     const ang = (e) => {
-      let a = Math.atan2(edges[e].x, -edges[e].y); // 0 at top, clockwise
+      let a = Math.atan2(edges[e].x - centre.x, -(edges[e].y - centre.y)); // 0 at top, clockwise
       if (a < 0) a += Math.PI * 2;
       return a;
     };
     coast.sort((a, b) => ang(a) - ang(b));
     for (const id of coast) edges[id].coastal = true;
 
-    // nine harbor slots spaced 3-3-4 around the 30-lane coastline
+    // nine harbor slots spaced 3-3-4 around the 30-lane coastline; on the big island eleven,
+    // spaced 3-4 around its 38 lanes
     const portSlots = [];
     let i = 1;
-    const gaps = [3, 3, 4];
-    for (let n = 0; n < 9; n++) {
+    const gaps = big ? [3, 4] : [3, 3, 4];
+    for (let n = 0; n < (big ? 11 : 9); n++) {
       portSlots.push(coast[i % coast.length]);
-      i += gaps[n % 3];
+      i += gaps[n % gaps.length];
     }
     const edgeBetween = (a, b) => {
       const kk = a < b ? a + '-' + b : b + '-' + a;
       return eKey.get(kk);
     };
-    return { radius, hexes, verts, edges, coast, portSlots, edgeBetween };
+    return { radius, big, centre, hexes, verts, edges, coast, portSlots, edgeBetween };
   }
 
-  let cached = null;
-  BH.topo = function () {
-    if (!cached) cached = build(2);
-    return cached;
+  let small = null, large = null;
+  BH.topo = function (big) {
+    if (big) return large || (large = build(BIG));
+    return small || (small = build(SMALL));
   };
+  // the island a game (or a player's view of it) is played on
+  BH.topoFor = (state) => BH.topo(!!(state && state.big));
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/core/cards.js
@@ -1012,6 +1070,19 @@ select:disabled { opacity: 0.75; }
   BH.FLEET_STEPS = 7;
   BH.DEFENDER_TOKENS = 6;
   BH.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19, paper: 12, cloth: 12, coin: 12 };
+
+  /* The 5–6 player extension. Five or six players play on the bigger island (see topology.js) with
+   * a bigger supply (24 of each resource, 18 of each commodity) and two more Defender of Catan
+   * tokens. The progress decks (54 cards), each player's pieces and the 13 points to win stay the
+   * same. */
+  BH.isBig = (nPlayers) => nPlayers >= 5;
+  BH.SUPPLY_BIG = { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24, paper: 18, cloth: 18, coin: 18 };
+  BH.DEFENDER_TOKENS_BIG = 8;
+  // what comes out of the box for a game with this many players
+  BH.boxFor = function (nPlayers) {
+    const big = BH.isBig(nPlayers);
+    return { big, supply: big ? BH.SUPPLY_BIG : BH.SUPPLY_START, tokens: big ? BH.DEFENDER_TOKENS_BIG : BH.DEFENDER_TOKENS };
+  };
 
   // when: 'preroll' cards are played before the dice; 'main' during the action phase; 'vp' reveal at once.
   BH.CARDS = {
@@ -1083,7 +1154,8 @@ select:disabled { opacity: 0.75; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/core/boardgen.js
-/* Catan — seeded RNG and fair island generation. */
+/* Catan — seeded RNG and fair island generation.
+ * BH.generateBoard builds the 19-hex island, or with `big` the 30-hex island of the 5–6 player box. */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
@@ -1118,8 +1190,24 @@ select:disabled { opacity: 0.75; }
   const NUMBER_BAG = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
   const PORT_BAG = ['any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wheat', 'ore'];
 
-  function tilesFair(topo, tiles) {
+  // the 5–6 player box: 30 hexes, 28 number discs, 11 ports
+  const BIG_TILE_BAG = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+    'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+    'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+    'hills', 'hills', 'hills', 'hills', 'hills',
+    'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+    'desert', 'desert',
+  ];
+  const BIG_NUMBER_BAG = [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12];
+  const BIG_PORT_BAG = ['any', 'any', 'any', 'any', 'any', 'wool', 'wool', 'wood', 'brick', 'wheat', 'ore'];
+  BH.BIG_BOX = { tiles: BIG_TILE_BAG, numbers: BIG_NUMBER_BAG, ports: BIG_PORT_BAG };
+  // with six hexes of a kind the big island allows a few more touching pairs of the same terrain
+  const BIG_CLUMPS = { each: 2, total: 5 };
+
+  function tilesFair(topo, tiles, limit) {
     // no terrain may form a clump: at most one touching pair per terrain, two pairs island-wide
+    const each = limit ? limit.each : 1, most = limit ? limit.total : 2;
     const pairs = {};
     let total = 0;
     for (const e of topo.edges) {
@@ -1128,7 +1216,7 @@ select:disabled { opacity: 0.75; }
       if (a === b) {
         pairs[a] = (pairs[a] || 0) + 1;
         total++;
-        if (pairs[a] > 1 || total > 2) return false;
+        if (pairs[a] > each || total > most) return false;
       }
     }
     return true;
@@ -1166,6 +1254,38 @@ select:disabled { opacity: 0.75; }
     return true;
   }
 
+  // how many ways a number layout breaks the fair rules above (0 exactly when numbersFair holds)
+  function numberFaults(topo, tiles, nums) {
+    const hot = (n) => n === 6 || n === 8;
+    let n = 0;
+    for (const e of topo.edges) {
+      if (e.hexes.length < 2) continue;
+      const a = nums[e.hexes[0]], b = nums[e.hexes[1]];
+      if (!a || !b) continue;
+      if (hot(a) && hot(b)) n++;
+      if (a === b) n++;
+      if ((a === 2 && b === 12) || (a === 12 && b === 2)) n++;
+    }
+    for (const v of topo.verts) {
+      let s = 0;
+      for (const h of v.hexes) s += BH.PIPS[nums[h]] || 0;
+      if (s > 12) n++;
+    }
+    const tot = {}, cnt = {}, hots = {};
+    tiles.forEach((t, i) => {
+      if (t === 'desert') return;
+      tot[t] = (tot[t] || 0) + BH.PIPS[nums[i]];
+      cnt[t] = (cnt[t] || 0) + 1;
+      if (hot(nums[i])) hots[t] = (hots[t] || 0) + 1;
+    });
+    for (const t in tot) {
+      const avg = tot[t] / cnt[t];
+      if (avg < 2.6 || avg > 3.9) n++;
+      if ((hots[t] || 0) > 2) n++;
+    }
+    return n;
+  }
+
   function drawTiles(topo, box, fair) {
     for (let n = 0; n < 5000; n++) {
       const tiles = BH.shuffle(box, TILE_BAG.slice());
@@ -1185,10 +1305,60 @@ select:disabled { opacity: 0.75; }
     return last;
   }
 
-  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair } — anything not shuffled comes from
-   * the house chart (a fixed seed run through the same fair generator). */
+  // ---- the big island
+  function drawBigTiles(topo, box, fair) {
+    let last = null;
+    for (let n = 0; n < 5000; n++) {
+      const tiles = BH.shuffle(box, BIG_TILE_BAG.slice());
+      last = tiles;
+      if (!fair || tilesFair(topo, tiles, BIG_CLUMPS)) return tiles;
+    }
+    return last;
+  }
+
+  /* With 28 discs a plain shuffle almost never passes every fair rule at once, so this starts from a
+   * shuffle and swaps pairs of discs, keeping a swap whenever it adds no fault, until none are left. */
+  function drawBigNumbers(topo, box, tiles, fair) {
+    const spots = [];
+    tiles.forEach((t, i) => { if (t !== 'desert') spots.push(i); });
+    let last = null;
+    for (let round = 0; round < 40; round++) {
+      const bag = BH.shuffle(box, BIG_NUMBER_BAG.slice());
+      const nums = tiles.map(() => 0);
+      for (const h of spots) nums[h] = bag.pop();
+      last = nums;
+      if (!fair) return nums;
+      let faults = numberFaults(topo, tiles, nums);
+      for (let step = 0; faults > 0 && step < 3000; step++) {
+        const a = spots[BH.randInt(box, spots.length)], b = spots[BH.randInt(box, spots.length)];
+        if (nums[a] === nums[b]) continue;
+        const t = nums[a]; nums[a] = nums[b]; nums[b] = t;
+        const now = numberFaults(topo, tiles, nums);
+        if (now <= faults) faults = now;
+        else { nums[b] = nums[a]; nums[a] = t; }
+      }
+      if (!faults) return nums;
+    }
+    return last;
+  }
+
+  function generateBig(box, opts) {
+    const topo = BH.topo(true);
+    const fair = opts.fair !== false;
+    const tiles = drawBigTiles(topo, opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true);
+    const nums = drawBigNumbers(topo, opts.shuffleNumbers ? box : { rng: 0x0badcafe }, tiles, opts.shuffleNumbers ? fair : true);
+    const bag = BH.shuffle(opts.shufflePorts ? box : { rng: 0x00c0ffee }, BIG_PORT_BAG.slice());
+    const hexes = tiles.map((t, i) => ({ terrain: t, num: nums[i] }));
+    const ports = topo.portSlots.map((edge, i) => ({ edge, type: bag[i] }));
+    return { hexes, ports, big: true };
+  }
+
+  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair, big } — anything not shuffled comes from
+   * the house chart (a fixed seed run through the same fair generator). `big` builds the 30-hex
+   * island of the 5–6 player box. */
   BH.generateBoard = function (box, opts) {
     opts = opts || {};
+    if (opts.big) return generateBig(box, opts);
     const topo = BH.topo();
     const fair = opts.fair !== false;
     const house = { rng: 0x5eed1234 };
@@ -1202,11 +1372,13 @@ select:disabled { opacity: 0.75; }
     return { hexes, ports };
   };
 
+  // `board` is a generated board or a game state; the big island is told apart by its 30 hexes
   BH.boardFairnessReport = function (board) {
-    const topo = BH.topo();
+    const big = board.hexes.length === BIG_TILE_BAG.length;
+    const topo = BH.topo(big);
     const tiles = board.hexes.map((h) => h.terrain);
     const nums = board.hexes.map((h) => h.num);
-    return { tiles: tilesFair(topo, tiles), numbers: numbersFair(topo, tiles, nums) };
+    return { tiles: tilesFair(topo, tiles, big ? BIG_CLUMPS : undefined), numbers: numbersFair(topo, tiles, nums) };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -1219,13 +1391,20 @@ select:disabled { opacity: 0.75; }
  * state.pending is a queue of decisions that interrupt normal play (discards, relocations...).
  * state.steps is a queue of engine steps (event die, production...) that run whenever nothing
  * is pending.
+ *
+ * Five or six players (state.paired) play the paired players turn: player 1 (state.cur) takes a
+ * normal turn, then player 2, the third seat to their left, takes an action phase of their own
+ * (state.p2 is set while it lasts): no roll, no trading with other players, everything else as
+ * usual, Alchemy excepted. Either can win during their own part. They play on the 30-hex island
+ * (state.big); get the island for any state with BH.topoFor(state) (also E.topo).
  */
 (function (root) {
   'use strict';
   const BH = root.BH;
   const E = (BH.E = {});
   const { RES, GOODS, ALL, TERRAIN, TRACKS, TRACK_IDS, COST, LIMITS, CARDS, LABEL } = BH;
-  const topo = BH.topo();
+  // the island a game is played on: BH.topo() for 3–4 players, BH.topo(true) for 5–6 (state.big)
+  const T = BH.topoFor;
 
   // ---------------------------------------------------------------- helpers
   const emptyHand = () => ({ wood: 0, brick: 0, wool: 0, wheat: 0, ore: 0, paper: 0, cloth: 0, coin: 0 });
@@ -1233,7 +1412,7 @@ select:disabled { opacity: 0.75; }
   const sumHand = (h) => { let n = h.hidden || 0; for (const k of ALL) n += h[k] || 0; return n; };
   const fail = (msg) => { const e = new Error(msg); e.rule = true; throw e; };
   const need = (cond, msg) => { if (!cond) fail(msg); };
-  const other = (e, v) => (topo.edges[e].a === v ? topo.edges[e].b : topo.edges[e].a);
+  const other = (topo, e, v) => (topo.edges[e].a === v ? topo.edges[e].b : topo.edges[e].a);
   const name = (state, p) => state.players[p].name;
   const cardName = (id) => CARDS[id].name;
   const listCards = (cards) => ALL.filter((k) => cards[k]).map((k) => cards[k] + ' ' + LABEL[k].toLowerCase()).join(', ');
@@ -1260,6 +1439,15 @@ select:disabled { opacity: 0.75; }
   E.newGame = function (opts) {
     opts = opts || {};
     const seed = (opts.seed == null ? Math.floor(Math.random() * 4294967296) : opts.seed) >>> 0;
+    const defs = opts.players || [
+      { name: 'You', color: 'crimson', bot: null },
+      { name: 'Wren', color: 'azure', bot: 'medium' },
+      { name: 'Osric', color: 'ivory', bot: 'medium' },
+      { name: 'Maud', color: 'violet', bot: 'medium' },
+    ];
+    // five or six players: the 5–6 player box (bigger island and supply) and the paired players turn
+    const box = BH.boxFor(defs.length);
+    const topo = BH.topo(box.big);
     const state = {
       version: 1, seed, rng: seed, artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973, target: opts.target || 13,
       hexes: null, ports: null, players: [],
@@ -1269,20 +1457,15 @@ select:disabled { opacity: 0.75; }
       robber: -1, caravan: null, fleet: 0, raids: 0, lastRaid: null,
       decks: {}, halls: { science: null, trade: null, politics: null },
       longestRoute: null, roadLen: [],
-      supply: Object.assign({}, BH.SUPPLY_START),
+      supply: Object.assign({}, box.supply),
+      big: box.big, paired: box.big, p2: null,
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0,
       dice: null, rolls: new Array(13).fill(0), flags: { winds: [], offers: 0 },
       pending: [], steps: [], winner: null, log: [], seq: 0,
     };
-    const board = BH.generateBoard(state, opts.board || {});
+    const board = BH.generateBoard(state, box.big ? Object.assign({}, opts.board, { big: true }) : opts.board || {});
     state.hexes = board.hexes;
     state.ports = board.ports;
-    const defs = opts.players || [
-      { name: 'You', color: 'crimson', bot: null },
-      { name: 'Wren', color: 'azure', bot: 'medium' },
-      { name: 'Osric', color: 'ivory', bot: 'medium' },
-      { name: 'Maud', color: 'violet', bot: 'medium' },
-    ];
     defs.forEach((d, i) => {
       state.players.push({
         id: i, name: d.name, color: d.color, bot: d.bot || null,
@@ -1366,6 +1549,10 @@ select:disabled { opacity: 0.75; }
       if (!Object.prototype.hasOwnProperty.call(state, 'longestRoute')) state.longestRoute = state.greatRoad;
       delete state.greatRoad; dirty = true;
     }
+    // a game saved before five and six players were possible: four or fewer, the 19-hex island
+    if (state.big == null) state.big = false;
+    if (state.paired == null) state.paired = false;
+    if (state.p2 === undefined) state.p2 = null;
     return walkOld(state) || dirty;
   };
 
@@ -1397,6 +1584,15 @@ select:disabled { opacity: 0.75; }
   };
 
   // ---------------------------------------------------------------- queries
+  E.topo = T;
+  // the seat that is (or will be) player 2 this turn: the third to the left of player 1; -1 unless paired
+  E.second = (state) => (state.paired ? (state.cur + 3) % state.players.length : -1);
+  // whose part of the turn it is: player 2 during their action phase, otherwise player 1
+  E.actor = (state) => (state.p2 != null ? state.p2 : state.cur);
+  // what the supply held at the start, and how many Defender of Catan tokens the game has
+  E.supplyStart = (state) => (state.big ? BH.SUPPLY_BIG : BH.SUPPLY_START);
+  E.defenderTokens = (state) => (state.big ? BH.DEFENDER_TOKENS_BIG : BH.DEFENDER_TOKENS);
+
   E.handSize = (state, p) => sumHand(state.players[p].hand);
 
   E.pieces = function (state, p) {
@@ -1461,7 +1657,7 @@ select:disabled { opacity: 0.75; }
   E.ports = function (state, p) {
     const out = {};
     for (const port of state.ports) {
-      const e = topo.edges[port.edge];
+      const e = T(state).edges[port.edge];
       for (const v of [e.a, e.b]) {
         const b = state.buildings[v];
         if (b && b.p === p) out[port.type] = true;
@@ -1476,7 +1672,7 @@ select:disabled { opacity: 0.75; }
     if (ports[res]) r = 2;
     if (GOODS.includes(res) && state.players[p].tracks.trade >= 3) r = 2;
     if (state.caravan && state.caravan.p === p && TERRAIN[state.hexes[state.caravan.hex].terrain].res === res) r = 2;
-    if (p === state.cur && state.flags.winds.includes(res)) r = 2;
+    if (p === E.actor(state) && state.flags.winds.includes(res)) r = 2;
     return r;
   };
 
@@ -1494,10 +1690,11 @@ select:disabled { opacity: 0.75; }
     const g = state.knights[v];
     return !!(g && g.p !== p);
   }
-  const touchesOwnRoad = (state, v, p) => topo.verts[v].edges.some((e) => state.roads[e] === p);
+  const touchesOwnRoad = (state, v, p) => T(state).verts[v].edges.some((e) => state.roads[e] === p);
 
   E.roadSpots = function (state, p) {
     if (E.pieces(state, p).roads <= 0) return [];
+    const topo = T(state);
     const out = [];
     for (const e of topo.edges) {
       if (state.roads[e.id] != null) continue;
@@ -1515,19 +1712,19 @@ select:disabled { opacity: 0.75; }
 
   function distanceOk(state, v) {
     if (state.buildings[v]) return false;
-    return !topo.verts[v].adj.some((u) => state.buildings[u]);
+    return !T(state).verts[v].adj.some((u) => state.buildings[u]);
   }
 
   E.setupSpots = function (state) {
     const out = [];
-    for (const v of topo.verts) if (distanceOk(state, v.id)) out.push(v.id);
+    for (const v of T(state).verts) if (distanceOk(state, v.id)) out.push(v.id);
     return out;
   };
 
   E.settlementSpots = function (state, p) {
     if (E.pieces(state, p).settlements <= 0) return [];
     const out = [];
-    for (const v of topo.verts) {
+    for (const v of T(state).verts) {
       if (occupied(state, v.id) || !distanceOk(state, v.id)) continue;
       if (touchesOwnRoad(state, v.id, p)) out.push(v.id);
     }
@@ -1554,7 +1751,7 @@ select:disabled { opacity: 0.75; }
 
   function postSpots(state, p) {
     const out = [];
-    for (const v of topo.verts) if (!occupied(state, v.id) && touchesOwnRoad(state, v.id, p)) out.push(v.id);
+    for (const v of T(state).verts) if (!occupied(state, v.id) && touchesOwnRoad(state, v.id, p)) out.push(v.id);
     return out;
   }
   E.recruitSpots = function (state, p) {
@@ -1583,6 +1780,7 @@ select:disabled { opacity: 0.75; }
 
   // crossings reachable from v along p's roads: { moves: empty ones, displace: weaker rival knights }
   function knightReach(state, p, v, rank) {
+    const topo = T(state);
     const seen = new Set([v]);
     const stack = [v];
     const moves = [];
@@ -1591,7 +1789,7 @@ select:disabled { opacity: 0.75; }
       const u = stack.pop();
       for (const e of topo.verts[u].edges) {
         if (state.roads[e] !== p) continue;
-        const w = other(e, u);
+        const w = other(topo, e, u);
         if (seen.has(w)) continue;
         seen.add(w);
         const b = state.buildings[w];
@@ -1610,7 +1808,7 @@ select:disabled { opacity: 0.75; }
   }
   E.knightMoves = (state, p, v) => (E.canAct(state, p, v) ? knightReach(state, p, v, null).moves : []);
   E.knightDisplacements = (state, p, v) => (E.canAct(state, p, v) ? knightReach(state, p, v, state.knights[v].rank).displace : []);
-  E.canChase = (state, p, v) => E.canAct(state, p, v) && state.robber >= 0 && topo.hexes[state.robber].v.includes(v);
+  E.canChase = (state, p, v) => E.canAct(state, p, v) && state.robber >= 0 && T(state).hexes[state.robber].v.includes(v);
 
   E.improveInfo = function (state, p, track, discount) {
     const pl = state.players[p];
@@ -1635,7 +1833,7 @@ select:disabled { opacity: 0.75; }
 
   E.robberVictims = function (state, p, hex) {
     const set = new Set();
-    for (const v of topo.hexes[hex].v) {
+    for (const v of T(state).hexes[hex].v) {
       const b = state.buildings[v];
       if (b && b.p !== p && E.handSize(state, b.p) > 0) set.add(b.p);
     }
@@ -1644,6 +1842,7 @@ select:disabled { opacity: 0.75; }
 
   // a road has a loose end if one end touches nothing else belonging to its owner
   E.openRoads = function (state) {
+    const topo = T(state);
     const out = [];
     state.roads.forEach((o, e) => {
       if (o == null) return;
@@ -1662,6 +1861,7 @@ select:disabled { opacity: 0.75; }
 
   // ---------------------------------------------------------------- longest route
   E.roadLength = function (state, p) {
+    const topo = T(state);
     let best = 0;
     const used = new Set();
     const walk = (v, start) => {
@@ -1670,7 +1870,7 @@ select:disabled { opacity: 0.75; }
       for (const e of topo.verts[v].edges) {
         if (state.roads[e] !== p || used.has(e)) continue;
         used.add(e);
-        const l = 1 + walk(other(e, v), false);
+        const l = 1 + walk(other(topo, e, v), false);
         used.delete(e);
         if (l > m) m = l;
       }
@@ -1768,7 +1968,7 @@ select:disabled { opacity: 0.75; }
       const sec = {};
       sec[p] = name(state, p) + ' draws ' + cardName(id) + ' (' + TRACKS[deck].name + ').';
       log(state, name(state, p) + ' draws a ' + TRACKS[deck].name + ' card.', { kind: 'card', p, secret: sec });
-      if (p !== state.cur && pl.cards.length > LIMITS.cards) {
+      if (p !== E.actor(state) && pl.cards.length > LIMITS.cards) {
         state.pending.push({ type: 'discard_progress', player: p, count: pl.cards.length - LIMITS.cards });
       }
     }
@@ -1813,7 +2013,7 @@ select:disabled { opacity: 0.75; }
       if (max > 0) {
         const top = order.filter((p) => fc.contrib[p] === max);
         const given = state.players.reduce((n, q) => n + q.tokens, 0);
-        if (top.length === 1 && given >= BH.DEFENDER_TOKENS) {
+        if (top.length === 1 && given >= E.defenderTokens(state)) {
           log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' contributed the most, but every VP token has already been handed out.', { kind: 'raid', p: top[0] });
         } else if (top.length === 1) {
           res.hero = top[0];
@@ -1864,7 +2064,7 @@ select:disabled { opacity: 0.75; }
         return;
       }
       const gains = state.players.map(() => emptyHand());
-      for (const h of topo.hexes) {
+      for (const h of T(state).hexes) {
         const hx = state.hexes[h.id];
         if (hx.num !== sum || state.robber === h.id) continue;
         const T = TERRAIN[hx.terrain];
@@ -1899,9 +2099,17 @@ select:disabled { opacity: 0.75; }
       }
     },
     tomain(state) { state.phase = 'main'; },
+    // player 1 is done: player 2 takes their action phase, with this turn's flags settled as at a turn's end
+    pair(state) {
+      for (const g of state.knights) if (g) { g.fresh = false; g.promoted = false; }
+      state.flags = { winds: [], offers: 0 };
+      state.p2 = E.second(state);
+      log(state, name(state, state.p2) + ' takes their action phase as player 2 (no roll, no trading with other players).', { kind: 'pair', p: state.p2 });
+    },
     endturn(state) {
       for (const g of state.knights) if (g) { g.fresh = false; g.promoted = false; }
       state.flags = { winds: [], offers: 0 };
+      if (state.p2 != null) state.p2 = null;
       state.cur = (state.cur + 1) % state.players.length;
       state.turn++;
       state.phase = 'preroll';
@@ -1909,14 +2117,16 @@ select:disabled { opacity: 0.75; }
     },
   };
 
+  // only the player whose part of the turn it is can win (player 1, or player 2 during their part)
   function checkWin(state) {
     if (state.phase === 'setup' || state.phase === 'over') return;
-    if (E.vp(state, state.cur) >= state.target) {
+    const p = E.actor(state);
+    if (E.vp(state, p) >= state.target) {
       state.phase = 'over';
-      state.winner = state.cur;
+      state.winner = p;
       state.pending = [];
       state.steps = [];
-      log(state, name(state, state.cur) + ' wins with ' + E.vp(state, state.cur) + ' victory points!', { kind: 'win', p: state.cur });
+      log(state, name(state, p) + ' wins with ' + E.vp(state, p) + ' victory points!', { kind: 'win', p });
     }
   }
 
@@ -1987,6 +2197,7 @@ select:disabled { opacity: 0.75; }
       return { type: s.stage === 'building' ? 'setup_building' : 'setup_road', player: s.order[s.i], kind: s.i < n ? 'settlement' : 'city', v: s.v };
     }
     if (state.phase === 'preroll') return { type: 'preroll', player: state.cur };
+    if (state.p2 != null) return { type: 'main', player: state.p2, paired: true };
     return { type: 'main', player: state.cur };
   };
 
@@ -1996,7 +2207,7 @@ select:disabled { opacity: 0.75; }
 
   function moveRobberTo(state, p, hex, reason) {
     need(state.robber >= 0, 'The robber is not on the board yet.');
-    need(Number.isInteger(hex) && topo.hexes[hex], 'Pick a hex.');
+    need(Number.isInteger(hex) && T(state).hexes[hex], 'Pick a hex.');
     need(hex !== state.robber, 'The robber must move to a different hex.');
     state.robber = hex;
     log(state, name(state, p) + ' sends the robber to the ' + TERRAIN[state.hexes[hex].terrain].name.toLowerCase() + (state.hexes[hex].num ? ' (' + state.hexes[hex].num + ')' : '') + '.', { kind: 'robber', p, hex });
@@ -2060,7 +2271,7 @@ select:disabled { opacity: 0.75; }
       for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) out.push({ dice: [a, b] });
       return out;
     }
-    if (state.phase !== 'main' || state.pending.length || state.cur !== p) return [];
+    if (state.phase !== 'main' || state.pending.length || E.actor(state) !== p) return [];
     const rivals = state.players.filter((q) => q.id !== p).map((q) => q.id);
     switch (card) {
       case 'crane':
@@ -2097,7 +2308,7 @@ select:disabled { opacity: 0.75; }
         const set = new Set();
         state.buildings.forEach((b, v) => {
           if (!b || b.p !== p) return;
-          for (const h of topo.verts[v].hexes) set.add(h);
+          for (const h of T(state).verts[v].hexes) set.add(h);
         });
         if (state.caravan && state.caravan.p === p) set.delete(state.caravan.hex);
         return Array.from(set).map((hex) => ({ hex }));
@@ -2118,7 +2329,7 @@ select:disabled { opacity: 0.75; }
       }
       case 'taxation':
         if (state.robber < 0) return [];
-        return topo.hexes.filter((h) => h.id !== state.robber).map((h) => ({ hex: h.id }));
+        return T(state).hexes.filter((h) => h.id !== state.robber).map((h) => ({ hex: h.id }));
       case 'treason':
         return rivals.filter((q) => E.myKnights(state, q).length > 0).map((target) => ({ target }));
       default:
@@ -2153,6 +2364,7 @@ select:disabled { opacity: 0.75; }
     const card = a.card;
     const idx = pl.cards.indexOf(card);
     need(idx >= 0, 'You do not hold that card.');
+    need(!(state.p2 === p && CARDS[card].when === 'preroll'), 'Player 2 cannot play ' + cardName(card) + ': it is played before the roll.');
     const params = Object.assign({}, a);
     delete params.t; delete params.card;
     if (Array.isArray(params.knights)) params.knights = params.knights.slice().sort((x, y) => x - y);
@@ -2188,7 +2400,7 @@ select:disabled { opacity: 0.75; }
         const set = new Set();
         state.buildings.forEach((b, v) => {
           if (!b || b.p !== p) return;
-          for (const h of topo.verts[v].hexes) if (state.hexes[h].terrain === terr) set.add(h);
+          for (const h of T(state).verts[v].hexes) if (state.hexes[h].terrain === terr) set.add(h);
         });
         const got = gain(state, p, res, 2 * set.size);
         log(state, name(state, p) + ' takes ' + got + ' ' + LABEL[res].toLowerCase() + '.', { kind: 'gain', p });
@@ -2329,7 +2541,7 @@ select:disabled { opacity: 0.75; }
       log(state, name(state, d.player) + ' founds a ' + d.kind + '.', { kind: 'build', p: d.player, v: a.v });
       if (d.kind === 'city') {
         const g = emptyHand();
-        for (const h of topo.verts[a.v].hexes) {
+        for (const h of T(state).verts[a.v].hexes) {
           const r = TERRAIN[state.hexes[h].terrain].res;
           if (r) g[r] += gain(state, d.player, r, 1);
         }
@@ -2338,7 +2550,7 @@ select:disabled { opacity: 0.75; }
     },
     setup_road(state, d, a) {
       need(a.t === 'place_road', 'Place a road beside your new ' + d.kind + '.');
-      const e = topo.edges[a.e];
+      const e = T(state).edges[a.e];
       need(e && state.roads[a.e] == null && (e.a === d.v || e.b === d.v), 'The road must touch the building you just placed.');
       state.roads[a.e] = d.player;
       const s = state.setup;
@@ -2366,7 +2578,7 @@ select:disabled { opacity: 0.75; }
     },
     move_robber(state, d, a) {
       need(a.t === 'move_robber', 'Move the robber.');
-      need(Number.isInteger(a.hex) && a.hex !== state.robber && topo.hexes[a.hex], 'The robber must move to a different hex.');
+      need(Number.isInteger(a.hex) && a.hex !== state.robber && T(state).hexes[a.hex], 'The robber must move to a different hex.');
       state.pending.shift();
       moveRobberTo(state, d.player, a.hex, d.reason);
     },
@@ -2604,6 +2816,7 @@ select:disabled { opacity: 0.75; }
           break;
         }
         case 'offer_trade': {
+          need(state.p2 == null, 'Player 2 may not trade with other players, only with the supply.');
           need(state.players[a.to] && a.to !== p, 'Choose a player to trade with.');
           need(state.flags.offers < 24, 'That is enough haggling for one turn.');
           const give = a.give || {}, get = a.get || {};
@@ -2628,7 +2841,8 @@ select:disabled { opacity: 0.75; }
           if (pl.cards.length > LIMITS.cards) {
             state.pending.push({ type: 'discard_progress', player: p, count: pl.cards.length - LIMITS.cards });
           }
-          state.steps.push({ t: 'endturn' });
+          // in a paired game player 1's end hands over to player 2; player 2's end passes the turn on
+          state.steps.push({ t: state.paired && state.p2 == null ? 'pair' : 'endturn' });
           break;
         default:
           fail('Unknown action.');
@@ -2688,7 +2902,7 @@ select:disabled { opacity: 0.75; }
         for (const v of E.setupSpots(state)) out.push({ t: 'place_building', v });
         break;
       case 'setup_road':
-        for (const e of topo.verts[d.v].edges) if (state.roads[e] == null) out.push({ t: 'place_road', e });
+        for (const e of T(state).verts[d.v].edges) if (state.roads[e] == null) out.push({ t: 'place_road', e });
         break;
       case 'preroll':
         out.push({ t: 'roll' });
@@ -2697,7 +2911,7 @@ select:disabled { opacity: 0.75; }
         }
         break;
       case 'move_robber':
-        for (const h of topo.hexes) if (h.id !== state.robber) out.push({ t: 'move_robber', hex: h.id });
+        for (const h of T(state).hexes) if (h.id !== state.robber) out.push({ t: 'move_robber', hex: h.id });
         break;
       case 'steal':
         for (const q of d.options) out.push({ t: 'steal', target: q });
@@ -2822,9 +3036,16 @@ select:disabled { opacity: 0.75; }
   const Bot = (BH.Bot = {});
   const RES = BH.RES, GOODS = BH.GOODS, ALL = BH.ALL, TERRAIN = BH.TERRAIN, TRACKS = BH.TRACKS;
   const TRACK_IDS = BH.TRACK_IDS, COST = BH.COST, LIMITS = BH.LIMITS, CARDS = BH.CARDS, LABEL = BH.LABEL, PIPS = BH.PIPS;
-  const topo = BH.topo();
-  const NV = topo.verts.length;
-  const NH = topo.hexes.length;
+  /* The island being played: the 19-hex one, or the 30-hex one with five or six players. Every public
+   * entry point below sets it from the state it is given (BH.topoFor), and everything inside works on
+   * that one state (or copies of it), so the helpers can share it. */
+  let topo = BH.topo();
+  let NV = topo.verts.length;
+  let NH = topo.hexes.length;
+  function use(state) {
+    const t = BH.topoFor(state);
+    if (t !== topo) { topo = t; NV = t.verts.length; NH = t.hexes.length; }
+  }
   const GOOD_TRACK = { paper: 'science', cloth: 'trade', coin: 'politics' };
   const IS_GOOD = { paper: true, cloth: true, coin: true };
   const MB_COST = { ore: 2, wheat: 1 };
@@ -2960,7 +3181,20 @@ select:disabled { opacity: 0.75; }
     return { rate, nums };
   }
 
+  // PSOON[k]: the chance the barbarian ship moves at least k more steps in one round of the table
+  // (one roll per player, each a ship with odds 1/2): four players below, other tables worked out on demand
   const PSOON = [1, 0.9375, 0.6875, 0.3125, 0.0625, 0, 0, 0, 0];
+  const PSOON_BY = { 4: PSOON };
+  function psoonFor(n) {
+    if (PSOON_BY[n]) return PSOON_BY[n];
+    const out = [];
+    for (let k = 0; k <= 8; k++) {
+      let s = 0;
+      for (let j = k; j <= n; j++) { let c = 1; for (let i = 0; i < j; i++) c = (c * (n - i)) / (i + 1); s += c / Math.pow(2, n); }
+      out.push(s);
+    }
+    return (PSOON_BY[n] = out);
+  }
   const BASE_W = { wood: 1.0, brick: 1.0, wool: 0.9, wheat: 1.15, ore: 1.15 };
   const GOODS_W = { paper: 1.3, cloth: 1.1, coin: 1.0 };
 
@@ -2968,7 +3202,10 @@ select:disabled { opacity: 0.75; }
     const P = state.players.length;
     const c = { state, p, L, mem, pl: state.players[p], hand: state.players[p].hand };
     c.box = { rng: (state.seed ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    c.myTurn = state.phase === 'main' && state.cur === p && !state.pending.length;
+    c.P = Math.max(4, P); // rolls in a round of the table, as the bots have always counted it for three or four
+    // my own action phase: as player 1, or as player 2 in a five or six player game
+    c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
+    c.paired = state.p2 != null && state.p2 === p; // player 2: no roll before, no trading with other players
     c.sizes = []; c.vp = []; c.rivals = [];
     for (let q = 0; q < P; q++) { c.sizes.push(E.handSize(state, q)); c.vp.push(E.vp(state, q)); if (q !== p) c.rivals.push(q); }
     c.handSize = c.sizes[p];
@@ -2983,10 +3220,10 @@ select:disabled { opacity: 0.75; }
     let pn = 0;
     for (let n = 2; n <= 12; n++) if (n !== 7 && !c.prod.nums[p][n]) pn += PIPS[n] / 36;
     c.pNothing = pn;
-    c.rate = {}; c.totalRate = 0; // my income per round of the table (four rolls)
-    const alm = c.pl.tracks.science >= 3 ? 4 * pn * 0.4 : 0;
+    c.rate = {}; c.totalRate = 0; // my income per round of the table (one roll per player)
+    const alm = c.pl.tracks.science >= 3 ? c.P * pn * 0.4 : 0;
     for (const k of ALL) {
-      c.rate[k] = 4 * c.prod.rate[p][k] + (IS_GOOD[k] ? 0 : alm);
+      c.rate[k] = c.P * c.prod.rate[p][k] + (IS_GOOD[k] ? 0 : alm);
       if (!IS_GOOD[k]) c.totalRate += c.rate[k];
     }
     c.ratio = {};
@@ -3021,7 +3258,8 @@ select:disabled { opacity: 0.75; }
     c.actArr = c.g.map((o) => o.act);
     c.totArr = c.g.map((o) => o.tot);
     c.halfArr = c.g.map((o) => Math.ceil(o.tot / 2));
-    c.pEff = Math.min(1, (PSOON[c.fleetLeft] || 0) + (c.fleetLeft <= 5 ? 0.1 : c.g[p].act === 0 ? 0.08 : 0.02));
+    c.psoon = psoonFor(c.P);
+    c.pEff = Math.min(1, (c.psoon[c.fleetLeft] || 0) + (c.fleetLeft <= 5 ? 0.1 : c.g[p].act === 0 ? 0.08 : 0.02));
     c.vport = {};
     for (const port of state.ports) { const e = topo.edges[port.edge]; c.vport[e.a] = port.type; c.vport[e.b] = port.type; }
     c.myPorts = E.ports(state, p);
@@ -3035,7 +3273,7 @@ select:disabled { opacity: 0.75; }
     // victory point tokens are a limited supply: once they are gone an outright defence earns nothing
     let tokensOut = 0;
     for (const q of state.players) tokensOut += q.tokens || 0;
-    c.tokensLeft = (BH.DEFENDER_TOKENS || 6) - tokensOut;
+    c.tokensLeft = E.defenderTokens(state) - tokensOut;
     c.tokenV = c.tokensLeft <= 0 ? 0 : c.myVp + 1 >= state.target ? 40 : 10;
     // what losing my cheapest sackable city would cost
     let loss = 0;
@@ -3091,7 +3329,7 @@ select:disabled { opacity: 0.75; }
   const settlementWorth = (c, v) => 10 + (spotPips(c, v, 'settlement') + portBonus(c, v)) * c.pipV;
 
   function winBonus(c, vpGain) {
-    return c.state.cur === c.p && c.state.phase !== 'setup' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
+    return E.actor(c.state) === c.p && c.state.phase !== 'setup' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
   }
 
   // ---------------------------------------------------------------- raids and knights
@@ -3342,7 +3580,7 @@ select:disabled { opacity: 0.75; }
         const n = !full ? 0 : c.fleetLeft <= 5 ? Math.min(2, full.n) : me.act === 0 ? 1 : 0;
         if (n > 0) {
           c.reserve.wheat = n;
-          c.reserveW.wheat = c.L.reserve * Math.min(45, full.per * Math.max(PSOON[c.fleetLeft] || 0, 0.25));
+          c.reserveW.wheat = c.L.reserve * Math.min(45, full.per * Math.max(c.psoon[c.fleetLeft] || 0, 0.25));
         }
       }
     }
@@ -3524,7 +3762,7 @@ select:disabled { opacity: 0.75; }
       if (aft > before) d += (aft - before) * c.regain[k];
     }
     if (!d) return 0;
-    return Math.min(G.value, 400) * Math.min(0.85, ((d * 4) / c.R) * 1.5);
+    return Math.min(G.value, 400) * Math.min(0.85, ((d * c.P) / c.R) * 1.5);
   }
 
   function scoreGoal(c, g) {
@@ -3904,7 +4142,7 @@ select:disabled { opacity: 0.75; }
     let bs = 0;
     for (let h = 0; h < NH; h++) if (h !== st.robber) bs = Math.max(bs, robberScore(c, h));
     let score = myStake * 0.6 + bs * 0.3 + 1.5;
-    if (c.fleetLeft <= 4) score -= c.hand.wheat >= 1 ? 3 : 30 * (PSOON[c.fleetLeft] || 0) + 3;
+    if (c.fleetLeft <= 4) score -= c.hand.wheat >= 1 ? 3 : 30 * (c.psoon[c.fleetLeft] || 0) + 3;
     else score -= 1;
     return { a: { t: 'knight_chase', from }, score, why: 'Have your knight chase away the robber' + (myStake ? ' from your hex' : '') + ': you then move it and steal a card.' };
   }
@@ -3916,7 +4154,7 @@ select:disabled { opacity: 0.75; }
   function tryOffer(c, gets, gives, forWhat) {
     const mem = c.mem, st = c.state;
     // the engine's own count of this turn's offers also covers a human following hints, who has no memory here
-    if (!c.L.offers || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers) return null;
+    if (!c.L.offers || c.paired || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers) return null;
     const lt = st.lastTrade;
     const justDeclined = st.flags.offers > 0 && lt && lt.from === c.p && !lt.accepted ? lt.to : -1;
     let best = null;
@@ -4538,7 +4776,7 @@ select:disabled { opacity: 0.75; }
       }
     }
     // one card short of something: ask a rival, any rival, for a straight swap (once a turn at most)
-    if (!mem.nOffers && st.flags.offers < 20 && coin('offer') < 0.75) {
+    if (!mem.nOffers && !c.paired && st.flags.offers < 20 && coin('offer') < 0.75) {
       for (const w of wishes) {
         if (missingOf(w.cost) !== 1) continue;
         let get = null;
@@ -4557,6 +4795,7 @@ select:disabled { opacity: 0.75; }
 
   // ---------------------------------------------------------------- dispatch
   function decide(state, d, L, mem) {
+    use(state);
     const c = makeCtx(state, d.player, L, mem);
     if (L.id === 'easy') return easyDecide(c, d);
     switch (d.type) {
@@ -4618,6 +4857,7 @@ select:disabled { opacity: 0.75; }
 
   /* For tests and tuning: the hard bot's shopping list for whoever is to act. */
   Bot.explain = function (state, level) {
+    use(state);
     const d = E.decision(state);
     if (!d || d.type === 'over') return null;
     const c = makeCtx(state, d.player, PROFILE[levelFor(state, d.player, level)], getMem(state, d.player, false));
@@ -4652,6 +4892,7 @@ select:disabled { opacity: 0.75; }
 
   Bot.evaluateOffer = function (state, p, offer) {
     try {
+      use(state);
       const c = makeCtx(state, p, PROFILE.hard, getMem(state, p, false));
       prepare(c);
       return offerVerdict(c, offer.from, offer.give || {}, offer.get || {});
@@ -4986,6 +5227,9 @@ select:disabled { opacity: 0.75; }
     azure: { fill: '#2f80ed', dark: '#174a94', line: '#0a1c3a', text: '#ffffff', name: 'Azure' },
     ivory: { fill: '#f5f0e3', dark: '#bdb49b', line: '#2b2a25', text: '#2b2a25', name: 'Ivory' },
     onyx: { fill: '#3a3f4a', dark: '#1c1f26', line: '#f1ede2', text: '#ffffff', name: 'Onyx' },
+    // the fifth and sixth colours, for games of five or six
+    violet: { fill: '#8f5bd8', dark: '#4d2a8c', line: '#1c0f38', text: '#ffffff', name: 'Violet' },
+    amber: { fill: '#f08c1e', dark: '#9a4f08', line: '#3a1d02', text: '#2b1a05', name: 'Amber' },
   };
 
   Art.settlement = function (c) {
@@ -5130,18 +5374,33 @@ select:disabled { opacity: 0.75; }
   const BH = root.BH;
   const Art = BH.Art;
   const Board = (BH.Board = {});
-  const topo = BH.topo();
+  // the island being drawn: set from the state at the start of every render (a 5–6 player game has
+  // the bigger one), so nothing here assumes the 19-hex island
+  let topo = BH.topo();
   const S = Art.R;
   const f = (n) => Math.round(n * 10) / 10;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  Board.VIEWBOX = '-322 -302 644 672';
+  Board.VIEWBOX = '-322 -302 644 672'; // the 19-hex island, as it always was
+  // The frame of any island, from the bounds of its hexes: room for the harbour signs all round and
+  // for the barbarian lane below. The 19-hex island gives exactly VIEWBOX. Returns { x, y, w, h,
+  // lane (the y of the barbarian lane), cx (the middle of the island), str }.
+  Board.frame = function (stateOrTopo) {
+    const t = stateOrTopo && stateOrTopo.hexes && stateOrTopo.verts ? stateOrTopo : BH.topoFor(stateOrTopo);
+    if (!t.big) return { x: -322, y: -302, w: 644, h: 672, lane: 338, cx: 0, str: Board.VIEWBOX, big: false };
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const h of t.hexes) { x0 = Math.min(x0, h.x); x1 = Math.max(x1, h.x); y0 = Math.min(y0, h.y); y1 = Math.max(y1, h.y); }
+    const left = f((x0 - 0.866) * S - 62), right = f((x1 + 0.866) * S + 62);
+    const top = f((y0 - 1) * S - 62), bottom = f((y1 + 1) * S + 130);
+    return { x: left, y: top, w: f(right - left), h: f(bottom - top), lane: f((y1 + 1) * S + 98), cx: f(((x0 + x1) / 2) * S), str: [left, top, f(right - left), f(bottom - top)].join(' '), big: !!t.big };
+  };
+  Board.viewBox = (state) => Board.frame(state).str;
   const vx = (v) => f(topo.verts[v].x * S);
   const vy = (v) => f(topo.verts[v].y * S);
   const hx = (h) => f(topo.hexes[h].x * S);
   const hy = (h) => f(topo.hexes[h].y * S);
-  Board.vertexXY = (v) => [vx(v), vy(v)];
-  Board.hexXY = (h) => [hx(h), hy(h)];
+  Board.vertexXY = (v, state) => { if (state) topo = BH.topoFor(state); return [vx(v), vy(v)]; };
+  Board.hexXY = (h, state) => { if (state) topo = BH.topoFor(state); return [hx(h), hy(h)]; };
 
   function disc(num, blocked, pulse) {
     if (!num) return '';
@@ -5159,9 +5418,9 @@ select:disabled { opacity: 0.75; }
   }
 
   // the sea lane the barbarians sail down: seven steps from the horizon to landfall
-  function fleetTrack(state) {
-    const y = 338, n = BH.FLEET_STEPS;
-    const x = (i) => f(-231 + i * (462 / n));
+  function fleetTrack(state, fr) {
+    const y = fr.lane, n = BH.FLEET_STEPS;
+    const x = (i) => f(fr.cx - 231 + i * (462 / n));
     const left = n - state.fleet;
     let s = `<g class="fleet-lane"><title>Barbarian track: ${left} space${left === 1 ? '' : 's'} until the barbarians attack. The ship moves one space whenever the event die shows a ship icon.</title>`;
     s += `<path d="M${x(0)} ${y}H${x(n)}" class="ft-wake"/>`;
@@ -5209,6 +5468,8 @@ select:disabled { opacity: 0.75; }
 
   Board.render = function (state, view) {
     view = view || {};
+    topo = BH.topoFor(state);
+    const fr = Board.frame(topo);
     const tg = view.targets || { verts: {}, edges: {}, hexes: {} };
     const fresh = view.fresh || { verts: {}, edges: {} };
     const colors = state.players.map((p) => Art.COLORS[p.color]);
@@ -5216,8 +5477,8 @@ select:disabled { opacity: 0.75; }
     let s = Art.defs();
 
     // sea and shore
-    s += `<rect x="-322" y="-302" width="644" height="672" class="sea"/><rect x="-322" y="-302" width="644" height="672" fill="url(#bh-waves)"/>`;
-    s += fleetTrack(state);
+    s += `<rect x="${fr.x}" y="${fr.y}" width="${fr.w}" height="${fr.h}" class="sea"/><rect x="${fr.x}" y="${fr.y}" width="${fr.w}" height="${fr.h}" fill="url(#bh-waves)"/>`;
+    s += fleetTrack(state, fr);
     for (const h of topo.hexes) s += `<polygon points="${Art.hexPoints(S + 9)}" transform="translate(${hx(h.id)},${hy(h.id)})" class="foam"/>`;
     for (const h of topo.hexes) s += `<polygon points="${Art.hexPoints(S + 3.5)}" transform="translate(${hx(h.id)},${hy(h.id)})" class="shore"/>`;
     for (const p of state.ports) s += port(state, p);
@@ -5342,6 +5603,7 @@ select:disabled { opacity: 0.75; }
     { id: 'guilds', name: 'City improvement tracks' },
     { id: 'cards', name: 'Progress cards' },
     { id: 'strategy', name: 'Strategy' },
+    { id: 'five', name: 'Five or six players' },
   ];
 
   const PAGES = {
@@ -5352,13 +5614,13 @@ select:disabled { opacity: 0.75; }
         <tr><td>Settlement</td><td>1 VP each (5 pieces)</td></tr>
         <tr><td>City</td><td>2 VPs each (4 pieces)</td></tr>
         <tr><td>Metropolis</td><td>+2 VPs on one of your cities (3 exist, one per city improvement track)</td></tr>
-        <tr><td>VP token</td><td>1 VP per token, won by contributing the most active knight strength when the barbarians attack (6 tokens exist)</td></tr>
+        <tr><td>VP token</td><td>1 VP per token, won by contributing the most active knight strength when the barbarians attack (6 tokens exist, 8 with five or six players)</td></tr>
         <tr><td>Longest Route</td><td>2 VPs for the longest unbroken route of 5 or more roads</td></tr>
         <tr><td>Merchant</td><td>1 VP while you control it</td></tr>
         <tr><td>Victory point cards</td><td>Printing and Constitution, 1 VP each</td></tr>
       </tbody></table>
       <h3>The island</h3>
-      <p>Nineteen hexes. Each carries a number disc; when the two production dice add up to that number, every building on the hex's corners is paid. The bar under each number shows how often it comes up: 6 and 8 are the best (5 rolls in 36), 2 and 12 the worst (1 in 36).</p>
+      <p>Nineteen hexes (thirty when five or six play: see <b>Five or six players</b>). Each carries a number disc; when the two production dice add up to that number, every building on the hex's corners is paid. The bar under each number shows how often it comes up: 6 and 8 are the best (5 rolls in 36), 2 and 12 the worst (1 in 36).</p>
       <table class="rt"><thead><tr><th>Hex</th><th>Settlement earns</th><th>City earns</th></tr></thead><tbody>
         <tr><td>Forest</td><td>${icon('wood', 'sm')} wood</td><td>${icon('wood', 'sm')} wood + ${icon('paper', 'sm')} paper</td></tr>
         <tr><td>Pasture</td><td>${icon('wool', 'sm')} wool</td><td>${icon('wool', 'sm')} wool + ${icon('cloth', 'sm')} cloth</td></tr>
@@ -5407,7 +5669,7 @@ select:disabled { opacity: 0.75; }
       <h3>The Longest Route</h3>
       <p>The longest unbroken route of at least 5 roads is worth 2 points. Another player's building or knight on an intersection cuts a route in two there. If the holder is tied, they keep it; if their route is cut and others tie for longest, nobody holds it.</p>
       <h3>Winning</h3>
-      <p>The moment you have 13 points on your own turn, you win. Points gained on someone else's turn count once your turn starts.</p>`,
+      <p>The moment you have 13 points on your own turn, you win. Points gained on someone else's turn count once your turn starts. With five or six players you can also win during your part as the second player.</p>`,
 
     knights: () => `
       <h3>Knights</h3>
@@ -5477,8 +5739,8 @@ select:disabled { opacity: 0.75; }
       </ul>
       <h3>The first barbarian attack</h3>
       <ul>
-        <li>The barbarian ship needs 7 ship results and half of all rolls are ships, so the first attack lands around turn 14 of the table, roughly your fourth turn.</li>
-        <li>At the start there are four cities and no knights. If nobody acts, everyone tied on zero loses their only city, and with it all commodity income.</li>
+        <li>The barbarian ship needs 7 ship results and half of all rolls are ships, so the first attack lands around the 14th roll of the table: roughly your fourth turn at a four-player table, and fewer turns of your own with five or six.</li>
+        <li>At the start there is one city per player and no knights. If nobody acts, everyone tied on zero loses their only city, and with it all commodity income.</li>
         <li>A basic knight (wool + ore) activated (wheat) before that attack is the single most important early purchase. You do not need to save the island: you only need not to be the weakest.</li>
         <li>Winning the defense is worth a VP token every time. Two basic knights active often does it early.</li>
       </ul>
@@ -5500,6 +5762,34 @@ select:disabled { opacity: 0.75; }
       <p class="muted">Stuck? The Hint button shows what the strongest bot would do in your position and why.</p>`,
   };
 
+  PAGES.five = () => `
+      <h3>Playing with five or six</h3>
+      <p>Choose 5 or 6 in the New game dialog (or set the room to 5 or 6 players online) and the game is played with the extension: a bigger island, a bigger supply, and a second player who acts in every turn. Everything else, the 13 points to win, the pieces each player owns, the 54 progress cards and the barbarians, works as in a game for four.</p>
+      <h3>The bigger island</h3>
+      <p>Thirty hexes in rows of 3, 4, 5, 6, 5, 4 and 3: six forests, six pastures, six fields, five hills, five mountains and <b>two deserts</b>. There are 28 number discs (2 and 12 twice, every other number three times, 7 never), and <b>11 harbours</b>: five 3:1 harbours and six 2:1 harbours (two for wool, one each for wood, brick, wheat and ore). Everything about placing, producing and the robber is as on the small island. The robber still waits on a desert, and the first barbarian attack still sends it there.</p>
+      <h3>What the extension adds</h3>
+      <table class="rt"><tbody>
+        <tr><td>Resource cards</td><td>24 of each kind in the supply (19 in a game for four)</td></tr>
+        <tr><td>Commodity cards</td><td>18 each of paper, cloth and coin in the supply (12 for four)</td></tr>
+        <tr><td>VP tokens</td><td>8 for the defenders of Catan (6 for four)</td></tr>
+        <tr><td>Players</td><td>up to six colours: crimson, azure, ivory, onyx, violet and amber</td></tr>
+        <tr><td>Progress cards</td><td>the same 54, 18 in each deck</td></tr>
+      </tbody></table>
+      <p>A bigger island has more cities, so the barbarians are stronger and the defenders need more knights to hold them off. Watch the strength figures in the Barbarians panel.</p>
+      <h3>The paired players turn</h3>
+      <p>With five or six players every turn is taken by two people. <b>Player 1</b> is the player whose turn it is and plays a completely normal turn: roll, produce, resolve the event die, trade with anyone, build, play progress cards. If player 1 reaches the target, the game ends and player 2 does not play.</p>
+      <p>When player 1 ends the turn, <b>player 2</b>, the third player to their left, takes an <b>action phase</b> of their own. The small <b>1</b> and <b>2</b> beside the names in the Standings show who is who; the banner and the log announce when player 2's part begins. Then the turn passes to the next player, who is player 1 in turn, with a new player 2 three seats on from them.</p>
+      <p>In their part, player 2:</p>
+      <ul>
+        <li>does <b>not roll</b>, and nothing that happens before or because of the roll happens (no production, no event die; Alchemy cannot be played);</li>
+        <li>may <b>trade with the supply</b>: the 4:1 rate, ports, the merchant, the Merchant Guild and Merchant Fleet, but <b>not with other players</b> (nobody can offer them a trade during their part either);</li>
+        <li>may <b>build</b> anything: roads, settlements, cities, city walls and knights, and <b>build city improvements</b>;</li>
+        <li>may <b>recruit, promote and activate knights</b>, and use knights that are already active when their part begins: move, displace a weaker knight, or chase away the robber;</li>
+        <li>may <b>play any number of progress cards</b>, except Alchemy.</li>
+        <li>can <b>win</b>: reaching the target during their part ends the game at once.</li>
+      </ul>
+      <p>As the second player you cannot use the Players tab of the trade dialog, and the roll button does not appear. Everything else works as in your own turn, and the button that finishes your part reads <b>End my part</b>. Cards you draw or buy in either role can be played in the other.</p>`;
+
   R.html = (tab) => (PAGES[tab] || PAGES.basics)();
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -5509,7 +5799,6 @@ select:disabled { opacity: 0.75; }
   'use strict';
   const BH = root.BH;
   const E = BH.E, Art = BH.Art, Board = BH.Board;
-  const topo = BH.topo();
   const { RES, GOODS, ALL, LABEL, COST, TRACKS, TRACK_IDS, CARDS, TERRAIN } = BH;
   const U = (BH.UI = {});
   const $ = (s) => document.querySelector(s);
@@ -5517,6 +5806,10 @@ select:disabled { opacity: 0.75; }
   const icon = Art.icon;
   const low = (k) => LABEL[k].toLowerCase();
   U.esc = esc;
+
+  // the island of the game on the table (the bigger one in a 5–6 player game)
+  const topoOf = () => BH.topoFor(U.state);
+  U.topo = topoOf;
 
   U.state = null;
   U.me = 0;
@@ -5534,11 +5827,22 @@ select:disabled { opacity: 0.75; }
   const decision = () => (backdrop() ? { type: 'wait', player: -1 } : E.decision(U.state));
   U.decision = decision;
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'],
+    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'],
     shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 13,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  const BOT_NAMES = ['Wren', 'Osric', 'Maud'];
+  // the rivals of a solo game, in the order the room server seats its bots (seat 0 is you)
+  const BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Tilda', 'Fenn'];
+  U.BOT_NAMES = BOT_NAMES;
+  // settings saved by an older version have three levels and no player count
+  function cleanSettings(s) {
+    s.players = [4, 5, 6].includes(s.players) ? s.players : 4;
+    const lv = Array.isArray(s.levels) ? s.levels.filter((l) => LEVEL_LABEL[l]) : [];
+    while (lv.length < 5) lv.push('medium');
+    s.levels = lv.slice(0, 5);
+    return s;
+  }
+  U.cleanSettings = cleanSettings;
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
   // ------------------------------------------------------------ storage
@@ -5560,10 +5864,10 @@ select:disabled { opacity: 0.75; }
 
   // ------------------------------------------------------------ game lifecycle
   U.newGame = function (seed) {
-    const s = U.settings;
+    const s = cleanSettings(U.settings);
     const colors = Object.keys(Art.COLORS).filter((c) => c !== s.color);
     const players = [{ name: (s.name || 'Player').slice(0, 14), color: s.color, bot: null }];
-    BOT_NAMES.forEach((n, i) => players.push({ name: n, color: colors[i], bot: s.levels[i] }));
+    BOT_NAMES.slice(0, s.players - 1).forEach((n, i) => players.push({ name: n, color: colors[i], bot: s.levels[i] }));
     U.state = E.newGame({
       seed, players, target: s.target,
       board: { shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair },
@@ -5591,6 +5895,7 @@ select:disabled { opacity: 0.75; }
   U.boot = function (data) {
     const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
+    cleanSettings(U.settings);
     const st = (data && data.state) || store.get(SAVE);
     if (playable(st)) {
       if (E.migrate(st)) store.set(SAVE, st);
@@ -5651,6 +5956,7 @@ select:disabled { opacity: 0.75; }
       const own = personal(en);
       if (own && en.kind === 'steal' && en.p !== U.me) U.toast(own, 'warn');
       if (own && en.kind === 'card' && en.p === U.me) U.toast(own, 'good');
+      if (en.kind === 'pair' && en.p === U.me && !net.on) U.toast('Your part as player 2 begins: build and trade with the supply. No roll.', 'good');
       if (en.kind === 'gain' && en.p === U.me && en.cards && st.cur !== U.me && st.phase !== 'setup') U.toast('You collect ' + E.listCards(en.cards) + '.', 'good');
     }
     if (!net.on && st.log.length > 900) st.log.splice(0, st.log.length - 600);
@@ -5749,7 +6055,7 @@ select:disabled { opacity: 0.75; }
   };
 
   // ------------------------------------------------------------ helpers shared with dialogs
-  const pipsAt = (v) => topo.verts[v].hexes.reduce((n, h) => n + (BH.PIPS[U.state.hexes[h].num] || 0), 0);
+  const pipsAt = (v) => topoOf().verts[v].hexes.reduce((n, h) => n + (BH.PIPS[U.state.hexes[h].num] || 0), 0);
   U.pipsAt = pipsAt;
   U.costHTML = function (cost) {
     let s = '';
@@ -5786,11 +6092,11 @@ select:disabled { opacity: 0.75; }
         onV = (v) => U.act({ t: 'place_building', v });
         break;
       case 'setup_road':
-        for (const e of topo.verts[d.v].edges) if (st.roads[e] == null) t.edges[e] = { ghost: true };
+        for (const e of topoOf().verts[d.v].edges) if (st.roads[e] == null) t.edges[e] = { ghost: true };
         onE = (e) => U.act({ t: 'place_road', e });
         break;
       case 'move_robber':
-        for (const h of topo.hexes) if (h.id !== st.robber) t.hexes[h.id] = { kind: 'danger', label: 'Send the robber here' };
+        for (const h of topoOf().hexes) if (h.id !== st.robber) t.hexes[h.id] = { kind: 'danger', label: 'Send the robber here' };
         onH = (h) => U.act({ t: 'move_robber', hex: h });
         break;
       case 'raze_choice':
@@ -5960,10 +6266,11 @@ select:disabled { opacity: 0.75; }
       btns = btn('Final scores', 'show-over') + btn('New game', 'open-new', 'primary');
     } else if (!mine) {
       const seat = view && view.seats[d.player];
-      title = esc(who.name) + ' ' + (BOT_VERB[d.type] || 'is deciding');
-      detail = st.cur === me ? 'Waiting on them before your turn continues.' : 'Turn ' + st.turn + '. The log on the right shows every move.';
+      title = esc(who.name) + ' ' + (d.paired && d.type === 'main' ? 'takes their action phase as player 2' : BOT_VERB[d.type] || 'is deciding');
+      detail = st.cur === me && !d.paired ? 'Waiting on them before your turn continues.' : 'Turn ' + st.turn + '. The log on the right shows every move.';
+      if (d.paired) detail = 'Player 2 builds and trades with the supply: no roll, no trading with players. ' + (st.cur === me ? 'Your next turn follows.' : 'Turn ' + st.turn + '.');
       if (seat && seat.kind === 'human' && seat.online) {
-        if (st.cur !== me) detail = (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'Waiting for ' + esc(who.name) + ' to move.';
+        if (st.cur !== me || d.paired) detail = (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + (d.paired ? ', player 2. ' : '. ')) + 'Waiting for ' + esc(who.name) + ' to move.';
       } else if (seat && seat.kind === 'human') {
         // a person who has stopped answering holds up the table: the host can seat a bot
         const host = view.host === view.you;
@@ -6026,7 +6333,8 @@ select:disabled { opacity: 0.75; }
         (ui.hint.action ? btn('Do it', 'hint-do', 'small primary') : '') + btn('Dismiss', 'hint-x', 'small') + `</div>`;
     }
     const c = Art.COLORS[who.color];
-    return `<div class="banner-row${mine && st.phase !== 'over' ? ' yours' : ''}"><span class="turn-dot" style="--pc:${c.fill}"></span>` +
+    const mark = st.paired && st.phase !== 'over' && st.phase !== 'setup' ? (d.player === st.p2 ? '2' : d.player === st.cur ? '1' : '') : '';
+    return `<div class="banner-row${mine && st.phase !== 'over' ? ' yours' : ''}"><span class="turn-dot" style="--pc:${c.fill}">${mark ? `<i class="seatno" title="${mark === '2' ? 'Player 2 this turn' : 'Player 1 this turn'}">${mark}</i>` : ''}</span>` +
       `<div class="banner-text"><strong>${title}</strong>${detail ? `<span>${detail}</span>` : ''}</div>` +
       `<div class="banner-actions">${btns}</div></div>${hint}`;
   }
@@ -6048,6 +6356,9 @@ select:disabled { opacity: 0.75; }
   function mainBanner() {
     const st = U.state, me = U.me, m = ui.mode;
     const done = btn('Done', 'mode-off');
+    if (!m && st.p2 === me) {
+      return ['Your part as player 2', 'No roll and no trading with players. Build, trade with the supply, recruit and use knights, improve cities and play progress cards. End your part when you are done.', btn('End my part', 'end', 'primary', 'title="Shortcut: E"')];
+    }
     if (!m) {
       return ['Your move', rollSummary() + 'Build, trade, play progress cards, or click one of your knights to take a knight action.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
     }
@@ -6063,7 +6374,7 @@ select:disabled { opacity: 0.75; }
         if (!g.active) b += btn('Activate ' + U.costHTML(COST.activate), 'g-activate', '', E.canAfford(st, me, COST.activate) ? '' : 'disabled title="Needs 1 wheat"');
         const pOk = E.canPromote(st, me, m.v);
         if (g.rank < 3) b += btn('Promote ' + U.costHTML(COST.promote), 'g-promote', '', pOk && E.canAfford(st, me, COST.promote) ? '' : `disabled title="${esc(pOk ? 'Needs 1 wool and 1 ore' : E.promoteWhyNot(st, me, m.v))}"`);
-        if (st.robber >= 0 && topo.hexes[st.robber].v.includes(m.v)) b += btn('Chase away the robber', 'g-chase', '', E.canChase(st, me, m.v) ? '' : 'disabled title="Only a knight that started your Action phase active can act"');
+        if (st.robber >= 0 && topoOf().hexes[st.robber].v.includes(m.v)) b += btn('Chase away the robber', 'g-chase', '', E.canChase(st, me, m.v) ? '' : 'disabled title="Only a knight that started your Action phase active can act"');
         let detail;
         if (!g.active) detail = 'Inactive. Activate it for 1 wheat so it counts against the barbarians.';
         else if (g.fresh) detail = 'Active. You activated it this turn, so it cannot take an action until your next turn.';
@@ -6126,9 +6437,13 @@ select:disabled { opacity: 0.75; }
       if (p.vpCards.length) tags.push(`<span class="tag" title="${esc(p.vpCards.map((x) => CARDS[x].name).join(', '))}">Point card ×${p.vpCards.length}</span>`);
       for (const t of TRACK_IDS) if (st.halls[t] && st.halls[t].p === p.id) tags.push(`<span class="tag t-${t}" title="Metropolis: 2 victory points">${TRACKS[t].name} Metropolis</span>`);
       const tracks = TRACK_IDS.map((t) => `<span class="tl t-${t}" title="${TRACKS[t].name} level ${p.tracks[t]}">${icon(t, 'sm')}${p.tracks[t]}</span>`).join('');
+      // with five or six players two seats play each turn: a small 1 and 2 by their names
+      const seatNo = st.paired && st.phase !== 'setup' && st.phase !== 'over'
+        ? (st.cur === p.id ? '<i class="seatno" title="Player 1 this turn: rolls and takes the turn">1</i>'
+          : E.second(st) === p.id ? '<i class="seatno two" title="Player 2 this turn: takes an action phase after player 1 (no roll, no trading with players)">2</i>' : '') : '';
       rows +=
         `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}">` +
-        `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
+        `<div class="prow-top"><span class="pdot"></span>${seatNo}<span class="pname">${esc(p.name)}</span>` +
         `${seatLabel(p)}<span class="pvp" title="Victory points">${vp}<small>/${st.target}</small></span></div>` +
         `<div class="prow-stats">` +
         `<span title="Resource and commodity cards in hand">${icon('cards', 'sm')}${E.handSize(st, p.id)}</span>` +
@@ -6139,7 +6454,8 @@ select:disabled { opacity: 0.75; }
         (tags.length ? `<div class="prow-tags">${tags.join('')}</div>` : '') +
         `</li>`;
     }
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target}</span></div><ul class="prows">${rows}</ul>`;
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target}</span></div><ul class="prows${st.players.length > 4 ? ' six' : ''}">${rows}</ul>` +
+      (st.paired ? `<p class="tnote">Each turn two players act: <i class="seatno">1</i> takes the turn, then <i class="seatno two">2</i> gets an action phase with no roll and no trading with players.</p>` : '');
   }
 
   function logHTML() {
@@ -6165,7 +6481,7 @@ select:disabled { opacity: 0.75; }
     const pc = E.pieces(st, me);
     const item = (mode, label, ic, cost, spots, left, noneMsg) => {
       let why = '';
-      if (!myMain) why = 'Only during your own turn, after rolling';
+      if (!myMain) why = st.paired ? 'Only during your own turn, after rolling, or your part as player 2' : 'Only during your own turn, after rolling';
       else if (left <= 0) why = 'No pieces left';
       else if (!E.canAfford(st, me, cost)) why = 'Needs ' + E.listCards(cost);
       else if (!spots) why = noneMsg;
@@ -6181,9 +6497,10 @@ select:disabled { opacity: 0.75; }
     s += item('wall', 'City wall', 'wall', COST.wall, E.wallSpots(st, me).length, pc.walls, 'Every city already has one');
     s += item('recruit', 'Basic knight', 'knight', COST.recruit, E.recruitSpots(st, me).length, knightsLeft, 'No empty intersection connected to your roads');
     s += `</div><div class="me-actions">` +
-      `<button class="btn" data-act="open-trade" ${myMain ? '' : 'aria-disabled="true" data-why="You can trade during your own turn, after rolling." title="Only during your own turn, after rolling"'}>${icon('swap', 'sm')} Trade</button>` +
+      `<button class="btn" data-act="open-trade" ${myMain ? '' : `aria-disabled="true" data-why="You can trade during your own turn, after rolling${st.paired ? ', or in your part as player 2' : ''}." title="Only during your own turn, after rolling"`}>${icon('swap', 'sm')} Trade</button>` +
       `<button class="btn" data-act="hint" ${d.player === me && st.phase !== 'over' ? '' : 'disabled'}>${icon('bulb', 'sm')} Hint</button>` +
-      `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>End turn</button></div>` +
+      `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>${st.p2 === me ? 'End my part' : 'End turn'}</button></div>` +
+      (st.p2 === me ? `<p class="tnote p2-note">You are player 2 this turn: the supply and ports only, no rolling and no trading with players.</p>` : '') +
       `<p class="tnote costs-note">Click a knight on the board to activate it ${U.costHTML(COST.activate)} or promote it ${U.costHTML(COST.promote)}.</p>`;
     return s;
   }
@@ -6195,6 +6512,14 @@ select:disabled { opacity: 0.75; }
     const d = decision();
     const targets = computeTargets(d);
     const boardEl = $('#board');
+    const fr = Board.frame(st);
+    if (boardEl.getAttribute('viewBox') !== fr.str) {
+      boardEl.setAttribute('viewBox', fr.str);
+      // on a phone the bigger island is wider than the screen: start in the middle
+      const wrap = boardEl.parentElement;
+      if (fr.big && wrap) setTimeout(() => { wrap.scrollLeft = Math.max(0, (wrap.scrollWidth - wrap.clientWidth) / 2); }, 0);
+    }
+    boardEl.classList.toggle('big', fr.big);
     boardEl.innerHTML = Board.render(st, {
       targets, fresh: ui.fresh, selected: ui.mode && ui.mode.type === 'knight' ? ui.mode.v : null,
       hint: ui.hint && ui.hint.action, pulseNum: ui.pulse, me: U.me,
@@ -6308,7 +6633,6 @@ select:disabled { opacity: 0.75; }
       if (el.dataset && el.dataset.bind) U.onBind(el);
     });
     document.getElementById('sprite').innerHTML = Art.sprite();
-    document.getElementById('board').setAttribute('viewBox', Board.VIEWBOX);
     const start = (data) => U.boot(data);
     const hot = root.claude && root.claude.hot;
     if (hot && hot.snapshot) hot.snapshot(() => ({ state: net.on ? net.solo : U.state }));
@@ -6420,7 +6744,7 @@ select:disabled { opacity: 0.75; }
     return (
       `<div class="panel-head"><h2>Barbarians</h2><span class="muted">${left} space${left === 1 ? '' : 's'} left on the track · about ${left * 2} rolls</span></div>` +
       `<div class="forecast"><span class="tok raid${holds ? '' : ' bad'}" title="Barbarians' strength: one per city on the board, including metropolises"><b>${fc.strength}</b><small>barbarians</small></span>` +
-      `<span class="fc-vs">against</span><span class="tok knight" title="Defenders' strength: total of every active knight"><b>${fc.defense}</b><small>defenders</small></span><span class="gchips">${chips}</span></div>` +
+      `<span class="fc-vs">against</span><span class="tok knight" title="Defenders' strength: total of every active knight"><b>${fc.defense}</b><small>defenders</small></span><span class="gchips${st.players.length > 4 ? ' many' : ''}">${chips}</span></div>` +
       warn + hist
     );
   };
@@ -6459,6 +6783,7 @@ select:disabled { opacity: 0.75; }
     const pl = st.players[me];
     const myMain = d.type === 'main' && d.player === me;
     const myCol = Art.COLORS[pl.color];
+    const many = st.players.length > 4 ? ' many' : '';
     const cubeEl = `<span class="gb-cube" style="--pc:${myCol.fill};--pd:${myCol.dark}" title="Your marker"></span>`;
     const pegs = (t, n) => st.players.filter((q) => q.id !== me && q.tracks[t] === n)
       .map((q) => `<i class="gb-peg" style="--pc:${Art.COLORS[q.color].fill}" title="${esc(q.name)} is at ${TRACKS[t].name} level ${n}"></i>`).join('');
@@ -6484,17 +6809,17 @@ select:disabled { opacity: 0.75; }
           `<span class="gb-lv">${n}</span><span class="gb-name">${esc(T.levels[n - 1])}</span>` +
           `<span class="gb-cost">${U.costHTML(cost)}</span>` +
           `<span class="gb-draw" title="When the ${T.name} icon is rolled, this level draws a progress card if the red die shows ${range}"><i class="mini-die"></i>${range}</span>${extra}` +
-          `<span class="gb-pegs">${pegs(t, n)}</span>${n === lvl ? cubeEl : ''}`;
+          `<span class="gb-pegs${many}">${pegs(t, n)}</span>${n === lvl ? cubeEl : ''}`;
         if (n === lvl + 1) {
           const can = myMain && info.ok;
-          const why = !myMain ? 'You can build city improvements during your own turn, after rolling.' : info.reason;
+          const why = !myMain ? (st.paired ? 'You can build city improvements during your own turn, after rolling, or in your part as player 2.' : 'You can build city improvements during your own turn, after rolling.') : info.reason;
           cells += `<button class="gb-cell next${can ? ' can' : ''}" data-act="improve" data-track="${t}" aria-label="Build ${esc(T.levels[n - 1])}, ${T.name} level ${n}" ${can ? '' : `aria-disabled="true" data-why="${esc(T.levels[n - 1]) + ': ' + esc(why.charAt(0).toLowerCase() + why.slice(1))}"`}>${inner}</button>`;
         } else {
           cells += `<div class="gb-cell${n <= lvl ? ' done' : ''}">${inner}</div>`;
         }
       }
       rows += `<div class="gb-row t-${t}"><div class="gb-head">${icon(t)}<strong>${T.name}</strong><small>${hallTxt}</small>` +
-        `<span class="gb-pegs">${pegs(t, 0)}</span>${lvl === 0 ? cubeEl : ''}</div>${cells}</div>`;
+        `<span class="gb-pegs${many}">${pegs(t, 0)}</span>${lvl === 0 ? cubeEl : ''}</div>${cells}</div>`;
     }
     return (
       `<div class="gb-title"><h2>City improvement board</h2><span>Pay the commodities shown to move your cube one space along a track. Small pegs mark the other players.</span></div>` +
@@ -6908,7 +7233,11 @@ select:disabled { opacity: 0.75; }
     const host = v.host === v.you, o = v.opts;
     const lock = host ? '' : ' disabled';
     const check = (k, label, note) => `<label class="check"><input type="checkbox" id="ro-${k}" data-ropt="${k}"${o[k] ? ' checked' : ''}${lock}><span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span></label>`;
+    const n = o.players || v.seats.length || 4;
     return (
+      `<div class="field"><span>Players</span><div class="cnt" role="group" aria-label="Number of players">` +
+      [4, 5, 6].map((k) => `<button class="cnt-btn${n === k ? ' on' : ''}" data-act="lobby-players" data-n="${k}" aria-pressed="${n === k}"${host ? '' : ' disabled'}>${k}</button>`).join('') + `</div>` +
+      `<small class="muted ng-note">${n >= 5 ? 'The bigger island and bigger supply. Each turn a second player gets an action phase: build and trade with the supply, no roll, no trading with players.' : 'The standard island. Choose 5 or 6 for the bigger island and the paired players turn.'}</small></div>` +
       `<div class="field"><span>Island</span>` +
       check('shuffleTiles', 'Shuffle the hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no intersection above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
@@ -6925,7 +7254,7 @@ select:disabled { opacity: 0.75; }
     const hostName = v.seats[v.host] ? v.seats[v.host].name : 'the host';
     const body =
       codeBlock() +
-      `<div class="lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of 4</p>${seatsHTML(v, true)}</div>` +
+      `<div class="lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of ${v.seats.length}</p>${seatsHTML(v, true)}</div>` +
       `<div class="lobby-col"><p class="dlg-label">Game options</p>${optsHTML(v)}</div></div>`;
     // the line that says what happens next sits beside the buttons, where it is always in view
     const next = host
@@ -6963,7 +7292,7 @@ select:disabled { opacity: 0.75; }
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Play one island with up to three friends. Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Play one island with up to five friends (four to six players in all). Bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -7039,7 +7368,7 @@ select:disabled { opacity: 0.75; }
     'on-create'() {
       const m = readEntry(), s = U.settings;
       if (!m) return;
-      enterWith({ op: 'create', name: m.name, opts: { shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair, target: s.target } }, m, false);
+      enterWith({ op: 'create', name: m.name, opts: { players: [4, 5, 6].includes(s.players) ? s.players : 4, shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair, target: s.target } }, m, false);
     },
     'on-join'() {
       const m = readEntry();
@@ -7055,6 +7384,7 @@ select:disabled { opacity: 0.75; }
       enterWith({ op: 'join', code: m.code, name: m.name }, m, true);
     },
     'lobby-start': () => { op({ op: 'start' }); },
+    'lobby-players': (ds) => { set({ op: 'opts', opts: { players: parseInt(ds.n, 10) } }); },
     'lobby-color': (ds) => { set({ op: 'me', color: ds.c }); },
     'room-copy'() {
       const text = link();
@@ -7267,8 +7597,8 @@ select:disabled { opacity: 0.75; }
     const opts = d.player === me ? E.playOptions(st, me, m.card) : [];
     let why = '';
     if (!opts.length) {
-      if (C.when === 'preroll') why = 'Alchemy can only be played at the start of your turn, before you roll.';
-      else if (st.cur !== me) why = 'You can only play progress cards on your own turn.';
+      if (C.when === 'preroll') why = st.p2 === me ? 'Alchemy is played before the roll, so the second player never plays it.' : 'Alchemy can only be played at the start of your turn, before you roll.';
+      else if (E.actor(st) !== me) why = st.paired ? 'You can only play progress cards on your own turn, or in your part as player 2.' : 'You can only play progress cards on your own turn.';
       else if (st.phase !== 'main') why = 'Roll first: progress cards are played after the dice.';
       else if (d.type !== 'main') why = 'Finish the current decision first.';
       else why = 'There is nothing for this card to act on right now.';
@@ -7314,9 +7644,12 @@ select:disabled { opacity: 0.75; }
     const st = U.state, me = U.me;
     const t = ui.trade;
     const h = st.players[me].hand;
+    const second = st.p2 === me; // the second player trades with the supply only
+    if (second) t.tab = 'supply';
     let body = `<div class="tabs" role="tablist">` +
       `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">Supply and ports</button>` +
-      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Players</button></div>`;
+      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals"${second ? ' aria-disabled="true" data-why="As the second player you trade with the supply only."' : ''}>Players</button></div>` +
+      (second ? `<p class="noteline">You are player 2 this turn: the supply, your ports and your perks, but no trading with players.</p>` : '');
     let actions = '';
     if (t.tab === 'supply') {
       const ratio = t.give ? E.tradeRatio(st, me, t.give) : 0;
@@ -7355,31 +7688,39 @@ select:disabled { opacity: 0.75; }
 
   const previewCache = {};
   function newModal(m) {
-    const s = U.settings;
+    const s = U.cleanSettings(U.settings);
     const colors = Object.keys(Art.COLORS);
-    const key = [m.seed, s.shuffleTiles, s.shuffleNumbers, s.shufflePorts, s.fair].join(':');
+    const n = s.players;
+    const key = [m.seed, s.shuffleTiles, s.shuffleNumbers, s.shufflePorts, s.fair, n >= 5 ? 'big' : 'small'].join(':');
     if (!previewCache[key]) {
-      const tmp = E.newGame({ seed: m.seed, board: { shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair } });
-      previewCache[key] = Board.render(tmp, {});
+      // the island that will be played: five or six players deal the bigger one
+      const dummy = [];
+      for (let i = 0; i < n; i++) dummy.push({ name: 'P' + i, color: colors[i], bot: i ? 'medium' : null });
+      const tmp = E.newGame({ seed: m.seed, players: dummy, board: { shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair } });
+      previewCache[key] = { html: Board.render(tmp, {}), vb: Board.viewBox(tmp), big: !!tmp.big };
     }
+    const pv = previewCache[key];
     const check = (k, label, note) => `<label class="check"><input type="checkbox" id="ng-${k}" data-bind="${k}" ${s[k] ? 'checked' : ''}><span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span></label>`;
-    const sel = (i) => `<label class="rival"><span>${['Wren', 'Osric', 'Maud'][i]}</span><select id="ng-l${i}" data-bind="level" data-i="${i}">` +
+    const sel = (i) => `<label class="rival"><span>${U.BOT_NAMES[i]}</span><select id="ng-l${i}" data-bind="level" data-i="${i}">` +
       ['easy', 'medium', 'hard'].map((l) => `<option value="${l}" ${s.levels[i] === l ? 'selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('') + `</select></label>`;
     const body =
       `<div class="ng"><div class="ng-form">` +
       `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
-      `<div class="field"><span>Other players</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
+      `<div class="field"><span>Players</span><div class="cnt" role="group" aria-label="Number of players">` +
+      [4, 5, 6].map((k) => `<button class="cnt-btn${n === k ? ' on' : ''}" data-act="ng-players" data-n="${k}" aria-pressed="${n === k}">${k}</button>`).join('') + `</div>` +
+      `<small class="muted ng-note">${n >= 5 ? 'Five or six players deal the bigger island and a bigger supply. Each turn a second player gets an action phase of their own: build and trade with the supply, but no roll and no trading with players.' : 'Four players on the standard island. Choose 5 or 6 for the bigger island and the paired players turn.'}</small></div>` +
+      `<div class="field"><span>Other players</span><div class="rivals">${[0, 1, 2, 3, 4].slice(0, n - 1).map(sel).join('')}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field"><span>Island</span>` +
       check('shuffleTiles', 'Shuffle the hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no intersection above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ng-target" data-bind="target">` +
       [10, 13, 16].map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}${n === 13 ? ' (standard)' : n === 10 ? ' (shorter)' : ' (longer)'}</option>`).join('') + `</select></label>` +
-      `</div><div class="ng-preview"><svg viewBox="${Board.VIEWBOX}" class="preview-board" role="img" aria-label="Preview of the island">${previewCache[key]}</svg>` +
+      `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board${pv.big ? ' big' : ''}" role="img" aria-label="Preview of the island">${pv.html}</svg>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
-    const intro = m.first ? `<p class="intro">Settle the island, climb the city improvement tracks and keep knights active against the barbarian ship. First to ${s.target} victory points wins. Pick how tough your three other players are and deal the island you like.</p>` : '';
+    const intro = m.first ? `<p class="intro">Settle the island, climb the city improvement tracks and keep knights active against the barbarian ship. First to ${s.target} victory points wins. Choose how many play, how tough the others are, and deal the island you like.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return { title: m.first ? 'Welcome to Catan' : 'New game', body: intro + body, actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + online + btn('Start game', 'ng-start', 'primary'), cls: 'wide' };
   }
@@ -7592,7 +7933,8 @@ select:disabled { opacity: 0.75; }
 
     // new game
     'ng-color'(ds) { readName(); U.settings.color = ds.c; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l]; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l, ds.l, ds.l]; U.render(); },
+    'ng-players'(ds) { readName(); U.settings.players = parseInt(ds.n, 10); U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); U.render(); },
     'ng-start'() { readName(); const seed = ui.modal.seed; ui.modal = null; U.newGame(seed); },
   });

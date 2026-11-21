@@ -68,11 +68,14 @@ function policy(c, g) {
     const d = E.decision(st);
     const roll = SF.rand01(box);
     if (d.type === 'main' && roll < 0.04) {
-      const h = st.players[c.seat].hand, other = st.players.find((p) => p.id !== c.seat && p.id === (c.seat + 1 + Math.floor(SF.rand01(box) * 3)) % 4);
+      const n = st.players.length;
+      const h = st.players[c.seat].hand, other = st.players.find((p) => p.id !== c.seat && p.id === (c.seat + 1 + Math.floor(SF.rand01(box) * (n - 1))) % n);
       const give = RES.find((k) => h[k] > 0), get = RES.find((k) => k !== give);
       if (give && other) {
         const r = await c.call('act', { action: { t: 'offer_trade', to: other.id, give: { [give]: 1 }, get: { [get]: 1 } } });
         if (r.ok) return 'offer';
+        // as player 2 of a paired turn the offer is refused, with the reason in plain words
+        if (d.paired) ok(r.reason === 'rule' && /only with the supply/.test(r.error), 'player 2 offer: ' + r.error);
       }
     }
     if (roll > 0.85 && d.type !== 'setup_building' && d.type !== 'setup_route') {
@@ -99,6 +102,7 @@ async function playOut(humans, g, maxSteps) {
   while (lead.view.phase === 'playing' && steps++ < (maxSteps || 8000)) {
     const d = E.decision(lead.view.state);
     const actor = humans.find((h) => h.seat === d.player);
+    if (actor && d.paired) tally.p2 = (tally.p2 || 0) + 1; // a person's move as player 2 of a paired turn
     if (actor) {
       await actor.poll();
       tally[await moves.get(actor)()]++;
@@ -143,7 +147,7 @@ async function playOutUntil(lead, until, others) {
     const cr = await a.create('Ann', { scenario: 'mist', target: 12, fair: false, junk: 1 });
     ok(cr.ok && /^[A-HJ-NP-Z2-9]{5}$/.test(cr.code), 'code ' + cr.code);
     eq([a.view.game, a.view.phase, a.view.seats.map((s) => s.kind)], ['seafarers', 'lobby', ['human', 'open', 'open', 'open']]);
-    eq(a.view.opts, { scenario: 'mist', target: 12, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: false });
+    eq(a.view.opts, { players: 4, scenario: 'mist', target: 12, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: false });
     const pv = a.view.preview;
     ok(pv && pv.scenario === 'mist' && pv.hexes.length > 20 && pv.grid && Number.isInteger(pv.deal), 'the lobby carries the chart');
     ok(pv.hexes.some((h) => h.hidden), 'the mist is still hidden on the lobby chart');
@@ -382,6 +386,68 @@ async function playOutUntil(lead, until, others) {
           eq([back.view.phase, back.view.state, back.view.seats.map((s) => s.kind).join(), back.view.preview && back.view.preview.scenario], ['lobby', null, humans[0].view.seats.map((s) => s.kind).join(), sc.id]);
         }
         console.log('        average ' + Math.round(turns / games) + ' turns; people moved ' + JSON.stringify(tally));
+      });
+    }
+  }
+
+  console.log('five and six players');
+  await test('a room for 5 or 6: that many seats, the 5–6 chart in the lobby (the mist still hidden), a paired game', async () => {
+    const store = memoryStore();
+    const a = client(store), b = client(store);
+    await a.create('Ann', { players: 5, scenario: 'outer_isles' });
+    eq([a.view.opts.players, a.view.seats.length], [5, 5]);
+    const small = SF.E.newGame({ seed: 1, scenario: 'outer_isles' }).grid.length;
+    const big5 = SF.E.newGame({ seed: 1, scenario: 'outer_isles', players: Array.from({ length: 5 }, (_, i) => ({ name: 'x' + i })) });
+    eq(a.view.preview.grid.length, big5.grid.length, 'the lobby shows the 5–6 chart');
+    ok(big5.grid.length !== small);
+    eq(a.view.preview.islands.find((I) => I.home).hexes.length, 30, 'the 30-hex island');
+    const d1 = a.view.preview.deal;
+    ok((await a.call('opts', { opts: { players: 6, scenario: 'mist' } })).ok);
+    eq(a.view.seats.length, 6);
+    ok(a.view.preview.deal !== d1, 'six seats and a new scenario deal a new chart');
+    ok(a.view.preview.hexes.filter((h) => h.hidden).length === 25, 'the 25 spaces of mist are hidden in the lobby');
+    ok((await b.join(a.code, 'Bo')).ok);
+    for (let i = 2; i < 6; i++) ok((await a.call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][i % 3] })).ok);
+    eq(a.view.seats.map((s) => s.kind), ['human', 'human', 'bot', 'bot', 'bot', 'bot']);
+    eq(a.view.seats.map((s) => s.name), ['Ann', 'Bo', 'Tobin', 'Greer', 'Pike', 'Isla']);
+    ok((await a.call('start')).ok);
+    const st = a.view.state;
+    eq([st.players.length, st.paired, st.p2, st.supply.ore, st.devDeck.length], [6, true, null, 24, 34]);
+    ok(st.hexes.filter((h) => h.hidden).length === 25 && st.fog.bag.every((x) => x === '?'), 'the fog stays hidden once the game is on');
+    // play until some person is player 2, and check what they may and may not do
+    await playOutUntil(a, (s) => s.p2 != null && [0, 1].includes(s.p2) && !s.pending.length, [b]);
+    const who = [a, b].find((c) => c.seat === a.view.state.p2);
+    await who.poll();
+    const d = E.decision(who.view.state);
+    eq([d.type, d.player, d.paired], ['main', who.seat, true]);
+    const r1 = await who.call('act', { action: { t: 'roll' } });
+    eq(r1.reason, 'rule', 'player 2 does not roll');
+    const r2 = await who.call('act', { action: { t: 'offer_trade', to: (who.seat + 1) % 6, give: { wood: 1 }, get: { ore: 1 } } });
+    eq(r2.reason, 'rule', 'player 2 does not trade with players');
+    const h = await who.call('hint');
+    ok(h.ok && h.hint.action && h.hint.action.t !== 'offer_trade' && h.hint.action.t !== 'roll', 'the hint suits player 2');
+    const cur = who.view.state.cur;
+    ok((await who.call('act', { action: { t: 'end_turn' } })).ok);
+    if (who.view.state.phase !== 'over') eq([who.view.state.cur, who.view.state.p2], [(cur + 1) % 6, null], 'the turn passes on');
+  });
+  for (const n of [5, 6]) {
+    for (const sc of SF.SCENARIOS) {
+      const people = n === 6 && sc.id === 'mist' ? 6 : 2;
+      await test(sc.id + ' with ' + n + ' seats: a whole game with ' + people + ' people and ' + (n - people) + ' bots finishes, nothing private leaks to any seat', async () => {
+        const store = memoryStore();
+        const humans = [client(store)];
+        await humans[0].create('P0', { scenario: sc.id, players: n });
+        for (let i = 1; i < people; i++) { const c = client(store); ok((await c.join(humans[0].code, 'P' + i)).ok); humans.push(c); }
+        for (let i = people; i < n; i++) await humans[0].call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][i % 3] });
+        ok((await humans[0].call('start')).ok);
+        eq([humans[0].view.state.players.length, humans[0].view.state.paired], [n, true]);
+        const t = await playOut(humans, n * 17 + sc.id.length, 20000);
+        const v = humans[0].view;
+        eq(v.phase, 'over', 'the game did not finish (turn ' + v.state.turn + ')');
+        ok(E.vp(v.state, v.state.winner) >= v.state.target, 'the winner reaches the target');
+        for (const h of humans) eq([h.view.v, h.view.state.winner], [v.v, v.state.winner], 'players disagree at the end');
+        ok((t.p2 || 0) > 0, 'people took player-2 parts');
+        console.log('        ' + v.state.turn + ' turns; people moved ' + JSON.stringify(t));
       });
     }
   }

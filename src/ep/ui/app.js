@@ -52,12 +52,35 @@
   const backdrop = () => net.on && !(net.view && net.view.state);
   const decision = () => (backdrop() ? { type: 'wait', p: -1, player: -1 } : E().decision(U.state));
   U.decision = decision;
+  // Five and six players: every turn has a player 1 (state.cur) and a player 2, who takes an action
+  // phase and a movement phase of their own once player 1 is done. actor() is whoever's part it is.
+  const actorOf = (st) => (st && st.phase === 'play' && E().actor ? E().actor(st) : st ? st.cur : -1);
+  U.actor = () => actorOf(U.state);
+  // the seat of this turn's player 2 (-1 unless 5-6 players are playing)
+  const secondOf = (st) => (st && st.paired && st.phase === 'play' && E().second ? E().second(st) : -1);
+  U.second = () => secondOf(U.state);
+  // true while player 2's part is under way
+  const inPart2 = (st) => !!(st && st.paired && st.p2 != null && st.phase === 'play');
+  U.inPart2 = () => inPart2(U.state);
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'], players: 4,
+    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium', 'medium', 'medium'], players: 4,
     shuffleTiles: true, shuffleNumbers: false, fair: true,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  U.BOT_NAMES = ['Wren', 'Osric', 'Maud'];
+  // the fifth and sixth rivals take the room server's fifth and sixth names, so solo and online tables look alike
+  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Emeric', 'Fleur'];
+  U.PLAYER_COUNTS = [3, 4, 5, 6];
+  U.MAX_RIVALS = 5;
+  // a player count from settings (older versions saved none, or only 3 or 4)
+  U.playerCount = (n) => (U.PLAYER_COUNTS.includes(n) ? n : 4);
+  // settings saved by an older version hold three rival levels: the new rivals start at medium
+  function fixSettings(s) {
+    const levels = Array.isArray(s.levels) ? s.levels.slice(0, U.MAX_RIVALS) : [];
+    while (levels.length < U.MAX_RIVALS) levels.push('medium');
+    s.levels = levels.map((l) => (['easy', 'medium', 'hard'].includes(l) ? l : 'medium'));
+    s.players = U.playerCount(s.players);
+  }
+  U.fixSettings = fixSettings;
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   U.LEVEL_LABEL = LEVEL_LABEL;
 
@@ -237,7 +260,7 @@
   U.newGameOptions = function (seed) {
     const s = U.settings;
     const colors = Object.keys(Art.COLORS).filter((c) => c !== s.color);
-    const n = s.players === 3 ? 3 : 4;
+    const n = U.playerCount(s.players);
     const players = [{ name: (s.name || 'Player').slice(0, 14), color: s.color, bot: null }];
     for (let i = 0; i < n - 1; i++) players.push({ name: U.BOT_NAMES[i], color: colors[i], bot: s.levels[i] || 'medium' });
     const ro = U.rollOff(seed, n);
@@ -271,6 +294,7 @@
   U.boot = function () {
     const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
+    fixSettings(U.settings);
     if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!EP.E || !EP.E.newGame) {
       $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Corsair Reach has no engine yet.</span></div></div>`;
@@ -357,8 +381,10 @@
       if (own && en.kind === 'steal' && en.p !== me) U.toast(own, 'warn');
       else if (own && en.kind === 'steal' && en.p === me) U.toast(own, 'good');
       else if (en.kind === 'steal' && en.q === me && en.gold) U.toast(en.text, 'warn');
-      if (en.kind === 'gain' && en.p === me && en.cards && st.cur !== me && st.phase !== 'setup' && !/explorer/.test(en.text)) U.toast('You collect ' + U.listCards(en.cards) + '.', 'good');
-      if (en.kind === 'gold' && en.p === me && st.cur !== me && !en.compensation && !lair && st.phase !== 'setup') U.toast(en.text.replace(st.players[me].name + ' takes', 'You take'), 'good');
+      if (en.kind === 'gain' && en.p === me && en.cards && actorOf(st) !== me && st.phase !== 'setup' && !/explorer/.test(en.text)) U.toast('You collect ' + U.listCards(en.cards) + '.', 'good');
+      if (en.kind === 'gold' && en.p === me && actorOf(st) !== me && !en.compensation && !lair && st.phase !== 'setup') U.toast(en.text.replace(st.players[me].name + ' takes', 'You take'), 'good');
+      // player 2's part starts
+      if (en.kind === 'pair' && en.p === me && st.p2 === me) U.toast('Your part as player 2: an action phase and a movement phase. You trade with the supply only.', 'good');
       if (en.kind === 'discover' && en.p === me) found.push(en.text);
       if ((en.kind === 'gain' || en.kind === 'gold') && en.p === me && /explorer/.test(en.text)) found.push(en.text);
       if ((en.kind === 'mission' || en.kind === 'award') && en.p === me && !lair) U.toast(en.text, 'good');
@@ -710,10 +736,21 @@
     trade_response: 'is weighing an offer',
   };
 
+  // the small "1" / "2" marker by a name: player 1 and player 2 of this turn (5-6 players)
+  const pairMark = (n, tip) => `<span class="pmark pm${n}" title="${esc(tip || (n === 1 ? 'Player 1 this turn: a whole turn' : 'Player 2 this turn: an action phase and a movement phase after player 1, trading with the supply only'))}">${n}</span>`;
+  U.pairMark = pairMark;
+  // "1 Anna → 2 Bram": who plays this turn, the part under way lit up
+  function pairLine(st) {
+    if (!st.paired || st.phase !== 'play') return '';
+    const two = secondOf(st), p2 = inPart2(st);
+    const who = (p, n, on) => `<span class="pair-p${on ? ' on' : ''}" style="--pc:${pcol(p).fill}">${pairMark(n)}${esc(st.players[p].name)}</span>`;
+    return `<span class="pair-line" aria-label="This turn: ${esc(st.players[st.cur].name)} is player 1, ${esc(st.players[two].name)} is player 2">` +
+      who(st.cur, 1, !p2) + `<span class="pair-arrow" aria-hidden="true">→</span>` + who(two, 2, p2) + `</span>`;
+  }
   function phaseBar(d) {
     const st = U.state;
     if (st.phase === 'over' || backdrop()) return '';
-    const who = st.phase === 'setup' ? d.p : st.cur;
+    const who = st.phase === 'setup' ? d.p : actorOf(st);
     const c = pcol(who >= 0 ? who : 0);
     let steps, cur, lead;
     if (st.phase === 'setup') {
@@ -721,13 +758,18 @@
       const n = st.players.length, i = st.setup ? st.setup.i : 0;
       cur = i < n ? 0 : i < 2 * n ? 1 : 2;
       lead = 'Setup';
+    } else if (inPart2(st)) {
+      // player 2 has no production phase: their part is an action phase and a movement phase
+      steps = ['Action', 'Movement'];
+      cur = st.step === 'action' ? 0 : 1;
+      lead = 'Turn ' + st.turn + ' · ' + esc(st.players[who].name) + ', player 2';
     } else {
       steps = ['Production', 'Action', 'Movement'];
       cur = st.step === 'roll' ? 0 : st.step === 'action' ? 1 : 2;
       lead = 'Turn ' + st.turn + ' · ' + esc(st.players[st.cur].name);
     }
     return `<div class="phase-row" style="--pc:${c.fill}"><span class="phase-who"><span class="turn-dot"></span>${lead}</span>` +
-      `<ol class="phasebar" aria-label="Phases">${steps.map((s, i) => `<li class="${i === cur ? 'on' : i < cur ? 'done' : ''}"${i === cur ? ' aria-current="step"' : ''}>${s}</li>`).join('')}</ol></div>`;
+      `<ol class="phasebar" aria-label="Phases">${steps.map((s, i) => `<li class="${i === cur ? 'on' : i < cur ? 'done' : ''}"${i === cur ? ' aria-current="step"' : ''}>${s}</li>`).join('')}</ol>${pairLine(st)}</div>`;
   }
 
   // what the last roll of this turn gave everyone: [{p, cards, gold, comp}] or {seven}
@@ -787,8 +829,15 @@
     } else if (!mine) {
       const who = st.players[d.p];
       const seat = view && view.seats && view.seats[d.p];
-      title = esc(who.name) + ' ' + (BOT_VERB[d.type] || 'is deciding');
-      detail = st.cur === me && st.phase === 'play' ? 'Waiting on them before your turn goes on.' : (st.phase === 'setup' ? 'Setting up. ' : '') + 'The log shows every move.';
+      const asTwo = inPart2(st) && d.p === st.p2 && (d.type === 'action' || d.type === 'movement');
+      title = esc(who.name) + (asTwo ? ', player 2, ' : ' ') + (BOT_VERB[d.type] || 'is deciding');
+      detail = actorOf(st) === me && st.phase === 'play' ? 'Waiting on them before your turn goes on.' : (st.phase === 'setup' ? 'Setting up. ' : '') + 'The log shows every move.';
+      if (asTwo) {
+        detail = (st.cur === me ? 'Your turn is over. ' : esc(st.players[st.cur].name) + '\'s turn is over. ') + esc(who.name) +
+          ' takes their part as player 2: an action phase and a movement phase, with no roll and trading only with the supply.';
+      } else if (st.phase === 'play' && secondOf(st) === me && st.p2 == null && d.p === st.cur) {
+        detail = 'You are player 2 this turn: your part (an action phase and a movement phase) comes when ' + esc(st.players[st.cur].name) + ' ends their turn.';
+      }
       if (seat && seat.kind === 'human' && !seat.online) {
         const host = view.host === view.you;
         title = esc(who.name) + ' is away';
@@ -848,6 +897,10 @@
     const toMove = btn('To movement phase ' + icon('move', 'sm'), 'end', 'primary', 'title="Shortcut: E"');
     const cancel = btn('Cancel', 'mode-off');
     if (!m) {
+      if (inPart2(st)) {
+        return ['Your part as player 2: action phase', 'No roll for you this turn. Build, recruit, trade with the supply (3 for 1, gold buys, Fast Gold), then set sail. Trading with the other players is only for player 1.',
+          btn(icon('swap', 'sm') + ' Supply trade', 'open-trade', '', 'title="As player 2 you trade with the supply only. Shortcut: T"') + toMove];
+      }
       return ['Action phase', rollSummary() + 'Build, recruit, trade with the supply or the others, then set sail.',
         btn(icon('swap', 'sm') + ' Trade', 'open-trade', '', 'title="Shortcut: T"') + toMove];
     }
@@ -897,6 +950,7 @@
     const detail = ships.length
       ? 'Click a ship, then a lane: the badge is its cost in movement points. "?" discovers new waters (the ship stops), a coin means 1 gold tribute to a rival pirate. Once you sail another ship, the first may not move again.'
       : 'You have no ships at sea. Build one in your action phase next turn.';
+    if (inPart2(st)) return ['Your part as player 2: movement phase', detail, fish + btn('End your part', 'end', 'primary', 'title="Ends your part as player 2, and with it this turn. Shortcut: E"')];
     return ['Movement phase', detail, fish + btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
   }
 
@@ -1029,9 +1083,10 @@
       if (ab.pirate.length) tags.push(`<span class="tag" title="Pirate Bonus: chases the pirate on ${[6].concat(ab.pirate).join(', ')}">${icon('pirate', 'sm')} ${ab.pirate.join('/')}</span>`);
       if (ab.fastgold) tags.push(`<span class="tag" title="Fast Gold: sell 1 resource for 1 gold, ${ab.fastgold}× per turn">${icon('fastgold', 'sm')} ×${ab.fastgold}</span>`);
       if (st.pirate && st.pirate.p === p.id) tags.push(`<span class="tag bad" title="This player's pirate ship is on the chart">${icon('pirate', 'sm')} pirate out</span>`);
+      const pm = st.paired && st.phase === 'play' ? (p.id === st.cur ? pairMark(1) : p.id === secondOf(st) ? pairMark(2) : '') : '';
       rows +=
-        `<li class="prow${d.p === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}">` +
-        `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
+        `<li class="prow${d.p === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}${pm && p.id !== st.cur ? ' second' : ''}" style="--pc:${c.fill}">` +
+        `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>${pm}` +
         `${seatLabel(p)}<span class="pvp" title="Victory points">${v.total}<small>/${st.target}</small></span></div>` +
         `<div class="prow-stats">` +
         `<span title="Resource cards in hand">${icon('cards', 'sm')}${handSize(st, p.id)}</span>` +
@@ -1042,7 +1097,8 @@
         (tags.length ? `<div class="prow-tags">${tags.join('')}</div>` : '') +
         `</li>`;
     }
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target} on their own turn</span></div><ul class="prows">${rows}</ul>`;
+    const goal = st.paired ? 'first to ' + st.target + ' in their own turn or part' : 'first to ' + st.target + ' on their own turn';
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${goal}</span></div><ul class="prows${st.players.length > 4 ? ' many' : ''}">${rows}</ul>`;
   }
 
   function missionsHTML() {
@@ -1089,12 +1145,12 @@
     const card = (k) => `<div class="chip r-${k}${h[k] ? '' : ' zero'}" title="${LABEL[k]}: ${h[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></div>`;
     const n = handSize(st, me);
     const gold = `<div class="chip gold${pl.gold ? '' : ' zero'}" title="Gold coins: ${pl.gold}. Gold is not a card: it is never discarded on a 7.">${icon('gold')}<b>${pl.gold}</b><span>Gold</span></div>`;
-    const myTurn = st.phase === 'play' && st.cur === me && st.step === 'action';
+    const myTurn = st.phase === 'play' && actorOf(st) === me && st.step === 'action';
     const buys = myTurn ? EP.MAX_GOLD_BUYS - st.flags.goldBuys : EP.MAX_GOLD_BUYS;
     return (
       `<div class="panel-head"><h2>Your hand</h2><span class="muted${n > 7 ? ' over' : ''}" title="On a roll of 7, anyone holding more than 7 resource cards discards half">${plural(n, 'card')} · safe up to 7</span></div>` +
       `<div class="hand-chips ep-hand">${RES.map(card).join('')}${gold}</div>` +
-      `<p class="tnote">Gold buys: 2 gold for 1 resource, ${buys} of ${EP.MAX_GOLD_BUYS} left this turn. Supply: 3 of a kind for 1 resource or 1 gold.</p>`
+      `<p class="tnote">Gold buys: 2 gold for 1 resource, ${buys} of ${EP.MAX_GOLD_BUYS} left this ${inPart2(st) && st.p2 === me ? 'part' : 'turn'}. Supply: 3 of a kind for 1 resource or 1 gold.</p>`
     );
   }
 
@@ -1114,11 +1170,12 @@
     for (const k of Object.keys(BUILD)) s += item(k);
     s += `</div><p class="tnote costs-note">A harbor settlement replaces one of your coastal settlements. Settlers and crews start on a harbor settlement or a ship beside one. Extra move: ${U.costHTML(COST.extra_move)} for +2 MP.</p>`;
     const step = d.p === me ? d.type : '';
+    const two = inPart2(st) && st.p2 === me;
     const primary = step === 'roll' ? btn('Roll', 'roll', 'primary', 'title="Shortcut: R"')
       : step === 'action' ? btn('To movement', 'end', 'primary', 'title="Shortcut: E"')
-        : step === 'movement' ? btn('End turn', 'end', 'primary', 'title="Shortcut: E"') : btn('End turn', 'end', 'primary', 'disabled');
+        : step === 'movement' ? btn(two ? 'End your part' : 'End turn', 'end', 'primary', 'title="Shortcut: E"') : btn('End turn', 'end', 'primary', 'disabled');
     s += `<div class="me-actions">` +
-      `<button class="btn" data-act="open-trade" ${myAction ? 'title="Shortcut: T"' : 'aria-disabled="true" data-why="You can trade in your own action phase, after rolling." title="Only in your own action phase"'}>${icon('swap', 'sm')} Trade</button>` +
+      `<button class="btn" data-act="open-trade" ${myAction ? (two ? 'title="As player 2 you trade with the supply only. Shortcut: T"' : 'title="Shortcut: T"') : 'aria-disabled="true" data-why="You can trade in your own action phase, after rolling (as player 2, with the supply only)." title="Only in your own action phase"'}>${icon('swap', 'sm')} Trade</button>` +
       `<button class="btn" data-act="hint" ${d.p === me && st.phase !== 'over' ? 'title="Shortcut: H"' : 'disabled'}>${icon('bulb', 'sm')} Hint</button>` +
       primary + `</div>` +
       `<p class="tnote keys">Keys: R roll · E next phase / end turn · T trade · H hint · D B U S N C build · F fish · W extra move · X chase · Q next ship · Esc cancel</p>`;

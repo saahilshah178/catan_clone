@@ -43,6 +43,7 @@
     while (el.children.length > 4) el.firstChild.remove();
   };
 
+  const lakesOf = (st) => { const L = st.layout || {}; return L.lakes || (L.lake != null ? [L.lake] : []); };
   const myTurn = (st, d, me) => d.player === me && st.phase !== 'over' && (d.type === 'main' || d.type === 'preroll');
   const fishSum = (f) => f.reduce((s, x) => s + (typeof x === 'number' ? x : 0), 0);
   const costOf = (st, me, what) => U.safe(() => SC().fishCost(st, me, what), TB.FISH_COST[what]);
@@ -121,7 +122,7 @@
     }
     // the robber
     const rob = st.robber;
-    s += `<p class="tbf-robber">${icon('robber', 'sm')} ${rob >= 0 ? 'The robber stands on the ' + esc(U.hexWord(rob)) + (st.layout && rob === st.layout.lake ? ': no fish from the lake' : '') + '. 2 fish send it off the board.' : 'The robber is off the board: no hex is blocked. It comes back with the next 7 or knight.'}</p>`;
+    s += `<p class="tbf-robber">${icon('robber', 'sm')} ${rob >= 0 ? 'The robber stands on the ' + esc(U.hexWord(rob)) + (lakesOf(st).includes(rob) ? ': no fish from that lake' : '') + '. 2 fish send it off the board.' : 'The robber is off the board: no hex is blocked. It comes back with the next 7 or knight.'}</p>`;
     const sup = (st.fishSupply || []).length, dis = (st.fishDiscard || []).length;
     s += `<p class="muted small tbf-supply">${tok(0, 18)} ${plural(sup, 'token')} face down in the supply · ${dis} spent face up${!sup && dis ? ' (shuffled back in at the next catch)' : ''}</p>`;
     return s;
@@ -220,8 +221,9 @@
       out.marks += `<g class="tbf-glow" transform="translate(${ctx.f(x)},${ctx.f(y)})"><title>Fishing ground ${g.num} is fishing</title><g class="tbf-glow-in"><circle r="30" class="tbf-glow-ring"/><circle r="22" class="tbf-glow-ring two"/></g></g>`;
       for (const v of g.verts) out.top += catchAt(v);
     }
-    const lake = L.lake;
-    if (lake != null && lake >= 0 && st.hexes[lake] && E().hexNums(st.hexes[lake]).includes(pulse) && st.robber !== lake) {
+    // the lake (two of them on the 5–6 island), each with its own numbers
+    for (const lake of lakesOf(st)) {
+      if (!(lake >= 0 && st.hexes[lake] && E().hexNums(st.hexes[lake]).includes(pulse) && st.robber !== lake)) continue;
       out.marks += `<g class="tbf-glow" transform="translate(${ctx.hx(lake)},${ctx.hy(lake)})"><title>The lake is fishing</title><g class="tbf-glow-in"><polygon points="${Art.hexPoints(ctx.S - 4)}" class="tbf-glow-hex"/></g></g>`;
       for (const v of T.hexes[lake].v) out.top += catchAt(v);
     }
