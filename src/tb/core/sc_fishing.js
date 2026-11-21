@@ -149,7 +149,9 @@
   }
 
   const groundsAt = (state, v) => state.layout.fishGrounds.filter((g) => g.verts.includes(v));
-  const lakeAt = (state, v) => E.topo(state).verts[v].hexes.includes(state.layout.lake);
+  // the lakes: one with 3-4 players, two with 5-6 (layout.lakes; layout.lake is the first)
+  const lakesOf = (state) => state.layout.lakes || (state.layout.lake >= 0 ? [state.layout.lake] : []);
+  const lakeAt = (state, v) => E.topo(state).verts[v].hexes.some((h) => lakesOf(state).includes(h));
 
   // ---------------------------------------------------------------- actions
   function fishOptions(state, p) {
@@ -235,10 +237,10 @@
 
   TB.SC.fishing = {
     tradeTokens: false, // Catan for Two: trade tokens are not used
-    fishCost, bestPay, fishTotal,
+    fishCost, bestPay, fishTotal, lakesOf,
 
     init(state) {
-      state.fishSupply = BH.shuffle(state, TB.fishTokenList());
+      state.fishSupply = BH.shuffle(state, state.paired ? TB.fishTokenListBig() : TB.fishTokenList());
       state.fishDiscard = [];
       for (const pl of state.players) { pl.fish = []; pl.boot = false; }
       if (state.variants.two) {
@@ -271,8 +273,8 @@
         if (b && b.p < state.players.length) want[b.p] += b.type === 'city' ? 2 : 1;
       };
       for (const g of state.layout.fishGrounds) if (g.num === sum) for (const v of g.verts) add(v);
-      const lake = state.layout.lake;
-      if (lake >= 0 && E.hexNums(state.hexes[lake]).includes(sum)) {
+      for (const lake of lakesOf(state)) {
+        if (!E.hexNums(state.hexes[lake]).includes(sum)) continue;
         if (state.robber === lake) K.log(state, 'The robber on the lake scares the fish away.', { kind: 'info' });
         else for (const v of E.topo(state).hexes[lake].v) add(v);
       }

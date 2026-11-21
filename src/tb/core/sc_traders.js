@@ -62,7 +62,11 @@
   const two = (s) => !!s.variants.two;
   const isX = (s, e) => s.layout.xEdges.includes(e);
   const barbAt = (s, e) => s.barbarians.indexOf(e);
-  const plazaKey = (s, v) => { const h = T(s).verts[v].plaza; if (h == null) return null; return KEYS.find((k) => s.layout.commodity[k] === h) || null; };
+  // the commodity hexes: one of each kind with 3-4 players; with 5-6 three quarries, three glassworks and the
+  // castle (layout.commodityList [{hex, key, old}]); every hex of a kind draws from that kind's one stack
+  const commodityList = (s) => s.layout.commodityList || KEYS.map((k) => ({ hex: s.layout.commodity[k], key: k }));
+  const keyOfHex = (s, h) => { const c = commodityList(s).find((x) => x.hex === h); return c ? c.key : null; };
+  const plazaKey = (s, v) => { const h = T(s).verts[v].plaza; if (h == null) return null; return keyOfHex(s, h); };
   const commodityName = (c) => (TB.COMMODITY_LABEL[c] || c).toLowerCase();
   const placeName = (k) => (k === 'ccastle' ? 'castle' : k);
   const victimOk = (s, q) => !s.variants.friendlyRobber || E.publicVp(s, q) > TB.FRIENDLY_VP;
@@ -115,14 +119,14 @@
     const w = s.players[p].wagon;
     if (w.cargo || !s.stacks[key].length) return;
     w.cargo = s.stacks[key].shift();
-    K.log(s, K.name(s, p) + ' loads ' + commodityName(w.cargo) + ' at the ' + placeName(key) + '.', { kind: 'commodity', p, hex: s.layout.commodity[key], token: w.cargo });
+    K.log(s, K.name(s, p) + ' loads ' + commodityName(w.cargo) + ' at the ' + placeName(key) + '.', { kind: 'commodity', p, hex: T(s).verts[w.v].plaza != null ? T(s).verts[w.v].plaza : s.layout.commodity[key], token: w.cargo });
   }
   function endMove(s, d, key) {
     s.pending.shift();
     if (d.move < d.moves) s.pending.unshift({ type: 'wagon', player: d.player, mp: mpFor(s, d.player), move: d.move + 1, moves: d.moves, neutralPaid: 0, wheat: false });
     if (key) {
       const w = s.players[d.player].wagon;
-      if (w.cargo && TB.WANTS[key].includes(w.cargo)) s.pending.unshift({ type: 'deliver', player: d.player, hex: s.layout.commodity[key], key });
+      if (w.cargo && TB.WANTS[key].includes(w.cargo)) s.pending.unshift({ type: 'deliver', player: d.player, hex: T(s).verts[w.v].plaza, key });
       else drawToken(s, d.player, key);
     }
   }
@@ -311,7 +315,7 @@
     init(s) {
       s.barbarians = s.layout.barbarianStarts.slice();
       s.stacks = {};
-      for (const k of KEYS) s.stacks[k] = BH.shuffle(s, TB.stackList(k));
+      for (const k of KEYS) s.stacks[k] = BH.shuffle(s, s.paired ? TB.stackListBig(k) : TB.stackList(k));
       s.commoditySpent = 0;
       for (const pl of s.players) { pl.wagon = { v: -1, level: 1, cargo: null }; pl.delivered = 0; }
     },
@@ -323,14 +327,15 @@
     onBuild(s, p, piece, where, how, info) {
       if (how === 'setup' && piece === 'city' && p < s.players.length) s.players[p].wagon.v = where;
     },
-    reroll: (s, sum) => sum === 2 || sum === 12,
+    // 2 and 12 are rolled again (with 5-6 players those discs are on the island and produce as normal)
+    reroll: (s, sum) => !s.paired && (sum === 2 || sum === 12),
     seven(s, p) { s.pending.push({ type: 'move_barbarian', player: p, reason: 'seven' }); return true; },
     eventEffect(s, card) {
       if (card.ev === 'robber_flees') { K.log(s, 'There is no robber here: nothing happens.', { kind: 'info' }); return true; }
       return false;
     },
     tradeTokens(s, p, v, n) {
-      return n + (T(s).verts[v].hexes.some((h) => KEYS.some((k) => s.layout.commodity[k] === h)) ? 1 : 0);
+      return n + (T(s).verts[v].hexes.some((h) => keyOfHex(s, h) != null) ? 1 : 0);
     },
     vp(s, p, out) {
       if (p >= s.players.length) return;
@@ -346,6 +351,6 @@
       for (const k of KEYS) view.stacks[k] = view.stacks[k].map(() => '?');
     },
     // exposed for the UI and bots
-    stepCost, wagonSteps, driveOffs, barbarianMoves, plazaKey, freeEdges,
+    stepCost, wagonSteps, driveOffs, barbarianMoves, plazaKey, freeEdges, commodityList,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
