@@ -142,9 +142,9 @@ two-player game.
 A few things the 5–6 rulebooks do not print were reconstructed: the number on each lettered disc of
 the 28-disc set (the multiset is the box's; the lettered order is from memory and keeps the red
 numbers apart on every island); exact port positions on the bigger frames (spaced evenly round the
-coast); the faces of the eight pirate lair tokens in Corsair Reach (3, 4, 4, 5, 9, 10, 10, 11); and
-one 12 dropped from Random Archipelago's disc table, which lists one disc more than it has numbered
-hexes. Island shapes in Saltwind Isles are this project's own, built to the rulebook's counts.
+coast, or read off the small set-up diagrams); and one 12 dropped from Random Archipelago's disc
+table, which lists one disc more than it has numbered hexes. Island shapes in Saltwind Isles are this
+project's own, built to the rulebook's counts.
 
 ## What is in the box (Traders & Barbarians)
 

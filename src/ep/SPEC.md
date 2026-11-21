@@ -285,7 +285,8 @@ paired-players sheet. A game with 5 or 6 entries in `opts.players` uses all of t
   pasture printed on the frame); Parrot 2, 3, 4, 5, 5, 6, 9, 9, 10; Goose 3, 4, 4, 5, 8, 9, 10, 10, 11.
 - **Additional components**: 8 pirate lair tokens, 8 fish hauls, 36 spice sacks (one per player on each of
   the six farms), 3 bonus tiles (Greatest Pirate Scourge, Best Fisher, Greatest Spice Merchant), the Council
-  Isle. The 2022 book agrees (40 unexplored hexes, 8 lair tokens).
+  Isle. The 2022 book agrees (40 unexplored hexes, 8 lair tokens). The two lair tokens the 5–6 box adds are a 9 and a 10 (2022 and 2020
+  component lists), so the eight are 3, 4, 5, 9, 9, 10, 10, 11 (`EP.BIG.LAIR_NUMBERS`).
 - **The diagram**, read hex by hex at 300 dpi (`EP.CHART_BIG`, 9 rows, doubled columns as in `EP.CHART`):
   the starting island in rows 1–9 on the west (2-2-2-3-3+frame-3-2-2-2 hexes) with the printed numbers
   (row 1: 2, 9; row 2: 11, 8; row 3: 4, 10; row 4: 10, 3, 8; row 5: frame pasture 6, 5, 4, 5; row 6: 3, 10,
@@ -305,8 +306,6 @@ paired-players sheet. A game with 5 or 6 entries in `opts.players` uses all of t
 
 ### What we designed ourselves
 
-- **Lair numbers**: the books show no faces for the eight tokens; the six of the 3–4 game (3, 4, 5, 9, 10,
-  11) plus a 4 and a 10 (`EP.BIG.LAIR_NUMBERS`), still never 6 or 8.
 - **Fish shoals and spice farms**: the three shoals of each stack keep the 3–4 numbers (parrot 1–3, goose
   4–6), and each stack keeps one farm of each kind (Swift Voyage, Fast Gold, Pirate Bonus +5 parrot / +4
   goose), so each kind of farm now holds up to six crews (one per player).
