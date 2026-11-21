@@ -73,6 +73,7 @@
   // Offers are answered in their own time: a bot at once, a person when they get to it. The offer
   // stays out until state.lastTrade moves on; then the answer is shown and the queue goes on.
   const newTrade = () => ({ tab: 'supply', give: null, get: null, og: {}, ow: {}, msgs: [], queue: null, offer: null, waiting: null, sending: null });
+  const P2_TRADE = 'As the second player you trade with the supply only, not with the other players.';
   const waitLine = (t) => (t.waiting ? `<span class="dlg-note waitline" role="status">Waiting for ${esc(U.state.players[t.waiting.to].name)} to answer...</span>` : '');
   function tradeModal() {
     const st = U.state, me = U.me, E_ = E();
@@ -80,9 +81,15 @@
     const pl = st.players[me];
     const h = pl.hand;
     const myAction = E_.decision(st).type === 'action' && E_.decision(st).p === me;
+    // player 2 (5-6 players) trades with the supply only: the other players' tab says why it is closed
+    const two = U.inPart2() && st.p2 === me;
+    const part = two ? 'part' : 'turn';
+    if (two) t.tab = 'supply';
     let body = `<div class="tabs" role="tablist">` +
       `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">The supply</button>` +
-      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Other players</button></div>`;
+      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals"` +
+      (two ? ` aria-disabled="true" data-why="${esc(P2_TRADE)}" title="${esc(P2_TRADE)}"` : '') + `>Other players</button></div>`;
+    if (two) body += `<p class="noteline p2-note">${U.pairMark(2)} ${esc(P2_TRADE)}</p>`;
     let actions = '';
     if (t.tab === 'supply') {
       // 3:1 for a resource or a gold coin
@@ -97,13 +104,13 @@
       // gold → a resource, twice a turn
       const buys = EP.MAX_GOLD_BUYS - st.flags.goldBuys;
       body += `<section class="tsec"><h3>${icon('gold', 'sm')} Buy with gold: 2 gold for 1 resource</h3>` +
-        `<p class="muted">${buys} of ${EP.MAX_GOLD_BUYS} buys left this turn. You have ${pl.gold} gold.</p><div class="chips">` +
+        `<p class="muted">${buys} of ${EP.MAX_GOLD_BUYS} buys left this ${part}. You have ${pl.gold} gold.</p><div class="chips">` +
         RES.map((k) => chipBtn(k, h[k], 'gold-buy', myAction && buys > 0 && pl.gold >= 2 && st.supply[k] > 0 ? '' : 'disabled', 'Buy ' + LABEL[k])).join('') + `</div></section>`;
       // Fast Gold
       const fg = E_.abilities(st, me).fastgold;
       if (fg) {
         const left = fg - st.flags.fastGold;
-        body += `<section class="tsec"><h3>${icon('fastgold', 'sm')} Fast Gold: 1 resource for 1 gold</h3><p class="muted">${left} of ${fg} left this turn (your crew on a Fast Gold farm).</p><div class="chips">` +
+        body += `<section class="tsec"><h3>${icon('fastgold', 'sm')} Fast Gold: 1 resource for 1 gold</h3><p class="muted">${left} of ${fg} left this ${part} (your crew on a Fast Gold farm).</p><div class="chips">` +
           RES.map((k) => chipBtn(k, h[k], 'fast-gold', myAction && left > 0 && h[k] > 0 ? '' : 'disabled', 'Sell ' + LABEL[k])).join('') + `</div></section>`;
       } else {
         body += `<p class="muted">With your crew on a Fast Gold spice farm you could also sell 1 resource for 1 gold each turn.</p>`;
@@ -214,7 +221,8 @@
   function newModal(m) {
     const s = U.settings;
     const colors = Object.keys(Art.COLORS);
-    const n = s.players === 3 ? 3 : 4;
+    const n = U.playerCount(s.players);
+    const box = EP.boxFor ? EP.boxFor(n) : { big: false, startTiles: { length: 14 } };
     const key = [m.seed, s.shuffleTiles, s.shuffleNumbers, s.fair, n, s.color].join(':');
     if (!previewCache[key]) {
       let svg = '', vb = '0 0 100 70';
@@ -237,16 +245,18 @@
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
       `<div class="field"><span>Players</span><div class="seg" role="group" aria-label="Number of players">` +
-      btn('3 players', 'ng-players', n === 3 ? 'on small' : 'small', 'data-n="3" aria-pressed="' + (n === 3) + '"') +
-      btn('4 players', 'ng-players', n === 4 ? 'on small' : 'small', 'data-n="4" aria-pressed="' + (n === 4) + '"') + `</div></div>` +
-      `<div class="field"><span>Your rivals</span><div class="rivals">${rivals}</div>` +
+      U.PLAYER_COUNTS.map((k) => btn(k + ' players', 'ng-players', n === k ? 'on small' : 'small', 'data-n="' + k + '" aria-pressed="' + (n === k) + '"')).join('') + `</div>` +
+      `<small class="ng-56">${box.big
+        ? 'Five or six: a bigger chart (9 rows, a 21-hex island, 20 hexes in each unknown region) and a paired turn: after each turn a second player takes an action phase and a movement phase, trading with the supply only.'
+        : 'With five or six players the chart grows and each turn a second player gets an action and movement phase of their own.'}</small></div>` +
+      `<div class="field"><span>Your rivals</span><div class="rivals${n > 4 ? ' many' : ''}">${rivals}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field f-late"><span>The starting island</span>` +
-      check('shuffleTiles', 'Shuffle the island terrain', 'The rulebook shuffles the 14 land hexes of the starting island.') +
+      check('shuffleTiles', 'Shuffle the island terrain', 'The rulebook shuffles the ' + box.startTiles.length + ' land hexes of the starting island.') +
       check('shuffleNumbers', 'Shuffle the island numbers', 'Off: the number discs lie where the rulebook prints them.') +
       check('fair', 'Keep it fair', 'No clumps of one terrain, no 6 beside an 8, and every resource gets a share of the good numbers.') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board ep-preview" role="img" aria-label="Preview of the chart">${pv.svg}</svg>` +
-      `<p class="scen-now"><strong>The Reach.</strong> The starting island in the west, the Council Isle off its coast, and two unexplored regions, Parrot hexes and Goose hexes, waiting to be discovered. First to ${EP.TARGET} points on their own turn wins.</p>` +
+      `<p class="scen-now"><strong>The Reach.</strong> The starting island in the west, the Council Isle off its coast, and two unexplored regions, Parrot hexes and Goose hexes, waiting to be discovered. ${box.big ? 'The five-and-six chart: ' + n + ' players. First to ' + EP.TARGET + ' points in their own turn or part wins.' : 'First to ' + EP.TARGET + ' points on their own turn wins.'}</p>` +
       `<div class="quick">${btn('Deal again', 'ng-reroll', 'small')}<span class="muted">This is the chart you will play on. Who goes first is rolled for when you start.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Sail out from the starting island, explore the unknown waters, land crews on pirate lairs and spice farms, haul fish and spice to the Council, and settle new coasts. Choose your colour and how tough your rivals are.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
@@ -418,7 +428,7 @@
     steal: (ds) => U.act({ type: 'steal', victim: parseInt(ds.p, 10) }),
     respond: (ds) => U.act({ type: 'trade_reply', accept: ds.ok === '1' }),
 
-    'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
+    'trade-tab'(ds) { ui.trade.tab = ds.tab === 'rivals' && U.inPart2() && U.state.p2 === U.me ? 'supply' : ds.tab; U.render(); },
     'supply-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; ui.keepScroll = true; U.render(); },
     'supply-get'(ds) { ui.trade.get = ds.k; ui.keepScroll = true; U.render(); },
     'supply-trade'() {
@@ -444,8 +454,8 @@
     },
 
     'ng-color'(ds) { readName(); U.settings.color = ds.c; ui.keepScroll = true; U.render(); },
-    'ng-players'(ds) { readName(); U.settings.players = parseInt(ds.n, 10) === 3 ? 3 : 4; ui.keepScroll = true; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l]; ui.keepScroll = true; U.render(); },
+    'ng-players'(ds) { readName(); U.settings.players = U.playerCount(parseInt(ds.n, 10)); ui.keepScroll = true; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = new Array(U.MAX_RIVALS).fill(ds.l); ui.keepScroll = true; U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); ui.keepScroll = true; U.render(); },
     'ng-start'() {
       readName();
@@ -458,7 +468,7 @@
 
   U.onBind = function (el) {
     const s = U.settings, k = el.dataset.bind;
-    if (k === 'level') s.levels[parseInt(el.dataset.i, 10)] = el.value;
+    if (k === 'level') { U.fixSettings(s); s.levels[parseInt(el.dataset.i, 10)] = el.value; }
     else s[k] = el.checked;
     readName();
     ui.keepScroll = true;
