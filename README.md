@@ -39,7 +39,7 @@ Oakhaven invites `&game=classic`, Corsair Reach invites `&game=explorers`, Trade
 
 Oakhaven:
 
-- **New game**: your name and colour, each of the three rivals Easy, Medium or Hard, and the island:
+- **New game**: your name and colour, the number of players (4, 5 or 6), each rival Easy, Medium or Hard, and the island:
   shuffle the terrain, lay the number discs in the rulebook spiral (A to R) or at random (red numbers
   never touching), shuffle the harbors, keep the shuffle fair, points to win (10 by default) and an
   optional strict turn order (trade, then build). A live preview shows the island; everyone rolls for
@@ -58,7 +58,7 @@ Oakhaven:
 
 Cities & Knights:
 
-- **New game** lets you set each other player to Easy, Medium or Hard, shuffle hexes, number discs
+- **New game** lets you pick 4, 5 or 6 players, set each other player to Easy, Medium or Hard, shuffle hexes, number discs
   and ports (with an optional fairness check), and preview the island before you start.
 - **How to play** is the full rulebook plus a strategy primer and the list of all 54 progress cards.
 - **Hint** shows what the strongest bot would do in your position and why.
@@ -70,7 +70,8 @@ Cities & Knights:
 Saltwind Isles:
 
 - **New game** picks the scenario (The Outer Isles, Scattered Isles, Sea of Mist, Random
-  Archipelago) with a live preview of the chart, each rival's difficulty, shuffles and the points to win.
+  Archipelago) and the number of players (4, 5 or 6) with a live preview of the chart, each rival's
+  difficulty, shuffles and the points to win.
 - Build roads and ships from the cost card, move one ship a turn, buy and play development cards,
   trade with the bank, harbors or a chosen rival. Small **+2** flags mark islands that still pay you
   the island bonus.
@@ -80,7 +81,7 @@ Saltwind Isles:
 
 Corsair Reach:
 
-- **New game** sets each rival Easy, Medium or Hard, the points to win (17 by default) and the
+- **New game** sets the number of players (3 to 6), each rival Easy, Medium or Hard, the points to win (17 by default) and the
   starting island: shuffle its terrain (on by default), shuffle its number discs (off: the rulebook's
   spots) and keep the shuffle fair. A live preview shows the chart: the starting island, the Council
   Isle, the strait, and the two regions still face down.
@@ -101,7 +102,7 @@ Traders & Barbarians:
 
 - **New game**: the scenario (Base game, Fishing on Catan, Rivers of Catan, Merchant Trains,
   Barbarian Attack, Traders & Barbarians), any mix of the variants (Friendly Robber, Harbors, Event
-  cards, Two players), each rival Easy, Medium or Hard, the island (shuffle terrain, number discs in
+  cards, Two players), the number of players (4, 5 or 6), each rival Easy, Medium or Hard, the island (shuffle terrain, number discs in
   the spiral or at random, harbors, keep it fair; whatever a scenario fixes in place stays fixed),
   points to win (the scenario's own target by default, +1 with Harbors) and a live preview.
 - The table has everything the box has: the event card with its picture and the deck count, fish
