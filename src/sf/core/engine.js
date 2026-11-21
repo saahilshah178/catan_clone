@@ -72,7 +72,15 @@
   E.newGame = function (opts) {
     opts = opts || {};
     const seed = (opts.seed == null ? Math.floor(Math.random() * 4294967296) : opts.seed) >>> 0;
-    const sc = SF.scenario(opts.scenario);
+    const defs = opts.players || [
+      { name: 'You', color: 'crimson', bot: null },
+      { name: 'Wren', color: 'azure', bot: 'medium' },
+      { name: 'Osric', color: 'ivory', bot: 'medium' },
+      { name: 'Maud', color: 'violet', bot: 'medium' },
+    ];
+    // 5 or 6 players: the 5–6 chart, the bigger supply and deck, and paired turns
+    const box = SF.boxFor(defs.length);
+    const sc = SF.scenarioFor(opts.scenario, defs.length);
     const state = {
       version: 1, game: 'seafarers', seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
@@ -81,12 +89,12 @@
       buildings: null, roads: null, ships: null, shipsNew: [], shipMoved: false,
       robber: -1, pirate: -1, devDeck: [], players: [],
       largestArmy: null, longestRoute: null, routeLen: [],
-      supply: Object.assign({}, SF.SUPPLY_START),
-      phase: 'setup', setup: null, cur: 0, first: 0, turn: 0,
+      supply: Object.assign({}, box.supply),
+      phase: 'setup', setup: null, cur: 0, first: 0, turn: 0, paired: box.big, p2: null,
       dice: null, rolls: new Array(13).fill(0), flags: { devPlayed: false, offers: 0 },
       pending: [], winner: null, lastTrade: null, log: [], seq: 0,
     };
-    const board = SF.generateBoard(state, sc.id, opts.board || {});
+    const board = SF.generateBoard(state, sc.id, Object.assign({}, opts.board || {}, { players: defs.length }));
     state.layout = board.layout;
     state.grid = board.grid;
     state.hexes = board.hexes;
@@ -99,12 +107,6 @@
     state.buildings = new Array(topo.verts.length).fill(null);
     state.roads = new Array(topo.edges.length).fill(null);
     state.ships = new Array(topo.edges.length).fill(null);
-    const defs = opts.players || [
-      { name: 'You', color: 'crimson', bot: null },
-      { name: 'Wren', color: 'azure', bot: 'medium' },
-      { name: 'Osric', color: 'ivory', bot: 'medium' },
-      { name: 'Maud', color: 'violet', bot: 'medium' },
-    ];
     defs.forEach((d, i) => {
       state.players.push({
         id: i, name: d.name, color: d.color, bot: d.bot || null,
@@ -112,7 +114,7 @@
         homeIslands: [], bonusIslands: [],
       });
     });
-    state.devDeck = BH.shuffle(state, SF.devDeckList());
+    state.devDeck = BH.shuffle(state, SF.devDeckList(defs.length));
     state.first = opts.first == null ? BH.randInt(state, state.players.length) : opts.first;
     state.cur = state.first;
     const order = orderFrom(state, state.first);
@@ -120,8 +122,19 @@
     state.routeLen = state.players.map(() => 0);
     log(state, 'A new chart is unrolled: ' + sc.name + '. First to ' + state.target + ' points wins. '
       + name(state, state.first) + ' settles first.', { kind: 'info' });
+    if (state.paired) {
+      log(state, 'With ' + defs.length + ' players every turn is shared: after the player whose turn it is, the player third to '
+        + 'their left takes a second part to build and trade with the supply (no dice, no trades with other players).', { kind: 'info' });
+    }
     return state;
   };
+
+  /* Paired turns (5 or 6 players). state.cur is player 1 for the whole turn; player 2, the third player to
+   * their left, takes a second part after player 1 ends theirs: no roll, trades with the supply only, but
+   * building, buying, one development card and one ship move by the usual rules. state.p2 is player 2's
+   * seat while that part is under way, otherwise null. */
+  E.second = (state) => (state.paired ? (state.cur + 3) % state.players.length : -1);
+  E.actor = (state) => (state.p2 != null ? state.p2 : state.cur);
 
   E.clone = function (state, keepLog) {
     const l = state.log;
@@ -376,7 +389,7 @@
   /* Ships p may move this turn: own, not built or moved this turn, not beside the pirate, and with an
    * open end (an end with no own building and no other own ship). */
   E.movableShips = function (state, p) {
-    if (state.phase !== 'main' || state.shipMoved || p !== state.cur) return [];
+    if (state.phase !== 'main' || state.shipMoved || p !== E.actor(state)) return [];
     const topo = T(state);
     const out = [];
     state.ships.forEach((o, e) => {
@@ -655,14 +668,16 @@
   }
 
   // ---------------------------------------------------------------- engine loop
+  // only the player whose turn (or, with paired turns, whose part of it) it is can win
   function checkWin(state) {
     if (state.phase === 'setup' || state.phase === 'over') return;
-    const vp = E.vp(state, state.cur);
+    const p = E.actor(state);
+    const vp = E.vp(state, p);
     if (vp >= state.target) {
       state.phase = 'over';
-      state.winner = state.cur;
+      state.winner = p;
       state.pending = [];
-      log(state, name(state, state.cur) + ' wins with ' + vp + ' victory points!', { kind: 'win', p: state.cur });
+      log(state, name(state, p) + ' wins with ' + vp + ' victory points!', { kind: 'win', p });
     }
   }
 
@@ -718,6 +733,7 @@
       return { type: 'setup_route', player: s.order[s.i], v: s.v, round };
     }
     if (state.phase === 'preroll') return { type: 'preroll', player: state.cur };
+    if (state.p2 != null) return { type: 'main', player: state.p2, paired: true };
     return { type: 'main', player: state.cur };
   };
 
@@ -1059,6 +1075,7 @@
           break;
         }
         case 'offer_trade': {
+          need(state.p2 == null, 'As the second player of a turn you may trade only with the supply, not with other players.');
           need(Number.isInteger(a.to) && state.players[a.to] && a.to !== p, 'Choose a player to trade with.');
           need(state.flags.offers < 24, 'That is enough haggling for one turn.');
           const give = a.give || {}, get = a.get || {};
@@ -1076,16 +1093,29 @@
           break;
         }
         case 'end_turn':
-          log(state, name(state, p) + ' ends their turn.', { kind: 'end', p });
+          log(state, name(state, p) + (state.p2 != null ? ' ends their part of the turn.' : ' ends their turn.'), { kind: 'end', p });
+          // what was bought or built in this part becomes ordinary at its end (a card bought now can be
+          // played in the player's next part, as player 1 or as player 2)
           pl.dev.push(...pl.devNew);
           pl.devNew = [];
           state.shipsNew = [];
           state.shipMoved = false;
           state.flags = { devPlayed: false, offers: 0 };
+          if (state.paired && state.p2 == null) {
+            // player 1 is done: player 2 takes their part of the same turn
+            state.p2 = E.second(state);
+            log(state, name(state, state.p2) + ' takes the second part of the turn: build, buy and trade with the supply.', { kind: 'pair', p: state.p2 });
+            break;
+          }
+          state.p2 = null;
           state.cur = (state.cur + 1) % state.players.length;
           state.turn++;
           state.phase = 'preroll';
           state.dice = null;
+          break;
+        case 'roll':
+          need(state.p2 == null, 'The second player of a turn does not roll: the dice were rolled for the whole turn.');
+          fail('Unknown action.');
           break;
         default:
           fail('Unknown action.');
@@ -1223,6 +1253,9 @@
   E.migrate = function (state) {
     if (!state || typeof state !== 'object') return false;
     let dirty = false;
+    // saved before paired turns: a game of up to four players, never paired
+    if (state.paired === undefined && Array.isArray(state.players)) { state.paired = state.players.length >= 5; dirty = true; }
+    if (state.p2 === undefined && Array.isArray(state.players)) { state.p2 = null; dirty = true; }
     if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
     for (const k of ['devDeck']) dirty = renameCard(state[k], 'year_of_plenty', 'invention') || dirty;
     for (const pl of state.players || []) {
