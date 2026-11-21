@@ -24,10 +24,20 @@
  *              [{e, cost, tribute, explores}], battleReady(state, p) -> [shipId], loadOptions(state, id) ->
  *              [ready-to-apply actions], cargoUsed(cargo)
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p)
+ *   Turns:     second(state) -> seat of this turn's player 2 (-1 unless 5-6 players), actor(state) -> the seat
+ *              whose turn-part it is (player 2 while state.p2 is set, else state.cur)
+ *
+ * Five and six players (the paired-players turn): state.paired is true and every turn has two players.
+ * Player 1 (state.cur) plays a whole turn: production, action, movement. Unless they won, player 2 (the
+ * third seat to their left, E.second) then takes an action phase and a movement phase of their own: no
+ * roll, no trades with other players, everything else as usual (supply trades, gold buys, Fast Gold,
+ * building, sailing and everything ships do). While they do, state.p2 holds their seat and E.decision
+ * names them with `paired: true`. Their end_turn passes the turn to the next seat. Per-turn limits (gold
+ * buys, Fast Gold, the fish roll, ship movement and tribute, ships built this turn) count per part.
  *
  * Decisions (E.decision): setup_harbor, setup_settlement, setup_road {v}, setup_ship {v}, roll,
  *   discard {count}, place_pirate {reason:'seven'|'chase'}, steal {options, hex}, action, movement,
- *   trade_response {from, give, get, offer}, over.
+ *   trade_response {from, give, get, offer}, over. (action and movement carry paired: true during player 2's part.)
  * Actions ({type, ...}): place {v}|{e}, roll {fixed?:[a,b]}, discard {cards}, pirate {hex}, steal {victim},
  *   build_road {e}, build_settlement {v}, build_harbor {v}, build_ship {e, scrap?}, build_settler {to, evict?},
  *   build_crew {to, evict?}, supply_trade {give, get}, gold_buy {get}, fast_gold {give},
@@ -78,6 +88,12 @@
   }
   E.orderFrom = orderFrom;
 
+  // the seat that is (or will be) player 2 this turn: three to the left of player 1; -1 with 3-4 players
+  E.second = (state) => (state.paired ? (state.cur + 3) % state.players.length : -1);
+  // whose turn-part it is: player 2 while their part is under way, else player 1
+  const actor = (state) => (state.p2 != null ? state.p2 : state.cur);
+  E.actor = actor;
+
   function hexWord(state, h) {
     const x = state.hexes[h];
     if (x.hidden) return 'unexplored waters';
@@ -96,22 +112,24 @@
       { name: 'Osric', color: 'ivory', bot: 'medium' },
       { name: 'Maud', color: 'violet', bot: 'medium' },
     ];
-    if (defs.length < 3 || defs.length > 4) throw new Error('Corsair Reach is for 3 or 4 players.');
+    if (defs.length < 3 || defs.length > 6) throw new Error('Corsair Reach is for 3 to 6 players.');
+    // 5-6 players: the extension's chart and components, and the paired-players turn
+    const kit = EP.boxFor(defs.length);
     const state = {
       version: 1, game: 'explorers', seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
       target: opts.target || EP.TARGET,
       grid: null, hexes: null, bags: null, council: -1,
       buildings: null, roads: null, ships: [], nextShip: 1, pirate: null,
-      cargo: { fish: EP.FISH_HAULS, spice: EP.SPICE_SACKS },
-      supply: Object.assign({}, EP.SUPPLY_START),
+      cargo: { fish: kit.fishHauls, spice: kit.spiceSacks },
+      supply: kit.supply,
       missions: {}, missionAt: {}, arrivals: 0,
       players: [],
-      phase: 'setup', step: null, setup: null, turn: 0, cur: 0, first: 0,
+      phase: 'setup', step: null, setup: null, turn: 0, cur: 0, first: 0, paired: kit.big, p2: null,
       dice: null, rolls: new Array(13).fill(0), flags: freshFlags(), captured: [],
       pending: [], winner: null, lastTrade: null, log: [], seq: 0,
     };
-    const board = EP.generateBoard(state, opts.board || {});
+    const board = EP.generateBoard(state, Object.assign({}, opts.board || {}, { players: defs.length }));
     state.grid = board.grid;
     state.hexes = board.hexes;
     state.bags = board.bags;
@@ -134,7 +152,8 @@
     const order = orderFrom(state, state.first);
     state.setup = { order: order.concat(order.slice().reverse(), order), i: 0, stage: 'harbor', harbor: {}, settlement: {} };
     log(state, 'A new chart of the Reach is unrolled. First to ' + state.target + ' victory points on their own turn wins. '
-      + 'Everyone starts with ' + EP.START_GOLD + ' gold. ' + name(state, state.first) + ' goes first.', { kind: 'info' });
+      + 'Everyone starts with ' + EP.START_GOLD + ' gold. ' + name(state, state.first) + ' goes first.'
+      + (state.paired ? ' With ' + defs.length + ' players every turn is shared: after each turn the third player to the left takes an action phase and a movement phase of their own.' : ''), { kind: 'info' });
     return state;
   };
 
@@ -484,6 +503,7 @@
   E.onFrame = function (state, h) {
     const x = state.hexes[h];
     if (x.frame) return true;
+    if (state.players && state.players.length >= 5) return false;   // the 5-6 chart always marks it
     const at = EP.CHART && EP.CHART.FRAME_SEA && EP.CHART.FRAME_SEA.split(',').map(Number);
     const g = state.grid[h];
     return !!(at && g && x.region == null && x.terrain === 'sea' && g.r === at[0] && g.q === (at[1] - at[0]) / 2);
@@ -517,7 +537,7 @@
   E.shipMP = function (state, id) {
     const s = E.ship(state, id);
     if (!s) return 0;
-    if (state.phase === 'play' && state.step === 'movement' && s.p === state.cur) return s.done ? 0 : s.mp;
+    if (state.phase === 'play' && state.step === 'movement' && s.p === actor(state)) return s.done ? 0 : s.mp;
     if (s.explored) return 0;   // built this turn on an edge that explored: no movement this turn
     return baseMP(state, s.p) + (s.extra ? EP.SHIP_MP_PAID - EP.SHIP_MP : 0);
   };
@@ -564,7 +584,7 @@
    * movement points, then no tribute). Empty outside its owner's movement phase or once it is done. */
   E.shipMoveTargets = function (state, id) {
     const s = E.ship(state, id);
-    if (!s || !inMovement(state) || s.p !== state.cur || s.done || s.mp <= 0) return [];
+    if (!s || !inMovement(state) || s.p !== actor(state) || s.done || s.mp <= 0) return [];
     const dist = shipPaths(state, s, s.mp);
     const canPay = state.players[s.p].gold >= 1;
     const out = [];
@@ -581,7 +601,7 @@
   };
 
   E.battleReady = function (state, p) {
-    if (!inMovement(state) || p !== state.cur || !state.pirate || state.pirate.p === p) return [];
+    if (!inMovement(state) || p !== actor(state) || !state.pirate || state.pirate.p === p) return [];
     const corners = T(state).hexes[state.pirate.hex].v;
     return state.ships.filter((s) => s.p === p && !s.moved && !s.tried && shipEnds(state, s).some((v) => corners.includes(v))).map((s) => s.id);
   };
@@ -589,7 +609,7 @@
   // every ready-to-apply load / unload / deliver / settle action for ship `id`
   E.loadOptions = function (state, id) {
     const s = E.ship(state, id);
-    if (!s || !inMovement(state) || s.p !== state.cur) return [];
+    if (!s || !inMovement(state) || s.p !== actor(state)) return [];
     const p = s.p;
     const out = [];
     const free = EP.SHIP_SLOTS - cargoUsed(s.cargo);
@@ -854,7 +874,7 @@
   function resolveLair(state, h, fixed) {
     const x = state.hexes[h];
     const lair = x.lair;
-    const involved = orderFrom(state, state.cur).filter((q) => lair.crews.includes(q));
+    const involved = orderFrom(state, actor(state)).filter((q) => lair.crews.includes(q));
     log(state, 'The pirate lair on the gold field is captured!', { kind: 'lair', hex: h });
     for (const q of involved) {
       state.players[q].gold += 2;
@@ -892,12 +912,14 @@
   // ---------------------------------------------------------------- engine loop
   function checkWin(state) {
     if (state.phase !== 'play') return;
-    const vp = E.vp(state, state.cur);
+    // only the player whose turn-part it is can win (player 2 too, during their part)
+    const p = actor(state);
+    const vp = E.vp(state, p);
     if (vp >= state.target) {
       state.phase = 'over';
-      state.winner = state.cur;
+      state.winner = p;
       state.pending = [];
-      log(state, name(state, state.cur) + ' wins with ' + vp + ' victory points!', { kind: 'win', p: state.cur });
+      log(state, name(state, p) + ' wins with ' + vp + ' victory points!', { kind: 'win', p });
     }
   }
 
@@ -940,7 +962,10 @@
       return d;
     }
     const type = state.step === 'roll' ? 'roll' : state.step === 'action' ? 'action' : 'movement';
-    return { type, p: state.cur, player: state.cur };
+    const p = actor(state);
+    const d = { type, p, player: p };
+    if (state.p2 != null) d.paired = true;
+    return d;
   };
 
   // ---------------------------------------------------------------- setup
@@ -1144,6 +1169,7 @@
           log(state, name(state, p) + ' sells 1 ' + low(a.give) + ' for 1 gold (Fast Gold).', { kind: 'trade', p });
           break;
         case 'offer_trade': {
+          need(state.p2 == null, 'As player 2 you may trade only with the supply, not with other players.');
           const to = a.to;
           need(to === 'all' || (isInt(to) && state.players[to] && to !== p), 'Choose a player to trade with, or everyone.');
           need(state.flags.offers < 24, 'That is enough haggling for one turn.');
@@ -1372,6 +1398,15 @@
           if (state.phase === 'over') return;
           for (const s of state.ships) Object.assign(s, { mp: 0, moved: false, extra: false, tribute: false, tried: false, done: false, explored: false });
           state.flags = freshFlags();
+          if (state.paired && state.p2 == null) {
+            // 5-6 players: player 2 takes an action phase and a movement phase (no roll)
+            const q = E.second(state);
+            state.p2 = q;
+            state.step = 'action';
+            log(state, name(state, q) + ' is player 2: an action phase and a movement phase, trading only with the supply.', { kind: 'pair', p: q });
+            break;
+          }
+          state.p2 = null;
           state.cur = (state.cur + 1) % state.players.length;
           state.turn++;
           state.step = 'roll';
@@ -1473,7 +1508,7 @@
         }
         if (pl.gold >= 2 && state.flags.goldBuys < EP.MAX_GOLD_BUYS) for (const r of RES) if (state.supply[r] > 0) out.push({ type: 'gold_buy', get: r });
         if (state.flags.fastGold < E.abilities(state, p).fastgold) for (const r of RES) if (pl.hand[r] > 0) out.push({ type: 'fast_gold', give: r });
-        if (state.flags.offers < 24) {
+        if (state.flags.offers < 24 && state.p2 == null) {
           for (const g of RES) {
             if (pl.hand[g] <= 0) continue;
             for (const r of RES) if (r !== g) out.push({ type: 'offer_trade', to: 'all', give: { [g]: 1 }, get: { [r]: 1 } });
@@ -1626,10 +1661,20 @@
   // held the fish hauls and spice sacks, which are `cargo` now, so that moves out first. Returns
   // true if anything changed; a current game is left alone.
   E.migrate = function (state) {
-    if (!state || typeof state !== 'object' || !state.bank) return false;
-    if (!state.cargo) state.cargo = state.supply;
-    state.supply = state.bank;
-    delete state.bank;
-    return true;
+    if (!state || typeof state !== 'object') return false;
+    let changed = false;
+    if (state.bank) {
+      if (!state.cargo) state.cargo = state.supply;
+      state.supply = state.bank;
+      delete state.bank;
+      changed = true;
+    }
+    // saved before five and six players: never paired, no player 2
+    if (state.paired == null && Array.isArray(state.players)) {
+      state.paired = state.players.length >= 5;
+      state.p2 = null;
+      changed = true;
+    }
+    return changed;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
