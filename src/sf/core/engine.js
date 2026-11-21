@@ -23,9 +23,18 @@
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p)
  *   SF.SCENARIOS (scenarios.js) lists {id, name, blurb, target, ...}.
  *
+ *   Turns:     second(state) -> the seat of player 2 this turn (-1 without paired turns),
+ *              actor(state) -> the seat whose part of the turn it is (state.p2 while set, else state.cur)
  * Decisions (E.decision): setup_building {kind, round}, setup_route {v, round}, preroll, main,
  *   discard {count}, move_thief {reason}, steal {options, via}, gold_pick {count, reason},
- *   free_route {count}, trade_response {from, give, get}, over.
+ *   free_route {count}, trade_response {from, give, get}, over. During player 2's part `main` carries
+ *   `paired: true` and player 2's seat.
+ *
+ * Five and six players (state.paired): the 5–6 chart of the scenario, 24 of each resource, 34
+ * development cards, and paired turns. Player 1 (state.cur) plays a normal turn; when they end it,
+ * player 2 (three seats to their left, state.p2) takes an action phase of their own: no roll, supply
+ * and port trades only, building, buying, one development card and one ship move. Either can win
+ * during their own part; player 2's end_turn passes the turn to the next seat.
  */
 (function (root) {
   'use strict';
