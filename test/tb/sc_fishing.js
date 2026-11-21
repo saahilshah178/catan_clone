@@ -303,5 +303,85 @@ test('two players: a fish road also builds a neutral road; fish come from produc
   eq(E.decision(st).type, 'neutral_road');
 });
 
+console.log('Fishing on Catan with 5 and 6 players');
+const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
+const big = (n, opts) => blank(Object.assign({ players: seatsOf(n) }, opts || {}));
+function settleAll(st) {
+  for (let i = 0; i < 60; i++) {
+    const d = E.decision(st);
+    if (d.type === 'main' || d.type === 'preroll' || d.type === 'over') return;
+    if (d.type === 'fish_swap') E.apply(st, { t: 'skip' });
+    else E.apply(st, E.actions(st)[0]);
+  }
+}
+test('set-up 5-6: 44 tokens (15 x 1, 15 x 2, 13 x 3, the boot), two lakes, eight grounds, the 34-card deck', () => {
+  for (const n of [5, 6]) {
+    const st = E.newGame({ seed: 3, scenario: 'fishing', players: seatsOf(n) });
+    eq(st.fishSupply.length, 44);
+    eq([1, 2, 3, 'boot'].map((k) => st.fishSupply.filter((x) => x === k).length), [15, 15, 13, 1]);
+    eq([st.layout.lakes.length, st.layout.fishGrounds.length, st.devDeck.length, st.robber, st.target], [2, 8, 34, 0 - 1, 10]);
+    eq(st.players.map((p) => p.fish.length), new Array(n).fill(0));
+  }
+});
+test('the second lake fishes on 4 and 10; the robber on one lake blocks only that lake', () => {
+  const st = preroll(big(5));
+  const [l1, l2] = st.layout.lakes;
+  const corner = (h) => T(st).hexes[h].v.find((v) => !st.buildings[v] && !T(st).verts[v].adj.some((u) => st.buildings[u]) && !T(st).verts[v].hexes.includes(l1 === h ? l2 : l1)
+    && !st.layout.fishGrounds.some((g) => g.verts.includes(v)));
+  const v2 = corner(l2);
+  B(st, v2, 2, 'city');
+  // keep everything else quiet on a 4
+  for (const g of st.layout.fishGrounds) if (g.num === 4) g.num = 5;
+  roll(st, 4);
+  settleAll(st);
+  eq(pip(st, 2), 2, 'a city draws 2 tokens');
+  st.robber = l2;
+  st.phase = 'preroll'; st.flags.sc = {};
+  roll(st, 10);
+  settleAll(st);
+  eq(pip(st, 2), 2, 'the robber scares the fish of that lake away');
+  const v1 = corner(l1);
+  B(st, v1, 3);
+  st.phase = 'preroll';
+  roll(st, 3);
+  settleAll(st);
+  eq(pip(st, 3), 1, 'the other lake still fishes');
+});
+test('player 2 spends fish and hands on the old boot during their part', () => {
+  for (const n of [5, 6]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    giveFish(st, p2, [3, 1]);
+    st.fishSupply.splice(st.fishSupply.indexOf('boot'), 1);
+    st.players[p2].boot = true;
+    E.apply(st, { t: 'end_turn' });
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    const acts = E.actions(st);
+    ok(acts.some((a) => a.t === 'fish' && a.what === 'take'), 'fish actions listed for player 2');
+    ok(acts.some((a) => a.t === 'give_boot'), 'the boot can be passed');
+    E.apply(st, { t: 'fish', what: 'take', res: 'ore' });
+    eq([st.players[p2].hand.ore, st.players[p2].fish], [1, []]);
+    E.apply(st, { t: 'give_boot', to: (p2 + 1) % n });
+    eq([st.players[p2].boot, st.players[(p2 + 1) % n].boot], [false, true]);
+    eq(tokenCount(st), 44);
+  }
+});
+test('5-6 setup: a second settlement on either lake or a ground draws a token', () => {
+  const st = E.newGame({ seed: 6, scenario: 'fishing', first: 0, players: seatsOf(6) });
+  const water = (v) => st.layout.fishGrounds.some((g) => g.verts.includes(v)) || T(st).verts[v].hexes.some((h) => st.layout.lakes.includes(h));
+  let guard = 0;
+  while (st.phase === 'setup' && guard++ < 80) {
+    const d = E.decision(st);
+    if (d.type === 'setup_building') {
+      const spots = E.setupSpots(st);
+      const lakeSpot = spots.find((x) => T(st).verts[x].hexes.includes(st.layout.lakes[1]));
+      const v = d.round === 2 ? (lakeSpot != null ? lakeSpot : spots.find(water)) : spots.find((x) => !water(x));
+      E.apply(st, { t: 'place_building', v });
+    } else E.apply(st, { t: 'place_road', e: E.setupRoadSpots(st)[0] });
+  }
+  eq(st.players.map((p) => p.fish.length + (p.boot ? 1 : 0)), [1, 1, 1, 1, 1, 1]);
+  eq(tokenCount(st), 44);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
