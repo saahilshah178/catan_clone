@@ -1,6 +1,8 @@
 /* Corsair Reach (the explorers & pirates game) — constants: terrains, costs, piece limits, the supply,
  * the two unexplored regions' contents, spice farm abilities and the three mission tracks.
- * Everything here follows the explorers & pirates rulebook (final scenario, 3-4 players). */
+ * Everything here follows the explorers & pirates rulebook (final scenario, 3-4 players); the 5-6 player
+ * extension's box (bigger regions, more lairs, hauls and sacks, a bigger supply) is EP.BIG, and
+ * EP.boxFor(n) picks the right set for n players. */
 (function (root) {
   'use strict';
   const EP = (root.EP = root.EP || {});
@@ -98,4 +100,59 @@
   EP.START_TILES = ['hills', 'hills', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture',
     'fields', 'fields', 'mountains', 'mountains', 'mountains'];
   EP.START_DISCS = [3, 3, 4, 4, 5, 6, 6, 8, 8, 9, 10, 10, 11, 11, 12];
+
+  /* The 5-6 player extension (final scenario of its 2025 rulebook). The paired-players turn needs no
+   * constant; everything that grows with the box is here. Pieces per player, starting gold, the ships'
+   * movement, the costs, the mission tracks and the 17 points to win are the same as with 3-4. */
+  EP.BIG = {
+    SUPPLY_START: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },   // 19 + the 5-6 box's 5 of each
+    FISH_HAULS: 8,
+    SPICE_SACKS: 36,          // one per player on each of the six spice farms
+    // 20 face-down hexes each, as the rulebook's table lists them (one sea hex in each stack)
+    REGIONS: {
+      parrot: {
+        name: 'Parrot hexes',
+        tiles: ['hills', 'forest', 'forest', 'pasture', 'fields', 'fields', 'mountains', 'mountains', 'mountains', 'sea',
+          'gold', 'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
+        shoals: [1, 2, 3],
+        discs: [2, 3, 4, 5, 5, 6, 9, 9, 10],
+        spices: ['swift', 'fastgold', 'pirate'],
+        pirateBonus: 5,
+      },
+      goose: {
+        name: 'Goose hexes',
+        tiles: ['hills', 'hills', 'forest', 'pasture', 'pasture', 'fields', 'fields', 'mountains', 'mountains', 'sea',
+          'gold', 'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
+        shoals: [4, 5, 6],
+        discs: [3, 4, 4, 5, 8, 9, 10, 10, 11],
+        spices: ['swift', 'fastgold', 'pirate'],
+        pirateBonus: 4,
+      },
+    },
+    // eight lair tokens (one per gold field): the six of the 3-4 game plus a 4 and a 10, still off 6 and 8
+    LAIR_NUMBERS: [3, 4, 4, 5, 9, 10, 10, 11],
+    // the starting island's 21 shuffled land hexes (base game + 5-6 box) and the 22 discs printed on the
+    // chart (the 22nd is the 6 on the frame pasture)
+    START_TILES: ['hills', 'hills', 'hills', 'forest', 'forest', 'forest', 'forest', 'forest',
+      'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'fields', 'fields', 'fields',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains'],
+    START_DISCS: [2, 3, 3, 4, 4, 4, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 10, 10, 10, 11, 11, 12],
+  };
+
+  /* The components for a game of n players: { big, supply, fishHauls, spiceSacks, regions, lairNumbers,
+   * startTiles, startDiscs }. 3-4 players get exactly the constants above. */
+  EP.boxFor = function (n) {
+    const big = n >= 5;
+    const B = big ? EP.BIG : EP;
+    return {
+      big,
+      supply: Object.assign({}, B.SUPPLY_START),
+      fishHauls: B.FISH_HAULS,
+      spiceSacks: B.SPICE_SACKS,
+      regions: B.REGIONS,
+      lairNumbers: B.LAIR_NUMBERS.slice(),
+      startTiles: B.START_TILES.slice(),
+      startDiscs: B.START_DISCS.slice(),
+    };
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
