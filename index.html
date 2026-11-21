@@ -2463,7 +2463,10 @@ select:disabled { opacity: 0.75; }
     );
   }
 
-  function lake(rand) {
+  // where the printed numbers sit on the water: four in a square (2, 3, 11, 12), two side by side (the 5–6 lake)
+  const LAKE_SPOTS = { 4: [[-12.5, 13], [12.5, 13], [-12.5, -11], [12.5, -11]], 2: [[-12.5, 1], [12.5, 1]], 1: [[0, 1]], 3: [[-13, 13], [13, 13], [0, -11]] };
+  function lake(rand, nums) {
+    nums = nums && nums.length ? nums : [2, 3, 11, 12];
     let s = bgr('tb-g-meadow') + meadowBits(rand);
     s += `<path d="${blob(0, 3, 58, 54, rand, 14, 0.12)}" fill="#e6d7a0"/>`;
     s += `<path d="${blob(0, 3, 52, 48, rand, 14, 0.12)}" fill="#8cc9b4"/>`;
@@ -2483,7 +2486,8 @@ select:disabled { opacity: 0.75; }
     // reeds round the shore
     s += reeds(-38, -22, rand, 5) + reeds(40, 4, rand, 4) + reeds(-20, 44, rand, 4) + reeds(22, -42, rand, 3);
     // the four numbers printed on the water
-    s += lakeNum(11, -12.5, -11) + lakeNum(12, 12.5, -11) + lakeNum(2, -12.5, 13) + lakeNum(3, 12.5, 13);
+    const spots = LAKE_SPOTS[nums.length] || LAKE_SPOTS[4];
+    nums.slice(0, 4).forEach((n, i) => { s += lakeNum(n, spots[i][0], spots[i][1]); });
     return s;
   }
 
@@ -2713,10 +2717,11 @@ select:disabled { opacity: 0.75; }
     if (terrain === 'sea') return CA ? CA.tile('sea', seed) : '';
     if (!OWN[terrain] && !COMMODITY_HEX[terrain]) return BA.tile(terrain, seed);
     const paths = (info && info.paths) || [];
-    const key = terrain + ':' + seed + ':' + paths.join(',');
+    const nums = (info && info.nums) || null;
+    const key = terrain + ':' + seed + ':' + paths.join(',') + (nums ? ':' + nums.join(',') : '');
     if (!tileCache[key]) {
       const rand = rng(seed + 31);
-      const body = COMMODITY_HEX[terrain] ? commodityHex(terrain, rand, paths) : OWN[terrain](rand);
+      const body = COMMODITY_HEX[terrain] ? commodityHex(terrain, rand, paths) : OWN[terrain](rand, nums);
       tileCache[key] = `<g clip-path="url(#bh-hexclip)">${body}</g>` + rimLines();
     }
     return tileCache[key];

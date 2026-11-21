@@ -950,6 +950,24 @@ select:disabled { opacity: 0.75; }
   .sf #board { width: 100%; }
   .menu-link { padding: 4px 9px; }
 }
+
+/* ---------- five and six players ---------- */
+.pairno {
+  display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; flex: none;
+  font: 800 11px/1 var(--font-display); border: 1.5px solid var(--ink-2); color: var(--ink-2); background: transparent;
+}
+.pairno.one { border-color: var(--ink); color: var(--ink); }
+.pairno.now { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.pairno.two:not(.now) { border-style: dashed; }
+.l-pair { font-weight: 700; border-top: 1px dashed var(--line); padding-top: 3px; }
+.counts { display: inline-flex; }
+.counts .btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.ng-big { margin: 6px 0 0; font-size: 12.5px; }
+.tabs button.locked { opacity: 0.5; cursor: not-allowed; }
+.sf .rivals { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.sf .prows { gap: 5px; }
+.sf .prow { padding: 5px 8px; }
+@media (max-width: 640px) { .sf .rivals { grid-template-columns: 1fr; } }
 .menu-link { text-decoration: none; color: var(--ink-2); font-weight: 600; }
 .menu-link:hover { color: var(--ink); }
 </style>
@@ -6055,7 +6073,7 @@ select:disabled { opacity: 0.75; }
       const flip = ed.x * S < box.x + box.w / 2; // ships on the west half face west, out to sea
       s += `<g class="ship-wake"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.line}" stroke-width="5" stroke-linecap="round" opacity=".55"/>` +
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.fill}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/></g>`;
-      s += `<g transform="translate(${f(ed.x * S)},${f(ed.y * S - 2)})" class="piece shipp${sel ? ' sel' : ''}"><title>${esc(state.players[p].name + "'s ship" + (newShips.has(e) && state.cur === p ? ' (placed this turn)' : ''))}</title>` +
+      s += `<g transform="translate(${f(ed.x * S)},${f(ed.y * S - 2)})" class="piece shipp${sel ? ' sel' : ''}"><title>${esc(state.players[p].name + "'s ship" + (newShips.has(e) && SF.E.actor(state) === p ? ' (placed this turn)' : ''))}</title>` +
         (sel ? `<circle r="24" class="sel-ring"/>` : '') + `<g class="${fresh.edges[e] ? 'pop' : ''}"><g transform="scale(${PK})">${Art.ship(c, { flip })}</g></g></g>`;
     });
 
@@ -6129,6 +6147,7 @@ select:disabled { opacity: 0.75; }
     { id: 'turn', name: 'Your turn' },
     { id: 'sea', name: 'Ships and the sea' },
     { id: 'cards', name: 'Development cards' },
+    { id: 'six', name: 'Five or six players' },
     { id: 'strategy', name: 'Strategy' },
     { id: 'scenarios', name: 'Scenarios' },
   ];
@@ -6167,7 +6186,7 @@ select:disabled { opacity: 0.75; }
         <tr><td>${icon('ship', 'sm')} Ship</td><td>${cost(SF.COST.ship)}</td><td>Along an edge touching sea. ${L().ships} pieces.</td></tr>
         <tr><td>${icon('settlement', 'sm')} Settlement</td><td>${cost(SF.COST.settlement)}</td><td>On a corner your roads or ships reach.</td></tr>
         <tr><td>${icon('city', 'sm')} City</td><td>${cost(SF.COST.city)}</td><td>Replaces one of your settlements; the settlement returns to you.</td></tr>
-        <tr><td>${icon('devcard', 'sm')} Development card</td><td>${cost(SF.COST.dev)}</td><td>Drawn from a face-down deck of 25.</td></tr>
+        <tr><td>${icon('devcard', 'sm')} Development card</td><td>${cost(SF.COST.dev)}</td><td>Drawn from a face-down deck of 25 (34 with five or six players).</td></tr>
       </tbody></table>`,
 
     turn: () => `
@@ -6175,7 +6194,7 @@ select:disabled { opacity: 0.75; }
       <p>You may play one development card before rolling (a Knight, to chase the robber off your hex). Then roll both dice.</p>
       <h3>2. Production</h3>
       <p>Every land hex showing the total pays the buildings on its corners, unless the robber stands on it. A <b>gold field</b> pays any resource you like instead: 1 per settlement, 2 per city, chosen one by one from the supply.</p>
-      <p>The supply holds 19 of each resource. If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; then they take what is left.</p>
+      <p>The supply holds 19 of each resource (24 with five or six players). If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; then they take what is left.</p>
       <h3>A roll of 7</h3>
       <ul>
         <li>Nothing is produced.</li>
@@ -6194,7 +6213,7 @@ select:disabled { opacity: 0.75; }
       <p>The supply swaps 4 matching cards for any 1. A settlement or city on a <b>port</b> edge improves your rate: a 3:1 port for any resource, a 2:1 port for the resource shown on its sign. Ports sit on the coast, with a little pier reaching out into the water.</p>
       <p>On your turn you can also offer any trade to another player; they may accept or decline. The computer players sometimes make offers to you on their own turn too.</p>
       <h3>Winning</h3>
-      <p>The moment you have the target number of points on your own turn, you win. Points you reach on someone else's turn count once your turn comes round.</p>`,
+      <p>The moment you have the target number of points on your own turn, you win. Points you reach on someone else's turn count once your turn comes round. (With five or six players you can also win in your part as the second player.)</p>`,
 
     sea: () => `
       <h3>Roads and ships</h3>
@@ -6208,22 +6227,54 @@ select:disabled { opacity: 0.75; }
       <h3>Islands and the island bonus</h3>
       <p>Each group of touching land hexes is an island. The islands your opening settlements stand on are your home islands. The first time you found a settlement on any other island, you earn the <b>island bonus</b> (usually 2 points). You earn it once per island, but every player can earn it for the same island. A small <b>+2</b> flag on the chart marks the islands that would still pay you, and the build markers show <b>+2</b> where a settlement would claim one.</p>
       <h3>Fog</h3>
-      <p>In the Sea of Mist the eastern waters are hidden. A fog hex counts as sea until someone places a road or ship (built, free or moved) on an edge with a corner touching it. Then it is turned over: land, gold or open sea. Whoever reveals land takes 1 matching resource as a finder's reward (a gold field lets them choose); land gets the next number disc from the fog pile. New land joins any island it touches, or becomes an island of its own.</p>
+      <p>In the Sea of Mist the waters beyond the home island are hidden. A fog hex counts as sea until someone places a road or ship (built, free or moved) on an edge with a corner touching it. Then it is turned over: land, gold or open sea. Whoever reveals land takes 1 matching resource as a finder's reward (a gold field lets them choose); land gets the next number disc from the fog pile. New land joins any island it touches, or becomes an island of its own.</p>
       <h3>Gold fields</h3>
       <p>Gold fields never carry a 6 or an 8 on a fair chart. When one produces, you choose each resource from the supply, so it fills whatever gap your hand has.</p>`,
 
     cards: () => {
       let s = `<h3>Buying and playing</h3>
       <p>A development card costs ${cost(SF.COST.dev)}. Keep it hidden in your hand. You may play <b>one</b> card per turn, before or after rolling, but never a card you bought this same turn. Victory Point cards are never played: they count for you as soon as you draw them, hidden from the others.</p>
-      <table class="rt"><thead><tr><th>Card</th><th>In the deck</th><th>What it does</th></tr></thead><tbody>`;
+      <table class="rt"><thead><tr><th>Card</th><th>In the deck (5-6 players)</th><th>What it does</th></tr></thead><tbody>`;
       for (const id of SF.DEV_IDS) {
         const C = SF.DEV[id];
-        s += `<tr><td><b>${esc(C.name)}</b></td><td>${C.n}</td><td>${esc(C.text)}</td></tr>`;
+        s += `<tr><td><b>${esc(C.name)}</b></td><td>${C.n} <span class="muted">(${SF.boxFor ? SF.boxFor(5).dev[id] : C.n})</span></td><td>${esc(C.text)}</td></tr>`;
       }
       s += `</tbody></table>
       <h3>Special cards</h3>
       <div class="rule-track"><div><strong>Largest Army</strong> <span class="muted">2 points</span><p>The first player to have played 3 Knights takes it. Someone else takes it from them only by playing strictly more Knights.</p></div></div>
       <div class="rule-track"><div><strong>Longest Route</strong> <span class="muted">2 points</span><p>The first player with an unbroken line of at least 5 roads and ships takes it. A rival's building on a corner cuts a line there, and a road and a ship only count as one line where your own building joins them. Someone else takes it only with a strictly longer line. If the holder's line is cut and nobody is clearly longest, nobody holds it.</p></div></div>`;
+      return s;
+    },
+
+    six: () => {
+      let s = `<h3>What the extension adds</h3>
+      <p>Choose <b>5 or 6 players</b> in the New game dialog (or in an online room's lobby) and the table changes in three ways.</p>
+      <ul>
+        <li><b>A bigger chart.</b> Every scenario is redrawn wider and deeper, still ringed by open water, with room for more ports (up to 11).</li>
+        <li><b>More in the box.</b> The supply holds 24 of each resource instead of 19, and the development deck has 34 cards instead of 25: six more Knights and one more each of Road Building, Invention and Monopoly. Each player still has the same pieces: ${L().roads} roads, ${L().ships} ships, ${L().settlements} settlements and ${L().cities} cities.</li>
+        <li><b>Paired turns.</b> Every turn is shared by two players, as described below. The goal, the points and the scenario's island bonus stay the same.</li>
+      </ul>
+      <h3>The paired players turn</h3>
+      <p>The player whose turn it is, <b>player 1</b>, takes a completely ordinary turn: roll, collect, trade with anyone, build, play a card. If they reach the target, the game ends on the spot.</p>
+      <p>When player 1 ends their turn, <b>player 2</b> takes a turn part of their own. Player 2 is the player <b>third to the left</b> of player 1. In the standings a small <b>1</b> and <b>2</b> next to the names show who holds which role, and the banner tells you when the second part begins. Then play passes to the next player on the left, who is the new player 1, with a new player 2 three seats on.</p>
+      <p>In their part, player 2:</p>
+      <ul>
+        <li>does <b>not roll</b>: nothing is produced and nothing happens "before the roll";</li>
+        <li>may trade with the <b>supply and their ports</b>, but may not offer trades to other players or be offered any;</li>
+        <li>may <b>build</b> anything: roads, <b>ships</b>, settlements and cities, and buy development cards, by the usual rules;</li>
+        <li>may <b>move one ship</b> by the usual rules (a ship built in this part stays put);</li>
+        <li>may play <b>one development card</b>, but not one bought in this same part. A card bought as player 2 can be played in your next turn or part;</li>
+        <li><b>can win</b>: reaching the target ends the game at once.</li>
+      </ul>
+      <p>If you are player 2 the page works as in your own turn, with the roll button gone and the "Other players" trade tab greyed out. The End my part button hands the turn on.</p>
+      <h3>How each chart grows</h3>`;
+      const grow = {
+        outer_isles: 'The home island swells to 30 hexes, with a handful of small isles out in the strait, some with gold.',
+        scattered: 'Six islands now, each with every resource, around the gold-rich islet, so there is room for six starting positions.',
+        mist: 'The mist bank is bigger: 25 hidden spaces beyond a larger home island, more to discover and more reward for the finders.',
+        random: 'Every game deals a fresh chart, now with 42 land hexes: a large home island and several outer isles.',
+      };
+      for (const sc of SF.SCENARIOS || []) s += `<div class="rule-track"><div><strong>${esc(sc.name)}</strong><p>${grow[sc.id] || ''}</p></div></div>`;
       return s;
     },
 
@@ -6308,11 +6359,12 @@ select:disabled { opacity: 0.75; }
   const decision = () => (backdrop() ? { type: 'wait', player: -1 } : E().decision(U.state));
   U.decision = decision;
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'],
+    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'],
     scenario: 'outer_isles', shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 0,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  U.BOT_NAMES = ['Marina', 'Tobin', 'Greer'];
+  U.BOT_NAMES = ['Marina', 'Tobin', 'Greer', 'Pike', 'Isla']; // the rivals' names, as the room server seats them
+  U.PLAYER_COUNTS = [4, 5, 6];
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   U.LEVEL_LABEL = LEVEL_LABEL;
   const DEV_NAME = (c) => (SF.DEV[c] && SF.DEV[c].name) || c;
@@ -6399,7 +6451,8 @@ select:disabled { opacity: 0.75; }
     const s = U.settings;
     const colors = Object.keys(Art.COLORS).filter((c) => c !== s.color);
     const players = [{ name: (s.name || 'Player').slice(0, 14), color: s.color, bot: null }];
-    U.BOT_NAMES.forEach((n, i) => players.push({ name: n, color: colors[i], bot: s.levels[i] }));
+    const n = U.PLAYER_COUNTS.includes(s.players) ? s.players : 4;
+    U.BOT_NAMES.slice(0, n - 1).forEach((name, i) => players.push({ name, color: colors[i], bot: s.levels[i] }));
     const sc = SF.scenario ? SF.scenario(s.scenario) : null;
     return {
       seed, players, scenario: s.scenario, target: s.target || (sc && sc.target) || 13,
@@ -6426,9 +6479,20 @@ select:disabled { opacity: 0.75; }
   }
   U.resetUi = resetUi;
 
+  // settings saved by an older version have three levels and no player count
+  U.fixSettings = function () {
+    const s = U.settings;
+    if (!U.PLAYER_COUNTS.includes(s.players)) s.players = 4;
+    if (!Array.isArray(s.levels)) s.levels = [];
+    s.levels = s.levels.slice(0, 5);
+    while (s.levels.length < 5) s.levels.push('medium');
+    s.levels = s.levels.map((l) => (LEVEL_LABEL[l] ? l : 'medium'));
+  };
+
   U.boot = function () {
     const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
+    U.fixSettings();
     if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!SF.E || !SF.E.newGame) {
       $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Saltwind Isles has no engine yet.</span></div></div>`;
@@ -6738,10 +6802,11 @@ select:disabled { opacity: 0.75; }
       btns = btn('Final scores', 'show-over') + btn('New game', 'open-new', 'primary');
     } else if (!mine) {
       const seat = view && view.seats[d.player];
-      title = esc(who.name) + ' ' + (BOT_VERB[d.type] || 'is deciding');
-      detail = st.cur === me ? 'Waiting on them before your turn continues.' : (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'The log on the right shows every move.';
+      title = esc(who.name) + ' ' + (d.paired && d.type === 'main' ? 'takes the second part of the turn' : BOT_VERB[d.type] || 'is deciding');
+      const waitingOnMe = st.cur === me && st.p2 == null && st.phase !== 'setup';
+      detail = waitingOnMe ? 'Waiting on them before your turn continues.' : (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + (d.paired ? 'They build and trade with the supply only. ' : '') + 'The log on the right shows every move.';
       if (seat && seat.kind === 'human' && seat.online) {
-        if (st.cur !== me) detail = (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'Waiting for ' + esc(who.name) + ' to move.';
+        if (!waitingOnMe) detail = (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'Waiting for ' + esc(who.name) + (d.paired ? ' to finish their part.' : ' to move.');
       } else if (seat && seat.kind === 'human') {
         // a person who has stopped answering holds up the table: the host can seat a bot
         const host = view.host === view.you;
@@ -6803,9 +6868,14 @@ select:disabled { opacity: 0.75; }
 
   function mainBanner() {
     const st = U.state, me = U.me, m = ui.mode;
-    const done = btn('Done', 'mode-off') + btn('End turn', 'end', 'primary', 'title="Shortcut: E"');
+    const p2 = st.p2 != null && st.p2 === me; // our part as the second player
+    const endBtn = btn(p2 ? 'End my part' : 'End turn', 'end', 'primary', 'title="Shortcut: E"');
+    const done = btn('Done', 'mode-off') + endBtn;
     if (!m) {
-      return ['Your move', rollSummary() + 'Build, trade, buy or play a development card, move a ship, then end your turn.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
+      if (p2) return ['Your part of the turn', 'You are the second player this turn: build, buy, trade with the supply, play one development card or move a ship. No dice and no trades with players. Then end your part.', endBtn];
+      const second = st.paired ? E().second(st) : -1;
+      const tail = second >= 0 ? ' Then ' + esc(st.players[second].name) + ' takes the second part of the turn.' : '';
+      return ['Your move', rollSummary() + 'Build, trade, buy or play a development card, move a ship, then end your turn.' + tail, endBtn];
     }
     switch (m.type) {
       case 'road': return ['Build a road', 'Click a glowing edge. Roads go along land and must join your road network or one of your buildings.', done];
@@ -6828,10 +6898,10 @@ select:disabled { opacity: 0.75; }
     if (card === 'victory_point') return 'Victory point cards are never played: each already counts 1 point for you.';
     const held = (pl.dev || []).filter((c) => c === card).length;
     const fresh = (pl.devNew || []).filter((c) => c === card).length;
-    if (!held && fresh) return 'You bought this card this turn. You can play it from your next turn on.';
+    if (!held && fresh) return 'You bought this card ' + (st.p2 != null ? 'in this part of the turn' : 'this turn') + '. You can play it from your next turn on.';
     if (!held) return 'You do not hold this card.';
     if (st.phase === 'setup') return 'Development cards are played once the game is under way.';
-    if (d.player !== me || st.cur !== me || (d.type !== 'preroll' && d.type !== 'main')) return 'You can play development cards on your own turn, before or after rolling.';
+    if (d.player !== me || E().actor(st) !== me || (d.type !== 'preroll' && d.type !== 'main')) return st.paired ? 'You can play development cards on your own turn, before or after rolling, or in your part as second player.' : 'You can play development cards on your own turn, before or after rolling.';
     if (st.flags && st.flags.devPlayed) return 'You have already played a development card this turn. One per turn.';
     if (card === 'road_building') {
       const pc = E().pieces(st, me);
@@ -6915,6 +6985,7 @@ select:disabled { opacity: 0.75; }
   function standingsHTML(d) {
     const st = U.state, E_ = E();
     let rows = '';
+    const second = st.paired && st.phase !== 'setup' ? E_.second(st) : -1;
     for (const p of st.players) {
       const c = Art.COLORS[p.color];
       const vp = U.visibleVP(st, p.id);
@@ -6935,6 +7006,8 @@ select:disabled { opacity: 0.75; }
       rows +=
         `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}">` +
         `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
+        (second >= 0 && p.id === st.cur ? `<span class="pairno one${st.p2 == null ? ' now' : ''}" title="Player 1 this turn: rolls and plays the whole turn">1</span>` : '') +
+        (second >= 0 && p.id === second ? `<span class="pairno two${st.p2 != null ? ' now' : ''}" title="Player 2 this turn: after player 1, builds and trades with the supply">2</span>` : '') +
         `${seatLabel(p)}<span class="pvp" title="Victory points${p.id === U.me ? '' : ' you can see (hidden victory point cards are not shown)'}">${vp}<small>/${st.target}</small></span></div>` +
         `<div class="prow-stats">` +
         `<span title="Resource cards in hand">${icon('cards', 'sm')}${handSize(st, p.id)}</span>` +
@@ -6979,10 +7052,12 @@ select:disabled { opacity: 0.75; }
   function buildHTML(d) {
     const st = U.state, me = U.me, E_ = E();
     const myMain = d.type === 'main' && d.player === me;
+    const p2 = myMain && st.p2 === me;
     const pc = E_.pieces(st, me);
+    const notNow = st.paired ? 'Only during your own turn after rolling, or in your part as second player' : 'Only during your own turn, after rolling';
     const item = (mode, label, ic, cost, spots, left, noneMsg, key) => {
       let why = '';
-      if (!myMain) why = 'Only during your own turn, after rolling';
+      if (!myMain) why = notNow;
       else if (left <= 0) why = 'No pieces left';
       else if (!afford(st, me, cost)) why = 'Needs ' + U.listCards(cost);
       else if (!spots) why = noneMsg;
@@ -6997,7 +7072,7 @@ select:disabled { opacity: 0.75; }
     s += item('city', 'City', 'city', COST.city, E_.citySpots(st, me).length, pc.cities, 'You have no settlement to raise', 'C');
     // buying a development card is immediate
     let why = '';
-    if (!myMain) why = 'Only during your own turn, after rolling';
+    if (!myMain) why = notNow;
     else if (!(st.devDeck || []).length) why = 'The deck is empty';
     else if (!afford(st, me, COST.dev)) why = 'Needs ' + U.listCards(COST.dev);
     s += `<button class="build" data-act="buy-dev" ${why ? `aria-disabled="true" data-why="${esc('Development card: ' + why.charAt(0).toLowerCase() + why.slice(1))}." title="${esc(why)}"` : 'title="Shortcut: V"'}>` +
@@ -7005,16 +7080,16 @@ select:disabled { opacity: 0.75; }
     // moving a ship
     let mwhy = '';
     const movable = myMain ? safe(() => E_.movableShips(st, me), []) : [];
-    if (!myMain) mwhy = 'Only during your own turn, after rolling';
+    if (!myMain) mwhy = notNow;
     else if (st.shipMoved) mwhy = 'You have already moved a ship this turn';
     else if (!movable.length) mwhy = (st.ships || []).some((x) => x === me) ? 'None of your ships can move: only a ship at the open end of a route, not placed this turn and not beside the pirate' : 'You have no ships yet';
     const mon = ui.mode && ui.mode.type === 'move';
     s += `<button class="build${mon ? ' on' : ''}" data-act="mode" data-mode="move" ${mwhy ? `aria-disabled="true" data-why="${esc('Move a ship: ' + mwhy.charAt(0).toLowerCase() + mwhy.slice(1))}." title="${esc(mwhy)}"` : 'title="Shortcut: M"'}>` +
       `<span class="build-top">${icon('move')}<strong>Move ship</strong><em>${st.shipMoved ? 'used' : '1/turn'}</em></span><span class="cost free">free</span></button>`;
     s += `</div><div class="me-actions">` +
-      `<button class="btn" data-act="open-trade" ${myMain ? 'title="Shortcut: T"' : 'aria-disabled="true" data-why="You can trade during your own turn, after rolling." title="Only during your own turn, after rolling"'}>${icon('swap', 'sm')} Trade</button>` +
+      `<button class="btn" data-act="open-trade" ${myMain ? `title="Shortcut: T${p2 ? '. As the second player you trade with the supply only' : ''}"` : 'aria-disabled="true" data-why="You can trade during your own turn, after rolling." title="' + notNow + '"'}>${icon('swap', 'sm')} Trade</button>` +
       `<button class="btn" data-act="hint" ${d.player === me && st.phase !== 'over' ? 'title="Shortcut: H"' : 'disabled'}>${icon('bulb', 'sm')} Hint</button>` +
-      `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>End turn</button></div>`;
+      `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>${p2 ? 'End my part' : 'End turn'}</button></div>`;
     return s;
   }
 
@@ -7637,7 +7712,7 @@ select:disabled { opacity: 0.75; }
     }
     const host = v.host === v.you;
     return `<div class="ng-preview lobby-chart"><svg viewBox="${chartCache.vb}" class="preview-board sf-preview" id="lobby-chart" role="img" aria-label="The chart this game will be played on">${chartCache.svg}</svg>` +
-      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on.${pv.scenario === 'mist' ? ' The mist hides what lies to the east.' : ''}</span></div></div>`;
+      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on.${pv.scenario === 'mist' ? ' The mist hides the waters beyond the home island.' : ''}</span></div></div>`;
   }
 
   function optsHTML(v) {
@@ -7645,7 +7720,11 @@ select:disabled { opacity: 0.75; }
     const lock = host ? '' : ' disabled';
     const sc = SF.scenario(o.scenario);
     const check = (k, label) => `<label class="check"><input type="checkbox" id="ro-${k}" data-ropt="${k}"${o[k] ? ' checked' : ''}${lock}><span><strong>${label}</strong></span></label>`;
+    const n = [4, 5, 6].includes(o.players) ? o.players : 4;
     return (
+      `<label class="field"><span>Players</span><select id="ro-players" data-ropt="players"${lock}>` +
+      [4, 5, 6].map((c) => `<option value="${c}"${c === n ? ' selected' : ''}>${c} players${c >= 5 ? ' (bigger chart, paired turns)' : ''}</option>`).join('') + `</select></label>` +
+      (n >= 5 ? `<p class="muted ng-big">With five or six players every turn has a second part: another player builds and trades with the supply, with no dice.</p>` : '') +
       `<label class="field"><span>Scenario</span><select id="ro-scenario" data-ropt="scenario"${lock}>` +
       SF.SCENARIOS.map((x) => `<option value="${x.id}"${x.id === sc.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('') + `</select></label>` +
       `<p class="scen-now">${esc(sc.blurb)} <span class="scen-meta">${sc.setup === 'home' ? 'Start on the home island' : 'Start anywhere'} · island bonus +${sc.islandBonus}.</span></p>` +
@@ -7667,7 +7746,7 @@ select:disabled { opacity: 0.75; }
     const hostName = v.seats[v.host] ? v.seats[v.host].name : 'the host';
     const body =
       codeBlock() +
-      `<div class="lobby sf-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of 4</p>${seatsHTML(v, true)}</div>` +
+      `<div class="lobby sf-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of ${v.seats.length}</p>${seatsHTML(v, true)}</div>` +
       `<div class="lobby-col"><p class="dlg-label">Game options</p>${optsHTML(v)}</div></div>`;
     // the line that says what happens next sits beside the buttons, where it is always in view
     const next = host
@@ -7706,7 +7785,7 @@ select:disabled { opacity: 0.75; }
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Sail one chart with up to three friends. Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Sail one chart with up to five friends (four to six players). Bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -7783,7 +7862,7 @@ select:disabled { opacity: 0.75; }
       const m = readEntry(), s = U.settings;
       if (!m) return;
       // the room starts from the options of the solo New game dialog
-      const opts = { scenario: s.scenario, target: s.target || 0, shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair };
+      const opts = { players: s.players || 4, scenario: s.scenario, target: s.target || 0, shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair };
       enterWith({ op: 'create', name: m.name, opts }, m, false);
     },
     'on-join'() {
@@ -7846,7 +7925,7 @@ select:disabled { opacity: 0.75; }
       else if (val) set({ op: 'seat', seat, kind: 'bot', level: val.split(':')[1] });
     } else if (el.dataset.ropt) {
       const k = el.dataset.ropt, o = {};
-      o[k] = k === 'target' ? parseInt(el.value, 10) || 0 : k === 'scenario' ? el.value : el.checked;
+      o[k] = k === 'target' || k === 'players' ? parseInt(el.value, 10) || 0 : k === 'scenario' ? el.value : el.checked;
       set({ op: 'opts', opts: o });
     } else if (el.id === 'lb-name') {
       rename(el.value);
@@ -8003,7 +8082,10 @@ select:disabled { opacity: 0.75; }
     const h = st.players[me].hand;
     let body = `<div class="tabs" role="tablist">` +
       `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">Supply and ports</button>` +
-      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Other players</button></div>`;
+      (st.p2 != null
+        ? `<button role="tab" class="locked" aria-disabled="true" data-act="trade-tab" data-tab="rivals" data-why="As the second player you trade with the supply only, not with other players." title="As the second player you trade with the supply only">Other players</button></div>`
+        : `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Other players</button></div>`);
+    if (st.p2 != null) t.tab = 'supply';
     let actions = '';
     if (t.tab === 'supply') {
       const ratio = t.give ? E_.tradeRatio(st, me, t.give) : 0;
@@ -8099,7 +8181,8 @@ select:disabled { opacity: 0.75; }
     const s = U.settings;
     const colors = Object.keys(Art.COLORS);
     const sc = SF.scenario(s.scenario);
-    const key = [m.seed, s.scenario, s.shuffleTiles, s.shuffleNumbers, s.shufflePorts, s.fair].join(':');
+    const n = U.PLAYER_COUNTS.includes(s.players) ? s.players : 4;
+    const key = [m.seed, s.scenario, s.shuffleTiles, s.shuffleNumbers, s.shufflePorts, s.fair, n].join(':');
     if (!previewCache[key]) {
       let svg = '', vb = '0 0 100 70';
       try {
@@ -8113,6 +8196,9 @@ select:disabled { opacity: 0.75; }
     const check = (k, label, note) => `<label class="check"><input type="checkbox" id="ng-${k}" data-bind="${k}" ${s[k] ? 'checked' : ''}><span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span></label>`;
     const sel = (i) => `<label class="rival"><span>${U.BOT_NAMES[i]}</span><select id="ng-l${i}" data-bind="level" data-i="${i}">` +
       ['easy', 'medium', 'hard'].map((l) => `<option value="${l}" ${s.levels[i] === l ? 'selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('') + `</select></label>`;
+    const counts = `<div class="field"><span>Players</span><div class="seg counts" role="group" aria-label="Number of players">` +
+      U.PLAYER_COUNTS.map((c) => btn(c, 'ng-count', 'small' + (c === n ? ' on' : ''), `data-n="${c}" aria-pressed="${c === n}"`)).join('') + `</div>` +
+      `<p class="muted ng-big">${n >= 5 ? 'Five or six players play on a bigger chart, and every turn a second player gets a part of their own: build and trade with the supply, no dice.' : 'Five or six players sail a bigger chart, and each turn a second player gets a build-and-supply-trade part.'}</p></div>`;
     const scen = SF.SCENARIOS.map((x) =>
       `<button class="choice scen${x.id === s.scenario ? ' on' : ''}" data-act="ng-scen" data-id="${x.id}" aria-pressed="${x.id === s.scenario}">` +
       `<strong>${esc(x.name)}</strong><span class="scen-meta">${x.target} points · ${x.setup === 'home' ? 'start on the home island' : 'start anywhere'} · island bonus +${x.islandBonus}</span>` +
@@ -8123,7 +8209,8 @@ select:disabled { opacity: 0.75; }
       `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
-      `<div class="field"><span>Other players</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
+      counts +
+      `<div class="field"><span>Other players</span><div class="rivals">${Array.from({ length: n - 1 }, (_, i) => sel(i)).join('')}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field f-scen"><span>Scenario</span><div class="choices">${scen}</div></div>` +
       `<div class="field f-late"><span>Chart</span>` +
@@ -8134,8 +8221,8 @@ select:disabled { opacity: 0.75; }
       targets.map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}</option>`).join('') + `</select></label>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board sf-preview" role="img" aria-label="Preview of the chart">${pv.svg}</svg>` +
       `<p class="scen-now"><strong>${esc(sc.name)}</strong> ${esc(sc.blurb)}</p>` +
-      `<div class="quick">${btn('Deal again', 'ng-reroll', 'small')}<span class="muted">This is the chart you will play on.${sc.id === 'mist' ? ' The mist hides what lies to the east.' : ''}</span></div></div></div>`;
-    const intro = m.first ? `<p class="intro">Build roads on land and ships at sea, settle new islands for bonus points, pan for gold and keep clear of the pirate. Pick a scenario and how tough your three rivals are.</p>` : '';
+      `<div class="quick">${btn('Deal again', 'ng-reroll', 'small')}<span class="muted">This is the chart you will play on.${sc.id === 'mist' ? ' The mist hides the waters beyond the home island.' : ''}</span></div></div></div>`;
+    const intro = m.first ? `<p class="intro">Build roads on land and ships at sea, settle new islands for bonus points, pan for gold and keep clear of the pirate. Pick a scenario, how many sail and how tough your rivals are.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return {
       title: m.first ? 'Welcome to Saltwind Isles' : 'New game', body: intro + body, cls: 'wide',
@@ -8322,7 +8409,8 @@ select:disabled { opacity: 0.75; }
     },
 
     'ng-color'(ds) { readName(); U.settings.color = ds.c; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l]; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l, ds.l, ds.l]; U.render(); },
+    'ng-count'(ds) { readName(); U.settings.players = parseInt(ds.n, 10); ui.keepScroll = true; U.render(); },
     'ng-scen'(ds) { readName(); U.settings.scenario = ds.id; ui.keepScroll = true; U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); ui.keepScroll = true; U.render(); },
     'ng-start'() { readName(); const seed = ui.modal.seed; ui.modal = null; U.newGame(seed); },

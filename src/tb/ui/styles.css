@@ -57,7 +57,7 @@
 .cl-disc { transform-box: fill-box; transform-origin: center; }
 .cl-disc.pulse { animation: bh-pulse 1.1s ease-out 1; }
 @media (prefers-reduced-motion: reduce) { .cl-disc.pulse { animation: none; } }
-.cl-letter circle { fill: #9a4a22; stroke: #fff; stroke-width: 1.4; }
+.cl-letter circle, .cl-letter rect { fill: #9a4a22; stroke: #fff; stroke-width: 1.4; }
 .cl-letter text { font: 800 9.5px var(--font-display); fill: #fff; }
 .preview-board .cl-letter { transform: translate(-15px, -15px) scale(1.5); }
 
@@ -524,7 +524,5 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 @media (max-width: 680px) {
   .tb-ng .f-players { order: 1; }
 }
-.tb-l2 .cl-letter circle { r: 8.4px; }
-.tb-l2 .cl-letter text { font-size: 7.4px; letter-spacing: -0.3px; }
 /* a toast never takes a click meant for the button under it (a dialog's actions sit at the foot of the screen too) */
 #toast, #toast .toast { pointer-events: none; }

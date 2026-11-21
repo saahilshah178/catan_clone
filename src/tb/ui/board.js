@@ -224,10 +224,8 @@
       const pulse = !!(view.pulseNum && ns.includes(view.pulseNum) && !blocked);
       if (ns.length > 1) s += at(h.id, `<g class="tb-discs${blocked ? ' blocked' : ''}${pulse ? ' pulse' : ''}">${Art.discPair(ns[0], ns[1])}</g>`);
       else {
-        // the 5–6 island's discs run past Y to Za, Zb, Zc: a two-letter tab is drawn a size smaller (styles.css)
-        const letter = view.letters ? hs.letter : null;
-        const disc = CL.Art.disc(ns[0], { blocked, pulse, letter });
-        s += at(h.id, letter && String(letter).length > 1 ? `<g class="tb-l2">${disc}</g>` : disc);
+        // the 5–6 island's discs run past Y to Za, Zb, Zc: CL.Art.disc draws a two-letter tab as a wider pill
+        s += at(h.id, CL.Art.disc(ns[0], { blocked, pulse, letter: view.letters ? hs.letter : null }));
       }
     }
 
