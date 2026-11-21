@@ -194,8 +194,10 @@
     const P = state.players.length;
     const c = { state, p, L, mem, T, P, pl: state.players[p], hand: state.players[p].hand };
     c.box = { rng: (seedOf(state) ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    c.myTurn = state.phase === 'main' && state.cur === p && !state.pending.length;
-    c.canTrade = c.myTurn && !(state.strictPhases && state.flags.built);
+    // myTurn: it is my part of the turn (player 1's, or player 2's in a five or six player game)
+    c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
+    c.canTrade = c.myTurn && !(state.strictPhases && state.flags.built); // supply trades
+    c.canOffer = c.canTrade && state.p2 == null; // offers to players: never in player 2's part
     c.setup = state.phase === 'setup';
     c.sizes = []; c.vp = []; c.rivals = []; c.devCount = [];
     for (let q = 0; q < P; q++) {
@@ -290,7 +292,7 @@
     return 10 + (spotPips(c, v) + portBonus(c, v)) * c.pipV;
   }
   function winBonus(c, vpGain) {
-    return c.state.cur === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
+    return E.actor(c.state) === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
   }
 
   // ---------------------------------------------------------------- roads
@@ -851,7 +853,7 @@
   /* An offer on my own turn: one of `gives` (cards I can spare) for one of `gets` (cards I need). */
   function makeOffer(c, gets, gives, forWhat) {
     const st = c.state, L = c.L;
-    if (!L.offers || !c.canTrade || st.flags.offers >= 20) return null;
+    if (!L.offers || !c.canOffer || st.flags.offers >= 20) return null;
     const hist = offerHistory(c);
     if (hist.n >= L.offers) return null;
     let best = null;
@@ -1263,7 +1265,7 @@
       }
       // one card short: ask a rival for a straight swap (once a turn at most)
       const hist = offerHistory(c);
-      if (!hist.n && st.flags.offers < 20 && coin('offer') < 0.6) {
+      if (c.canOffer && !hist.n && st.flags.offers < 20 && coin('offer') < 0.6) {
         for (const w of wishes) {
           if (missingOf(w.cost) !== 1) continue;
           let get = null;
@@ -1409,7 +1411,7 @@
     if (!a) return '';
     const st = state;
     const d = E.decision(st);
-    const me = d ? d.player : st.cur;
+    const me = d ? d.player : E.actor(st);
     switch (a.t) {
       case 'place_building': return 'Found your settlement here';
       case 'place_road': return d && d.type === 'free_road' ? 'Lay a free road here' : 'Lay a road here';

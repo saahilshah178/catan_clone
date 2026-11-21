@@ -1,6 +1,7 @@
 // Oakhaven (classic island game) bot-vs-bot tournament harness.
 // Usage: node test/classic/sim.js <games> <levelsCSV> [seedBase] [--verbose] [--hints] [--strict] [--set=level.key=value ...]
 //   e.g. node test/classic/sim.js 200 hard,medium,medium,easy
+// With 5 or 6 levels the game is paired (the 5-6 player extension: every turn has a second part for the player three seats on).
 // Levels rotate through the seats from game to game so seat order cannot bias the result. A level may be
 // `human`: that seat has bot: null and plays whatever CL.Bots.hint advises (so hints are exercised in every
 // decision type, including answering the bots' offers). --hints also asks for a hint at every decision of
@@ -21,8 +22,8 @@ const CAP = 300; // player-turns
 const ACTION_CAP = 40000;
 
 if (!CL.Bots) { console.error('src/classic/ai/bots.js did not load'); process.exit(2); }
-if (levels.length < 2 || levels.length > 4 || levels.some((l) => l !== 'human' && !CL.Bots.PROFILE[l])) {
-  console.error('levels must be 2-4 of: human, ' + Object.keys(CL.Bots.PROFILE).join(', '));
+if (levels.length < 2 || levels.length > 6 || levels.some((l) => l !== 'human' && !CL.Bots.PROFILE[l])) {
+  console.error('levels must be 2-6 of: human, ' + Object.keys(CL.Bots.PROFILE).join(', '));
   process.exit(2);
 }
 const N = levels.length;
@@ -44,15 +45,17 @@ function check(state, where) {
       if (p.hand[r] < 0) bad('negative hand ' + r);
       n += p.hand[r];
     }
-    if (n !== CL.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + n);
+    if (n !== CL.boxFor(state.players.length).supply[r]) bad('card count drift for ' + r + ': ' + n);
   }
   let cards = state.devDeck.length;
   for (const p of state.players) cards += p.dev.length + p.devNew.length + p.vpCards + p.played.length;
-  if (cards !== 25) bad('development cards drifted: ' + cards);
+  if (cards !== CL.devDeckList(state.players.length).length) bad('development cards drifted: ' + cards);
   for (const p of state.players) {
     const pc = E.pieces(state, p.id);
     for (const k in pc) if (pc[k] < 0) bad('piece limit broken ' + JSON.stringify(pc));
   }
+  if (state.paired !== (state.players.length >= 5)) bad('paired flag wrong');
+  if (state.p2 != null && state.p2 !== (state.cur + 3) % state.players.length) bad('player 2 is not three seats on');
   if (state.phase === 'over' && E.vp(state, state.winner) < state.target) bad('winner below target');
 }
 
@@ -65,7 +68,8 @@ const vpSrc = mk(() => ({ settlements: 0, cities: 0, vpCards: 0, army: 0, road: 
 let illegal = 0, exceptions = 0, invariantFails = 0, stuck = 0, capped = 0, totalActions = 0, finishedTurns = 0, finished = 0;
 let humanOfferMax = 0, badHints = 0, humanPrompts = 0, humanRounds = 0;
 const hintTypes = {};
-const typeCount = {};
+const typeCount = {}, p2Count = {};
+let p2Parts = 0, p2Wins = 0;
 const box = { rng: 12345 };
 const t0 = Date.now();
 const slow = [];
@@ -77,7 +81,7 @@ for (let g = 0; g < games; g++) {
   const state = E.newGame({
     seed, strictPhases: strict,
     board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, numberMode: g % 2 ? 'random' : 'spiral' },
-    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet'][i], bot: lv === 'human' ? null : lv })),
+    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'][i], bot: lv === 'human' ? null : lv })),
   });
   let n = 0, failed = false;
   let curTurn = -1, curMs = 0, humanOffers = 0, curSeat = -1;
@@ -114,11 +118,12 @@ for (let g = 0; g < games; g++) {
       }
     }
     const ms = Number(process.hrtime.bigint() - h0) / 1e6;
-    if (d.player === state.cur && state.phase !== 'setup') { curMs += ms; curSeat = state.cur; }
+    if (d.player === E.actor(state) && state.phase !== 'setup') { curMs += ms; curSeat = state.cur; }
     tot.ms[lv] += ms; tot.dec[lv]++;
     if (ms > tot.msMax[lv]) tot.msMax[lv] = ms;
     if (ms > 100) slow.push({ seed, lv, type: d.type, ms: ms.toFixed(1) });
     if (a && a.t === 'offer_trade') {
+      if (state.p2 != null) { illegal++; console.error('!! OFFER IN PLAYER 2 PART seed ' + seed + ' ' + JSON.stringify(a)); }
       tot.offers[lv]++;
       const to = a.to === 'all' ? state.players.map((p) => p.id).filter((q) => q !== d.player) : Array.isArray(a.to) ? a.to : [a.to];
       if (to.some((q) => seat[q] === 'human')) humanOffers++;
@@ -146,6 +151,7 @@ for (let g = 0; g < games; g++) {
     if (failed) break;
     if (ok) {
       typeCount[a.t] = (typeCount[a.t] || 0) + 1;
+      if (d.paired) { p2Count[a.t] = (p2Count[a.t] || 0) + 1; if (a.t === 'end_turn') p2Parts++; }
       for (let i = log0; i < state.log.length; i++) {
         const l = state.log[i];
         if (l.kind === 'trade' && l.accepted && !l.supply) tot.offersDone[seat[l.p]]++;
@@ -171,6 +177,7 @@ for (let g = 0; g < games; g++) {
     winsByLevelSeat[seat[w]][w]++;
     finished++;
     finishedTurns += state.turn;
+    if (state.paired && state.winner !== state.cur) p2Wins++;
   } else if (failed || n >= ACTION_CAP) {
     stuck++;
     console.error('!! STUCK / ABORTED game  seed ' + seed + ' after ' + n + ' actions, turn ' + state.turn);
@@ -211,6 +218,11 @@ for (const l of uniq) {
 }
 if (levels.includes('human')) console.log('most bot offers involving the human seat in one turn: ' + humanOfferMax + ', offers the human answers per round ' + (humanPrompts / Math.max(1, humanRounds)).toFixed(2));
 if (allHints || levels.includes('human')) console.log('hints checked by decision type: ' + JSON.stringify(hintTypes) + '  bad hints ' + badHints);
+if (N >= 5) {
+  console.log('player 2 parts played ' + p2Parts + ', games won by player 2 ' + p2Wins + ' of ' + finished + '; their actions: '
+    + Object.entries(p2Count).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join(' '));
+  if (!p2Parts || !(p2Count.build_road || p2Count.build_settlement || p2Count.build_city || p2Count.buy_dev)) { console.log('*** player 2 never built anything ***'); process.exit(1); }
+}
 if (verbose) console.log(Object.entries(typeCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join('  '));
 if (slow.length) console.log('decisions over 100 ms: ' + slow.length + ' e.g. ' + JSON.stringify(slow.slice(0, 5)));
 const bs = CL.Bots.stats;
