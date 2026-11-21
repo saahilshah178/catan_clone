@@ -1,5 +1,5 @@
-// Saltwind Isles random-play fuzz test: random legal actions across every scenario, checking
-// invariants after each one. Usage: node test/sf/fuzz.js [games] [maxActions]
+// Saltwind Isles random-play fuzz test: random legal actions across every scenario, with 4, 5 and 6
+// players in turn, checking invariants after each one. Usage: node test/sf/fuzz.js [games] [maxActions]
 const SF = require('./load.js');
 const BH = globalThis.BH;
 const E = SF.E;
@@ -10,6 +10,7 @@ const maxActions = parseInt(process.argv[3] || '6000', 10);
 function check(state, where) {
   const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
   const topo = E.topo(state);
+  const box = SF.boxFor(state.players.length);
   for (const r of SF.RES) {
     let n = state.supply[r];
     if (state.supply[r] < 0) bad('negative bank ' + r);
@@ -17,11 +18,19 @@ function check(state, where) {
       if (p.hand[r] < 0) bad('negative hand ' + r);
       n += p.hand[r];
     }
-    if (n !== SF.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + n);
+    if (n !== box.supply[r]) bad('card count drift for ' + r + ': ' + n);
   }
   let cards = state.devDeck.length;
   for (const p of state.players) cards += p.dev.length + p.devNew.length + p.vpCards + p.played.length;
-  if (cards !== 25) bad('development cards drifted: ' + cards);
+  if (cards !== box.devTotal) bad('development cards drifted: ' + cards);
+  // paired turns: only with 5 or 6; player 2 is always third to the left of player 1, and acts in the main phase
+  if (state.paired !== state.players.length >= 5) bad('paired flag');
+  if (state.p2 != null) {
+    if (state.p2 !== E.second(state)) bad('player 2 is not third to the left of player 1');
+    if (state.phase !== 'main' && state.phase !== 'over') bad('player 2 outside the main phase');
+    if (!state.pending.length && state.phase !== 'over' && E.decision(state).player !== state.p2) bad('player 2 is not the one to act');
+  }
+  if (!state.paired && state.p2 != null) bad('player 2 without paired turns');
   for (const p of state.players) {
     const pc = E.pieces(state, p.id);
     for (const k in pc) if (pc[k] < 0) bad('piece limit broken ' + JSON.stringify(pc));
@@ -45,7 +54,7 @@ function check(state, where) {
     if (state.longestRoute === pl.id) vp += 2;
     if (vp !== E.vp(state, pl.id)) bad('vp mismatch for ' + pl.id);
     for (const id of pl.bonusIslands) if (!state.islands.some((I) => I.id === id)) bad('bonus for unknown island');
-    if (state.phase !== 'over' && state.phase !== 'setup' && pl.id === state.cur && vp >= state.target) bad('current player should have won');
+    if (state.phase !== 'over' && state.phase !== 'setup' && pl.id === E.actor(state) && vp >= state.target) bad('current player should have won');
   }
   if (state.largestArmy != null) {
     const k = state.players[state.largestArmy].knights;
@@ -81,7 +90,10 @@ const t0 = Date.now();
 for (let g = 0; g < games; g++) {
   const sc = SF.SCENARIOS[g % SF.SCENARIOS.length].id;
   const shuffle = g % 3 !== 0;
-  const state = E.newGame({ seed: 5000 + g, scenario: sc, board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle, fair: true } });
+  // every scenario with 4, then 5, then 6 players, and round again
+  const np = [4, 5, 6][Math.floor(g / SF.SCENARIOS.length) % 3];
+  const players = np === 4 ? undefined : Array.from({ length: np }, (_, i) => ({ name: 'P' + i, color: 'c' + i, bot: null }));
+  const state = E.newGame({ seed: 5000 + g, scenario: sc, players, board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle, fair: true } });
   const box = { rng: 91 + g };
   let n = 0;
   let last = null;
@@ -100,14 +112,22 @@ for (let g = 0; g < games; g++) {
           const give = {}; give[have[BH.randInt(box, have.length)]] = 1;
           const want = SF.RES.filter((k) => !give[k]);
           const get = {}; get[want[BH.randInt(box, want.length)]] = 1;
-          a = { t: 'offer_trade', to: (d.player + 1 + BH.randInt(box, 3)) % 4, give, get };
+          a = { t: 'offer_trade', to: (d.player + 1 + BH.randInt(box, np - 1)) % np, give, get };
+          // player 2 may not trade with other players: the offer is refused and nothing changes
+          if (d.paired) {
+            const before = JSON.stringify(E.clone(state));
+            const r = E.tryApply(state, a);
+            if (r.ok || JSON.stringify(E.clone(state)) !== before) throw new Error('player 2 made an offer');
+            a = E.randomAction(state, box);
+          }
         }
       }
       // illegal probes must be refused without changing anything
       if (BH.rand(box) < 0.02) {
         const before = JSON.stringify(E.clone(state));
         const probe = [{ t: 'build_ship', e: BH.randInt(box, state.ships.length) }, { t: 'move_ship', from: 0, to: 1 },
-          { t: 'play', card: 'knight' }, { t: 'build_settlement', v: BH.randInt(box, state.buildings.length) }][BH.randInt(box, 4)];
+          { t: 'play', card: 'knight' }, { t: 'build_settlement', v: BH.randInt(box, state.buildings.length) },
+          { t: 'roll' }][BH.randInt(box, 5)];
         const r = E.tryApply(E.clone(state), probe);
         if (!r.ok && JSON.stringify(E.clone(state)) !== before) throw new Error('probe changed state');
       }
@@ -124,7 +144,7 @@ for (let g = 0; g < games; g++) {
   }
   totalActions += n;
   discovered += state.log.filter((l) => l.kind === 'discover').length;
-  const s = (byScenario[sc] = byScenario[sc] || { games: 0, finished: 0, turns: 0 });
+  const s = (byScenario[sc + '/' + np] = byScenario[sc + '/' + np] || { games: 0, finished: 0, turns: 0 });
   s.games++;
   s.turns += state.turn;
   if (state.phase === 'over') { finished++; s.finished++; }

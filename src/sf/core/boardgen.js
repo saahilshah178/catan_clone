@@ -108,15 +108,95 @@
   SF.tilesFair = tilesFair;
   SF.numbersFair = numbersFair;
 
+  /* The same rules as tilesFair and numbersFair, counted instead of tested: how many ways a layout breaks
+   * them (0 exactly when the test passes). The 5–6 charts settle their tiles and discs with these. */
+  function tileFaults(topo, tiles, landCount, homeHexes) {
+    const pairs = {};
+    let total = 0, n = 0;
+    const maxTotal = Math.max(2, Math.floor(landCount / 9));
+    for (const e of topo.edges) {
+      if (e.hexes.length < 2) continue;
+      const a = tiles[e.hexes[0]], b = tiles[e.hexes[1]];
+      if (a === b && isLandT(a)) {
+        pairs[a] = (pairs[a] || 0) + 1;
+        total++;
+        if (pairs[a] > 1) n++;
+      }
+    }
+    if (total > maxTotal) n += total - maxTotal;
+    if (homeHexes && homeHexes.length) {
+      const have = new Set(homeHexes.map((h) => tiles[h]));
+      for (const r of SF.RES) if (!have.has(SF.RES_TERRAIN[r])) n++;
+    }
+    return n;
+  }
+  function numberFaults(topo, tiles, nums) {
+    let n = 0;
+    for (const e of topo.edges) {
+      if (e.hexes.length < 2) continue;
+      const a = nums[e.hexes[0]], b = nums[e.hexes[1]];
+      if (!a || !b) continue;
+      if (hot(a) && hot(b)) n++;
+      if (a === b) n++;
+      if ((a === 2 && b === 12) || (a === 12 && b === 2)) n++;
+    }
+    for (const v of topo.verts) {
+      let s = 0;
+      for (const h of v.hexes) s += PIPS[nums[h]] || 0;
+      if (s > 12) n++;
+    }
+    const tot = {}, cnt = {}, hots = {};
+    for (let i = 0; i < tiles.length; i++) {
+      const t = tiles[i];
+      if (!nums[i]) continue;
+      if (t === 'gold') { if (hot(nums[i])) n++; continue; }
+      tot[t] = (tot[t] || 0) + PIPS[nums[i]];
+      cnt[t] = (cnt[t] || 0) + 1;
+      if (hot(nums[i])) hots[t] = (hots[t] || 0) + 1;
+    }
+    for (const t in tot) {
+      if ((hots[t] || 0) > 2) n += hots[t] - 2;
+      if (cnt[t] < 2) continue;
+      const avg = tot[t] / cnt[t];
+      if (avg < 2.4 || avg > 4.0) n++;
+    }
+    return n;
+  }
+  SF.tileFaults = tileFaults;
+  SF.numberFaults = numberFaults;
+
+  /* Settle a shuffled layout: swap two values inside one group (a region's hexes), keeping the swap whenever
+   * it does not add a fault, until none are left. With more hexes and discs a plain reshuffle almost never
+   * passes every rule at once; this gets there in a few thousand cheap steps. `groups` lists the hexes of
+   * each region, `vals` is the array being settled (tiles or discs), `faults()` scores it. */
+  function settle(box, groups, vals, faults) {
+    const pool = [];
+    for (const g of groups) if (g.length > 1) for (const h of g) pool.push(g);
+    let f = faults();
+    for (let step = 0; f > 0 && step < 4000 && pool.length; step++) {
+      const g = pool[BH.randInt(box, pool.length)];
+      const a = g[BH.randInt(box, g.length)], b = g[BH.randInt(box, g.length)];
+      if (vals[a] === vals[b]) continue;
+      const t = vals[a]; vals[a] = vals[b]; vals[b] = t;
+      const now = faults();
+      if (now <= f) f = now;
+      else { vals[b] = vals[a]; vals[a] = t; }
+    }
+    return f;
+  }
+
   // ------------------------------------------------------------------ generation
+  /* opts: { players, shuffleTiles, shuffleNumbers, shufflePorts, fair }. With 5 or 6 `players` the
+   * scenario's 5–6 chart is dealt (SF.scenarioFor); anything else deals the 3–4 chart exactly as before. */
   SF.generateBoard = function (box, scenarioId, opts) {
     opts = opts || {};
-    const sc = SF.scenario(scenarioId);
+    const sc = SF.scenarioFor(scenarioId, opts.players || 4);
+    const big = !!sc.big;
     const fair = opts.fair !== false;
-    const hseed = hashStr(sc.id);
+    const hseed = hashStr(big ? sc.id + ':56' : sc.id);
     let layout = sc.layout, bags = sc.bags;
     if (sc.generated) {
-      const g = SF.randomLayout(box);
+      const g = big ? SF.randomLayoutBig(box) : SF.randomLayout(box);
       layout = g.layout;
       bags = g.bags;
     }
@@ -154,7 +234,48 @@
     const landCount = cells.filter((c) => c.ch !== '~' && c.ch !== 'F').length;
     const isHomeCell = (i) => homeRegions.includes(cells[i].ch);
 
+    // the 5–6 charts: shuffle each region, then settle it (see settle above)
+    function settledTiles(tb, isFair) {
+      let best = null, bestF = Infinity;
+      const groups = Object.keys(regionHexes).map((k) => regionHexes[k]);
+      for (let round = 0; round < 30; round++) {
+        const tiles = new Array(n).fill('sea');
+        for (let i = 0; i < n; i++) if (fixed[i]) tiles[i] = fixed[i];
+        for (const k in regionHexes) {
+          const bag = BH.shuffle(tb, bags[k].tiles.slice());
+          regionHexes[k].forEach((h, j) => { tiles[h] = bag[j]; });
+        }
+        if (!isFair) return tiles;
+        // the islands do not depend on which land goes where, so the home hexes are known up front
+        const hid = new Array(n).fill(false);
+        for (const h of fogHexes) hid[h] = true;
+        const homeHexes = [];
+        for (const I of SF.findIslands(topo, tiles, hid).islands) if (I.hexes.some(isHomeCell)) homeHexes.push(...I.hexes);
+        const f = settle(tb, groups, tiles, () => tileFaults(topo, tiles, landCount, homeHexes));
+        if (!f) return tiles;
+        if (f < bestF) { bestF = f; best = tiles; }
+      }
+      return best;
+    }
+    function settledNums(nb, tiles, isFair, per) {
+      let best = null, bestF = Infinity;
+      const groups = Object.keys(per).map((k) => per[k]);
+      for (let round = 0; round < 30; round++) {
+        const nums = new Array(n).fill(0);
+        for (const k in per) {
+          const bag = BH.shuffle(nb, bags[k].nums.slice());
+          per[k].forEach((h, j) => { nums[h] = bag[j]; });
+        }
+        if (!isFair) return nums;
+        const f = settle(nb, groups, nums, () => numberFaults(topo, tiles, nums));
+        if (!f) return nums;
+        if (f < bestF) { bestF = f; best = nums; }
+      }
+      return best;
+    }
+
     function drawTiles(tb, isFair) {
+      if (big) return settledTiles(tb, isFair);
       let last = null;
       for (let t = 0; t < 5000; t++) {
         const tiles = new Array(n).fill('sea');
@@ -187,6 +308,7 @@
           throw new Error('scenario ' + sc.id + ': region ' + k + ' needs ' + per[k].length + ' numbers but bag has ' + (bags[k] ? bags[k].nums.length : 0));
         }
       }
+      if (big) return settledNums(nb, tiles, isFair, per);
       let last = null;
       for (let t = 0; t < 20000; t++) {
         const nums = new Array(n).fill(0);
@@ -230,6 +352,8 @@
       if (hexes[i].terrain !== 'desert' || hidden[i]) continue;
       if (robber < 0 || (isl.islands[hexes[i].island].home && !isl.islands[hexes[robber].island].home)) robber = i;
     }
+    // a chart without a desert (the Six Islands) starts the robber on a 12
+    if (robber < 0 && big) robber = hexes.findIndex((x) => !x.hidden && x.num === 12);
     const pirate = pirateStart(topo, hexes, isl.islands);
 
     return {
