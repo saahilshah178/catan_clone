@@ -87,12 +87,18 @@
     let dots = '';
     const gap = 3.6;
     for (let i = 0; i < pips; i++) dots += `<circle cx="${f((i - (pips - 1) / 2) * gap)}" cy="9.6" r="1.35" class="cl-dot"/>`;
-    const tab = opts.letter ? `<g class="cl-letter" transform="translate(-15,-15)"><circle r="7.4"/><text y="3" text-anchor="middle">${opts.letter}</text></g>` : '';
-    return (
+    // the big island's discs run past Y into two-letter labels (Za, Zb, Zc): those get a wider pill
+    const wide = opts.letter && String(opts.letter).length > 1;
+    const tab = opts.letter
+      ? `<g class="cl-letter${wide ? ' wide' : ''}" transform="translate(-15,-15)">` + (wide ? `<rect x="-11" y="-7.4" width="22" height="14.8" rx="7.4"/>` : `<circle r="7.4"/>`) +
+        `<text y="3" text-anchor="middle">${opts.letter}</text></g>`
+      : '';
+    const body =
       `<g class="cl-disc${hot ? ' hot' : ''}${opts.blocked ? ' blocked' : ''}${opts.pulse ? ' pulse' : ''}">` +
       `<circle cy="1.8" r="17.6" class="cl-disc-edge"/><circle r="17.2" class="cl-disc-bg"/><circle r="14.4" class="cl-disc-rim"/>` +
-      `<text y="${hot ? 4.4 : 4}" text-anchor="middle" class="cl-disc-num">${num}</text>${dots}${tab}</g>`
-    );
+      `<text y="${hot ? 4.4 : 4}" text-anchor="middle" class="cl-disc-num">${num}</text>${dots}${tab}</g>`;
+    // `scale` draws the whole token larger (the big island's board)
+    return opts.scale && opts.scale !== 1 ? `<g transform="scale(${opts.scale})">${body}</g>` : body;
   };
 
   // ------------------------------------------------------------ small icons (sprite symbols, 24×24 like BH.Art)
