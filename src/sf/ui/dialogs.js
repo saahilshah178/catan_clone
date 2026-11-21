@@ -123,7 +123,10 @@
     const h = st.players[me].hand;
     let body = `<div class="tabs" role="tablist">` +
       `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">Supply and ports</button>` +
-      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Other players</button></div>`;
+      (st.p2 != null
+        ? `<button role="tab" class="locked" aria-disabled="true" data-act="trade-tab" data-tab="rivals" data-why="As the second player you trade with the supply only, not with other players." title="As the second player you trade with the supply only">Other players</button></div>`
+        : `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Other players</button></div>`);
+    if (st.p2 != null) t.tab = 'supply';
     let actions = '';
     if (t.tab === 'supply') {
       const ratio = t.give ? E_.tradeRatio(st, me, t.give) : 0;
@@ -219,7 +222,8 @@
     const s = U.settings;
     const colors = Object.keys(Art.COLORS);
     const sc = SF.scenario(s.scenario);
-    const key = [m.seed, s.scenario, s.shuffleTiles, s.shuffleNumbers, s.shufflePorts, s.fair].join(':');
+    const n = U.PLAYER_COUNTS.includes(s.players) ? s.players : 4;
+    const key = [m.seed, s.scenario, s.shuffleTiles, s.shuffleNumbers, s.shufflePorts, s.fair, n].join(':');
     if (!previewCache[key]) {
       let svg = '', vb = '0 0 100 70';
       try {
@@ -233,6 +237,9 @@
     const check = (k, label, note) => `<label class="check"><input type="checkbox" id="ng-${k}" data-bind="${k}" ${s[k] ? 'checked' : ''}><span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span></label>`;
     const sel = (i) => `<label class="rival"><span>${U.BOT_NAMES[i]}</span><select id="ng-l${i}" data-bind="level" data-i="${i}">` +
       ['easy', 'medium', 'hard'].map((l) => `<option value="${l}" ${s.levels[i] === l ? 'selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('') + `</select></label>`;
+    const counts = `<div class="field"><span>Players</span><div class="seg counts" role="group" aria-label="Number of players">` +
+      U.PLAYER_COUNTS.map((c) => btn(c, 'ng-count', 'small' + (c === n ? ' on' : ''), `data-n="${c}" aria-pressed="${c === n}"`)).join('') + `</div>` +
+      `<p class="muted ng-big">${n >= 5 ? 'Five or six players play on a bigger chart, and every turn a second player gets a part of their own: build and trade with the supply, no dice.' : 'Five or six players sail a bigger chart, and each turn a second player gets a build-and-supply-trade part.'}</p></div>`;
     const scen = SF.SCENARIOS.map((x) =>
       `<button class="choice scen${x.id === s.scenario ? ' on' : ''}" data-act="ng-scen" data-id="${x.id}" aria-pressed="${x.id === s.scenario}">` +
       `<strong>${esc(x.name)}</strong><span class="scen-meta">${x.target} points · ${x.setup === 'home' ? 'start on the home island' : 'start anywhere'} · island bonus +${x.islandBonus}</span>` +
@@ -243,7 +250,8 @@
       `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
-      `<div class="field"><span>Other players</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
+      counts +
+      `<div class="field"><span>Other players</span><div class="rivals">${Array.from({ length: n - 1 }, (_, i) => sel(i)).join('')}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field f-scen"><span>Scenario</span><div class="choices">${scen}</div></div>` +
       `<div class="field f-late"><span>Chart</span>` +
@@ -254,8 +262,8 @@
       targets.map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}</option>`).join('') + `</select></label>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board sf-preview" role="img" aria-label="Preview of the chart">${pv.svg}</svg>` +
       `<p class="scen-now"><strong>${esc(sc.name)}</strong> ${esc(sc.blurb)}</p>` +
-      `<div class="quick">${btn('Deal again', 'ng-reroll', 'small')}<span class="muted">This is the chart you will play on.${sc.id === 'mist' ? ' The mist hides what lies to the east.' : ''}</span></div></div></div>`;
-    const intro = m.first ? `<p class="intro">Build roads on land and ships at sea, settle new islands for bonus points, pan for gold and keep clear of the pirate. Pick a scenario and how tough your three rivals are.</p>` : '';
+      `<div class="quick">${btn('Deal again', 'ng-reroll', 'small')}<span class="muted">This is the chart you will play on.${sc.id === 'mist' ? ' The mist hides the waters beyond the home island.' : ''}</span></div></div></div>`;
+    const intro = m.first ? `<p class="intro">Build roads on land and ships at sea, settle new islands for bonus points, pan for gold and keep clear of the pirate. Pick a scenario, how many sail and how tough your rivals are.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return {
       title: m.first ? 'Welcome to Saltwind Isles' : 'New game', body: intro + body, cls: 'wide',
@@ -442,7 +450,8 @@
     },
 
     'ng-color'(ds) { readName(); U.settings.color = ds.c; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l]; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l, ds.l, ds.l]; U.render(); },
+    'ng-count'(ds) { readName(); U.settings.players = parseInt(ds.n, 10); ui.keepScroll = true; U.render(); },
     'ng-scen'(ds) { readName(); U.settings.scenario = ds.id; ui.keepScroll = true; U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); ui.keepScroll = true; U.render(); },
     'ng-start'() { readName(); const seed = ui.modal.seed; ui.modal = null; U.newGame(seed); },

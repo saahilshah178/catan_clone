@@ -33,11 +33,12 @@
   const decision = () => (backdrop() ? { type: 'wait', player: -1 } : E().decision(U.state));
   U.decision = decision;
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'],
+    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'],
     scenario: 'outer_isles', shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 0,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  U.BOT_NAMES = ['Marina', 'Tobin', 'Greer'];
+  U.BOT_NAMES = ['Marina', 'Tobin', 'Greer', 'Pike', 'Isla']; // the rivals' names, as the room server seats them
+  U.PLAYER_COUNTS = [4, 5, 6];
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   U.LEVEL_LABEL = LEVEL_LABEL;
   const DEV_NAME = (c) => (SF.DEV[c] && SF.DEV[c].name) || c;
@@ -124,7 +125,8 @@
     const s = U.settings;
     const colors = Object.keys(Art.COLORS).filter((c) => c !== s.color);
     const players = [{ name: (s.name || 'Player').slice(0, 14), color: s.color, bot: null }];
-    U.BOT_NAMES.forEach((n, i) => players.push({ name: n, color: colors[i], bot: s.levels[i] }));
+    const n = U.PLAYER_COUNTS.includes(s.players) ? s.players : 4;
+    U.BOT_NAMES.slice(0, n - 1).forEach((name, i) => players.push({ name, color: colors[i], bot: s.levels[i] }));
     const sc = SF.scenario ? SF.scenario(s.scenario) : null;
     return {
       seed, players, scenario: s.scenario, target: s.target || (sc && sc.target) || 13,
@@ -151,9 +153,20 @@
   }
   U.resetUi = resetUi;
 
+  // settings saved by an older version have three levels and no player count
+  U.fixSettings = function () {
+    const s = U.settings;
+    if (!U.PLAYER_COUNTS.includes(s.players)) s.players = 4;
+    if (!Array.isArray(s.levels)) s.levels = [];
+    s.levels = s.levels.slice(0, 5);
+    while (s.levels.length < 5) s.levels.push('medium');
+    s.levels = s.levels.map((l) => (LEVEL_LABEL[l] ? l : 'medium'));
+  };
+
   U.boot = function () {
     const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
+    U.fixSettings();
     if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!SF.E || !SF.E.newGame) {
       $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Saltwind Isles has no engine yet.</span></div></div>`;
@@ -463,10 +476,11 @@
       btns = btn('Final scores', 'show-over') + btn('New game', 'open-new', 'primary');
     } else if (!mine) {
       const seat = view && view.seats[d.player];
-      title = esc(who.name) + ' ' + (BOT_VERB[d.type] || 'is deciding');
-      detail = st.cur === me ? 'Waiting on them before your turn continues.' : (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'The log on the right shows every move.';
+      title = esc(who.name) + ' ' + (d.paired && d.type === 'main' ? 'takes the second part of the turn' : BOT_VERB[d.type] || 'is deciding');
+      const waitingOnMe = st.cur === me && st.p2 == null && st.phase !== 'setup';
+      detail = waitingOnMe ? 'Waiting on them before your turn continues.' : (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + (d.paired ? 'They build and trade with the supply only. ' : '') + 'The log on the right shows every move.';
       if (seat && seat.kind === 'human' && seat.online) {
-        if (st.cur !== me) detail = (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'Waiting for ' + esc(who.name) + ' to move.';
+        if (!waitingOnMe) detail = (st.phase === 'setup' ? 'Setting up. ' : 'Turn ' + st.turn + '. ') + 'Waiting for ' + esc(who.name) + (d.paired ? ' to finish their part.' : ' to move.');
       } else if (seat && seat.kind === 'human') {
         // a person who has stopped answering holds up the table: the host can seat a bot
         const host = view.host === view.you;
@@ -528,9 +542,14 @@
 
   function mainBanner() {
     const st = U.state, me = U.me, m = ui.mode;
-    const done = btn('Done', 'mode-off') + btn('End turn', 'end', 'primary', 'title="Shortcut: E"');
+    const p2 = st.p2 != null && st.p2 === me; // our part as the second player
+    const endBtn = btn(p2 ? 'End my part' : 'End turn', 'end', 'primary', 'title="Shortcut: E"');
+    const done = btn('Done', 'mode-off') + endBtn;
     if (!m) {
-      return ['Your move', rollSummary() + 'Build, trade, buy or play a development card, move a ship, then end your turn.', btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
+      if (p2) return ['Your part of the turn', 'You are the second player this turn: build, buy, trade with the supply, play one development card or move a ship. No dice and no trades with players. Then end your part.', endBtn];
+      const second = st.paired ? E().second(st) : -1;
+      const tail = second >= 0 ? ' Then ' + esc(st.players[second].name) + ' takes the second part of the turn.' : '';
+      return ['Your move', rollSummary() + 'Build, trade, buy or play a development card, move a ship, then end your turn.' + tail, endBtn];
     }
     switch (m.type) {
       case 'road': return ['Build a road', 'Click a glowing edge. Roads go along land and must join your road network or one of your buildings.', done];
@@ -553,10 +572,10 @@
     if (card === 'victory_point') return 'Victory point cards are never played: each already counts 1 point for you.';
     const held = (pl.dev || []).filter((c) => c === card).length;
     const fresh = (pl.devNew || []).filter((c) => c === card).length;
-    if (!held && fresh) return 'You bought this card this turn. You can play it from your next turn on.';
+    if (!held && fresh) return 'You bought this card ' + (st.p2 != null ? 'in this part of the turn' : 'this turn') + '. You can play it from your next turn on.';
     if (!held) return 'You do not hold this card.';
     if (st.phase === 'setup') return 'Development cards are played once the game is under way.';
-    if (d.player !== me || st.cur !== me || (d.type !== 'preroll' && d.type !== 'main')) return 'You can play development cards on your own turn, before or after rolling.';
+    if (d.player !== me || E().actor(st) !== me || (d.type !== 'preroll' && d.type !== 'main')) return st.paired ? 'You can play development cards on your own turn, before or after rolling, or in your part as second player.' : 'You can play development cards on your own turn, before or after rolling.';
     if (st.flags && st.flags.devPlayed) return 'You have already played a development card this turn. One per turn.';
     if (card === 'road_building') {
       const pc = E().pieces(st, me);
@@ -640,6 +659,7 @@
   function standingsHTML(d) {
     const st = U.state, E_ = E();
     let rows = '';
+    const second = st.paired && st.phase !== 'setup' ? E_.second(st) : -1;
     for (const p of st.players) {
       const c = Art.COLORS[p.color];
       const vp = U.visibleVP(st, p.id);
@@ -660,6 +680,8 @@
       rows +=
         `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}">` +
         `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
+        (second >= 0 && p.id === st.cur ? `<span class="pairno one${st.p2 == null ? ' now' : ''}" title="Player 1 this turn: rolls and plays the whole turn">1</span>` : '') +
+        (second >= 0 && p.id === second ? `<span class="pairno two${st.p2 != null ? ' now' : ''}" title="Player 2 this turn: after player 1, builds and trades with the supply">2</span>` : '') +
         `${seatLabel(p)}<span class="pvp" title="Victory points${p.id === U.me ? '' : ' you can see (hidden victory point cards are not shown)'}">${vp}<small>/${st.target}</small></span></div>` +
         `<div class="prow-stats">` +
         `<span title="Resource cards in hand">${icon('cards', 'sm')}${handSize(st, p.id)}</span>` +
@@ -704,10 +726,12 @@
   function buildHTML(d) {
     const st = U.state, me = U.me, E_ = E();
     const myMain = d.type === 'main' && d.player === me;
+    const p2 = myMain && st.p2 === me;
     const pc = E_.pieces(st, me);
+    const notNow = st.paired ? 'Only during your own turn after rolling, or in your part as second player' : 'Only during your own turn, after rolling';
     const item = (mode, label, ic, cost, spots, left, noneMsg, key) => {
       let why = '';
-      if (!myMain) why = 'Only during your own turn, after rolling';
+      if (!myMain) why = notNow;
       else if (left <= 0) why = 'No pieces left';
       else if (!afford(st, me, cost)) why = 'Needs ' + U.listCards(cost);
       else if (!spots) why = noneMsg;
@@ -722,7 +746,7 @@
     s += item('city', 'City', 'city', COST.city, E_.citySpots(st, me).length, pc.cities, 'You have no settlement to raise', 'C');
     // buying a development card is immediate
     let why = '';
-    if (!myMain) why = 'Only during your own turn, after rolling';
+    if (!myMain) why = notNow;
     else if (!(st.devDeck || []).length) why = 'The deck is empty';
     else if (!afford(st, me, COST.dev)) why = 'Needs ' + U.listCards(COST.dev);
     s += `<button class="build" data-act="buy-dev" ${why ? `aria-disabled="true" data-why="${esc('Development card: ' + why.charAt(0).toLowerCase() + why.slice(1))}." title="${esc(why)}"` : 'title="Shortcut: V"'}>` +
@@ -730,16 +754,16 @@
     // moving a ship
     let mwhy = '';
     const movable = myMain ? safe(() => E_.movableShips(st, me), []) : [];
-    if (!myMain) mwhy = 'Only during your own turn, after rolling';
+    if (!myMain) mwhy = notNow;
     else if (st.shipMoved) mwhy = 'You have already moved a ship this turn';
     else if (!movable.length) mwhy = (st.ships || []).some((x) => x === me) ? 'None of your ships can move: only a ship at the open end of a route, not placed this turn and not beside the pirate' : 'You have no ships yet';
     const mon = ui.mode && ui.mode.type === 'move';
     s += `<button class="build${mon ? ' on' : ''}" data-act="mode" data-mode="move" ${mwhy ? `aria-disabled="true" data-why="${esc('Move a ship: ' + mwhy.charAt(0).toLowerCase() + mwhy.slice(1))}." title="${esc(mwhy)}"` : 'title="Shortcut: M"'}>` +
       `<span class="build-top">${icon('move')}<strong>Move ship</strong><em>${st.shipMoved ? 'used' : '1/turn'}</em></span><span class="cost free">free</span></button>`;
     s += `</div><div class="me-actions">` +
-      `<button class="btn" data-act="open-trade" ${myMain ? 'title="Shortcut: T"' : 'aria-disabled="true" data-why="You can trade during your own turn, after rolling." title="Only during your own turn, after rolling"'}>${icon('swap', 'sm')} Trade</button>` +
+      `<button class="btn" data-act="open-trade" ${myMain ? `title="Shortcut: T${p2 ? '. As the second player you trade with the supply only' : ''}"` : 'aria-disabled="true" data-why="You can trade during your own turn, after rolling." title="' + notNow + '"'}>${icon('swap', 'sm')} Trade</button>` +
       `<button class="btn" data-act="hint" ${d.player === me && st.phase !== 'over' ? 'title="Shortcut: H"' : 'disabled'}>${icon('bulb', 'sm')} Hint</button>` +
-      `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>End turn</button></div>`;
+      `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>${p2 ? 'End my part' : 'End turn'}</button></div>`;
     return s;
   }
 
