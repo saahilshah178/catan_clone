@@ -12,6 +12,9 @@
   // the sea frame makes the board seven hexes wide, so the pieces are drawn a little larger to read well
   const PK = 1.14;
   Board.PK = PK;
+  // the big island (five or six players) is drawn on a canvas a third larger, so every piece and number grows a little to stay readable
+  const BIG_K = 1.18;
+  Board.isBig = (state) => topoOf(state).hexes.length > 40;
   const label = (k) => (CL.LABEL && CL.LABEL[k]) || k.charAt(0).toUpperCase() + k.slice(1);
 
   // ------------------------------------------------------------ geometry helpers
@@ -42,7 +45,7 @@
       'Each settlement beside it gets 1 ' + label(T.res).toLowerCase() + ', each city 2' + robber;
   }
 
-  function port(state, T, p) {
+  function port(state, T, p, PK) {
     const e = T.edges[p.edge];
     // the sign stands out in the water, on the sea side of the edge
     const seaHex = e.hexes.find((h) => !isLand(state.hexes[h]));
@@ -79,6 +82,9 @@
     const colors = state.players.map((p) => Art.COLORS[p.color]);
     const mine = colors[view.me || 0];
     const box = Board.viewBox(state);
+    const big = Board.isBig(state);
+    const K = big ? BIG_K : 1;
+    const PK = Board.PK * K;
     const seed0 = state.artSeed != null ? state.artSeed : (state.seed || 0) % 9973;
     const hx = (id) => f(T.hexes[id].x * S), hy = (id) => f(T.hexes[id].y * S);
     const vx = (v) => f(T.verts[v].x * S), vy = (v) => f(T.verts[v].y * S);
@@ -98,14 +104,14 @@
     // foam and beach under the land
     for (const h of T.hexes) if (land[h.id]) s += at(h.id, `<polygon points="${Art.hexPoints(S + 8)}" class="foam"/>`);
     for (const h of T.hexes) if (land[h.id]) s += at(h.id, `<polygon points="${Art.hexPoints(S + 3)}" class="shore"/>`);
-    for (const p of state.ports || []) s += port(state, T, p);
+    for (const p of state.ports || []) s += port(state, T, p, PK);
     // land
     for (const h of T.hexes) {
       if (!land[h.id]) continue;
       const hs = state.hexes[h.id];
       const blocked = state.robber === h.id;
       s += at(h.id, `<title>${esc(hexTitle(state, h.id))}</title>` + Art.tile(hs.terrain, seed0 + h.id * 7) +
-        Art.disc(hs.num, { blocked, pulse: !!(view.pulseNum && view.pulseNum === hs.num && !blocked), letter: view.letters ? hs.letter : null }));
+        Art.disc(hs.num, { scale: K, blocked, pulse: !!(view.pulseNum && view.pulseNum === hs.num && !blocked), letter: view.letters ? hs.letter : null }));
     }
 
     // hex targets under the pieces
@@ -126,8 +132,8 @@
       const c = colors[p];
       const len = Math.hypot(bx - ax, by - ay) || 1;
       const ox = f((-(by - ay) / len) * 1.7), oy = f(((bx - ax) / len) * 1.7 - 0.6);
-      s += `<g class="road${fresh.edges[e] ? ' pop' : ''}" filter="url(#bh-shadow)"><title>${esc(state.players[p].name)}'s road</title><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.line}" stroke-width="12" stroke-linecap="round"/>` +
-        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.fill}" stroke-width="8" stroke-linecap="round"/>` +
+      s += `<g class="road${fresh.edges[e] ? ' pop' : ''}" filter="url(#bh-shadow)"><title>${esc(state.players[p].name)}'s road</title><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.line}" stroke-width="${f(12 * K)}" stroke-linecap="round"/>` +
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.fill}" stroke-width="${f(8 * K)}" stroke-linecap="round"/>` +
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.38)" stroke-width="1.8" stroke-linecap="round" transform="translate(${ox},${oy})"/></g>`;
     });
 

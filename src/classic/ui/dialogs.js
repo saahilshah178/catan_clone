@@ -181,9 +181,14 @@
     const st = U.state, me = U.me, E_ = E();
     const t = ui.trade;
     const h = st.players[me].hand;
+    const two = U.iAmSecond(); // player 2 deals with the supply only: no offers to other players
+    if (two) t.tab = 'supply';
     let body = `<div class="tabs" role="tablist">` +
       `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">Supply and ports</button>` +
-      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Other players</button></div>`;
+      (two
+        ? `<button role="tab" class="off" aria-disabled="true" data-act="trade-tab" data-tab="rivals" data-why="${esc(U.PART2_WHY)}" title="${esc(U.PART2_WHY)}">Other players</button>`
+        : `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Other players</button>`) + `</div>` +
+      (two ? `<p class="dlg-note part2note">${esc(U.PART2_WHY)} Nobody can offer you a trade in this part either.</p>` : '');
     let actions = '';
     const open = U.safe(() => E_.canTrade(st, me), false);
     const out = offerOut(); // an offer is still being answered: nothing else until it is settled
@@ -242,7 +247,8 @@
   function newModal(m) {
     const s = U.settings;
     const colors = Object.keys(Art.COLORS);
-    const key = [m.seed, s.shuffleTiles, s.numberMode, s.shufflePorts, s.fair].join(':');
+    const n = U.playerCount();
+    const key = [m.seed, n, s.shuffleTiles, s.numberMode, s.shufflePorts, s.fair].join(':');
     if (!previewCache[key]) {
       let svg = '', vb = '0 0 100 70', fair = null;
       try {
@@ -257,6 +263,13 @@
     const check = (k, label, note) => `<label class="check"><input type="checkbox" id="ng-${k}" data-bind="${k}" ${s[k] ? 'checked' : ''}><span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span></label>`;
     const sel = (i) => `<label class="rival"><span>${U.BOT_NAMES[i]}</span><select id="ng-l${i}" data-bind="level" data-i="${i}">` +
       ['easy', 'medium', 'hard'].map((l) => `<option value="${l}" ${s.levels[i] === l ? 'selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('') + `</select></label>`;
+    const rivals = [];
+    for (let i = 0; i < n - 1; i++) rivals.push(sel(i));
+    const counts = `<div class="seg" role="group" aria-label="Number of players">` + U.PLAYER_COUNTS.map((c) =>
+      `<button class="segbtn${n === c ? ' on' : ''}" data-act="ng-players" data-n="${c}" aria-pressed="${n === c}">${c}<small>players</small></button>`).join('') + `</div>`;
+    const bigNote = n > 4
+      ? `Five or six players play on a bigger island (30 land hexes), and each turn a second player gets a part of their own: they build and trade with the supply, but cannot roll or trade with players.`
+      : `Playing with five or six adds a bigger island and a second player each turn, who builds and trades with the supply (no roll, no trading with players).`;
     const mode = s.numberMode === 'random' ? 'random' : 'spiral';
     const nm = (id, name, note) => `<button class="choice nmode${mode === id ? ' on' : ''}" data-act="ng-nums" data-m="${id}" aria-pressed="${mode === id}"><strong>${name}</strong><span class="muted">${note}</span></button>`;
     const targets = [8, 9, 10, 11, 12, 13, 14, 15];
@@ -265,11 +278,12 @@
       `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
-      `<div class="field"><span>Your three rivals</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
+      `<div class="field f-players"><span>Players</span>${counts}<p class="muted pnote">${bigNote}</p></div>` +
+      `<div class="field"><span>Your ${['', 'one', 'two', 'three', 'four', 'five'][n - 1] + ' rivals'}</span><div class="rivals">${rivals.join('')}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field f-island"><span>The island</span>` +
-      check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same Oakhaven house island.') +
-      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (A–R)', 'The rulebook order: discs A to R laid round from a corner towards the centre, skipping the desert.')}` +
+      check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same Oakhaven house island' + (n > 4 ? ' for five and six.' : '.')) +
+      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (n > 4 ? 'A–Zc' : 'A–R') + ')', 'The rulebook order: discs lettered ' + (n > 4 ? 'A to Y, then Za, Zb and Zc,' : 'A to R') + ' laid round from a corner towards the centre, skipping the ' + (n > 4 ? 'deserts.' : 'desert.'))}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and corners over 12 pips.') + `</div>` +
@@ -277,10 +291,10 @@
       `<label class="field inline"><span>Points to win</span><select id="ng-target" data-bind="target">` +
       targets.map((n) => `<option value="${n}" ${(s.target || 10) === n ? 'selected' : ''}>${n}${n === 10 ? ' (standard)' : ''}</option>`).join('') + `</select></label>` +
       check('strictPhases', 'Strict turn order', 'Trade first, then build: once you build or buy, no more trading that turn. (The usual rule lets you mix them.)') + `</div>` +
-      `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
+      `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview${n > 4 ? ' big' : ''}" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
       `<p class="scen-now">${mode === 'spiral' ? 'The letters show the order the discs were laid in.' : 'Discs dealt at random.'} The player who rolls highest places first.</p>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
-    const intro = m.first ? `<p class="intro">Settle the island, gather wood, brick, wool, wheat and ore, and trade your way to ${s.target || 10} victory points before your three rivals. New to the game? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
+    const intro = m.first ? `<p class="intro">Settle the island, gather wood, brick, wool, wheat and ore, and trade your way to ${s.target || 10} victory points before your ${['', 'one', 'two', 'three', 'four', 'five'][n - 1] + ' rivals'}. New to the game? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return {
       title: m.first ? 'Welcome to Oakhaven' : 'New game', body: intro + body, cls: 'wide',
@@ -423,8 +437,8 @@
     'rules-tab'(ds) { ui.modal.tab = ds.tab; U.render(); const b = $('.dlg-body'); if (b) b.scrollTop = 0; },
     'open-trade'() {
       ui.mode = null;
-      // the tab you used last stays open; a new offer starts empty
-      const tab = ui.trade ? ui.trade.tab : 'supply';
+      // the tab you used last stays open (player 2 only has the supply); a new offer starts empty
+      const tab = ui.trade && !U.iAmSecond() ? ui.trade.tab : 'supply';
       ui.trade = Object.assign(newTrade(), { tab });
       ui.modal = { type: 'trade' };
       U.render();
@@ -465,7 +479,7 @@
     'tr-want-del'(ds) { bump(ui.trade.ow, ds.k, -1); },
     'tr-ask'(ds) {
       const t = ui.trade;
-      if (offerOut() >= 0) return;
+      if (offerOut() >= 0 || U.iAmSecond()) return;
       const to = ds.p === 'all' ? 'all' : parseInt(ds.p, 10);
       Object.assign(t, { sent: { n: U.state.seq }, told: false });
       ui.keepScroll = true;
@@ -474,7 +488,8 @@
     },
 
     'ng-color'(ds) { readName(); U.settings.color = ds.c; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l]; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l, ds.l, ds.l]; U.render(); },
+    'ng-players'(ds) { readName(); U.settings.players = parseInt(ds.n, 10); ui.keepScroll = true; U.render(); },
     'ng-nums'(ds) { readName(); U.settings.numberMode = ds.m; ui.keepScroll = true; U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); ui.keepScroll = true; U.render(); },
     'ng-start'() { readName(); const seed = ui.modal.seed; ui.modal = null; U.newGame(seed); },

@@ -424,12 +424,16 @@
     const host = v.host === v.you, o = v.opts;
     const lock = host ? '' : ' disabled';
     const check = (k, label, note) => `<label class="check"><input type="checkbox" id="ro-${k}" data-ropt="${k}"${o[k] ? ' checked' : ''}${lock}><span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span></label>`;
+    const n = v.seats.length;
     return (
+      `<div class="field"><span>Players</span><label class="field inline"><span>Seats at the table</span><select id="ro-players" data-ropt="players"${lock}>` +
+      [4, 5, 6].map((c) => `<option value="${c}"${c === n ? ' selected' : ''}>${c} players</option>`).join('') + `</select></label>` +
+      `<p class="muted pnote">${n > 4 ? 'Five or six play on the bigger island, and each turn a second player takes a build-and-supply-trade part.' : 'Choose five or six for the bigger island and the second player each turn.'}</p></div>` +
       chartHTML(v) +
       `<div class="field"><span>The island</span>` +
       check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same Oakhaven house island.') +
       `<label class="field inline"><span>Number discs</span><select id="ro-numberMode" data-ropt="numberMode"${lock}>` +
-      `<option value="spiral"${o.numberMode !== 'random' ? ' selected' : ''}>In a spiral (A–R)</option>` +
+      `<option value="spiral"${o.numberMode !== 'random' ? ' selected' : ''}>In a spiral (${n > 4 ? 'A–Zc' : 'A–R'})</option>` +
       `<option value="random"${o.numberMode === 'random' ? ' selected' : ''}>At random</option></select></label>` +
       check('shufflePorts', 'Shuffle the ports') +
       check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and corners over 12 pips.') + `</div>` +
@@ -448,7 +452,7 @@
     const hostName = v.seats[v.host] ? v.seats[v.host].name : 'the host';
     const body =
       codeBlock() +
-      `<div class="lobby cl-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of 4</p>${seatsHTML(v, true)}</div>` +
+      `<div class="lobby cl-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of ${v.seats.length}</p>${seatsHTML(v, true)}</div>` +
       `<div class="lobby-col"><p class="dlg-label">Game options</p>${optsHTML(v)}</div></div>`;
     // the line that says what happens next sits beside the buttons, where it is always in view
     const next = host
@@ -478,7 +482,7 @@
     const host = v.host === v.you;
     const target = v.state ? v.state.target : v.opts.target || 10;
     const body =
-      codeBlock() + `<p class="muted">Playing Oakhaven to <strong>${target}</strong> points${v.opts.strictPhases ? ', strict turn order' : ''}.</p><p class="dlg-label">Players</p>${seatsHTML(v, false)}` +
+      codeBlock() + `<p class="muted">Playing Oakhaven to <strong>${target}</strong> points${v.opts.strictPhases ? ', strict turn order' : ''}${v.seats.length > 4 ? ', ' + v.seats.length + ' players with the second-player part' : ''}.</p><p class="dlg-label">Players</p>${seatsHTML(v, false)}` +
       `<p class="muted">${host
         ? 'As host you can give an absent player\'s seat to a bot, or open a bot\'s seat so a friend can join and take it over.'
         : esc(v.seats[v.host].name) + ' is the host and can change who sits where.'}</p>`;
@@ -487,7 +491,7 @@
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Settle one island with up to three friends. Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Settle one island with friends, four to six players at a table. Bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -564,7 +568,7 @@
       const m = readEntry(), s = U.settings;
       if (!m) return;
       // the room starts from the options of the solo New game dialog
-      const opts = { shuffleTiles: s.shuffleTiles, numberMode: s.numberMode === 'random' ? 'random' : 'spiral', shufflePorts: s.shufflePorts, fair: s.fair, target: s.target || 10, strictPhases: !!s.strictPhases };
+      const opts = { players: U.playerCount(), shuffleTiles: s.shuffleTiles, numberMode: s.numberMode === 'random' ? 'random' : 'spiral', shufflePorts: s.shufflePorts, fair: s.fair, target: s.target || 10, strictPhases: !!s.strictPhases };
       enterWith({ op: 'create', name: m.name, opts }, m, false);
     },
     'on-join'() {
@@ -627,7 +631,7 @@
       else if (val) set({ op: 'seat', seat, kind: 'bot', level: val.split(':')[1] });
     } else if (el.dataset.ropt) {
       const k = el.dataset.ropt, o = {};
-      o[k] = k === 'target' ? parseInt(el.value, 10) || 10 : k === 'numberMode' ? el.value : el.checked;
+      o[k] = k === 'target' || k === 'players' ? parseInt(el.value, 10) || (k === 'players' ? 4 : 10) : k === 'numberMode' ? el.value : el.checked;
       set({ op: 'opts', opts: o });
     } else if (el.id === 'lb-name') {
       rename(el.value);
