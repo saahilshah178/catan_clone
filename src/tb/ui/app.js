@@ -429,7 +429,6 @@
       if (en.kind === 'steal' && en.res && en.p !== me && en.from && en.from[me]) U.toast(U.nameOf(en.p) + ' plays Monopoly on ' + low(en.res) + ' and takes your ' + en.from[me] + '.', 'warn');
       if (en.kind === 'gain' && en.p === me && en.cards && actorOf(st) !== me && st.phase !== 'setup') U.toast('You collect ' + U.listCards(en.cards) + '.', 'good');
       if (en.kind === 'award' && en.p === me) U.toast(en.text, 'good');
-      if (en.kind === 'pair' && en.p === me) U.toast('Your part as player 2: build, buy and trade with the supply (not with other players), then end your part.', 'good');
       if (en.kind === 'damage' && en.p === me && actorOf(st) !== me) U.toast('The earthquake damages one of your roads: repair it (1 brick, 1 wood) before building roads again.', 'warn');
       const mc = ui.myCounter;
       if (mc && en.kind === 'trade' && en.p === mc.from && en.n > mc.n && !en.reply && (en.accepted || en.q == null)) {

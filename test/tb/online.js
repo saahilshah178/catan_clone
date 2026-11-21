@@ -5,6 +5,8 @@
 //           page, a reload, handing a person's seat to a bot and reopening it, leaving, game over, the rematch.
 //   Room 2: Catan for Two with the Traders & Barbarians scenario: two seats, a third person is refused.
 //   Room 3: Merchant Trains (caravans): one person and three bots play on with the scenario plug-in.
+//   Room 4: six seats (the host picks 6 players; Catan for Two and a seat count exclude each other), two people
+//           and four bots on the bigger island, through paired turns with each person acting as player 2.
 //   Then the routes between the games (menu invite, codes typed into the wrong game's page, both ways),
 //   the artifact switch, and the layout at 1360x900 and 390x844.
 // Run `node build.mjs` first. Usage: node test/tb/online.js   (SHOT_DIR=some/dir also saves screenshots)
@@ -61,7 +63,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     return {
       on: net.on, code: net.code, v: net.v, phase: net.view ? net.view.phase : null, me: U.me,
       type: d.type, who: d.player, mine: d.player === U.me && st.phase !== 'over', turn: st.turn, over: st.phase === 'over',
-      busy: U.ui.busy, dialog: !!document.querySelector('.dialog'),
+      busy: U.ui.busy, dialog: !!document.querySelector('.dialog'), paired: !!d.paired,
       human: net.view && net.view.state && d.player >= 0 ? net.view.seats[d.player].kind === 'human' : !net.on,
       pieces: st.buildings.filter(Boolean).length + st.roads.filter((r) => r != null).length,
     };
@@ -494,6 +496,58 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const resumed = await until(G, () => window.TB && TB.UI.net.on && TB.UI.net.view && TB.UI.net.view.state && TB.UI.state.scenario === 'caravans', null, 10000);
   note('the main menu offers "Rejoin room", and opening the page resumes the seat', menuRejoin && resumed);
   await leaveRoom(G);
+
+  // ============================================================ room 4: six seats, two people and four bots, paired turns
+  await openOnline(H, 'Hana');
+  const inviteText = await text(H, '.dialog .dlg-body p');
+  await click(H, '[data-act="on-create"]');
+  await waitSel(H, '#room-code');
+  const code4 = (await text(H, '#room-code')).trim();
+  await click(H, '[data-act="tbn-scen"][data-s="fishing"]');
+  await until(H, () => TB.UI.net.view.opts.scenario === 'fishing');
+  await H.page.check('#ro-two');
+  await until(H, () => TB.UI.net.view.seats.length === 2);
+  await click(H, '[data-act="tbn-players"][data-n="6"]');
+  const six = await until(H, () => { const v = TB.UI.net.view; return v.seats.length === 6 && v.opts.players === 6 && !v.opts.variants.two && !document.querySelector('#ro-two').checked && document.querySelectorAll('.seats .seat').length === 6 && /of 6/.test(document.querySelector('.lobby .dlg-label').textContent) && v.preview.hexes.filter((h) => h.terrain !== 'sea').length === 30; });
+  const lob6 = await H.page.evaluate(() => ({ sw: document.querySelectorAll('.seats .swatch').length, on: (document.querySelector('[data-act="tbn-players"].on') || {}).dataset, note: (document.querySelector('#ro-pnote') || {}).textContent, lakes: (TB.UI.net.view.preview.layout.lakes || []).length }));
+  note('room for six: "up to five friends"; Two players then 6 players: two switches off, six seats, six colour swatches, the 30-hex fishing island with two lakes in the lobby',
+    /up to five friends/.test(inviteText) && six && lob6.sw === 6 && lob6.on && lob6.on.n === '6' && /second player/.test(lob6.note) && lob6.lakes === 2, JSON.stringify([inviteText, lob6]));
+  await openOnline(G, 'Bram');
+  await G.page.fill('#on-code', code4);
+  await click(G, '[data-act="on-join"]');
+  await waitSel(G, '#room-code');
+  const g6 = await until(G, () => TB.UI.net.view.seats.length === 6 && TB.UI.net.view.you === 1 && document.querySelectorAll('.seats .seat').length === 6 && !!document.querySelector('[data-act="tbn-players"][disabled]'));
+  note('the guest sees all six seats, the count read-only', g6);
+  await shot(H, 'tb-online-lobby-six-desktop');
+  await shot(G, 'tb-online-lobby-six-phone-dark', true);
+  note('the six-seat lobby at 390x844 has no horizontal overflow', (await overflow(G)) === 0, 'overflow ' + (await overflow(G)));
+  await H.page.evaluate(() => { TB.UI.settings.speed = 'instant'; });
+  await click(H, '[data-act="lobby-start"]');
+  const on4 = (await onBoard(H)) && (await onBoard(G));
+  const seen = { p2: {}, other: {} };
+  // while a person is player 2: their banner names their part; the other page names the second part too
+  const watch = async (who) => {
+    const sNow = await snap(who);
+    if (!sNow.paired || sNow.over) return false;
+    const look = await Promise.all([H, G].map((x) => x.page.evaluate(() => ({ title: (document.querySelector('#banner strong') || {}).textContent || '', pair: !!document.querySelector('#banner .tb-pairline'), marks: document.querySelectorAll('#standings .tb-pm').length }))));
+    if (sNow.mine) seen.p2[who.label] = look[who === H ? 0 : 1];
+    else if (sNow.who === (who === H ? 1 : 0)) seen.other[who.label] = look[who === H ? 0 : 1];
+    return false;
+  };
+  r = on4 ? await play([H, G], async () => {
+    const st = await H.page.evaluate(() => TB.UI.state.log.filter((en) => en.kind === 'pair').map((en) => en.p));
+    return st.includes(0) && st.includes(1) && Object.keys(seen.p2).length === 2;
+  }, watch) : { ok: false, why: 'never on the board' };
+  const p6 = await priv(G);
+  note('six seats online: both people play through paired turns, each acting as player 2 (banner "Your part as player 2"); the other page shows it as the second part; 1/2 marks on both',
+    on4 && r.ok && p6.scenario === 'fishing' && p6.bots.length === 6 && privOk(p6) && !errors.length &&
+    Object.values(seen.p2).every((l) => /player 2/.test(l.title) && l.pair && l.marks === 2) && Object.values(seen.other).every((l) => /second part/.test(l.title)), r.why || JSON.stringify(seen));
+  both = await settled([H, G]);
+  note('the six-seat game: both pages on the same position', !!both && (await pub(H)) === (await pub(G)));
+  note('the six-player table at 390x844 has no horizontal overflow', (await overflow(G)) === 0, 'overflow ' + (await overflow(G)));
+  await shot(H, 'tb-online-six-desktop');
+  await shot(G, 'tb-online-six-phone-dark', true);
+  for (const who of [H, G]) await leaveRoom(who);
 
   // ============================================================ the wrong game's page
   const cities = await handle({ op: 'create', name: 'Kit' }, store);
