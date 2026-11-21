@@ -13,6 +13,8 @@ const seed0 = parseInt(process.argv[3] || '7', 10);
 const W = parseInt(process.argv[4] || '1360', 10), H = parseInt(process.argv[5] || '900', 10);
 const PAGE = 'file://' + path.join(__dirname, '..', '..', 'explorers.html');
 const SHOTS = process.env.SHOTS || '';
+// SLOW=n stretches the click timeouts n times, for a machine busy with other work
+const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
 
 (async () => {
   const browser = await chromium.launch();
@@ -29,9 +31,9 @@ const SHOTS = process.env.SHOTS || '';
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'ui-' + name + '.png') }); };
   const click = async (sel) => {
-    try { await page.click(sel, { timeout: 2500 }); return true; } catch (e) {
+    try { await page.click(sel, { timeout: 2500 * SLOW }); return true; } catch (e) {
       if (process.env.WHY) console.log(e.message.split('\n').slice(0, 14).join('\n'));
-      try { await page.click(sel, { timeout: 800, force: true }); return 'forced'; } catch (e2) { return false; }
+      try { await page.click(sel, { timeout: 800 * SLOW, force: true }); return 'forced'; } catch (e2) { return false; }
     }
   };
   const used = {};
@@ -825,10 +827,11 @@ const SHOTS = process.env.SHOTS || '';
   if (await ev(() => !!document.querySelector('#banner [data-act="fish"]'))) await go('#banner [data-act="fish"]');
   const fish1 = await snap();
   note('player 2 sails a ship by clicks and makes their own fish roll', sailed2 && fish1.flags.fishRolled && !fish0.flags.fishRolled, JSON.stringify(sail2));
-  const cur0 = await ev(() => EP.UI.state.cur);
+  const cur0 = await ev(() => { EP.UI.settings.speed = 'relaxed'; return EP.UI.state.cur; }); // the bots wait, so the hand-over can be seen
   await go('#banner [data-act="end"]');
-  const after2p = await ev(() => ({ cur: EP.UI.state.cur, p2: EP.UI.state.p2, d: EP.E.decision(EP.UI.state).type }));
-  note('ending the part passes the turn to the next player 1, who rolls', after2p.cur === (cur0 + 1) % 6 && after2p.p2 == null, JSON.stringify(after2p));
+  const after2p = await ev(() => ({ cur: EP.UI.state.cur, p2: EP.UI.state.p2, d: EP.E.decision(EP.UI.state).type, marks: Array.from(document.querySelectorAll('#standings .pmark')).map((m) => m.textContent).join('') }));
+  await ev(() => { EP.UI.settings.speed = 'instant'; EP.UI.schedule(); });
+  note('ending the part passes the turn to the next player 1, who rolls', after2p.cur === (cur0 + 1) % 6 && after2p.p2 == null && after2p.d === 'roll' && after2p.marks.length === 2, JSON.stringify(after2p));
 
   // -- the human as player 1: ending the turn hands over to player 2 (a bot), shown in the banner
   await toStep({ seed: 23, turn: 2, players: 6, stop: 'movement', p1: true });

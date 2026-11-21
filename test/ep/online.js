@@ -17,6 +17,8 @@ const { handle } = require('../../server/rooms.js');
 
 const SHOTS = process.env.SHOT_DIR || '';
 const FULL_MS = parseInt(process.env.FULL_MS || '240000', 10);
+// SLOW=n stretches the click timeouts n times, for a machine busy with other work
+const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
 const DESK = { width: 1360, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -85,10 +87,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     return who;
   }
   const shot = async (who, name, full) => { if (SHOTS) await who.page.screenshot({ path: path.join(SHOTS, 'net-' + name + '.png'), fullPage: !!full }); };
-  const click = async (who, sel, ms) => { try { await who.page.click(sel, { timeout: ms || 1500 }); return true; } catch (e) { return false; } };
+  const click = async (who, sel, ms) => { try { await who.page.click(sel, { timeout: (ms || 1500) * SLOW }); return true; } catch (e) { return false; } };
   const has = (who, sel) => who.page.evaluate((s) => Array.from(document.querySelectorAll(s)).some((el) => !el.disabled && !el.dataset.why && el.getClientRects().length > 0), sel);
   const idle = (who) => who.page.waitForFunction(() => !EP.UI.ui.busy, null, { timeout: 15000 });
-  const until = async (who, fn, arg, ms) => { try { await who.page.waitForFunction(fn, arg, { timeout: ms || 8000 }); return true; } catch (e) { return false; } };
+  const until = async (who, fn, arg, ms) => { try { await who.page.waitForFunction(fn, arg, { timeout: (ms || 8000) * SLOW }); return true; } catch (e) { return false; } };
   const text = (who, sel) => who.page.evaluate((s) => { const el = document.querySelector(s); return el ? el.textContent : null; }, sel);
   const overflow = (who) => who.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const snap = (who) => who.page.evaluate(() => {
@@ -109,7 +111,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const total = (h) => Object.keys(h).reduce((n, k) => n + h[k], 0);
   // wait until the table is waiting for a person and every page holds the same version of it
   async function settled(people, ms) {
-    const end = Date.now() + (ms || 15000);
+    const end = Date.now() + (ms || 15000) * SLOW;
     let s = [];
     while (Date.now() < end) {
       s = await Promise.all(people.map(snap));
