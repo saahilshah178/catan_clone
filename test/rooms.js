@@ -46,7 +46,8 @@ function client(store) {
 }
 
 // plays a room to the end: humans follow the server's hint, bots are ticked by whoever is first
-async function playOut(humans, maxSteps) {
+// (`onStep(d, actor)`, if given, looks at each waiting decision before it is answered)
+async function playOut(humans, maxSteps, onStep) {
   const lead = humans[0];
   let steps = 0, lastV = lead.view.v;
   while (lead.view.phase === 'playing' && steps++ < (maxSteps || 6000)) {
@@ -54,6 +55,7 @@ async function playOut(humans, maxSteps) {
     const actor = humans.find((h) => h.seat === d.player);
     if (actor) {
       await actor.poll();
+      if (onStep) await onStep(d, actor);
       const h = await actor.call('hint');
       ok(h.ok && h.hint && h.hint.action, 'no hint for seat ' + actor.seat + ' on ' + d.type);
       const r = await actor.call('act', { action: h.hint.action });
@@ -246,6 +248,50 @@ async function playOut(humans, maxSteps) {
         eq([back.view.phase, back.view.state, back.view.seats.map((s) => s.kind).join()], ['lobby', null, humans[0].view.seats.map((s) => s.kind).join()]);
       }
       console.log('        average ' + Math.round(turns / games) + ' turns');
+    });
+  }
+
+  console.log('five and six players (the big island, the paired players turn)');
+  for (const [n, people] of [[5, 2], [6, 3]]) {
+    const count = Math.max(1, Math.ceil(games / 2));
+    await test(count + ' games with ' + n + ' players (' + people + ' people) finish, nothing private leaks, player 2 cannot trade with players', async () => {
+      let turns = 0, refused = 0, p2wins = 0;
+      for (let g = 0; g < count; g++) {
+        const store = memoryStore();
+        const humans = [client(store)];
+        await humans[0].create('P0');
+        ok((await humans[0].call('opts', { opts: { players: n } })).ok);
+        eq(humans[0].view.seats.length, n, 'the lobby has ' + n + ' seats');
+        for (let i = 1; i < people; i++) { const c = client(store); ok((await c.join(humans[0].code, 'P' + i)).ok); humans.push(c); }
+        for (let i = people; i < n; i++) await humans[0].call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][(g + i) % 3] });
+        ok((await humans[0].call('start')).ok);
+        const st0 = humans[0].view.state;
+        eq([st0.players.length, st0.big, st0.paired, st0.hexes.length], [n, true, true, 30]);
+        let tried = false;
+        await playOut(humans, 9000, async (d, actor) => {
+          if (!d.paired) return;
+          eq([d.player, d.type], [actor.view.state.p2, 'main'], 'the paired decision belongs to player 2');
+          if (tried) return;
+          tried = true;
+          const hand = actor.view.state.players[actor.seat].hand;
+          const give = BH.ALL.find((k) => hand[k] > 0);
+          if (!give) return;
+          const v = actor.view.v;
+          const r = await actor.call('act', { action: { t: 'offer_trade', to: actor.view.state.cur, give: { [give]: 1 }, get: { [give === 'ore' ? 'wool' : 'ore']: 1 } } });
+          eq([r.ok, r.reason], [false, 'rule'], 'player 2 offered a trade');
+          await actor.poll();
+          eq(actor.view.v, v, 'a refused offer changes nothing');
+          refused++;
+        });
+        const v = humans[0].view;
+        eq(v.phase, 'over', 'game ' + g + ' did not finish (turn ' + v.state.turn + ')');
+        ok(E.vp(v.state, v.state.winner) >= 13, 'winner below 13');
+        for (const h of humans) eq([h.view.v, h.view.phase, h.view.state.winner], [v.v, 'over', v.state.winner], 'players disagree at the end');
+        if (v.state.p2 === v.state.winner) p2wins++;
+        turns += v.state.turn;
+      }
+      ok(refused > 0, 'a person never got to act as player 2');
+      console.log('        average ' + Math.round(turns / count) + ' turns, ' + refused + ' player-2 offers refused, ' + p2wins + ' won by player 2');
     });
   }
 

@@ -23,9 +23,16 @@
   const Bot = (BH.Bot = {});
   const RES = BH.RES, GOODS = BH.GOODS, ALL = BH.ALL, TERRAIN = BH.TERRAIN, TRACKS = BH.TRACKS;
   const TRACK_IDS = BH.TRACK_IDS, COST = BH.COST, LIMITS = BH.LIMITS, CARDS = BH.CARDS, LABEL = BH.LABEL, PIPS = BH.PIPS;
-  const topo = BH.topo();
-  const NV = topo.verts.length;
-  const NH = topo.hexes.length;
+  /* The island being played: the 19-hex one, or the 30-hex one with five or six players. Every public
+   * entry point below sets it from the state it is given (BH.topoFor), and everything inside works on
+   * that one state (or copies of it), so the helpers can share it. */
+  let topo = BH.topo();
+  let NV = topo.verts.length;
+  let NH = topo.hexes.length;
+  function use(state) {
+    const t = BH.topoFor(state);
+    if (t !== topo) { topo = t; NV = t.verts.length; NH = t.hexes.length; }
+  }
   const GOOD_TRACK = { paper: 'science', cloth: 'trade', coin: 'politics' };
   const IS_GOOD = { paper: true, cloth: true, coin: true };
   const MB_COST = { ore: 2, wheat: 1 };
@@ -161,7 +168,20 @@
     return { rate, nums };
   }
 
+  // PSOON[k]: the chance the barbarian ship moves at least k more steps in one round of the table
+  // (one roll per player, each a ship with odds 1/2): four players below, other tables worked out on demand
   const PSOON = [1, 0.9375, 0.6875, 0.3125, 0.0625, 0, 0, 0, 0];
+  const PSOON_BY = { 4: PSOON };
+  function psoonFor(n) {
+    if (PSOON_BY[n]) return PSOON_BY[n];
+    const out = [];
+    for (let k = 0; k <= 8; k++) {
+      let s = 0;
+      for (let j = k; j <= n; j++) { let c = 1; for (let i = 0; i < j; i++) c = (c * (n - i)) / (i + 1); s += c / Math.pow(2, n); }
+      out.push(s);
+    }
+    return (PSOON_BY[n] = out);
+  }
   const BASE_W = { wood: 1.0, brick: 1.0, wool: 0.9, wheat: 1.15, ore: 1.15 };
   const GOODS_W = { paper: 1.3, cloth: 1.1, coin: 1.0 };
 
@@ -169,7 +189,10 @@
     const P = state.players.length;
     const c = { state, p, L, mem, pl: state.players[p], hand: state.players[p].hand };
     c.box = { rng: (state.seed ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    c.myTurn = state.phase === 'main' && state.cur === p && !state.pending.length;
+    c.P = Math.max(4, P); // rolls in a round of the table, as the bots have always counted it for three or four
+    // my own action phase: as player 1, or as player 2 in a five or six player game
+    c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
+    c.paired = state.p2 != null && state.p2 === p; // player 2: no roll before, no trading with other players
     c.sizes = []; c.vp = []; c.rivals = [];
     for (let q = 0; q < P; q++) { c.sizes.push(E.handSize(state, q)); c.vp.push(E.vp(state, q)); if (q !== p) c.rivals.push(q); }
     c.handSize = c.sizes[p];
@@ -184,10 +207,10 @@
     let pn = 0;
     for (let n = 2; n <= 12; n++) if (n !== 7 && !c.prod.nums[p][n]) pn += PIPS[n] / 36;
     c.pNothing = pn;
-    c.rate = {}; c.totalRate = 0; // my income per round of the table (four rolls)
-    const alm = c.pl.tracks.science >= 3 ? 4 * pn * 0.4 : 0;
+    c.rate = {}; c.totalRate = 0; // my income per round of the table (one roll per player)
+    const alm = c.pl.tracks.science >= 3 ? c.P * pn * 0.4 : 0;
     for (const k of ALL) {
-      c.rate[k] = 4 * c.prod.rate[p][k] + (IS_GOOD[k] ? 0 : alm);
+      c.rate[k] = c.P * c.prod.rate[p][k] + (IS_GOOD[k] ? 0 : alm);
       if (!IS_GOOD[k]) c.totalRate += c.rate[k];
     }
     c.ratio = {};
@@ -222,7 +245,8 @@
     c.actArr = c.g.map((o) => o.act);
     c.totArr = c.g.map((o) => o.tot);
     c.halfArr = c.g.map((o) => Math.ceil(o.tot / 2));
-    c.pEff = Math.min(1, (PSOON[c.fleetLeft] || 0) + (c.fleetLeft <= 5 ? 0.1 : c.g[p].act === 0 ? 0.08 : 0.02));
+    c.psoon = psoonFor(c.P);
+    c.pEff = Math.min(1, (c.psoon[c.fleetLeft] || 0) + (c.fleetLeft <= 5 ? 0.1 : c.g[p].act === 0 ? 0.08 : 0.02));
     c.vport = {};
     for (const port of state.ports) { const e = topo.edges[port.edge]; c.vport[e.a] = port.type; c.vport[e.b] = port.type; }
     c.myPorts = E.ports(state, p);
@@ -236,7 +260,7 @@
     // victory point tokens are a limited supply: once they are gone an outright defence earns nothing
     let tokensOut = 0;
     for (const q of state.players) tokensOut += q.tokens || 0;
-    c.tokensLeft = (BH.DEFENDER_TOKENS || 6) - tokensOut;
+    c.tokensLeft = E.defenderTokens(state) - tokensOut;
     c.tokenV = c.tokensLeft <= 0 ? 0 : c.myVp + 1 >= state.target ? 40 : 10;
     // what losing my cheapest sackable city would cost
     let loss = 0;
@@ -292,7 +316,7 @@
   const settlementWorth = (c, v) => 10 + (spotPips(c, v, 'settlement') + portBonus(c, v)) * c.pipV;
 
   function winBonus(c, vpGain) {
-    return c.state.cur === c.p && c.state.phase !== 'setup' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
+    return E.actor(c.state) === c.p && c.state.phase !== 'setup' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
   }
 
   // ---------------------------------------------------------------- raids and knights
@@ -543,7 +567,7 @@
         const n = !full ? 0 : c.fleetLeft <= 5 ? Math.min(2, full.n) : me.act === 0 ? 1 : 0;
         if (n > 0) {
           c.reserve.wheat = n;
-          c.reserveW.wheat = c.L.reserve * Math.min(45, full.per * Math.max(PSOON[c.fleetLeft] || 0, 0.25));
+          c.reserveW.wheat = c.L.reserve * Math.min(45, full.per * Math.max(c.psoon[c.fleetLeft] || 0, 0.25));
         }
       }
     }
@@ -725,7 +749,7 @@
       if (aft > before) d += (aft - before) * c.regain[k];
     }
     if (!d) return 0;
-    return Math.min(G.value, 400) * Math.min(0.85, ((d * 4) / c.R) * 1.5);
+    return Math.min(G.value, 400) * Math.min(0.85, ((d * c.P) / c.R) * 1.5);
   }
 
   function scoreGoal(c, g) {
@@ -1105,7 +1129,7 @@
     let bs = 0;
     for (let h = 0; h < NH; h++) if (h !== st.robber) bs = Math.max(bs, robberScore(c, h));
     let score = myStake * 0.6 + bs * 0.3 + 1.5;
-    if (c.fleetLeft <= 4) score -= c.hand.wheat >= 1 ? 3 : 30 * (PSOON[c.fleetLeft] || 0) + 3;
+    if (c.fleetLeft <= 4) score -= c.hand.wheat >= 1 ? 3 : 30 * (c.psoon[c.fleetLeft] || 0) + 3;
     else score -= 1;
     return { a: { t: 'knight_chase', from }, score, why: 'Have your knight chase away the robber' + (myStake ? ' from your hex' : '') + ': you then move it and steal a card.' };
   }
@@ -1117,7 +1141,7 @@
   function tryOffer(c, gets, gives, forWhat) {
     const mem = c.mem, st = c.state;
     // the engine's own count of this turn's offers also covers a human following hints, who has no memory here
-    if (!c.L.offers || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers) return null;
+    if (!c.L.offers || c.paired || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers) return null;
     const lt = st.lastTrade;
     const justDeclined = st.flags.offers > 0 && lt && lt.from === c.p && !lt.accepted ? lt.to : -1;
     let best = null;
@@ -1739,7 +1763,7 @@
       }
     }
     // one card short of something: ask a rival, any rival, for a straight swap (once a turn at most)
-    if (!mem.nOffers && st.flags.offers < 20 && coin('offer') < 0.75) {
+    if (!mem.nOffers && !c.paired && st.flags.offers < 20 && coin('offer') < 0.75) {
       for (const w of wishes) {
         if (missingOf(w.cost) !== 1) continue;
         let get = null;
@@ -1758,6 +1782,7 @@
 
   // ---------------------------------------------------------------- dispatch
   function decide(state, d, L, mem) {
+    use(state);
     const c = makeCtx(state, d.player, L, mem);
     if (L.id === 'easy') return easyDecide(c, d);
     switch (d.type) {
@@ -1819,6 +1844,7 @@
 
   /* For tests and tuning: the hard bot's shopping list for whoever is to act. */
   Bot.explain = function (state, level) {
+    use(state);
     const d = E.decision(state);
     if (!d || d.type === 'over') return null;
     const c = makeCtx(state, d.player, PROFILE[levelFor(state, d.player, level)], getMem(state, d.player, false));
@@ -1853,6 +1879,7 @@
 
   Bot.evaluateOffer = function (state, p, offer) {
     try {
+      use(state);
       const c = makeCtx(state, p, PROFILE.hard, getMem(state, p, false));
       prepare(c);
       return offerVerdict(c, offer.from, offer.give || {}, offer.get || {});

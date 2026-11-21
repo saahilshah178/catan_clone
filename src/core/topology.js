@@ -1,18 +1,29 @@
 /* Catan — board topology.
- * A radius-2 island of pointy-top hexes: 19 tiles, 54 crossings, 72 lanes.
- * Everything here is static geometry shared by every game. */
+ * The usual island is radius 2 of pointy-top hexes: 19 tiles, 54 crossings, 72 lanes, 9 port slots.
+ * Five and six players use the bigger island of the 5–6 player box: 30 tiles in rows of
+ * 3-4-5-6-5-4-3, 80 crossings, 109 lanes and 11 port slots.
+ * Everything here is static geometry, built once per island and shared by every game.
+ *
+ *   BH.topo()          the 19-hex island (what it has always returned)
+ *   BH.topo(true)      the 30-hex island
+ *   BH.topoFor(state)  the island a game is played on (state.big says which) */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
 
   const SQ3 = Math.sqrt(3);
 
-  function build(radius) {
+  // the cells of each island in axial coordinates, row by row from the top, left to right
+  const SMALL = { radius: 2, rows: [-2, 2], cols: [-2, 2], land: (q, r) => Math.abs(-q - r) <= 2 };
+  const BIG = { radius: 3, rows: [-3, 3], cols: [-3, 2], land: (q, r) => q + r >= -3 && q + r <= 2 };
+
+  function build(shape) {
+    const radius = shape.radius;
+    const big = shape === BIG;
     const hexes = [];
-    for (let r = -radius; r <= radius; r++) {
-      for (let q = -radius; q <= radius; q++) {
-        const s = -q - r;
-        if (Math.abs(s) > radius) continue;
+    for (let r = shape.rows[0]; r <= shape.rows[1]; r++) {
+      for (let q = shape.cols[0]; q <= shape.cols[1]; q++) {
+        if (!shape.land(q, r)) continue;
         hexes.push({ id: hexes.length, q, r, x: SQ3 * (q + r / 2), y: 1.5 * r, v: [], e: [], adj: [] });
       }
     }
@@ -66,34 +77,43 @@
         hexes[h2].adj.push(h1);
       }
     }
+    // the middle of the island (the origin for the 19-hex one)
+    const snap = (x) => (Math.abs(x) < 1e-9 ? 0 : x);
+    const centre = {
+      x: snap(hexes.reduce((n, h) => n + h.x, 0) / hexes.length),
+      y: snap(hexes.reduce((n, h) => n + h.y, 0) / hexes.length),
+    };
     // coast ring, clockwise from the top
     const coast = edges.filter((e) => e.hexes.length === 1).map((e) => e.id);
     const ang = (e) => {
-      let a = Math.atan2(edges[e].x, -edges[e].y); // 0 at top, clockwise
+      let a = Math.atan2(edges[e].x - centre.x, -(edges[e].y - centre.y)); // 0 at top, clockwise
       if (a < 0) a += Math.PI * 2;
       return a;
     };
     coast.sort((a, b) => ang(a) - ang(b));
     for (const id of coast) edges[id].coastal = true;
 
-    // nine harbor slots spaced 3-3-4 around the 30-lane coastline
+    // nine harbor slots spaced 3-3-4 around the 30-lane coastline; on the big island eleven,
+    // spaced 3-4 around its 38 lanes
     const portSlots = [];
     let i = 1;
-    const gaps = [3, 3, 4];
-    for (let n = 0; n < 9; n++) {
+    const gaps = big ? [3, 4] : [3, 3, 4];
+    for (let n = 0; n < (big ? 11 : 9); n++) {
       portSlots.push(coast[i % coast.length]);
-      i += gaps[n % 3];
+      i += gaps[n % gaps.length];
     }
     const edgeBetween = (a, b) => {
       const kk = a < b ? a + '-' + b : b + '-' + a;
       return eKey.get(kk);
     };
-    return { radius, hexes, verts, edges, coast, portSlots, edgeBetween };
+    return { radius, big, centre, hexes, verts, edges, coast, portSlots, edgeBetween };
   }
 
-  let cached = null;
-  BH.topo = function () {
-    if (!cached) cached = build(2);
-    return cached;
+  let small = null, large = null;
+  BH.topo = function (big) {
+    if (big) return large || (large = build(BIG));
+    return small || (small = build(SMALL));
   };
+  // the island a game (or a player's view of it) is played on
+  BH.topoFor = (state) => BH.topo(!!(state && state.big));
 })(typeof globalThis !== 'undefined' ? globalThis : window);
