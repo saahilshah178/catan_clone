@@ -799,6 +799,44 @@ body {
 select:disabled { opacity: 0.75; }
 .dlg-note { flex: 1 1 190px; min-width: 0; align-self: center; margin-right: auto; font-size: 13px; color: var(--ink-2); }
 
+/* ================= five and six players (additions only) ================= */
+/* the bigger island is taller and wider than the usual one */
+#board.big { aspect-ratio: 747.5 / 852; width: min(100%, max(430px, calc((100vh - 200px) * 0.877))); }
+.preview-board.big { aspect-ratio: 747.5 / 852; max-width: min(100%, 62vh); justify-self: center; margin: 0 auto; }
+@media (max-width: 640px) { #board.big { width: 100%; } }
+/* the small 1 and 2 beside a name: who takes the turn and who follows with the action phase */
+.seatno {
+  display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--ink); color: var(--panel); border: 1.5px solid var(--ink);
+  font: 800 10.5px/1 var(--font-body); font-style: normal; font-variant-numeric: tabular-nums;
+}
+.seatno.two { background: transparent; color: var(--ink); }
+.turn-dot:has(.seatno) { width: 24px; height: 24px; display: grid; place-items: center; }
+.turn-dot .seatno { width: 100%; height: 100%; border: 0; background: transparent; color: #fff; font-size: 12px; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 3px #000; }
+.panel .tnote .seatno { vertical-align: -3px; }
+.p2-note { margin-top: 6px; }
+.l-pair { font-weight: 700; border-left: 3px solid var(--accent); padding-left: 6px; }
+/* a choice among a few numbers */
+.cnt { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: max-content; max-width: 100%; }
+.cnt-btn { min-width: 48px; min-height: 36px; padding: 4px 14px; background: var(--panel); color: var(--ink); border: 0; border-right: 1px solid var(--line); font: 700 15px var(--font-body); cursor: pointer; }
+.cnt-btn:last-child { border-right: 0; }
+.cnt-btn.on { background: var(--accent); color: var(--accent-ink); }
+.cnt-btn:disabled { cursor: default; opacity: 0.8; }
+.ng-note { display: block; max-width: 46ch; line-height: 1.35; }
+/* six seats and six colours */
+.gchips.many { flex-wrap: wrap; justify-content: flex-end; }
+.gb-pegs.many { flex-wrap: wrap; justify-content: flex-end; max-width: 70%; }
+.swatches.many { flex-wrap: wrap; }
+.tablewrap .score { min-width: 560px; }
+.prows.six { gap: 5px; }
+.prows.six .prow { padding: 6px 9px; }
+[aria-disabled='true'][role='tab'] { opacity: 0.55; cursor: pointer; }
+/* phone: the bigger island is drawn wider than the screen and pans sideways, so discs stay readable */
+@media (max-width: 640px) {
+  .board-wrap:has(#board.big) { overflow-x: auto; justify-items: start; -webkit-overflow-scrolling: touch; }
+  #board.big { width: 135%; max-width: none; flex: none; }
+}
+
 /* Saltwind Isles — additions on top of the shared table styles (src/ui/styles.css). */
 :root { --deep: #17506f; }
 
@@ -975,7 +1013,8 @@ select:disabled { opacity: 0.75; }
 
 <script>
 // ---- src/core/boardgen.js
-/* Catan — seeded RNG and fair island generation. */
+/* Catan — seeded RNG and fair island generation.
+ * BH.generateBoard builds the 19-hex island, or with `big` the 30-hex island of the 5–6 player box. */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
@@ -1010,8 +1049,24 @@ select:disabled { opacity: 0.75; }
   const NUMBER_BAG = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
   const PORT_BAG = ['any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wheat', 'ore'];
 
-  function tilesFair(topo, tiles) {
+  // the 5–6 player box: 30 hexes, 28 number discs, 11 ports
+  const BIG_TILE_BAG = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+    'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+    'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+    'hills', 'hills', 'hills', 'hills', 'hills',
+    'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+    'desert', 'desert',
+  ];
+  const BIG_NUMBER_BAG = [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12];
+  const BIG_PORT_BAG = ['any', 'any', 'any', 'any', 'any', 'wool', 'wool', 'wood', 'brick', 'wheat', 'ore'];
+  BH.BIG_BOX = { tiles: BIG_TILE_BAG, numbers: BIG_NUMBER_BAG, ports: BIG_PORT_BAG };
+  // with six hexes of a kind the big island allows a few more touching pairs of the same terrain
+  const BIG_CLUMPS = { each: 2, total: 5 };
+
+  function tilesFair(topo, tiles, limit) {
     // no terrain may form a clump: at most one touching pair per terrain, two pairs island-wide
+    const each = limit ? limit.each : 1, most = limit ? limit.total : 2;
     const pairs = {};
     let total = 0;
     for (const e of topo.edges) {
@@ -1020,7 +1075,7 @@ select:disabled { opacity: 0.75; }
       if (a === b) {
         pairs[a] = (pairs[a] || 0) + 1;
         total++;
-        if (pairs[a] > 1 || total > 2) return false;
+        if (pairs[a] > each || total > most) return false;
       }
     }
     return true;
@@ -1058,6 +1113,38 @@ select:disabled { opacity: 0.75; }
     return true;
   }
 
+  // how many ways a number layout breaks the fair rules above (0 exactly when numbersFair holds)
+  function numberFaults(topo, tiles, nums) {
+    const hot = (n) => n === 6 || n === 8;
+    let n = 0;
+    for (const e of topo.edges) {
+      if (e.hexes.length < 2) continue;
+      const a = nums[e.hexes[0]], b = nums[e.hexes[1]];
+      if (!a || !b) continue;
+      if (hot(a) && hot(b)) n++;
+      if (a === b) n++;
+      if ((a === 2 && b === 12) || (a === 12 && b === 2)) n++;
+    }
+    for (const v of topo.verts) {
+      let s = 0;
+      for (const h of v.hexes) s += BH.PIPS[nums[h]] || 0;
+      if (s > 12) n++;
+    }
+    const tot = {}, cnt = {}, hots = {};
+    tiles.forEach((t, i) => {
+      if (t === 'desert') return;
+      tot[t] = (tot[t] || 0) + BH.PIPS[nums[i]];
+      cnt[t] = (cnt[t] || 0) + 1;
+      if (hot(nums[i])) hots[t] = (hots[t] || 0) + 1;
+    });
+    for (const t in tot) {
+      const avg = tot[t] / cnt[t];
+      if (avg < 2.6 || avg > 3.9) n++;
+      if ((hots[t] || 0) > 2) n++;
+    }
+    return n;
+  }
+
   function drawTiles(topo, box, fair) {
     for (let n = 0; n < 5000; n++) {
       const tiles = BH.shuffle(box, TILE_BAG.slice());
@@ -1077,10 +1164,60 @@ select:disabled { opacity: 0.75; }
     return last;
   }
 
-  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair } — anything not shuffled comes from
-   * the house chart (a fixed seed run through the same fair generator). */
+  // ---- the big island
+  function drawBigTiles(topo, box, fair) {
+    let last = null;
+    for (let n = 0; n < 5000; n++) {
+      const tiles = BH.shuffle(box, BIG_TILE_BAG.slice());
+      last = tiles;
+      if (!fair || tilesFair(topo, tiles, BIG_CLUMPS)) return tiles;
+    }
+    return last;
+  }
+
+  /* With 28 discs a plain shuffle almost never passes every fair rule at once, so this starts from a
+   * shuffle and swaps pairs of discs, keeping a swap whenever it adds no fault, until none are left. */
+  function drawBigNumbers(topo, box, tiles, fair) {
+    const spots = [];
+    tiles.forEach((t, i) => { if (t !== 'desert') spots.push(i); });
+    let last = null;
+    for (let round = 0; round < 40; round++) {
+      const bag = BH.shuffle(box, BIG_NUMBER_BAG.slice());
+      const nums = tiles.map(() => 0);
+      for (const h of spots) nums[h] = bag.pop();
+      last = nums;
+      if (!fair) return nums;
+      let faults = numberFaults(topo, tiles, nums);
+      for (let step = 0; faults > 0 && step < 3000; step++) {
+        const a = spots[BH.randInt(box, spots.length)], b = spots[BH.randInt(box, spots.length)];
+        if (nums[a] === nums[b]) continue;
+        const t = nums[a]; nums[a] = nums[b]; nums[b] = t;
+        const now = numberFaults(topo, tiles, nums);
+        if (now <= faults) faults = now;
+        else { nums[b] = nums[a]; nums[a] = t; }
+      }
+      if (!faults) return nums;
+    }
+    return last;
+  }
+
+  function generateBig(box, opts) {
+    const topo = BH.topo(true);
+    const fair = opts.fair !== false;
+    const tiles = drawBigTiles(topo, opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true);
+    const nums = drawBigNumbers(topo, opts.shuffleNumbers ? box : { rng: 0x0badcafe }, tiles, opts.shuffleNumbers ? fair : true);
+    const bag = BH.shuffle(opts.shufflePorts ? box : { rng: 0x00c0ffee }, BIG_PORT_BAG.slice());
+    const hexes = tiles.map((t, i) => ({ terrain: t, num: nums[i] }));
+    const ports = topo.portSlots.map((edge, i) => ({ edge, type: bag[i] }));
+    return { hexes, ports, big: true };
+  }
+
+  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair, big } — anything not shuffled comes from
+   * the house chart (a fixed seed run through the same fair generator). `big` builds the 30-hex
+   * island of the 5–6 player box. */
   BH.generateBoard = function (box, opts) {
     opts = opts || {};
+    if (opts.big) return generateBig(box, opts);
     const topo = BH.topo();
     const fair = opts.fair !== false;
     const house = { rng: 0x5eed1234 };
@@ -1094,11 +1231,13 @@ select:disabled { opacity: 0.75; }
     return { hexes, ports };
   };
 
+  // `board` is a generated board or a game state; the big island is told apart by its 30 hexes
   BH.boardFairnessReport = function (board) {
-    const topo = BH.topo();
+    const big = board.hexes.length === BIG_TILE_BAG.length;
+    const topo = BH.topo(big);
     const tiles = board.hexes.map((h) => h.terrain);
     const nums = board.hexes.map((h) => h.num);
-    return { tiles: tilesFair(topo, tiles), numbers: numbersFair(topo, tiles, nums) };
+    return { tiles: tilesFair(topo, tiles, big ? BIG_CLUMPS : undefined), numbers: numbersFair(topo, tiles, nums) };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -1597,7 +1736,8 @@ select:disabled { opacity: 0.75; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/sf/core/cards.js
-/* Saltwind Isles — constants, building costs, piece limits and the development deck (25 cards). */
+/* Saltwind Isles — constants, building costs, piece limits and the development deck (25 cards; 34 with
+ * the 5–6 player extension). */
 (function (root) {
   'use strict';
   const SF = (root.SF = root.SF || {});
@@ -1647,9 +1787,29 @@ select:disabled { opacity: 0.75; }
   };
   SF.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
 
-  SF.devDeckList = function () {
+  /* The 5–6 player extension adds to the box: 5 more of every resource (24 each in the supply) and
+   * 9 more development cards (6 knights and one each of Road Building, Invention and Monopoly), so
+   * the deck has 34 cards. Pieces stay the same: each colour still has 15 roads, 15 ships, 5
+   * settlements and 4 cities. With 5 or 6 players every turn is a paired turn (see engine.js). */
+  SF.BIG = {
+    SUPPLY_START: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },
+    DEV_N: { knight: 20, victory_point: 5, road_building: 3, invention: 3, monopoly: 3 },
+  };
+  SF.MAX_PLAYERS = 6;
+  SF.isBig = (nPlayers) => nPlayers >= 5;
+  /* The box for a number of players: { big, supply, dev: {card: copies}, devTotal }. */
+  SF.boxFor = function (nPlayers) {
+    const big = SF.isBig(nPlayers || 4);
+    const dev = {};
+    let devTotal = 0;
+    for (const id of SF.DEV_IDS) { dev[id] = big ? SF.BIG.DEV_N[id] : SF.DEV[id].n; devTotal += dev[id]; }
+    return { big, supply: big ? SF.BIG.SUPPLY_START : SF.SUPPLY_START, dev, devTotal };
+  };
+
+  SF.devDeckList = function (nPlayers) {
+    const n = SF.boxFor(nPlayers || 4).dev;
     const out = [];
-    for (const id of SF.DEV_IDS) for (let i = 0; i < SF.DEV[id].n; i++) out.push(id);
+    for (const id of SF.DEV_IDS) for (let i = 0; i < n[id]; i++) out.push(id);
     return out;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
@@ -1785,10 +1945,165 @@ select:disabled { opacity: 0.75; }
     ports: ['any', 'any', 'any', 'wood', 'brick', 'wool', 'wheat', 'ore'],
   };
 
+  // ------------------------------------------------------------------ the 5–6 player charts
+  /* With 5 or 6 players every scenario is played on the bigger chart of the 5–6 player extension. The
+   * component counts (land and sea hexes by terrain, number discs by value, ports), the number and rough
+   * place of the islands and the set-up rule follow the extension's rulebook; the exact layouts are our
+   * own. The points to win and the island bonus are the same as with 3–4 players (the extension keeps
+   * them).
+   *
+   * Frames: the extension's frame holds 56 hexes for these first scenarios and 63 for the fog and the
+   * free-play chart, in seven rows. Here the frame is the ring of open water around the interior, as on
+   * the 3–4 charts, so the interior holds exactly the rulebook's hexes:
+   *   56: rows of 7, 8, 9, 8, 9, 8, 7 hexes        63: rows of 8, 9, 10, 9, 10, 9, 8 hexes
+   * (the middle row is one hex shorter at each end, where the frame pieces meet). */
+  const BIG_TILES = [ // the 30-hex island of the 5–6 player extension
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+    'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'hills', 'hills', 'hills', 'hills', 'hills',
+    'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'desert', 'desert',
+  ];
+  const BIG_NUMS = [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12];
+  // 11 ports: five 3:1 and six 2:1 (wool twice)
+  const BIG_PORTS = ['any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wool', 'wheat', 'ore'];
+  // the two empty frames ('I' = an interior hex, '~' = the open water of the frame)
+  SF.FRAME56 = [
+    '..~~~~~~~~.',
+    '.~IIIIIII~.',
+    '.~IIIIIIII~',
+    '~IIIIIIIII~',
+    '.~IIIIIIII~',
+    '~IIIIIIIII~',
+    '.~IIIIIIII~',
+    '.~IIIIIII~.',
+    '..~~~~~~~~.',
+  ];
+  SF.FRAME63 = [
+    '..~~~~~~~~~.',
+    '.~IIIIIIII~.',
+    '.~IIIIIIIII~',
+    '~IIIIIIIIII~',
+    '.~IIIIIIIII~',
+    '~IIIIIIIIII~',
+    '.~IIIIIIIII~',
+    '.~IIIIIIII~.',
+    '..~~~~~~~~~.',
+  ];
+
+  /* Heading for New Shores, 5–6: the 30-hex island of the 5–6 extension in the middle (rows of 3-4-5-6-5-4-3),
+   * at one end two 3-hex isles, at the other four single hexes: 10 hexes with 3 gold fields, 1 fields, 2 hills,
+   * 2 mountains, 1 pasture, 1 forest and one disc of each number; 16 sea hexes; 11 ports on the main island. */
+  OUTER_ISLES.big56 = {
+    frame: 56,
+    layout: [
+      '..~~~~~~~~.',
+      '.~O~HHH~O~.',
+      '.~O~HHHH~~~',
+      '~O~HHHHH~O~',
+      '.~~HHHHHH~~',
+      '~O~HHHHH~O~',
+      '.~O~HHHH~~~',
+      '.~O~HHH~O~.',
+      '..~~~~~~~~.',
+    ],
+    bags: {
+      H: { tiles: BIG_TILES.slice(), nums: BIG_NUMS.slice() },
+      O: {
+        tiles: ['gold', 'gold', 'gold', 'fields', 'hills', 'hills', 'mountains', 'mountains', 'pasture', 'forest'],
+        nums: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12],
+      },
+    },
+    ports: BIG_PORTS.slice(),
+  };
+
+  /* The Six Islands (the 5–6 version of The Four Islands): six islands in two rows of three with a channel
+   * of open water between the rows; 32 land hexes (7 forest, 7 pasture, 6 each of fields, hills and
+   * mountains: every island has each resource, the two 6-hex islands one more forest or pasture), no gold,
+   * no desert, 24 sea hexes, 11 ports. With no desert the robber starts on a 12. */
+  SCATTERED.big56 = {
+    frame: 56,
+    layout: [
+      '..~~~~~~~~.',
+      '.~AA~BB~C~.',
+      '.~AA~BB~CC~',
+      '~~A~~B~CCC~',
+      '.~~~~~~~~~~',
+      '~KKK~E~~D~~',
+      '.~KK~EE~DD~',
+      '.~K~EE~DD~.',
+      '..~~~~~~~~.',
+    ],
+    bags: {
+      A: { tiles: ['forest', 'hills', 'pasture', 'fields', 'mountains'], nums: [6, 4, 9, 2, 10] },
+      B: { tiles: ['forest', 'hills', 'pasture', 'fields', 'mountains'], nums: [8, 5, 10, 3, 11] },
+      C: { tiles: ['forest', 'hills', 'pasture', 'fields', 'mountains', 'forest'], nums: [6, 8, 4, 3, 10, 12] },
+      D: { tiles: ['forest', 'hills', 'pasture', 'fields', 'mountains'], nums: [6, 5, 9, 3, 11] },
+      E: { tiles: ['forest', 'hills', 'pasture', 'fields', 'mountains'], nums: [8, 4, 9, 5, 12] },
+      K: { tiles: ['forest', 'hills', 'pasture', 'fields', 'mountains', 'pasture'], nums: [6, 5, 10, 9, 4, 2] },
+    },
+    ports: BIG_PORTS.slice(),
+  };
+
+  /* The Fog Island, 5–6: a 24-hex home island along one side, two lone gold fields in the far corners, and
+   * between them a broad band of 25 hexes of mist. Face up: 12 sea, 1 desert, 2 gold, 5 fields, 5 hills,
+   * 5 mountains, 4 pasture, 4 forest and 25 discs. Hidden: 12 sea, 1 gold, 2 fields, 2 hills, 2 mountains,
+   * 3 pasture, 3 forest and 13 discs. 9 ports (one of each 2:1, four 3:1). */
+  MIST.big56 = {
+    frame: 63,
+    layout: [
+      '..~~~~~~~~~.',
+      '.~GFFFFFFG~.',
+      '.~FFFFFFFFF~',
+      '~FFF~~~~FFF~',
+      '.~F~~HHH~~F~',
+      '~F~HHHHHH~F~',
+      '.~~HHHHHHH~~',
+      '.~HHHHHHHH~.',
+      '..~~~~~~~~~.',
+    ],
+    bags: {
+      H: {
+        tiles: ['desert', 'fields', 'fields', 'fields', 'fields', 'fields', 'hills', 'hills', 'hills', 'hills', 'hills',
+          'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'pasture', 'pasture', 'pasture', 'pasture',
+          'forest', 'forest', 'forest', 'forest'],
+        nums: [2, 3, 3, 3, 4, 4, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 10, 10, 11, 11, 11, 12, 12],
+      },
+      G: { tiles: ['gold', 'gold'], nums: [4, 10] },
+    },
+    fog: {
+      tiles: ['sea', 'sea', 'sea', 'sea', 'sea', 'sea', 'sea', 'sea', 'sea', 'sea', 'sea', 'sea', 'gold',
+        'fields', 'fields', 'hills', 'hills', 'mountains', 'mountains', 'pasture', 'pasture', 'pasture', 'forest', 'forest', 'forest'],
+      nums: [2, 2, 3, 4, 5, 5, 6, 8, 9, 9, 10, 11, 12],
+    },
+    ports: ['any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wheat', 'ore'],
+  };
+
+  /* New World, 5–6: a fresh chart every game on the 63-hex frame: 42 land hexes (7 of each resource,
+   * 4 gold, 3 desert) and 21 sea hexes, 39 discs, 11 ports. Our version keeps the 3–4 shape: one large
+   * home island against one side of the frame and four to six outer isles, each gold field on a
+   * different one. (The rulebook's disc table lists 40 discs for its 39 numbered hexes; we leave out
+   * one 12, so 2 and 12 come twice each.) */
+  RANDOM.big56 = {
+    frame: 63,
+    generated: true,
+    ports: BIG_PORTS.slice(),
+  };
+  const BIG_RANDOM_NUMS = [2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 8, 8, 8, 8, 8,
+    9, 9, 9, 9, 9, 10, 10, 10, 10, 11, 11, 11, 11, 12, 12];
+
   SF.SCENARIOS = [OUTER_ISLES, SCATTERED, MIST, RANDOM];
   SF.SCENARIO_BY_ID = {};
   for (const s of SF.SCENARIOS) SF.SCENARIO_BY_ID[s.id] = s;
   SF.scenario = (id) => SF.SCENARIO_BY_ID[id] || OUTER_ISLES;
+  /* The scenario as played by `nPlayers`: with 5 or 6 the 5–6 chart (layout, bags, fog, ports, frame and a
+   * `big: true` flag) over the same id, name, target, island bonus and set-up rule. */
+  SF.scenarioFor = function (id, nPlayers) {
+    const sc = SF.scenario(id);
+    if (!(nPlayers >= 5) || !sc.big56) return sc;
+    const out = Object.assign({}, sc, sc.big56);
+    delete out.big56;
+    out.big = true;
+    return out;
+  };
 
   // ------------------------------------------------------------------ random archipelago
   const ROWS = 9, COLS = 11;
@@ -1914,6 +2229,132 @@ select:disabled { opacity: 0.75; }
     // extremely unlikely: fall back to the fixed outer-isles chart
     return { layout: OUTER_ISLES.layout.slice(), bags: JSON.parse(JSON.stringify(OUTER_ISLES.bags)) };
   };
+
+  /* Returns { layout, bags } for a seeded 5–6 player random archipelago on the 63-hex frame: a home island
+   * of 24-26 hexes (one desert) against one side, and four to six outer isles of 2-6 hexes holding the
+   * rest (four gold fields, each on a different isle, and two deserts). With only 21 sea hexes inside the
+   * frame, the home island grows from one side so its coast needs little water. */
+  SF.randomLayoutBig = function (box) {
+    const BH = root.BH;
+    const T = SF.FRAME63;
+    const NR = T.length, NC = T[0].length;
+    const interior = (c, r) => r >= 0 && r < NR && c >= 0 && c < NC && T[r][c] === 'I';
+    const onBoard = (c, r) => r >= 0 && r < NR && c >= 0 && c < NC && T[r][c] !== '.';
+    for (let attempt = 0; attempt < 400; attempt++) {
+      const owner = T.map((row) => row.split('').map(() => null));
+      const homeSize = 24 + BH.randInt(box, 3);
+      const outerTotal = 42 - homeSize;
+      const nOuter = 4 + BH.randInt(box, 3);
+      const touchesOther = (c, r, id) => neighbours(c, r).some(([x, y]) => onBoard(x, y) && owner[y][x] != null && owner[y][x] !== id);
+      const growOn = (seed, size, id, allow, lean) => {
+        const cells = [seed];
+        owner[seed[1]][seed[0]] = id;
+        while (cells.length < size) {
+          const front = [];
+          for (const [c, r] of cells) {
+            for (const [x, y] of neighbours(c, r)) {
+              if (!interior(x, y) || owner[y][x] != null || touchesOther(x, y, id) || (allow && !allow(x, y))) continue;
+              if (front.some((f) => f.x === x && f.y === y)) continue;
+              const k = neighbours(x, y).filter(([u, w]) => onBoard(u, w) && owner[w][u] === id).length;
+              front.push({ x, y, w: k * k * k * (lean ? 1 + 0.6 * (x - 5) : 1) });
+            }
+          }
+          if (!front.length) return null;
+          let tot = 0;
+          for (const f of front) tot += f.w;
+          let pick = SF.rand01(box) * tot;
+          let ch = front[0];
+          for (const f of front) { pick -= f.w; if (pick <= 0) { ch = f; break; } }
+          owner[ch.y][ch.x] = id;
+          cells.push([ch.x, ch.y]);
+        }
+        return cells;
+      };
+      // the home island: grown against the right-hand side of the frame (mirrored afterwards half the time)
+      const home = growOn([8 + BH.randInt(box, 2), 3 + BH.randInt(box, 3)], homeSize, 0, (x) => x >= 5, true);
+      if (!home) continue;
+      const sizes = new Array(nOuter).fill(2);
+      for (let left = outerTotal - 2 * nOuter; left > 0; left--) {
+        const open = sizes.map((s, i) => i).filter((i) => sizes[i] < 6);
+        if (!open.length) break;
+        sizes[open[BH.randInt(box, open.length)]]++;
+      }
+      if (sizes.reduce((a, b) => a + b, 0) !== outerTotal) continue;
+      sizes.sort((a, b) => b - a); // the big isles first, while there is room
+      // a few goes at the outer isles around the same home island before starting afresh
+      const afterHome = owner.map((row) => row.slice());
+      let islands = [];
+      let okAll = false;
+      for (let go = 0; go < 6 && !okAll; go++) {
+        for (let y = 0; y < NR; y++) owner[y] = afterHome[y].slice();
+        islands = [];
+        okAll = true;
+        for (let i = 0; i < nOuter && okAll; i++) {
+          let placed = null;
+          const free = [];
+          for (let r = 1; r < NR - 1; r++) {
+            for (let c = 0; c < NC; c++) {
+              if (interior(c, r) && owner[r][c] == null && !neighbours(c, r).some(([x, y]) => onBoard(x, y) && owner[y][x] != null)) free.push([c, r]);
+            }
+          }
+          for (let t = 0; t < 12 && !placed && free.length; t++) {
+            const [c, r] = free[BH.randInt(box, free.length)];
+            const snap = owner.map((row) => row.slice());
+            const cells = growOn([c, r], sizes[i], i + 1, null);
+            if (cells) placed = cells;
+            else for (let y = 0; y < NR; y++) owner[y] = snap[y];
+          }
+          if (!placed) okAll = false;
+          else islands.push(placed);
+        }
+      }
+      if (!okAll) continue;
+      const rows = T.map((row) => row.replace(/I/g, '~').split(''));
+      for (const [c, r] of home) rows[r][c] = 'H';
+      for (const isl of islands) for (const [c, r] of isl) rows[r][c] = 'O';
+      // four gold fields on four different outer isles
+      const order = BH.shuffle(box, islands.map((_, i) => i));
+      for (const i of order.slice(0, 4)) {
+        const isl = islands[i];
+        const [c, r] = isl[BH.randInt(box, isl.length)];
+        rows[r][c] = 'g';
+      }
+      // resources: 7 of each in all; the home island takes as even a share as its size allows
+      const kinds = BH.shuffle(box, ['forest', 'pasture', 'fields', 'hills', 'mountains']);
+      const homeTiles = ['desert'], outTiles = ['desert', 'desert'];
+      for (let i = 0; i < 5; i++) {
+        const nHome = Math.floor((homeSize - 1) / 5) + (i < (homeSize - 1) % 5 ? 1 : 0);
+        for (let j = 0; j < 7; j++) (j < nHome ? homeTiles : outTiles).push(kinds[i]);
+      }
+      // discs: deal the 39 out in order of value so both parts get a like mix (the generator shuffles them)
+      const sorted = BIG_RANDOM_NUMS.slice().sort((a, b) => (BH.PIPS[b] - BH.PIPS[a]) || (a - b));
+      const nHomeNums = homeSize - 1;
+      const homeNums = [], outNums = [];
+      const off = SF.rand01(box);
+      sorted.forEach((n, i) => {
+        const want = Math.floor((i + 1) * nHomeNums / sorted.length + off) - Math.floor(i * nHomeNums / sorted.length + off);
+        if (want > 0 && homeNums.length < nHomeNums) homeNums.push(n); else outNums.push(n);
+      });
+      while (homeNums.length < nHomeNums) homeNums.push(outNums.pop());
+      if (outNums.filter((n) => n !== 6 && n !== 8).length < 4) continue;
+      // half the time the chart is mirrored left to right, and half the time top to bottom
+      let out = rows.map((row) => row.join(''));
+      if (BH.randInt(box, 2)) {
+        out = out.map((row, r) => {
+          const res = new Array(NC).fill('.');
+          for (let c = 0; c < NC; c++) {
+            const c2 = (r & 1) ? NC - 1 - c : NC - c;
+            if (c2 >= 0 && c2 < NC) res[c2] = row[c];
+          }
+          return res.join('');
+        });
+      }
+      if (BH.randInt(box, 2)) out = out.slice().reverse();
+      return { layout: out, bags: { H: { tiles: homeTiles, nums: homeNums }, O: { tiles: outTiles, nums: outNums } } };
+    }
+    // extremely unlikely: fall back to the fixed 5–6 New Shores chart
+    return { layout: OUTER_ISLES.big56.layout.slice(), bags: JSON.parse(JSON.stringify(OUTER_ISLES.big56.bags)) };
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/sf/core/boardgen.js
@@ -2027,15 +2468,95 @@ select:disabled { opacity: 0.75; }
   SF.tilesFair = tilesFair;
   SF.numbersFair = numbersFair;
 
+  /* The same rules as tilesFair and numbersFair, counted instead of tested: how many ways a layout breaks
+   * them (0 exactly when the test passes). The 5–6 charts settle their tiles and discs with these. */
+  function tileFaults(topo, tiles, landCount, homeHexes) {
+    const pairs = {};
+    let total = 0, n = 0;
+    const maxTotal = Math.max(2, Math.floor(landCount / 9));
+    for (const e of topo.edges) {
+      if (e.hexes.length < 2) continue;
+      const a = tiles[e.hexes[0]], b = tiles[e.hexes[1]];
+      if (a === b && isLandT(a)) {
+        pairs[a] = (pairs[a] || 0) + 1;
+        total++;
+        if (pairs[a] > 1) n++;
+      }
+    }
+    if (total > maxTotal) n += total - maxTotal;
+    if (homeHexes && homeHexes.length) {
+      const have = new Set(homeHexes.map((h) => tiles[h]));
+      for (const r of SF.RES) if (!have.has(SF.RES_TERRAIN[r])) n++;
+    }
+    return n;
+  }
+  function numberFaults(topo, tiles, nums) {
+    let n = 0;
+    for (const e of topo.edges) {
+      if (e.hexes.length < 2) continue;
+      const a = nums[e.hexes[0]], b = nums[e.hexes[1]];
+      if (!a || !b) continue;
+      if (hot(a) && hot(b)) n++;
+      if (a === b) n++;
+      if ((a === 2 && b === 12) || (a === 12 && b === 2)) n++;
+    }
+    for (const v of topo.verts) {
+      let s = 0;
+      for (const h of v.hexes) s += PIPS[nums[h]] || 0;
+      if (s > 12) n++;
+    }
+    const tot = {}, cnt = {}, hots = {};
+    for (let i = 0; i < tiles.length; i++) {
+      const t = tiles[i];
+      if (!nums[i]) continue;
+      if (t === 'gold') { if (hot(nums[i])) n++; continue; }
+      tot[t] = (tot[t] || 0) + PIPS[nums[i]];
+      cnt[t] = (cnt[t] || 0) + 1;
+      if (hot(nums[i])) hots[t] = (hots[t] || 0) + 1;
+    }
+    for (const t in tot) {
+      if ((hots[t] || 0) > 2) n += hots[t] - 2;
+      if (cnt[t] < 2) continue;
+      const avg = tot[t] / cnt[t];
+      if (avg < 2.4 || avg > 4.0) n++;
+    }
+    return n;
+  }
+  SF.tileFaults = tileFaults;
+  SF.numberFaults = numberFaults;
+
+  /* Settle a shuffled layout: swap two values inside one group (a region's hexes), keeping the swap whenever
+   * it does not add a fault, until none are left. With more hexes and discs a plain reshuffle almost never
+   * passes every rule at once; this gets there in a few thousand cheap steps. `groups` lists the hexes of
+   * each region, `vals` is the array being settled (tiles or discs), `faults()` scores it. */
+  function settle(box, groups, vals, faults) {
+    const pool = [];
+    for (const g of groups) if (g.length > 1) for (const h of g) pool.push(g);
+    let f = faults();
+    for (let step = 0; f > 0 && step < 4000 && pool.length; step++) {
+      const g = pool[BH.randInt(box, pool.length)];
+      const a = g[BH.randInt(box, g.length)], b = g[BH.randInt(box, g.length)];
+      if (vals[a] === vals[b]) continue;
+      const t = vals[a]; vals[a] = vals[b]; vals[b] = t;
+      const now = faults();
+      if (now <= f) f = now;
+      else { vals[b] = vals[a]; vals[a] = t; }
+    }
+    return f;
+  }
+
   // ------------------------------------------------------------------ generation
+  /* opts: { players, shuffleTiles, shuffleNumbers, shufflePorts, fair }. With 5 or 6 `players` the
+   * scenario's 5–6 chart is dealt (SF.scenarioFor); anything else deals the 3–4 chart exactly as before. */
   SF.generateBoard = function (box, scenarioId, opts) {
     opts = opts || {};
-    const sc = SF.scenario(scenarioId);
+    const sc = SF.scenarioFor(scenarioId, opts.players || 4);
+    const big = !!sc.big;
     const fair = opts.fair !== false;
-    const hseed = hashStr(sc.id);
+    const hseed = hashStr(big ? sc.id + ':56' : sc.id);
     let layout = sc.layout, bags = sc.bags;
     if (sc.generated) {
-      const g = SF.randomLayout(box);
+      const g = big ? SF.randomLayoutBig(box) : SF.randomLayout(box);
       layout = g.layout;
       bags = g.bags;
     }
@@ -2073,7 +2594,48 @@ select:disabled { opacity: 0.75; }
     const landCount = cells.filter((c) => c.ch !== '~' && c.ch !== 'F').length;
     const isHomeCell = (i) => homeRegions.includes(cells[i].ch);
 
+    // the 5–6 charts: shuffle each region, then settle it (see settle above)
+    function settledTiles(tb, isFair) {
+      let best = null, bestF = Infinity;
+      const groups = Object.keys(regionHexes).map((k) => regionHexes[k]);
+      for (let round = 0; round < 30; round++) {
+        const tiles = new Array(n).fill('sea');
+        for (let i = 0; i < n; i++) if (fixed[i]) tiles[i] = fixed[i];
+        for (const k in regionHexes) {
+          const bag = BH.shuffle(tb, bags[k].tiles.slice());
+          regionHexes[k].forEach((h, j) => { tiles[h] = bag[j]; });
+        }
+        if (!isFair) return tiles;
+        // the islands do not depend on which land goes where, so the home hexes are known up front
+        const hid = new Array(n).fill(false);
+        for (const h of fogHexes) hid[h] = true;
+        const homeHexes = [];
+        for (const I of SF.findIslands(topo, tiles, hid).islands) if (I.hexes.some(isHomeCell)) homeHexes.push(...I.hexes);
+        const f = settle(tb, groups, tiles, () => tileFaults(topo, tiles, landCount, homeHexes));
+        if (!f) return tiles;
+        if (f < bestF) { bestF = f; best = tiles; }
+      }
+      return best;
+    }
+    function settledNums(nb, tiles, isFair, per) {
+      let best = null, bestF = Infinity;
+      const groups = Object.keys(per).map((k) => per[k]);
+      for (let round = 0; round < 30; round++) {
+        const nums = new Array(n).fill(0);
+        for (const k in per) {
+          const bag = BH.shuffle(nb, bags[k].nums.slice());
+          per[k].forEach((h, j) => { nums[h] = bag[j]; });
+        }
+        if (!isFair) return nums;
+        const f = settle(nb, groups, nums, () => numberFaults(topo, tiles, nums));
+        if (!f) return nums;
+        if (f < bestF) { bestF = f; best = nums; }
+      }
+      return best;
+    }
+
     function drawTiles(tb, isFair) {
+      if (big) return settledTiles(tb, isFair);
       let last = null;
       for (let t = 0; t < 5000; t++) {
         const tiles = new Array(n).fill('sea');
@@ -2106,6 +2668,7 @@ select:disabled { opacity: 0.75; }
           throw new Error('scenario ' + sc.id + ': region ' + k + ' needs ' + per[k].length + ' numbers but bag has ' + (bags[k] ? bags[k].nums.length : 0));
         }
       }
+      if (big) return settledNums(nb, tiles, isFair, per);
       let last = null;
       for (let t = 0; t < 20000; t++) {
         const nums = new Array(n).fill(0);
@@ -2149,6 +2712,8 @@ select:disabled { opacity: 0.75; }
       if (hexes[i].terrain !== 'desert' || hidden[i]) continue;
       if (robber < 0 || (isl.islands[hexes[i].island].home && !isl.islands[hexes[robber].island].home)) robber = i;
     }
+    // a chart without a desert (the Six Islands) starts the robber on a 12
+    if (robber < 0 && big) robber = hexes.findIndex((x) => !x.hidden && x.num === 12);
     const pirate = pirateStart(topo, hexes, isl.islands);
 
     return {
@@ -2283,9 +2848,18 @@ select:disabled { opacity: 0.75; }
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p)
  *   SF.SCENARIOS (scenarios.js) lists {id, name, blurb, target, ...}.
  *
+ *   Turns:     second(state) -> the seat of player 2 this turn (-1 without paired turns),
+ *              actor(state) -> the seat whose part of the turn it is (state.p2 while set, else state.cur)
  * Decisions (E.decision): setup_building {kind, round}, setup_route {v, round}, preroll, main,
  *   discard {count}, move_thief {reason}, steal {options, via}, gold_pick {count, reason},
- *   free_route {count}, trade_response {from, give, get}, over.
+ *   free_route {count}, trade_response {from, give, get}, over. During player 2's part `main` carries
+ *   `paired: true` and player 2's seat.
+ *
+ * Five and six players (state.paired): the 5–6 chart of the scenario, 24 of each resource, 34
+ * development cards, and paired turns. Player 1 (state.cur) plays a normal turn; when they end it,
+ * player 2 (three seats to their left, state.p2) takes an action phase of their own: no roll, supply
+ * and port trades only, building, buying, one development card and one ship move. Either can win
+ * during their own part; player 2's end_turn passes the turn to the next seat.
  */
 (function (root) {
   'use strict';
@@ -2332,7 +2906,15 @@ select:disabled { opacity: 0.75; }
   E.newGame = function (opts) {
     opts = opts || {};
     const seed = (opts.seed == null ? Math.floor(Math.random() * 4294967296) : opts.seed) >>> 0;
-    const sc = SF.scenario(opts.scenario);
+    const defs = opts.players || [
+      { name: 'You', color: 'crimson', bot: null },
+      { name: 'Wren', color: 'azure', bot: 'medium' },
+      { name: 'Osric', color: 'ivory', bot: 'medium' },
+      { name: 'Maud', color: 'violet', bot: 'medium' },
+    ];
+    // 5 or 6 players: the 5–6 chart, the bigger supply and deck, and paired turns
+    const box = SF.boxFor(defs.length);
+    const sc = SF.scenarioFor(opts.scenario, defs.length);
     const state = {
       version: 1, game: 'seafarers', seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
@@ -2341,12 +2923,12 @@ select:disabled { opacity: 0.75; }
       buildings: null, roads: null, ships: null, shipsNew: [], shipMoved: false,
       robber: -1, pirate: -1, devDeck: [], players: [],
       largestArmy: null, longestRoute: null, routeLen: [],
-      supply: Object.assign({}, SF.SUPPLY_START),
-      phase: 'setup', setup: null, cur: 0, first: 0, turn: 0,
+      supply: Object.assign({}, box.supply),
+      phase: 'setup', setup: null, cur: 0, first: 0, turn: 0, paired: box.big, p2: null,
       dice: null, rolls: new Array(13).fill(0), flags: { devPlayed: false, offers: 0 },
       pending: [], winner: null, lastTrade: null, log: [], seq: 0,
     };
-    const board = SF.generateBoard(state, sc.id, opts.board || {});
+    const board = SF.generateBoard(state, sc.id, Object.assign({}, opts.board || {}, { players: defs.length }));
     state.layout = board.layout;
     state.grid = board.grid;
     state.hexes = board.hexes;
@@ -2359,12 +2941,6 @@ select:disabled { opacity: 0.75; }
     state.buildings = new Array(topo.verts.length).fill(null);
     state.roads = new Array(topo.edges.length).fill(null);
     state.ships = new Array(topo.edges.length).fill(null);
-    const defs = opts.players || [
-      { name: 'You', color: 'crimson', bot: null },
-      { name: 'Wren', color: 'azure', bot: 'medium' },
-      { name: 'Osric', color: 'ivory', bot: 'medium' },
-      { name: 'Maud', color: 'violet', bot: 'medium' },
-    ];
     defs.forEach((d, i) => {
       state.players.push({
         id: i, name: d.name, color: d.color, bot: d.bot || null,
@@ -2372,7 +2948,7 @@ select:disabled { opacity: 0.75; }
         homeIslands: [], bonusIslands: [],
       });
     });
-    state.devDeck = BH.shuffle(state, SF.devDeckList());
+    state.devDeck = BH.shuffle(state, SF.devDeckList(defs.length));
     state.first = opts.first == null ? BH.randInt(state, state.players.length) : opts.first;
     state.cur = state.first;
     const order = orderFrom(state, state.first);
@@ -2380,8 +2956,19 @@ select:disabled { opacity: 0.75; }
     state.routeLen = state.players.map(() => 0);
     log(state, 'A new chart is unrolled: ' + sc.name + '. First to ' + state.target + ' points wins. '
       + name(state, state.first) + ' settles first.', { kind: 'info' });
+    if (state.paired) {
+      log(state, 'With ' + defs.length + ' players every turn is shared: after the player whose turn it is, the player third to '
+        + 'their left takes a second part to build and trade with the supply (no dice, no trades with other players).', { kind: 'info' });
+    }
     return state;
   };
+
+  /* Paired turns (5 or 6 players). state.cur is player 1 for the whole turn; player 2, the third player to
+   * their left, takes a second part after player 1 ends theirs: no roll, trades with the supply only, but
+   * building, buying, one development card and one ship move by the usual rules. state.p2 is player 2's
+   * seat while that part is under way, otherwise null. */
+  E.second = (state) => (state.paired ? (state.cur + 3) % state.players.length : -1);
+  E.actor = (state) => (state.p2 != null ? state.p2 : state.cur);
 
   E.clone = function (state, keepLog) {
     const l = state.log;
@@ -2636,7 +3223,7 @@ select:disabled { opacity: 0.75; }
   /* Ships p may move this turn: own, not built or moved this turn, not beside the pirate, and with an
    * open end (an end with no own building and no other own ship). */
   E.movableShips = function (state, p) {
-    if (state.phase !== 'main' || state.shipMoved || p !== state.cur) return [];
+    if (state.phase !== 'main' || state.shipMoved || p !== E.actor(state)) return [];
     const topo = T(state);
     const out = [];
     state.ships.forEach((o, e) => {
@@ -2915,14 +3502,16 @@ select:disabled { opacity: 0.75; }
   }
 
   // ---------------------------------------------------------------- engine loop
+  // only the player whose turn (or, with paired turns, whose part of it) it is can win
   function checkWin(state) {
     if (state.phase === 'setup' || state.phase === 'over') return;
-    const vp = E.vp(state, state.cur);
+    const p = E.actor(state);
+    const vp = E.vp(state, p);
     if (vp >= state.target) {
       state.phase = 'over';
-      state.winner = state.cur;
+      state.winner = p;
       state.pending = [];
-      log(state, name(state, state.cur) + ' wins with ' + vp + ' victory points!', { kind: 'win', p: state.cur });
+      log(state, name(state, p) + ' wins with ' + vp + ' victory points!', { kind: 'win', p });
     }
   }
 
@@ -2978,6 +3567,7 @@ select:disabled { opacity: 0.75; }
       return { type: 'setup_route', player: s.order[s.i], v: s.v, round };
     }
     if (state.phase === 'preroll') return { type: 'preroll', player: state.cur };
+    if (state.p2 != null) return { type: 'main', player: state.p2, paired: true };
     return { type: 'main', player: state.cur };
   };
 
@@ -3319,6 +3909,7 @@ select:disabled { opacity: 0.75; }
           break;
         }
         case 'offer_trade': {
+          need(state.p2 == null, 'As the second player of a turn you may trade only with the supply, not with other players.');
           need(Number.isInteger(a.to) && state.players[a.to] && a.to !== p, 'Choose a player to trade with.');
           need(state.flags.offers < 24, 'That is enough haggling for one turn.');
           const give = a.give || {}, get = a.get || {};
@@ -3336,16 +3927,29 @@ select:disabled { opacity: 0.75; }
           break;
         }
         case 'end_turn':
-          log(state, name(state, p) + ' ends their turn.', { kind: 'end', p });
+          log(state, name(state, p) + (state.p2 != null ? ' ends their part of the turn.' : ' ends their turn.'), { kind: 'end', p });
+          // what was bought or built in this part becomes ordinary at its end (a card bought now can be
+          // played in the player's next part, as player 1 or as player 2)
           pl.dev.push(...pl.devNew);
           pl.devNew = [];
           state.shipsNew = [];
           state.shipMoved = false;
           state.flags = { devPlayed: false, offers: 0 };
+          if (state.paired && state.p2 == null) {
+            // player 1 is done: player 2 takes their part of the same turn
+            state.p2 = E.second(state);
+            log(state, name(state, state.p2) + ' takes the second part of the turn: build, buy and trade with the supply.', { kind: 'pair', p: state.p2 });
+            break;
+          }
+          state.p2 = null;
           state.cur = (state.cur + 1) % state.players.length;
           state.turn++;
           state.phase = 'preroll';
           state.dice = null;
+          break;
+        case 'roll':
+          need(state.p2 == null, 'The second player of a turn does not roll: the dice were rolled for the whole turn.');
+          fail('Unknown action.');
           break;
         default:
           fail('Unknown action.');
@@ -3483,6 +4087,9 @@ select:disabled { opacity: 0.75; }
   E.migrate = function (state) {
     if (!state || typeof state !== 'object') return false;
     let dirty = false;
+    // saved before paired turns: a game of up to four players, never paired
+    if (state.paired === undefined && Array.isArray(state.players)) { state.paired = state.players.length >= 5; dirty = true; }
+    if (state.p2 === undefined && Array.isArray(state.players)) { state.p2 = null; dirty = true; }
     if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
     for (const k of ['devDeck']) dirty = renameCard(state[k], 'year_of_plenty', 'invention') || dirty;
     for (const pl of state.players || []) {
@@ -3509,6 +4116,10 @@ select:disabled { opacity: 0.75; }
  *   SF.Bots.PROFILE, SF.Bots.stats
  *
  * The level comes from state.players[p].bot ('easy' | 'medium' | 'hard'; a human seat is advised as hard).
+ *
+ * With 5 or 6 players a bot that is player 2 of someone's turn plays its part with the same planner as its
+ * own turn (building, supply trades, one card, one ship move) but makes no offers to other players; the
+ * deck odds count the 34-card deck.
  *
  * The bots read only what a player at the table could know: the board, the pieces, everyone's hand SIZE,
  * how many development cards each rival holds (never which), the cards played, the dice and their own hand.
@@ -3659,7 +4270,9 @@ select:disabled { opacity: 0.75; }
     const P = state.players.length;
     const c = { state, p, L, mem, T, P, pl: state.players[p], hand: state.players[p].hand };
     c.box = { rng: (seedOf(state) ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    c.myTurn = state.phase === 'main' && state.cur === p && !state.pending.length;
+    // my own action phase: my turn, or (with 5-6 players) my part as the second player of someone's turn
+    c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
+    c.second = state.p2 === p; // as player 2: no trades with other players
     c.setup = state.phase === 'setup';
     c.sizes = []; c.vp = []; c.rivals = []; c.devCount = [];
     for (let q = 0; q < P; q++) {
@@ -3811,7 +4424,7 @@ select:disabled { opacity: 0.75; }
     return c.access;
   }
   function winBonus(c, vpGain) {
-    return c.state.cur === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
+    return E.actor(c.state) === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
   }
 
   // ---------------------------------------------------------------- routes: roads, ships, the mist
@@ -3941,7 +4554,8 @@ select:disabled { opacity: 0.75; }
   function deckOdds(c) {
     const st = c.state;
     const left = {};
-    for (const id of DEV_IDS) left[id] = DEV[id].n;
+    const n = SF.boxFor(st.players.length).dev; // 25 cards, or 34 with the 5-6 box
+    for (const id of DEV_IDS) left[id] = n[id];
     for (const q of st.players) for (const card of q.played) left[card]--;
     for (const card of c.pl.dev) left[card]--;
     for (const card of c.pl.devNew) left[card]--;
@@ -4434,7 +5048,7 @@ select:disabled { opacity: 0.75; }
 
   function tryOffer(c, gets, gives, forWhat) {
     const mem = c.mem, st = c.state;
-    if (!c.L.offers || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers || st.flags.offers >= 20) return null;
+    if (c.second || !c.L.offers || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers || st.flags.offers >= 20) return null;
     const lt = st.lastTrade;
     const justDeclined = st.flags.offers > 0 && lt && lt.from === c.p && !lt.accepted ? lt.to : -1;
     let best = null;
@@ -4887,7 +5501,7 @@ select:disabled { opacity: 0.75; }
       }
     }
     // one card short: ask a rival, any rival, for a straight swap (once a turn at most)
-    if (!mem.nOffers && st.flags.offers < 20 && coin('offer') < 0.6) {
+    if (!c.second && !mem.nOffers && st.flags.offers < 20 && coin('offer') < 0.6) {
       for (const w of wishes) {
         if (missingOf(w.cost) !== 1) continue;
         let get = null;
