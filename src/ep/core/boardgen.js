@@ -253,7 +253,7 @@
     const idx = state.hexes.map((h) => (h.region === 'start' && !h.fixed ? 0 : -1));
     const tiles = state.hexes.map((h) => (h.region === 'start' ? h.terrain : null));
     const nums = state.hexes.map((h) => (h.region === 'start' ? h.num : 0));
-    const big = state.players ? state.players.length >= 5 : state.hexes.length > 70;
+    const big = state.players ? state.players.length >= 5 : state.hexes.length > 80;
     return { tiles: tilesFair(topo, idx, tiles, big), numbers: numbersFair(topo, tiles, nums, true, big) };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
