@@ -22,6 +22,15 @@
  *   Cards:     playOptions(state, p, card), canPlay(state, p, card), playableCards(state, p), +devDef(state, id)
  *   Trade:     canTrade(state, p), tradeOk(state, from, to, give, get)   (gold may appear in give/get)
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p), +K (helpers for modules)
+ *   5-6:       +second(state) (player 2's seat, -1 unless paired), +actor(state) (whose turn-part it is),
+ *              +canOfferTrade(state, p) (never for player 2), TB.supportsBig(scenario)
+ *
+ * Five and six players (state.paired): every turn has two parts. Player 1 (state.cur) plays a normal turn; then
+ * player 2 (state.p2 = (cur + 3) % n while their part is under way) gets an action phase and the scenario's end
+ * of turn: E.decision is {type: 'main', player: p2, paired: true}; no roll, no trades with players (offer_trade
+ * is refused), supply trades, building, one development card, scenario actions. A log entry {kind: 'pair', p}
+ * marks the start of their part; module hook pairStart(state, p2). The seat whose part it is wins on reaching the
+ * target. The island, supply and decks are the 5-6 box's (DESIGN.md section 9).
  *
  * newGame(opts): { seed, players: [{name, color, bot}], first, target, strictPhases,
  *   scenario: 'base'|'fishing'|'rivers'|'caravans'|'barbarians'|'traders' (or any id registered in TB.SC),
