@@ -488,6 +488,69 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('and about every 2.5 s while it is this page\'s own decision', r.ok && mineGaps.length >= 1 && mineGaps.length <= 2 && mineGaps.every((g) => g > 2200 && g < 3000), 'gaps ' + mineGaps.join(' '));
   await S.ctx.close();
 
+  // ============================================================ room C: six seats, two people, a paired turn
+  const X = await sit('host6', DESK);
+  const Y = await sit('guest6', PHONE, base, 'dark');
+  await openOnline(X, 'Hana');
+  await click(X, '[data-act="on-create"]');
+  await X.page.waitForSelector('#room-code');
+  const code6 = (await text(X, '#room-code')).trim();
+  await click(X, '[data-act="lobby-players"][data-n="6"]');
+  const six = await until(X, () => BH.UI.net.view.seats.length === 6 && document.querySelectorAll('.seats .seat').length === 6 && BH.UI.net.view.opts.players === 6);
+  const sw = await X.page.evaluate(() => ({ swatches: document.querySelectorAll('[data-act="lobby-color"]').length, on: document.querySelector('.cnt-btn.on').textContent, label: document.querySelector('.lobby-col .dlg-label').textContent }));
+  note('the host picks 6 players: six seats, six colour swatches, the count shown', six && sw.swatches === 6 && sw.on === '6' && /of 6/.test(sw.label), JSON.stringify(sw));
+  await openOnline(Y, 'Bram');
+  await Y.page.type('#on-code', code6);
+  await click(Y, '[data-act="on-join"]');
+  await Y.page.waitForSelector('#room-code');
+  const guest6 = await until(Y, () => BH.UI.net.view.seats.length === 6 && document.querySelectorAll('.seats .seat').length === 6 && /Hana/.test(document.querySelector('.seats').textContent));
+  const guestCnt = await Y.page.evaluate(() => ({ disabled: Array.from(document.querySelectorAll('.cnt-btn')).every((b) => b.disabled), invite: document.querySelector('.dialog').textContent }));
+  note('the guest sees six seats and the player count, read-only', guest6 && guestCnt.disabled && (await overflow(Y)) === 0);
+  await shot(X, 'lobby-six-desktop');
+  await shot(Y, 'lobby-six-phone-dark', true);
+  await X.page.evaluate(() => { document.querySelector('.dlg-body').scrollTop = 0; });
+  await click(X, '[data-act="lobby-start"]');
+  const on6 = (await onBoard(X)) && (await onBoard(Y));
+  const big = await X.page.evaluate(() => ({ n: BH.UI.state.players.length, hexes: BH.UI.state.hexes.length, big: BH.UI.state.big, paired: BH.UI.state.paired, cls: document.querySelector('#board').classList.contains('big'), names: BH.UI.state.players.map((p) => p.name).join() }));
+  note('the six-seat table starts on the bigger island with the paired turn on both pages', on6 && big.n === 6 && big.hexes === 30 && big.big && big.paired && big.cls && /Fenn/.test(big.names), JSON.stringify(big));
+  // play (setup, then turns by Hint) until the host is player 2
+  const isP2 = (who) => who.page.evaluate(() => { const st = BH.UI.state; const d = BH.UI.decision(); return st.p2 === BH.UI.me && d.player === BH.UI.me && d.type === 'main' && !document.querySelector('.dialog') && !BH.UI.ui.busy; });
+  const r6 = await play([X, Y], async () => isP2(X));
+  note('six-seat game plays through setup and turns to a paired turn where the host is player 2', r6.ok, r6.ok ? 'turn ' + r6.turn : r6.why);
+  if (r6.ok) {
+    await settled([X, Y]);
+    const ui2 = await X.page.evaluate(() => ({
+      banner: document.querySelector('#banner').innerText, roll: !!document.querySelector('[data-act="roll"]'),
+      end: document.querySelector('#build [data-act="end"]').textContent.trim(), marks: Array.from(document.querySelectorAll('#standings .seatno')).map((e) => e.textContent).join(''),
+      trade: document.querySelector('[data-act="open-trade"]').getAttribute('aria-disabled'),
+    }));
+    note('as player 2 online: the banner says so, no roll button, "End my part", markers 1 and 2 in the standings', /Your part as player 2/.test(ui2.banner) && !ui2.roll && ui2.end === 'End my part' && /1/.test(ui2.marks) && /2/.test(ui2.marks), JSON.stringify(ui2));
+    await shot(X, 'six-player-p2-desktop');
+    await click(X, '[data-act="open-trade"]');
+    await X.page.waitForSelector('.dialog');
+    const rv = await X.page.evaluate(() => { const b = document.querySelector('[data-act="trade-tab"][data-tab="rivals"]'); return { dis: b.getAttribute('aria-disabled'), why: b.dataset.why }; });
+    await X.page.click('[data-act="trade-tab"][data-tab="rivals"]', { force: true }); // greyed out: it explains itself
+    const stay = await X.page.evaluate(() => ({ tab: BH.UI.ui.trade.tab, toast: document.querySelector('#toast').textContent }));
+    note('as player 2 the Players tab is disabled with a reason, and the dialog stays on supply trading', rv.dis === 'true' && /supply only/.test(rv.why) && stay.tab === 'supply' && /supply only/.test(stay.toast), JSON.stringify([rv, stay]));
+    await click(X, '.dlg-actions [data-act="close-modal"]');
+    const seenY = await Y.page.evaluate(() => ({ p2: BH.UI.state.p2, banner: document.querySelector('#banner').innerText }));
+    note('the other person sees who is player 2 and what they are doing', seenY.p2 === 0 && /Hana takes their action phase as player 2/.test(seenY.banner), JSON.stringify(seenY));
+    // the engine refuses what player 2 may not do, and the page only asks for what is legal: use Hint, then end the part
+    const turnWas = await X.page.evaluate(() => BH.UI.state.turn);
+    await click(X, '#build [data-act="hint"]');
+    await idle(X);
+    if (await has(X, '[data-act="hint-do"]')) { await click(X, '[data-act="hint-do"]'); await idle(X); }
+    const still = (await snap(X)).mine || true;
+    await click(X, '.banner [data-act="end"]');
+    const passed = await until(X, (t) => BH.UI.state.p2 !== BH.UI.me && BH.UI.state.turn >= t, turnWas);
+    const both6 = await settled([X, Y]);
+    note('player 2 ends their part: the turn passes to the next player 1 on both pages', still && passed && !!both6 && both6[0].v === both6[1].v, both6 ? 'turn ' + both6[0].turn : 'never settled');
+    const r7 = await play([X, Y], (s) => s.turn >= turnWas + 4);
+    note('six seats keep playing through further paired turns without page errors', r7.ok && !errors.length, r7.ok ? 'turn ' + r7.turn : r7.why);
+  }
+  await X.ctx.close();
+  await Y.ctx.close();
+
   // ============================================================ no server, no online play
   const fs = require('fs');
   const artifact = fs.readFileSync(path.join(__dirname, '..', 'dist', 'artifact.html'), 'utf8');

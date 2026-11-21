@@ -5,18 +5,33 @@
   const BH = root.BH;
   const Art = BH.Art;
   const Board = (BH.Board = {});
-  const topo = BH.topo();
+  // the island being drawn: set from the state at the start of every render (a 5–6 player game has
+  // the bigger one), so nothing here assumes the 19-hex island
+  let topo = BH.topo();
   const S = Art.R;
   const f = (n) => Math.round(n * 10) / 10;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  Board.VIEWBOX = '-322 -302 644 672';
+  Board.VIEWBOX = '-322 -302 644 672'; // the 19-hex island, as it always was
+  // The frame of any island, from the bounds of its hexes: room for the harbour signs all round and
+  // for the barbarian lane below. The 19-hex island gives exactly VIEWBOX. Returns { x, y, w, h,
+  // lane (the y of the barbarian lane), cx (the middle of the island), str }.
+  Board.frame = function (stateOrTopo) {
+    const t = stateOrTopo && stateOrTopo.hexes && stateOrTopo.verts ? stateOrTopo : BH.topoFor(stateOrTopo);
+    if (!t.big) return { x: -322, y: -302, w: 644, h: 672, lane: 338, cx: 0, str: Board.VIEWBOX, big: false };
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const h of t.hexes) { x0 = Math.min(x0, h.x); x1 = Math.max(x1, h.x); y0 = Math.min(y0, h.y); y1 = Math.max(y1, h.y); }
+    const left = f((x0 - 0.866) * S - 62), right = f((x1 + 0.866) * S + 62);
+    const top = f((y0 - 1) * S - 62), bottom = f((y1 + 1) * S + 130);
+    return { x: left, y: top, w: f(right - left), h: f(bottom - top), lane: f((y1 + 1) * S + 98), cx: f(((x0 + x1) / 2) * S), str: [left, top, f(right - left), f(bottom - top)].join(' '), big: !!t.big };
+  };
+  Board.viewBox = (state) => Board.frame(state).str;
   const vx = (v) => f(topo.verts[v].x * S);
   const vy = (v) => f(topo.verts[v].y * S);
   const hx = (h) => f(topo.hexes[h].x * S);
   const hy = (h) => f(topo.hexes[h].y * S);
-  Board.vertexXY = (v) => [vx(v), vy(v)];
-  Board.hexXY = (h) => [hx(h), hy(h)];
+  Board.vertexXY = (v, state) => { if (state) topo = BH.topoFor(state); return [vx(v), vy(v)]; };
+  Board.hexXY = (h, state) => { if (state) topo = BH.topoFor(state); return [hx(h), hy(h)]; };
 
   function disc(num, blocked, pulse) {
     if (!num) return '';
@@ -34,9 +49,9 @@
   }
 
   // the sea lane the barbarians sail down: seven steps from the horizon to landfall
-  function fleetTrack(state) {
-    const y = 338, n = BH.FLEET_STEPS;
-    const x = (i) => f(-231 + i * (462 / n));
+  function fleetTrack(state, fr) {
+    const y = fr.lane, n = BH.FLEET_STEPS;
+    const x = (i) => f(fr.cx - 231 + i * (462 / n));
     const left = n - state.fleet;
     let s = `<g class="fleet-lane"><title>Barbarian track: ${left} space${left === 1 ? '' : 's'} until the barbarians attack. The ship moves one space whenever the event die shows a ship icon.</title>`;
     s += `<path d="M${x(0)} ${y}H${x(n)}" class="ft-wake"/>`;
@@ -84,6 +99,8 @@
 
   Board.render = function (state, view) {
     view = view || {};
+    topo = BH.topoFor(state);
+    const fr = Board.frame(topo);
     const tg = view.targets || { verts: {}, edges: {}, hexes: {} };
     const fresh = view.fresh || { verts: {}, edges: {} };
     const colors = state.players.map((p) => Art.COLORS[p.color]);
@@ -91,8 +108,8 @@
     let s = Art.defs();
 
     // sea and shore
-    s += `<rect x="-322" y="-302" width="644" height="672" class="sea"/><rect x="-322" y="-302" width="644" height="672" fill="url(#bh-waves)"/>`;
-    s += fleetTrack(state);
+    s += `<rect x="${fr.x}" y="${fr.y}" width="${fr.w}" height="${fr.h}" class="sea"/><rect x="${fr.x}" y="${fr.y}" width="${fr.w}" height="${fr.h}" fill="url(#bh-waves)"/>`;
+    s += fleetTrack(state, fr);
     for (const h of topo.hexes) s += `<polygon points="${Art.hexPoints(S + 9)}" transform="translate(${hx(h.id)},${hy(h.id)})" class="foam"/>`;
     for (const h of topo.hexes) s += `<polygon points="${Art.hexPoints(S + 3.5)}" transform="translate(${hx(h.id)},${hy(h.id)})" class="shore"/>`;
     for (const p of state.ports) s += port(state, p);

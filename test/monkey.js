@@ -1,6 +1,6 @@
 // UI monkey test: drives the real page with random clicks on whatever is clickable, topping up the
 // human's hand so every dialog and targeting flow gets exercised. Fails on any page error.
-// Usage: node test/monkey.js [steps] [seed] [width] [height]
+// Usage: node test/monkey.js [steps] [seed] [width] [height] [--advisor] [--players 5|6]
 const path = require('path');
 const { chromium } = require('playwright');
 
@@ -9,6 +9,8 @@ let seed = parseInt(process.argv[3] || '1', 10);
 const width = parseInt(process.argv[4] || '1360', 10);
 const height = parseInt(process.argv[5] || '900', 10);
 const advisor = process.argv.includes('--advisor');
+const pi = process.argv.indexOf('--players');
+const players = pi > 0 ? parseInt(process.argv[pi + 1], 10) : 4; // 5 or 6: the bigger island and the paired turn
 const rnd = () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
@@ -24,7 +26,7 @@ const rnd = () => {
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + '\n' + (e.stack || '')));
   await page.goto('file://' + path.join(__dirname, '..', 'cities.html'));
   await page.waitForTimeout(400);
-  await page.evaluate(() => { BH.UI.settings.speed = 'instant'; BH.UI.schedule(); });
+  await page.evaluate((n) => { BH.UI.settings.speed = 'instant'; if (n > 4) { BH.UI.ui.modal = null; BH.UI.settings.players = n; BH.UI.newGame(); BH.UI.settings.speed = 'instant'; } BH.UI.schedule(); }, players);
 
   const seen = {};
   let games = 0, lastTurn = 0, stuck = 0;
