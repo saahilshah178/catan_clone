@@ -56,6 +56,19 @@
   BH.DEFENDER_TOKENS = 6;
   BH.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19, paper: 12, cloth: 12, coin: 12 };
 
+  /* The 5–6 player extension. Five or six players play on the bigger island (see topology.js) with
+   * a bigger supply (24 of each resource, 18 of each commodity) and two more Defender of Catan
+   * tokens. The progress decks (54 cards), each player's pieces and the 13 points to win stay the
+   * same. */
+  BH.isBig = (nPlayers) => nPlayers >= 5;
+  BH.SUPPLY_BIG = { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24, paper: 18, cloth: 18, coin: 18 };
+  BH.DEFENDER_TOKENS_BIG = 8;
+  // what comes out of the box for a game with this many players
+  BH.boxFor = function (nPlayers) {
+    const big = BH.isBig(nPlayers);
+    return { big, supply: big ? BH.SUPPLY_BIG : BH.SUPPLY_START, tokens: big ? BH.DEFENDER_TOKENS_BIG : BH.DEFENDER_TOKENS };
+  };
+
   // when: 'preroll' cards are played before the dice; 'main' during the action phase; 'vp' reveal at once.
   BH.CARDS = {
     // ---- Science (paper) ----
