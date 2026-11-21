@@ -9,8 +9,9 @@
 // default, and what every room stored before there was a choice plays), `seafarers` (Saltwind
 // `classic` (Oakhaven, the classic island game), `explorers` (Corsair Reach) or `traders`
 // (Traders & Barbarians). Everything that differs between them goes through GAMES below. A room has
-// 4 seats, except a Traders & Barbarians room set for two players, which has 2 (the host's options
-// add and remove the last two seats in the lobby).
+// 4 seats, or 5 or 6 when the host sets `players` in the options (every game then plays its 5–6
+// player rules: the bigger board and the paired players turn), except a Traders & Barbarians room
+// set for two players, which has 2. The host's options add and remove the last seats in the lobby.
 'use strict';
 
 const crypto = require('crypto');
@@ -21,8 +22,10 @@ const EP = require('./epcore.js');
 const TB = require('./tbcore.js');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I: codes get read out loud
-const COLORS = ['crimson', 'azure', 'ivory', 'onyx'];
-const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud'];
+const COLORS = ['crimson', 'azure', 'ivory', 'onyx', 'violet', 'amber'];
+const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud', 'Tilda', 'Fenn'];
+const MAX_SEATS = 6;
+const SEAT_COUNTS = [4, 5, 6]; // what the host may set `players` to
 const LEVELS = ['easy', 'medium', 'hard'];
 const LOG_KEEP = 200;
 const MAX_WAIT = 20; // seconds a poll may be held open
@@ -35,6 +38,9 @@ const need = (cond, reason, message, status, extra) => { if (!cond) throw new Fa
 const randomU32 = () => crypto.randomBytes(4).readUInt32LE(0);
 const bool = (o, out, keys) => { for (const k of keys) if (typeof o[k] === 'boolean') out[k] = o[k]; };
 const BOARD_KEYS = ['shuffleTiles', 'shuffleNumbers', 'shufflePorts', 'fair'];
+// the number of seats the host asked for (rooms stored before there was a choice have four)
+const seatsAsked = (o) => (o && SEAT_COUNTS.includes(o.players) ? o.players : 4);
+const setSeats = (o, out) => { if (SEAT_COUNTS.includes(o.players)) out.players = o.players; };
 
 // ------------------------------------------------------------ the games
 const GAMES = {
@@ -42,15 +48,17 @@ const GAMES = {
     id: 'cities',
     E: BH.E,
     botNames: BOT_NAMES,
-    defaultOpts: () => ({ shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 13 }),
+    defaultOpts: () => ({ players: 4, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 13 }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base);
       if (o && typeof o === 'object') {
         bool(o, out, BOARD_KEYS);
+        setSeats(o, out);
         if ([10, 13, 16].includes(o.target)) out.target = o.target;
       }
       return out;
     },
+    seatCount: seatsAsked,
     newGame(room, players) {
       const o = room.opts;
       return BH.E.newGame({
@@ -71,21 +79,23 @@ const GAMES = {
   seafarers: {
     id: 'seafarers',
     E: SF.E,
-    botNames: ['Cora', 'Marina', 'Tobin', 'Greer'],
-    defaultOpts: () => ({ scenario: 'outer_isles', target: 0, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true }),
+    botNames: ['Cora', 'Marina', 'Tobin', 'Greer', 'Pike', 'Isla'],
+    defaultOpts: () => ({ players: 4, scenario: 'outer_isles', target: 0, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base);
       if (o && typeof o === 'object') {
         bool(o, out, BOARD_KEYS);
+        setSeats(o, out);
         if (SF.SCENARIOS.some((sc) => sc.id === o.scenario)) out.scenario = o.scenario;
         if (o.target === 0 || (Number.isInteger(o.target) && o.target >= 10 && o.target <= 16)) out.target = o.target;
       }
       return out;
     },
+    seatCount: seatsAsked,
     // a fresh chart for the lobby; `before` (the options it was dealt for) skips a deal that would not change it
     deal(room, before, again) {
       const o = room.opts;
-      if (!again && room.deal && before && ['scenario'].concat(BOARD_KEYS).every((k) => before[k] === o[k])) return;
+      if (!again && room.deal && before && seatsAsked(before) === seatsAsked(o) && ['scenario'].concat(BOARD_KEYS).every((k) => before[k] === o[k])) return;
       const seed = randomU32();
       const st = sfGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
       const preview = SF.E.viewFor(st, -1);
@@ -116,20 +126,22 @@ const GAMES = {
   classic: {
     id: 'classic',
     E: CL.E,
-    botNames: ['Alder', 'Wren', 'Osric', 'Maud'],
-    defaultOpts: () => ({ shuffleTiles: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 10, strictPhases: false }),
+    botNames: ['Alder', 'Wren', 'Osric', 'Maud', 'Tilda', 'Fenn'],
+    defaultOpts: () => ({ players: 4, shuffleTiles: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 10, strictPhases: false }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base);
       if (o && typeof o === 'object') {
         bool(o, out, ['shuffleTiles', 'shufflePorts', 'fair', 'strictPhases']);
+        setSeats(o, out);
         if (o.numberMode === 'spiral' || o.numberMode === 'random') out.numberMode = o.numberMode;
         if (Number.isInteger(o.target) && o.target >= 8 && o.target <= 15) out.target = o.target;
       }
       return out;
     },
+    seatCount: seatsAsked,
     deal(room, before, again) {
       const o = room.opts;
-      if (!again && room.deal && before && ['shuffleTiles', 'numberMode', 'shufflePorts', 'fair'].every((k) => before[k] === o[k])) return;
+      if (!again && room.deal && before && seatsAsked(before) === seatsAsked(o) && ['shuffleTiles', 'numberMode', 'shufflePorts', 'fair'].every((k) => before[k] === o[k])) return;
       const seed = randomU32();
       const st = clGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
       const preview = CL.E.viewFor(st, -1);
@@ -166,19 +178,21 @@ const GAMES = {
   explorers: {
     id: 'explorers',
     E: EP.E,
-    botNames: ['Anouk', 'Bram', 'Caspian', 'Delphine'],
-    defaultOpts: () => ({ target: 17, shuffleTiles: true, shuffleNumbers: false, fair: true }),
+    botNames: ['Anouk', 'Bram', 'Caspian', 'Delphine', 'Emeric', 'Fleur'],
+    defaultOpts: () => ({ players: 4, target: 17, shuffleTiles: true, shuffleNumbers: false, fair: true }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base);
       if (o && typeof o === 'object') {
         bool(o, out, EP_BOARD_KEYS);
+        setSeats(o, out);
         if (Number.isInteger(o.target) && o.target >= 12 && o.target <= 20) out.target = o.target;
       }
       return out;
     },
+    seatCount: seatsAsked,
     deal(room, before, again) {
       const o = room.opts;
-      if (!again && room.deal && before && EP_BOARD_KEYS.every((k) => before[k] === o[k])) return;
+      if (!again && room.deal && before && seatsAsked(before) === seatsAsked(o) && EP_BOARD_KEYS.every((k) => before[k] === o[k])) return;
       const seed = randomU32();
       const st = epGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
       const v = EP.E.viewFor(st, -1);
@@ -223,15 +237,16 @@ const GAMES = {
   traders: {
     id: 'traders',
     E: TB.E,
-    botNames: ['Tamsin', 'Bram', 'Odile', 'Pell'],
+    botNames: ['Tamsin', 'Bram', 'Odile', 'Pell', 'Quill', 'Rosa'],
     defaultOpts: () => ({
-      scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false },
+      players: 4, scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false },
       target: 0, shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral', shufflePorts: true, fair: true,
     }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base, { variants: Object.assign({}, base.variants) });
       if (o && typeof o === 'object') {
         bool(o, out, BOARD_KEYS);
+        setSeats(o, out);
         if (o.numberMode === 'spiral' || o.numberMode === 'random') out.numberMode = o.numberMode;
         if (typeof o.scenario === 'string' && (o.scenario === 'base' || Object.prototype.hasOwnProperty.call(TB.SC, o.scenario))) out.scenario = o.scenario;
         if (o.variants && typeof o.variants === 'object') bool(o.variants, out.variants, TB_VARIANTS);
@@ -239,11 +254,12 @@ const GAMES = {
       }
       return out;
     },
-    seatCount: (o) => (o.variants && o.variants.two ? 2 : 4),
+    // Catan for Two is its own two-seat game, whatever `players` says
+    seatCount: (o) => (o.variants && o.variants.two ? 2 : seatsAsked(o)),
     // a fresh island for the lobby; `before` (the options it was dealt for) skips a deal that would not change it
     deal(room, before, again) {
       const o = room.opts;
-      const board = (x) => JSON.stringify([x.scenario, x.variants].concat(BOARD_KEYS.map((k) => x[k]), x.numberMode));
+      const board = (x) => JSON.stringify([x.scenario, x.variants, this.seatCount(x)].concat(BOARD_KEYS.map((k) => x[k]), x.numberMode));
       if (!again && room.deal && before && board(before) === board(o)) return;
       const seed = randomU32();
       const st = tbGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
@@ -348,7 +364,7 @@ function nextHost(room) {
   return i;
 }
 
-// The number of seats follows the options (Catan for Two has 2) and is only changed in the lobby.
+// The number of seats follows the options (4, 5 or 6; Catan for Two has 2) and is only changed in the lobby.
 // Shrinking drops the last seats; a person sitting there moves into a kept seat that has no person
 // (keeping their colour and, if they host, the host's chair). With more people than seats, refused.
 function fitSeats(room, G) {
@@ -528,7 +544,7 @@ const OPS = {
 
   async poll(b, store) {
     const code = cleanCode(b.code);
-    const beat = b.beat && Number.isInteger(b.seat) && b.seat >= 0 && b.seat < 4;
+    const beat = b.beat && Number.isInteger(b.seat) && b.seat >= 0 && b.seat < MAX_SEATS;
     if (beat) await store.beat(code, b.seat);
     // `wait` (seconds) holds the request open until the room changes, so news arrives at once.
     // Listen first, then look: nothing can slip between the two.
@@ -604,7 +620,7 @@ const OPS = {
       need(room.phase === 'lobby', 'bad_request', 'Options are fixed once the game starts.');
       const G = gameOf(room), before = room.opts;
       room.opts = G.cleanOpts(b.opts, room.opts);
-      fitSeats(room, G); // Catan for Two on or off
+      fitSeats(room, G); // more or fewer players, Catan for Two on or off
       me = seatOf(room, b.token); // a person in a dropped seat has moved
       if (G.deal) G.deal(room, before, b.redeal === true); // a new chart when the options change it, or when asked
     });
@@ -714,4 +730,4 @@ async function handle(body, store) {
   }
 }
 
-module.exports = { handle, Fail, COLORS, BOT_NAMES, LEVELS, GAMES };
+module.exports = { handle, Fail, COLORS, BOT_NAMES, LEVELS, GAMES, MAX_SEATS, SEAT_COUNTS };

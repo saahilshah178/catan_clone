@@ -91,7 +91,7 @@ async function playOut(humans, maxSteps) {
     eq((await b.call('me', { color: 'crimson' })).reason, 'bad_request', 'not a colour another player holds');
     eq((await b.call('opts', { opts: { target: 10 } })).reason, 'host_only');
     ok((await a.call('opts', { opts: { target: 10, fair: false, junk: 1 } })).ok);
-    eq(a.view.opts, { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: false, target: 10 });
+    eq(a.view.opts, { players: 4, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: false, target: 10 });
     eq((await c.join('ZZZZZ', 'Cy')).reason, 'not_found');
     ok((await c.join(cr.code, 'Cy')).ok);
     eq(c.seat, 3);

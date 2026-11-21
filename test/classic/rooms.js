@@ -158,7 +158,7 @@ const giveCards = (st, p, cards) => { for (const k in cards) { st.players[p].han
     const cr = await a.create('Ann', { numberMode: 'random', target: 12, fair: false, strictPhases: true, junk: 1, scenario: 'mist' });
     ok(cr.ok && /^[A-HJ-NP-Z2-9]{5}$/.test(cr.code), 'code ' + cr.code);
     eq([a.view.game, a.view.phase, a.view.seats.map((s) => s.kind)], ['classic', 'lobby', ['human', 'open', 'open', 'open']]);
-    eq(a.view.opts, { shuffleTiles: true, numberMode: 'random', shufflePorts: true, fair: false, target: 12, strictPhases: true });
+    eq(a.view.opts, { players: 4, shuffleTiles: true, numberMode: 'random', shufflePorts: true, fair: false, target: 12, strictPhases: true });
     const pv = a.view.preview;
     ok(pv && pv.hexes.length === 37 && pv.hexes.filter((h) => h.terrain !== 'sea').length === 19 && pv.grid && pv.ports.length === 9 && Number.isInteger(pv.deal), 'the lobby carries the island');
     eq(pv.numberMode, 'random');

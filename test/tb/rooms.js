@@ -209,7 +209,7 @@ const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc
     const cr = await a.create('Ann', { scenario: 'traders', variants: { events: true, ports: 'yes', junk: true }, numberMode: 'random', target: 14, fair: false, junk: 1 });
     ok(cr.ok && /^[A-HJ-NP-Z2-9]{5}$/.test(cr.code), 'code ' + cr.code);
     eq([a.view.game, a.view.phase, a.view.seats.map((s) => s.kind)], ['traders', 'lobby', ['human', 'open', 'open', 'open']]);
-    eq(a.view.opts, { scenario: 'traders', variants: { friendlyRobber: false, ports: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false });
+    eq(a.view.opts, { players: 4, scenario: 'traders', variants: { friendlyRobber: false, ports: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false });
     const pv = a.view.preview;
     ok(pv && pv.scenario === 'traders' && pv.hexes.length >= 37 && pv.grid && Number.isInteger(pv.deal), 'the lobby carries the island');
     ok(pv.extras.plazas.length === 3 && pv.barbarians.length === 3 && pv.layout.commodity, 'with its plazas, commodity hexes and barbarians');
@@ -220,7 +220,7 @@ const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc
       { numberMode: 'fixed' }, { variants: { two: 1 } }, { variants: 'two' }, { fair: 'no' }]) {
       ok((await a.call('opts', { opts: junk })).ok);
     }
-    eq(a.view.opts, { scenario: 'traders', variants: { friendlyRobber: false, ports: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false }, 'nothing junk got in');
+    eq(a.view.opts, { players: 4, scenario: 'traders', variants: { friendlyRobber: false, ports: false, events: true, two: false }, target: 14, shuffleTiles: true, shuffleNumbers: true, numberMode: 'random', shufflePorts: true, fair: false }, 'nothing junk got in');
     eq(a.view.preview.deal, pv.deal, 'and nothing junk dealt a new island');
     ok((await a.call('opts', { opts: { target: 0 } })).ok);
     eq([a.view.opts.target, a.view.preview.deal], [0, pv.deal], 'the points to win do not deal a new island');

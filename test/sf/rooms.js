@@ -143,7 +143,7 @@ async function playOutUntil(lead, until, others) {
     const cr = await a.create('Ann', { scenario: 'mist', target: 12, fair: false, junk: 1 });
     ok(cr.ok && /^[A-HJ-NP-Z2-9]{5}$/.test(cr.code), 'code ' + cr.code);
     eq([a.view.game, a.view.phase, a.view.seats.map((s) => s.kind)], ['seafarers', 'lobby', ['human', 'open', 'open', 'open']]);
-    eq(a.view.opts, { scenario: 'mist', target: 12, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: false });
+    eq(a.view.opts, { players: 4, scenario: 'mist', target: 12, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: false });
     const pv = a.view.preview;
     ok(pv && pv.scenario === 'mist' && pv.hexes.length > 20 && pv.grid && Number.isInteger(pv.deal), 'the lobby carries the chart');
     ok(pv.hexes.some((h) => h.hidden), 'the mist is still hidden on the lobby chart');

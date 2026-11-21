@@ -153,7 +153,7 @@ async function playOutUntil(lead, until, others) {
     const cr = await a.create('Ann', { target: 15, shuffleNumbers: true, fair: false, scenario: 'mist', shufflePorts: false, junk: 1 });
     ok(cr.ok && /^[A-HJ-NP-Z2-9]{5}$/.test(cr.code), 'code ' + cr.code);
     eq([a.view.game, a.view.phase, a.view.seats.map((s) => s.kind)], ['explorers', 'lobby', ['human', 'open', 'open', 'open']]);
-    eq(a.view.opts, { target: 15, shuffleTiles: true, shuffleNumbers: true, fair: false }, 'only Corsair Reach options are kept');
+    eq(a.view.opts, { players: 4, target: 15, shuffleTiles: true, shuffleNumbers: true, fair: false }, 'only Corsair Reach options are kept');
     const pv = a.view.preview;
     ok(pv && pv.game === 'explorers' && pv.grid && pv.hexes.length === pv.grid.length && Number.isInteger(pv.deal) && Number.isInteger(pv.council), 'the lobby carries the chart');
     eq(pv.hexes.filter((h) => h.region === 'start').length, 15, 'the starting island');
@@ -167,7 +167,7 @@ async function playOutUntil(lead, until, others) {
     ok((await a.call('opts', { opts: { target: 11, shuffleTiles: 'yes' } })).ok);
     ok((await a.call('opts', { opts: { target: 21 } })).ok);
     ok((await a.call('opts', { opts: JSON.parse('{"target":16.5,"__proto__":{"fair":true}}') })).ok);
-    eq(a.view.opts, { target: 15, shuffleTiles: true, shuffleNumbers: true, fair: false }, 'bad options ignored');
+    eq(a.view.opts, { players: 4, target: 15, shuffleTiles: true, shuffleNumbers: true, fair: false }, 'bad options ignored');
     eq(a.view.preview.deal, pv.deal, 'ignored options deal nothing new');
     ok((await a.call('opts', { opts: { target: 17 } })).ok);
     eq([a.view.opts.target, a.view.preview.deal], [17, pv.deal], 'the points to win do not deal a new chart');
