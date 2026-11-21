@@ -20,6 +20,7 @@
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   const PAGES = { cities: 'cities.html', seafarers: 'seafarers.html', classic: 'classic.html', traders: 'traders.html' }; // where a room of another game is played
   const TARGETS = [12, 13, 14, 15, 16, 17, 18, 19, 20];
+  const SEATS = [4, 5, 6];             // players in a room (5 and 6 play the extension)
   const NOT_SET_UP = 'Online play is not set up on this server yet.';
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -427,10 +428,18 @@
     const host = v.host === v.you, o = v.opts;
     const lock = host ? '' : ' disabled';
     const check = (k, label, small) => `<label class="check"><input type="checkbox" id="ro-${k}" data-ropt="${k}"${o[k] ? ' checked' : ''}${lock}><span><strong>${label}</strong>${small ? `<small>${small}</small>` : ''}</span></label>`;
+    const n = v.seats.length;
+    const big = n >= 5;
+    // 4, 5 or 6 seats: the server adds or drops the last seats and deals the chart for that many
+    const count = `<div class="field"><span>Players</span><div class="seg" role="group" aria-label="Number of players">` +
+      SEATS.map((k) => btn(k + ' players', 'lobby-players', n === k ? 'on small' : 'small', `data-n="${k}" aria-pressed="${n === k}"` + (host ? '' : ' disabled'))).join('') + `</div>` +
+      `<small class="ng-56">${big
+        ? 'Five or six: the bigger chart, and each turn a second player (three seats to the left) takes an action phase and a movement phase, trading with the supply only.'
+        : 'Five or six players get the bigger chart and a paired turn.'}</small></div>`;
     return (
-      chartHTML(v) +
+      chartHTML(v) + count +
       `<div class="field"><span>The starting island</span>` +
-      check('shuffleTiles', 'Shuffle the island terrain', 'The rulebook shuffles the 14 land hexes of the starting island.') +
+      check('shuffleTiles', 'Shuffle the island terrain', 'The rulebook shuffles the ' + (big ? 21 : 14) + ' land hexes of the starting island.') +
       check('shuffleNumbers', 'Shuffle the island numbers', 'Off: the number discs lie where the rulebook prints them.') +
       check('fair', 'Keep it fair', 'No clumps of one terrain, no 6 beside an 8, and every resource gets a share of the good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
@@ -446,7 +455,7 @@
     const hostName = v.seats[v.host] ? v.seats[v.host].name : 'the host';
     const body =
       codeBlock() +
-      `<div class="lobby ep-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of 4</p>${seatsHTML(v, true)}` +
+      `<div class="lobby ep-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of ${v.seats.length}</p>${seatsHTML(v, true)}` +
       `<p class="muted">Who goes first is drawn when the game starts.</p></div>` +
       `<div class="lobby-col"><p class="dlg-label">Game options</p>${optsHTML(v)}</div></div>`;
     // the line that says what happens next sits beside the buttons, where it is always in view
@@ -486,7 +495,7 @@
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with up to three friends. Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with friends: four, five or six at the table, and bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -564,7 +573,7 @@
       const m = readEntry(), s = U.settings;
       if (!m) return;
       // the room starts from the options of the solo New game dialog
-      const opts = { target: EP.TARGET, shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, fair: s.fair };
+      const opts = { target: EP.TARGET, shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, fair: s.fair, players: SEATS.includes(s.players) ? s.players : 4 };
       enterWith({ op: 'create', name: m.name, opts }, m, false);
     },
     'on-join'() {
@@ -583,6 +592,7 @@
     'lobby-start': () => { op({ op: 'start' }); },
     'lobby-color': (ds) => { set({ op: 'me', color: ds.c }); },
     'lobby-redeal': () => { set({ op: 'opts', opts: {}, redeal: true }); },
+    'lobby-players': (ds) => { const n = parseInt(ds.n, 10); if (SEATS.includes(n)) set({ op: 'opts', opts: { players: n } }); },
     'room-copy'() {
       const text = link();
       const copied = () => {

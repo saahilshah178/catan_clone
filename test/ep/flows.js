@@ -13,6 +13,8 @@ const seed0 = parseInt(process.argv[3] || '7', 10);
 const W = parseInt(process.argv[4] || '1360', 10), H = parseInt(process.argv[5] || '900', 10);
 const PAGE = 'file://' + path.join(__dirname, '..', '..', 'explorers.html');
 const SHOTS = process.env.SHOTS || '';
+// SLOW=n stretches the click timeouts n times, for a machine busy with other work
+const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
 
 (async () => {
   const browser = await chromium.launch();
@@ -29,9 +31,9 @@ const SHOTS = process.env.SHOTS || '';
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'ui-' + name + '.png') }); };
   const click = async (sel) => {
-    try { await page.click(sel, { timeout: 2500 }); return true; } catch (e) {
+    try { await page.click(sel, { timeout: 2500 * SLOW }); return true; } catch (e) {
       if (process.env.WHY) console.log(e.message.split('\n').slice(0, 14).join('\n'));
-      try { await page.click(sel, { timeout: 800, force: true }); return 'forced'; } catch (e2) { return false; }
+      try { await page.click(sel, { timeout: 800 * SLOW, force: true }); return 'forced'; } catch (e2) { return false; }
     }
   };
   const used = {};
@@ -200,8 +202,9 @@ const SHOTS = process.env.SHOTS || '';
     for (let i = 0; i < 6000; i++) {
       await waitMine();
       if (await closeReport()) continue;
-      const s = await ev(() => { const st = EP.UI.state; return { over: st.phase === 'over', seq: st.seq, type: EP.E.decision(st).type, turn: st.turn }; });
+      const s = await ev(() => { const st = EP.UI.state; return { over: st.phase === 'over', seq: st.seq, type: EP.E.decision(st).type, turn: st.turn, p2: st.p2 === 0 }; });
       if (s.over) break;
+      if (s.p2) used.p2 = (used.p2 || 0) + 1;
       const a = await choose();
       if (!shotMove && s.type === 'movement' && s.turn > 12 && (a.type === 'move_ship')) {
         await selectShip(a.ship);
@@ -254,7 +257,7 @@ const SHOTS = process.env.SHOTS || '';
     let n = 0;
     while (n++ < 5000 && st.phase !== 'over') {
       const d = E.decision(st);
-      if (d.p === 0 && d.type === (opts.stop || 'action') && st.turn >= (opts.turn || 1)) break;
+      if (d.p === 0 && d.type === (opts.stop || 'action') && st.turn >= (opts.turn || 1) && (!opts.p2 || st.p2 === 0) && (!opts.p1 || st.p2 == null)) break;
       let a = E.randomAction(st, box);
       if (a.type === 'offer_trade') a = { type: 'end_actions' };
       if (d.type === 'trade_response') a = { type: 'trade_reply', accept: false };
@@ -648,7 +651,15 @@ const SHOTS = process.env.SHOTS || '';
   for (const t of tabs) { await go(`[data-act="rules-tab"][data-tab="${t}"]`); lens.push(await ev(() => document.querySelector('.rules').textContent.length)); }
   await shot('rules-' + W);
   await go('.dialog [data-act="close-modal"]');
-  note('the rulebook opens on every tab', tabs.length === 8 && lens.every((n) => n > 300), tabs.join(',') + ' ' + lens.join(','));
+  // eight tabs of rules, plus the page for five or six players
+  note('the rulebook opens on every tab', tabs.length === 9 && tabs.includes('five') && lens.every((n) => n > 300), tabs.join(',') + ' ' + lens.join(','));
+  await go('[data-act="open-rules"]');
+  await go('[data-act="rules-tab"][data-tab="five"]');
+  const five = await ev(() => document.querySelector('.rules').textContent);
+  await shot('rules-five-' + W);
+  await go('.dialog [data-act="close-modal"]');
+  note('the rulebook explains five or six players: the bigger chart, the extension\'s counts and the paired turn with player 2\'s action and movement phases',
+    /nine rows/.test(five) && /21 land hexes/.test(five) && /24 of each/.test(five) && /36/.test(five) && /third player to their left/.test(five) && /action phase/.test(five) && /movement phase/.test(five) && /supply only/.test(five) && /can win/.test(five), five.length + ' chars');
 
   // -- rival pace: the speed selector is saved
   await page.selectOption('#sel-speed', 'fast');
@@ -687,6 +698,163 @@ const SHOTS = process.env.SHOTS || '';
   await go('.dialog [data-act="rematch"]');
   const re = await ev(() => ({ phase: EP.UI.state.phase, seed: EP.UI.state.seed, n: EP.UI.state.players.length }));
   note('Rematch deals a new game with the same table', re.phase === 'setup' && re.seed !== seedA, JSON.stringify(re));
+
+  // ============================================================ five and six players
+  // -- the New game dialog: the Players choice grows the rivals and the preview
+  await ev(() => { EP.UI.ui.modal = null; EP.UI.render(); });
+  await go('[data-act="open-new"]');
+  const vb4 = await ev(() => document.querySelector('.ep-preview').getAttribute('viewBox'));
+  const counts = await ev(() => Array.from(document.querySelectorAll('.dialog [data-act="ng-players"]')).map((b) => +b.dataset.n));
+  await go('.dialog [data-act="ng-players"][data-n="5"]');
+  const r5 = await ev(() => ({ rivals: document.querySelectorAll('.dialog select[data-bind="level"]').length, vb: document.querySelector('.ep-preview').getAttribute('viewBox'), note: (document.querySelector('.dialog .ng-56') || {}).textContent || '' }));
+  await go('.dialog [data-act="ng-players"][data-n="6"]');
+  await go('.dialog [data-act="ng-all"][data-l="hard"]');
+  await page.selectOption('#ng-l4', 'easy');
+  const r6 = await ev(() => ({ rivals: Array.from(document.querySelectorAll('.dialog select[data-bind="level"]')).map((s) => s.value), names: Array.from(document.querySelectorAll('.dialog .rival span')).map((s) => s.textContent), hexes: document.querySelectorAll('.ep-preview .ep-hidden').length }));
+  await shot('newgame-6-' + W);
+  await go('.dialog [data-act="ng-start"]');
+  const g6 = await ev(() => { const st = EP.UI.state; return { n: st.players.length, paired: st.paired, colors: st.players.map((p) => p.color), names: st.players.map((p) => p.name), bots: st.players.slice(1).map((p) => p.bot), cells: st.grid.length, hidden: st.hexes.filter((h) => h.hidden).length }; });
+  note('New game offers 3, 4, 5 and 6 players; the rivals and the live preview follow the count, with a line on what 5-6 changes',
+    counts.join() === '3,4,5,6' && r5.rivals === 4 && r5.vb !== vb4 && /paired turn/.test(r5.note) && r6.rivals.join() === 'hard,hard,hard,hard,easy' && r6.names.join() === 'Wren,Osric,Maud,Emeric,Fleur' && r6.hexes === 40, JSON.stringify({ counts, r5, r6 }));
+  note('a 6-player game starts on the 97-cell chart, paired, the new rivals in violet and amber with the room\'s fifth and sixth names',
+    g6.n === 6 && g6.paired && g6.cells === 97 && g6.hidden === 40 && g6.colors.slice(4).join() === 'violet,amber' && g6.names.slice(4).join() === 'Emeric,Fleur' && g6.bots.join() === 'hard,hard,hard,hard,easy', JSON.stringify(g6));
+
+  // -- settings saved by an older version (three levels, no player count) load cleanly
+  await ev(() => localStorage.setItem('corsair.settings', JSON.stringify({ speed: 'instant', name: 'Old', color: 'azure', levels: ['easy', 'hard', 'medium'] })));
+  await page.reload();
+  await page.waitForFunction(() => window.EP && EP.UI && EP.UI.state);
+  const oldSet = await ev(() => ({ levels: EP.UI.settings.levels, players: EP.UI.settings.players, resumed: EP.UI.state.players.length, opts: EP.UI.newGameOptions(5).players.length }));
+  note('old settings (three rival levels, no player count) load as 4 players with five levels; the saved 6-player game resumes',
+    oldSet.levels.join() === 'easy,hard,medium,medium,medium' && oldSet.players === 4 && oldSet.opts === 4 && oldSet.resumed === 6, JSON.stringify(oldSet));
+
+  // -- the bigger chart: nothing clipped, nothing under the side panels, at desktop and phone size
+  async function chartFits(label) {
+    return ev(() => {
+      const svg = document.querySelector('#board');
+      const vb = svg.viewBox.baseVal, bb = svg.getBBox();
+      const inside = bb.x >= vb.x - 1 && bb.y >= vb.y - 1 && bb.x + bb.width <= vb.x + vb.width + 1 && bb.y + bb.height <= vb.y + vb.height + 1;
+      const wrap = document.querySelector('#board-wrap').getBoundingClientRect(), side = document.querySelector('.side').getBoundingClientRect();
+      const r = svg.getBoundingClientRect();
+      const stacked = side.top >= wrap.bottom - 1;
+      return { inside, apart: stacked || side.left >= wrap.right - 1, ratio: +(r.width / r.height).toFixed(3), ar: +(vb.width / vb.height).toFixed(3), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, tracks: document.querySelectorAll('#board .ep-track').length };
+    });
+  }
+  await toStep({ seed: 5, turn: 6, players: 6 });
+  const fitD = await chartFits();
+  await shot('table-6-' + W);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ev(() => EP.UI.render());
+  const fitP = await chartFits();
+  await ev(() => { const sc = document.querySelector('.board-scroll'); sc.scrollLeft = sc.scrollWidth; });
+  await shot('table-6-phone');
+  await page.setViewportSize({ width: W, height: H });
+  await ev(() => EP.UI.render());
+  note('the 5-6 chart is drawn whole (every piece inside the frame), beside the side panels, at its own proportions; no page overflow on a phone',
+    [fitD, fitP].every((f) => f.inside && f.apart && Math.abs(f.ratio - f.ar) < 0.02 && f.tracks === 3) && fitP.overflow === 0, JSON.stringify([fitD, fitP]));
+  // six markers on one mission space stay on the space
+  const marks = await ev(() => {
+    const st = EP.UI.state;
+    for (const m of ['lairs', 'fish', 'spice']) st.missions[m] = [2, 2, 2, 2, 2, 2];
+    EP.UI.render();
+    const sp = document.querySelectorAll('#board .ep-track-fish .ep-space')[2].getBoundingClientRect();
+    const g = document.querySelectorAll('#board .ep-track-fish .ep-space')[2].parentNode;
+    const mk = Array.from(g.children).filter((c) => c.tagName === 'g').map((c) => c.getBoundingClientRect());
+    return { n: mk.length, inside: mk.every((r) => r.left >= sp.left - 1 && r.right <= sp.right + 1 && r.top >= sp.top - 1 && r.bottom <= sp.bottom + 1) };
+  });
+  note('six mission markers on one space stand in two stacks inside it', marks.n === 6 && marks.inside, JSON.stringify(marks));
+
+  // -- the paired turn as player 2, by clicks
+  await toStep({ seed: 21, turn: 2, players: 6, p2: true, hand: 5, gold: 6 });
+  const p2a = await ev(() => {
+    const st = EP.UI.state, rows = Array.from(document.querySelectorAll('#standings .prow'));
+    return {
+      d: EP.E.decision(st), cur: st.cur, p2: st.p2, banner: document.querySelector('#banner strong').textContent,
+      steps: Array.from(document.querySelectorAll('.phasebar li')).map((l) => l.textContent).join(','), on: (document.querySelector('.phasebar li.on') || {}).textContent,
+      pair: (document.querySelector('.pair-line') || {}).textContent, mark2: (rows[0].querySelector('.pmark') || {}).textContent, mark1: (rows[st.cur].querySelector('.pmark') || {}).textContent,
+      log: st.log.filter((l) => l.kind === 'pair').slice(-1).map((l) => l.text)[0] || '',
+    };
+  });
+  await shot('player2-action-' + W);
+  note('as player 2 the banner, the phase bar (Action, Movement), the 1/2 markers in the standings and the log say whose part it is',
+    p2a.d.paired && p2a.p2 === 0 && p2a.cur === 3 && /player 2/.test(p2a.banner) && p2a.steps === 'Action,Movement' && p2a.on === 'Action' && p2a.mark2 === '2' && p2a.mark1 === '1' && /player 2/.test(p2a.log) && /2/.test(p2a.pair), JSON.stringify(p2a));
+  // trading: the other players' tab is closed with a reason; the supply works
+  await page.keyboard.press('t');
+  await go('.dialog [data-act="trade-tab"][data-tab="rivals"]');
+  const tabs2 = await ev(() => ({ tab: EP.UI.ui.trade.tab, why: document.querySelector('.dialog [data-tab="rivals"]').dataset.why || '', asks: document.querySelectorAll('.dialog [data-act="tr-ask"]').length, toast: Array.from(document.querySelectorAll('#toast .toast')).map((t) => t.textContent).join(' | ') }));
+  const q0 = await snap();
+  await go('.dialog [data-act="supply-give"][data-k="wood"]');
+  await go('.dialog [data-act="supply-get"][data-k="ore"]');
+  await go('.dialog [data-act="supply-trade"]');
+  await go('.dialog [data-act="gold-buy"][data-k="wheat"]');
+  const q1 = await snap();
+  const partTxt = await ev(() => document.querySelector('.dialog .tsec p.muted').textContent);
+  await go('.dialog [data-act="close-modal"]');
+  note('player 2 trades with the supply (3:1, gold buys) and the other players\' tab says why it is closed',
+    tabs2.tab === 'supply' && /supply only/.test(tabs2.why) && tabs2.asks === 0 && /supply only/.test(tabs2.toast) && q1.hand.wood === q0.hand.wood - 3 && q1.hand.ore === q0.hand.ore + 1 && q1.hand.wheat === q0.hand.wheat + 1 && q1.gold === q0.gold - 2 && /this part/.test(partTxt), JSON.stringify(tabs2));
+  const refusedOffer = await ev(() => EP.E.tryApply(EP.E.clone(EP.UI.state), { type: 'offer_trade', to: 1, give: { wood: 1 }, get: { ore: 1 } }));
+  note('no offer to other players can be started as player 2', !refusedOffer.ok && !(await ev(() => EP.E.actions(EP.UI.state).some((a) => a.type === 'offer_trade'))), refusedOffer.error);
+  // building by clicks
+  const built2 = {};
+  for (const kind of ['road', 'crew', 'ship']) {
+    if (!(await ev((k) => EP.UI.buildWhy(k).ok, kind))) { built2[kind] = await ev((k) => EP.UI.buildWhy(k).why, kind); continue; }
+    const b0 = await snap();
+    await modeOn(kind);
+    const sel = await ev(() => { const t = document.querySelector('#board .tgt-e, #board .tgt-s, #board .tgt-v'); return t ? (t.dataset.e != null ? `#board [data-e="${t.dataset.e}"]` : t.dataset.ship != null ? `#board [data-ship="${t.dataset.ship}"]` : `#board [data-v="${t.dataset.v}"]`) : null; });
+    if (!sel) { built2[kind] = 'no target'; continue; }
+    await go(sel);
+    if (await ev(() => !!(EP.UI.ui.modal && EP.UI.ui.modal.type === 'choose'))) await go('.dialog [data-act="choose"][data-i="0"]');
+    const b1 = await snap();
+    built2[kind] = b1.seq !== b0.seq ? 'ok' : 'nothing happened';
+  }
+  note('player 2 builds by clicks (road, crew, ship)', Object.values(built2).filter((x) => x === 'ok').length >= 2, JSON.stringify(built2));
+  // the hint works, and E goes on to player 2's movement phase
+  await page.keyboard.press('h');
+  const hint2 = await ev(() => (document.querySelector('#banner .hintbox p') || {}).textContent || '');
+  await ev(() => { EP.UI.ui.hint = null; EP.UI.ui.mode = null; EP.UI.render(); });
+  await page.keyboard.press('e');
+  const mv2 = await ev(() => ({ d: EP.E.decision(EP.UI.state), on: (document.querySelector('.phasebar li.on') || {}).textContent, end: (document.querySelector('#banner [data-act="end"]') || {}).textContent, side: (document.querySelector('#build [data-act="end"]') || {}).textContent, title: document.querySelector('#banner strong').textContent }));
+  note('Hint (H) advises player 2; E moves on to their movement phase, whose button ends their part',
+    hint2.length > 10 && mv2.d.type === 'movement' && mv2.d.p === 0 && mv2.d.paired && mv2.on === 'Movement' && /End your part/.test(mv2.end) && /End your part/.test(mv2.side) && /player 2/.test(mv2.title), JSON.stringify(mv2) + ' ' + hint2.slice(0, 60));
+  // sail a ship
+  const sail2 = await ev(() => { const st = EP.UI.state; for (const s of st.ships.filter((x) => x.p === 0)) { const t = EP.E.shipMoveTargets(st, s.id).find((m) => !m.tribute); if (t) return { ship: s.id, e: t.e }; } return null; });
+  if (sail2) {
+    await selectShip(sail2.ship);
+    await go(`#board [data-e="${sail2.e}"]`);
+  }
+  const sailed2 = sail2 ? await ev((id) => { const s = EP.E.ship(EP.UI.state, id); return !s || s.moved || s.done; }, sail2.ship) : false;
+  await shot('player2-movement-' + W);
+  const fish0 = await snap();
+  if (await ev(() => !!document.querySelector('#banner [data-act="fish"]'))) await go('#banner [data-act="fish"]');
+  const fish1 = await snap();
+  note('player 2 sails a ship by clicks and makes their own fish roll', sailed2 && fish1.flags.fishRolled && !fish0.flags.fishRolled, JSON.stringify(sail2));
+  const cur0 = await ev(() => { EP.UI.settings.speed = 'relaxed'; return EP.UI.state.cur; }); // the bots wait, so the hand-over can be seen
+  await go('#banner [data-act="end"]');
+  const after2p = await ev(() => ({ cur: EP.UI.state.cur, p2: EP.UI.state.p2, d: EP.E.decision(EP.UI.state).type, marks: Array.from(document.querySelectorAll('#standings .pmark')).map((m) => m.textContent).join('') }));
+  await ev(() => { EP.UI.settings.speed = 'instant'; EP.UI.schedule(); });
+  note('ending the part passes the turn to the next player 1, who rolls', after2p.cur === (cur0 + 1) % 6 && after2p.p2 == null && after2p.d === 'roll' && after2p.marks.length === 2, JSON.stringify(after2p));
+
+  // -- the human as player 1: ending the turn hands over to player 2 (a bot), shown in the banner
+  await toStep({ seed: 23, turn: 2, players: 6, stop: 'movement', p1: true });
+  await ev(() => { EP.UI.settings.speed = 'relaxed'; });
+  await go('#banner [data-act="end"]');
+  const hand1 = await ev(() => { const st = EP.UI.state; return { p2: st.p2, d: EP.E.decision(st), title: document.querySelector('#banner strong').textContent, detail: (document.querySelector('#banner .banner-text span') || {}).textContent }; });
+  await shot('player1-handover-' + W);
+  await ev(() => { EP.UI.settings.speed = 'instant'; EP.UI.schedule(); });
+  note('as player 1, End turn hands over to player 2 (3 seats to the left); the banner says so', hand1.p2 === 3 && hand1.d.p === 3 && hand1.d.paired && /player 2/.test(hand1.title) && /Your turn is over/.test(hand1.detail), JSON.stringify(hand1));
+
+  // -- whole 5- and 6-player games through the page, the human by clicks
+  for (const [n, sd] of [[6, seed0 + 40], [5, seed0 + 41]].slice(0, games ? 2 : 0)) {
+    const t0 = Date.now();
+    try {
+      const r = await playGame(sd, ['hard', 'medium', 'easy', 'medium', 'hard'], n);
+      const rows = await ev(() => document.querySelectorAll('.dialog .score tbody tr').length);
+      note(`a whole ${n}-player game (paired turns) played through the page, the human by clicks, ending on the final scores for ${n}`, r.over && /wins|You win/.test(r.dialog || '') && rows === n, JSON.stringify(r) + ' ' + Math.round((Date.now() - t0) / 1000) + 's');
+      if (n === 6) await shot('gameover-6-' + W);
+    } catch (err) {
+      note(`a whole ${n}-player game played through the page`, false, err.message);
+    }
+  }
+  note('the human acted as player 2 in the whole games', !games || (used.p2 || 0) > 0, 'player-2 moves ' + (used.p2 || 0));
 
   const failed = results.filter((x) => !x.ok).length;
   console.log(`\n${results.length - failed} passed, ${failed} failed`);
