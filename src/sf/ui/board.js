@@ -174,7 +174,7 @@
       const flip = ed.x * S < box.x + box.w / 2; // ships on the west half face west, out to sea
       s += `<g class="ship-wake"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.line}" stroke-width="5" stroke-linecap="round" opacity=".55"/>` +
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.fill}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/></g>`;
-      s += `<g transform="translate(${f(ed.x * S)},${f(ed.y * S - 2)})" class="piece shipp${sel ? ' sel' : ''}"><title>${esc(state.players[p].name + "'s ship" + (newShips.has(e) && state.cur === p ? ' (placed this turn)' : ''))}</title>` +
+      s += `<g transform="translate(${f(ed.x * S)},${f(ed.y * S - 2)})" class="piece shipp${sel ? ' sel' : ''}"><title>${esc(state.players[p].name + "'s ship" + (newShips.has(e) && SF.E.actor(state) === p ? ' (placed this turn)' : ''))}</title>` +
         (sel ? `<circle r="24" class="sel-ring"/>` : '') + `<g class="${fresh.edges[e] ? 'pop' : ''}"><g transform="scale(${PK})">${Art.ship(c, { flip })}</g></g></g>`;
     });
 
