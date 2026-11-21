@@ -898,7 +898,7 @@
     const p1 = st.cur, p2 = U.secondOf(st);
     if (p2 < 0) return '';
     const who = (p, n, on) => `<span class="tb-pl${on ? ' on' : ''}" style="--pc:${U.colorOf(p).fill}">${U.pairMark(st, p)}${p === U.me ? 'you' : esc(U.nameOf(p))}</span>`;
-    return `<span class="tb-pairline" title="Five or six players: player 1 takes a whole turn, then player 2 (three seats on) builds and trades with the supply">Turn ${st.turn}: ${who(p1, 1, st.p2 == null)} then ${who(p2, 2, st.p2 != null)}</span>`;
+    return `<span class="tb-pairline" title="Five or six players: player 1 takes a whole turn, then player 2 (three seats on) builds and trades with the supply">This turn: ${who(p1, 1, st.p2 == null)} then ${who(p2, 2, st.p2 != null)}</span>`;
   }
   U.pairLine = pairLine;
   const dialogShown = () => (document.querySelector('#modal-root .dialog') ? 'dialog' : document.querySelector('#modal-root .peek-pill') ? 'peek' : '');

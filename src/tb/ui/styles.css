@@ -526,3 +526,5 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 }
 .tb-l2 .cl-letter circle { r: 8.4px; }
 .tb-l2 .cl-letter text { font-size: 7.4px; letter-spacing: -0.3px; }
+/* a toast never takes a click meant for the button under it (a dialog's actions sit at the foot of the screen too) */
+#toast, #toast .toast { pointer-events: none; }

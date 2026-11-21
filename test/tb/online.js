@@ -529,7 +529,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const watch = async (who) => {
     const sNow = await snap(who);
     if (!sNow.paired || sNow.over) return false;
-    const look = await Promise.all([H, G].map((x) => x.page.evaluate(() => ({ title: (document.querySelector('#banner strong') || {}).textContent || '', pair: !!document.querySelector('#banner .tb-pairline'), marks: document.querySelectorAll('#standings .tb-pm').length }))));
+    const look = await Promise.all([H, G].map((x) => x.page.evaluate(() => ({ title: (document.querySelector('#banner strong') || {}).textContent || '', pair: !!document.querySelector('#banner .tb-pairline'), marks: document.querySelectorAll('#standings .prow .tb-pm').length }))));
     if (sNow.mine) seen.p2[who.label] = look[who === H ? 0 : 1];
     else if (sNow.who === (who === H ? 1 : 0)) seen.other[who.label] = look[who === H ? 0 : 1];
     return false;
