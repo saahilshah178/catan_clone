@@ -159,7 +159,9 @@
     const P = state.players.length;
     const c = { state, p, L, mem, T, P, pl: state.players[p], hand: state.players[p].hand };
     c.box = { rng: (seedOf(state) ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    c.myTurn = state.phase === 'main' && state.cur === p && !state.pending.length;
+    // my own action phase: my turn, or (with 5-6 players) my part as the second player of someone's turn
+    c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
+    c.second = state.p2 === p; // as player 2: no trades with other players
     c.setup = state.phase === 'setup';
     c.sizes = []; c.vp = []; c.rivals = []; c.devCount = [];
     for (let q = 0; q < P; q++) {
@@ -311,7 +313,7 @@
     return c.access;
   }
   function winBonus(c, vpGain) {
-    return c.state.cur === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
+    return E.actor(c.state) === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
   }
 
   // ---------------------------------------------------------------- routes: roads, ships, the mist
@@ -441,7 +443,8 @@
   function deckOdds(c) {
     const st = c.state;
     const left = {};
-    for (const id of DEV_IDS) left[id] = DEV[id].n;
+    const n = SF.boxFor(st.players.length).dev; // 25 cards, or 34 with the 5-6 box
+    for (const id of DEV_IDS) left[id] = n[id];
     for (const q of st.players) for (const card of q.played) left[card]--;
     for (const card of c.pl.dev) left[card]--;
     for (const card of c.pl.devNew) left[card]--;
@@ -934,7 +937,7 @@
 
   function tryOffer(c, gets, gives, forWhat) {
     const mem = c.mem, st = c.state;
-    if (!c.L.offers || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers || st.flags.offers >= 20) return null;
+    if (c.second || !c.L.offers || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers || st.flags.offers >= 20) return null;
     const lt = st.lastTrade;
     const justDeclined = st.flags.offers > 0 && lt && lt.from === c.p && !lt.accepted ? lt.to : -1;
     let best = null;
@@ -1387,7 +1390,7 @@
       }
     }
     // one card short: ask a rival, any rival, for a straight swap (once a turn at most)
-    if (!mem.nOffers && st.flags.offers < 20 && coin('offer') < 0.6) {
+    if (!c.second && !mem.nOffers && st.flags.offers < 20 && coin('offer') < 0.6) {
       for (const w of wishes) {
         if (missingOf(w.cost) !== 1) continue;
         let get = null;

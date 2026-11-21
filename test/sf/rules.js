@@ -857,6 +857,447 @@ test('a player wins on reaching the target on their own turn, VP cards included'
   void topo;
 });
 
+// ------------------------------------------------------------------ five and six players
+// The 5–6 player extension: the bigger charts (checked against the rulebook's component tables), the
+// bigger supply and deck, and the paired turn (player 2, third to the left of player 1, takes a part
+// of every turn after player 1).
+console.log('five and six players: charts and components');
+const seats = (n) => Array.from({ length: n }, (_, i) => ({ name: 'P' + i, color: 'c' + i, bot: null }));
+const tally = (list) => { const o = {}; for (const x of list) o[x] = (o[x] || 0) + 1; return o; };
+const sameTally = (a, b, msg) => eq(JSON.stringify(Object.keys(a).sort().map((k) => [k, a[k]])), JSON.stringify(Object.keys(b).sort().map((k) => [k, b[k]])), msg);
+// the hexes inside the frame (the ring of frame water around them has fewer than six neighbours)
+const inside = (st) => { const topo = E.topo(st); return st.hexes.map((h, i) => i).filter((i) => topo.hexes[i].adj.length === 6); };
+const BASE56 = { // the 30-hex island and 28 discs of the 5–6 player extension
+  tiles: { forest: 6, pasture: 6, fields: 6, hills: 5, mountains: 5, desert: 2 },
+  nums: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 },
+};
+const addT = (a, b) => { const o = Object.assign({}, a); for (const k in b) o[k] = (o[k] || 0) + b[k]; for (const k in o) if (!o[k]) delete o[k]; return o; };
+// the rulebook's tables (Seafarers 5–6 Player Extension, 2023): terrain hexes, number discs, ports
+const BOOK = {
+  outer_isles: { // Heading for New Shores: these come on top of the 30-hex island
+    frame: 56,
+    tiles: addT(BASE56.tiles, { sea: 16, desert: 0, gold: 3, fields: 1, hills: 2, mountains: 2, pasture: 1, forest: 1 }),
+    nums: addT(BASE56.nums, { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 }),
+    ports: { any: 5, wood: 1, brick: 1, wool: 2, wheat: 1, ore: 1 },
+  },
+  scattered: { // The Six Islands
+    frame: 56,
+    tiles: { sea: 24, fields: 6, hills: 6, mountains: 6, pasture: 7, forest: 7 },
+    nums: { 2: 2, 3: 3, 4: 4, 5: 4, 6: 4, 8: 3, 9: 4, 10: 4, 11: 2, 12: 2 },
+    ports: { any: 5, wood: 1, brick: 1, wool: 2, wheat: 1, ore: 1 },
+  },
+  mist: { // The Fog Island: face up, and the face-down stacks
+    frame: 63,
+    tiles: { sea: 12, desert: 1, gold: 2, fields: 5, hills: 5, mountains: 5, pasture: 4, forest: 4 },
+    nums: { 2: 1, 3: 3, 4: 3, 5: 2, 6: 3, 8: 3, 9: 2, 10: 3, 11: 3, 12: 2 },
+    fog: { sea: 12, gold: 1, fields: 2, hills: 2, mountains: 2, pasture: 3, forest: 3 },
+    fogNums: { 2: 2, 3: 1, 4: 1, 5: 2, 6: 1, 8: 1, 9: 2, 10: 1, 11: 1, 12: 1 },
+    ports: { any: 4, wood: 1, brick: 1, wool: 1, wheat: 1, ore: 1 },
+  },
+  random: { // New World (the table lists one 12 more than it has numbered hexes; we leave it out)
+    frame: 63,
+    tiles: { sea: 21, desert: 3, gold: 4, fields: 7, hills: 7, mountains: 7, pasture: 7, forest: 7 },
+    nums: { 2: 2, 3: 3, 4: 4, 5: 5, 6: 5, 8: 5, 9: 5, 10: 4, 11: 4, 12: 2 },
+    ports: { any: 5, wood: 1, brick: 1, wool: 2, wheat: 1, ore: 1 },
+  },
+};
+test('the 5–6 box: 24 of each resource, 34 development cards, 15 ships a player', () => {
+  for (const n of [5, 6]) {
+    const st = E.newGame({ seed: 1, players: seats(n) });
+    eq(st.supply, { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 });
+    eq(st.devDeck.length, 34);
+    sameTally(tally(st.devDeck), { knight: 20, victory_point: 5, road_building: 3, invention: 3, monopoly: 3 }, 'the deck');
+    eq(st.players.length, n);
+    for (const pl of st.players) eq(E.pieces(st, pl.id), { roads: 15, ships: 15, settlements: 5, cities: 4 });
+    eq(st.paired, true);
+  }
+  for (const n of [3, 4]) {
+    const st = E.newGame({ seed: 1, players: seats(n) });
+    eq([st.supply.ore, st.devDeck.length, st.paired, st.p2, E.second(st)], [19, 25, false, null, -1]);
+  }
+  eq(SF.devDeckList(6).length, 34); eq(SF.devDeckList().length, 25);
+});
+test('every 5–6 chart matches the rulebook: frame, terrain, discs, ports, island bonus and target', () => {
+  for (const sc of SF.SCENARIOS) {
+    const book = BOOK[sc.id];
+    for (const n of [5, 6]) {
+      for (let s = 1; s <= 6; s++) {
+        const st = E.newGame({ seed: s, scenario: sc.id, players: seats(n), board: { shuffleTiles: s > 1, shuffleNumbers: s > 1, shufflePorts: s > 1 } });
+        const where = sc.id + '/' + n + ' seed ' + s;
+        const ins = inside(st);
+        eq(ins.length, book.frame, where + ' hexes inside the frame');
+        eq(st.layout.length, 9, where + ' seven rows inside the frame');
+        // every hex outside the frame's interior is open water (the frame itself)
+        st.hexes.forEach((h, i) => { if (!ins.includes(i)) eq([h.terrain, h.hidden], ['sea', false], where + ' frame hex ' + i); });
+        sameTally(tally(ins.filter((i) => !st.hexes[i].hidden).map((i) => st.hexes[i].terrain)), book.tiles, where + ' terrain');
+        sameTally(tally(ins.filter((i) => !st.hexes[i].hidden && st.hexes[i].num).map((i) => st.hexes[i].num)), book.nums, where + ' discs');
+        if (book.fog) {
+          sameTally(tally(st.fog.bag), book.fog, where + ' face-down hexes');
+          sameTally(tally(st.fog.nums), book.fogNums, where + ' face-down discs');
+          eq(st.hexes.filter((h) => h.hidden).length, st.fog.bag.length, where + ' one hidden space per face-down hex');
+        } else eq(st.fog, null);
+        sameTally(tally(st.ports.map((p) => p.type)), book.ports, where + ' ports');
+        eq([st.target, st.islandBonus, st.setupRule], [sc.target, sc.islandBonus, sc.setup], where + ' same rules as with 3–4 players');
+        const rep = SF.boardFairnessReport(st);
+        ok(rep.tiles && rep.numbers, where + ' unfair ' + JSON.stringify(rep));
+        st.hexes.forEach((h) => { if (h.terrain === 'gold' && h.num) ok(h.num !== 6 && h.num !== 8, where + ' gold on 6/8'); });
+        ok(st.robber >= 0 && E.isLand(st, st.robber), where + ' robber on land');
+        ok(st.pirate >= 0 && st.hexes[st.pirate].terrain === 'sea' && !st.hexes[st.pirate].hidden, where + ' pirate at sea');
+      }
+    }
+  }
+});
+test('5–6 islands: where they lie and how big they are', () => {
+  const size = (st) => st.islands.map((I) => I.hexes.length + (I.home ? 'H' : '')).sort();
+  // Heading for New Shores: the 30-hex island in rows of 3-4-5-6-5-4-3, two 3-hex isles at one end, four lone hexes at the other
+  const ni = E.newGame({ seed: 2, scenario: 'outer_isles', players: seats(5) });
+  eq(size(ni), ['1', '1', '1', '1', '3', '3', '30H']);
+  const home = ni.islands.find((I) => I.home);
+  const rows = {};
+  for (const h of home.hexes) rows[ni.grid[h].r] = (rows[ni.grid[h].r] || 0) + 1;
+  eq(Object.keys(rows).sort().map((r) => rows[r]), [3, 4, 5, 6, 5, 4, 3]);
+  eq(ni.hexes.filter((h) => h.terrain === 'desert').every((h) => ni.islands[h.island].home), true, 'both deserts on the main island');
+  // The Six Islands: six islands in two rows of three, all with every resource; nobody's home yet; the robber on a 12
+  const six = E.newGame({ seed: 2, scenario: 'scattered', players: seats(6), board: { shuffleTiles: true } });
+  eq(size(six), ['5', '5', '5', '5', '6', '6']);
+  for (const I of six.islands) {
+    const have = new Set(I.hexes.map((h) => six.hexes[h].terrain));
+    for (const t of ['forest', 'hills', 'pasture', 'fields', 'mountains']) ok(have.has(t), 'island lacks ' + t);
+  }
+  const midRow = six.grid.filter((g) => g.r === 4).length;
+  ok(six.hexes.every((h, i) => six.grid[i].r !== 4 || h.terrain === 'sea'), 'open water between the two rows of islands');
+  ok(midRow > 0);
+  eq(six.hexes[six.robber].num, 12, 'no desert: the robber starts on a 12');
+  // The Fog Island: a 24-hex home island and two lone gold fields; 25 spaces of mist between them
+  const fog = E.newGame({ seed: 2, scenario: 'mist', players: seats(6) });
+  eq(size(fog), ['1', '1', '24H']);
+  ok(fog.islands.filter((I) => !I.home).every((I) => fog.hexes[I.hexes[0]].terrain === 'gold'), 'the lone hexes are gold fields');
+  eq(fog.hexes.filter((h) => h.hidden).length, 25);
+  // New World: a home island against one side and four to six outer isles, four gold fields on four of them
+  for (let s = 1; s <= 30; s++) {
+    const st = E.newGame({ seed: s, scenario: 'random', players: seats(5 + (s % 2)) });
+    const homeI = st.islands.filter((I) => I.home);
+    eq(homeI.length, 1);
+    ok(homeI[0].hexes.length >= 24 && homeI[0].hexes.length <= 26, 'home size ' + homeI[0].hexes.length);
+    const outer = st.islands.filter((I) => !I.home);
+    ok(outer.length >= 4 && outer.length <= 6, 'outer isles ' + outer.length);
+    const golds = st.hexes.map((h, i) => i).filter((i) => st.hexes[i].terrain === 'gold');
+    eq(golds.length, 4);
+    eq(new Set(golds.map((h) => st.hexes[h].island)).size, 4, 'gold on four different isles');
+    ok(golds.every((h) => st.hexes[h].island !== homeI[0].id));
+    eq(st.hexes.filter((h) => h.terrain === 'desert' && st.islands.find((I) => I.id === h.island).home).length, 1, 'one desert at home');
+    eq(E.newGame({ seed: s, scenario: 'random', players: seats(5 + (s % 2)) }).layout, st.layout, 'same seed, same chart');
+  }
+});
+test('5–6 charts: islands never touch, and dealing a chart stays quick', () => {
+  const t0 = Date.now();
+  let deals = 0;
+  for (const sc of SF.SCENARIOS) {
+    for (let s = 1; s <= 20; s++) {
+      const st = E.newGame({ seed: 100 + s, scenario: sc.id, players: seats(6), board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true } });
+      deals++;
+      const topo = E.topo(st);
+      st.hexes.forEach((h, i) => {
+        if (h.island < 0) return;
+        for (const j of topo.hexes[i].adj) if (st.hexes[j].island >= 0) eq(st.hexes[j].island, h.island, sc.id + ' islands touch');
+      });
+      ok(SF.boardFairnessReport(st).numbers && SF.boardFairnessReport(st).tiles, sc.id + ' seed ' + s + ' fair');
+    }
+  }
+  const ms = (Date.now() - t0) / deals;
+  ok(ms < 60, 'a 5–6 chart takes ' + ms.toFixed(1) + ' ms on average');
+});
+test('5–6 set-up: home island only where the scenario says so; anywhere on the Six Islands', () => {
+  for (const sc of SF.SCENARIOS) {
+    const st = E.newGame({ seed: 3, scenario: sc.id, players: seats(6), first: 0 });
+    const home = new Set(E.homeIslandIds(st));
+    const isl = new Set();
+    for (const v of E.setupSpots(st)) for (const id of E.vertexIslands(st, v)) isl.add(id);
+    if (sc.setup === 'home') {
+      eq([...isl].every((id) => home.has(id)), true, sc.id + ' home only');
+      const topo = E.topo(st);
+      const away = topo.verts.find((v) => v.hexes.some((h) => land(st, h)) && !E.vertexIslands(st, v.id).some((id) => home.has(id)));
+      if (away) throws(() => E.apply(st, { t: 'place_building', v: away.id }), sc.id + ' off the home island');
+    } else eq(isl.size, st.islands.length, 'every island is open');
+    // six players place twice each, snaking back, then player 1 of the first turn is the first to settle
+    eq(st.setup.order, [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0]);
+    while (st.phase === 'setup') E.apply(st, E.randomAction(st, { rng: 4 }));
+    eq([st.phase, st.cur, st.p2, E.second(st)], ['preroll', 0, null, 3]);
+    for (const pl of st.players) eq(st.buildings.filter((b) => b && b.p === pl.id).length, 2);
+  }
+});
+
+console.log('five and six players: the paired turn');
+// a mid-game position with n players: seat 0 is player 1 and has rolled
+function blankN(n, scenario, seed) {
+  const st = E.newGame({ seed: seed || 7, first: 0, scenario: scenario || 'outer_isles', players: seats(n) });
+  st.phase = 'main'; st.turn = 10; st.cur = 0; st.dice = { a: 1, b: 2 };
+  st.setup.i = st.setup.order.length; st.setup.stage = 'building';
+  for (const pl of st.players) pl.homeIslands = E.homeIslandIds(st);
+  return st;
+}
+test('player 2 is the third player to the left of player 1, with 5 and with 6', () => {
+  for (const n of [5, 6]) {
+    for (let cur = 0; cur < n; cur++) {
+      const st = blankN(n);
+      st.cur = cur;
+      eq(E.second(st), (cur + 3) % n);
+      eq([E.actor(st), st.p2], [cur, null], 'player 1 acts first');
+      E.apply(st, { t: 'end_turn' });
+      eq([st.cur, st.p2, E.actor(st), st.phase, st.turn], [cur, (cur + 3) % n, (cur + 3) % n, 'main', 10], 'player 2\'s part, same turn');
+      eq(E.decision(st), { type: 'main', player: (cur + 3) % n, paired: true });
+      const last = st.log[st.log.length - 1];
+      eq([last.kind, last.p], ['pair', (cur + 3) % n]);
+    }
+  }
+  eq(E.second(blankN(5)), 3);
+  const st = blankN(6); st.cur = 4; eq(E.second(st), 1);
+  const s5 = blankN(5); s5.cur = 4; eq(E.second(s5), 2);
+});
+test('with 4 players there is no player 2: ending the turn passes it on', () => {
+  const st = blank();
+  eq([st.paired, st.p2, E.second(st)], [false, null, -1]);
+  eq(E.decision(st), { type: 'main', player: 0 });
+  E.apply(st, { t: 'end_turn' });
+  eq([st.cur, st.p2, st.phase, st.turn], [1, null, 'preroll', 11]);
+  ok(!st.log.some((l) => l.kind === 'pair'));
+});
+test('turn passing: player 2 ends their part, the next seat is player 1, a new player 2 three to their left', () => {
+  const st = blankN(6);
+  st.players[3].devNew.push(takeDev(st, 'knight'));
+  E.apply(st, { t: 'end_turn' });
+  eq(st.p2, 3);
+  eq(st.players[3].devNew, ['knight'], 'player 2 keeps a card bought in an earlier part as new until their part ends');
+  E.apply(st, { t: 'end_turn' });
+  eq([st.cur, st.p2, st.phase, st.turn, st.dice, E.second(st)], [1, null, 'preroll', 11, null, 4]);
+  eq(E.decision(st), { type: 'preroll', player: 1 });
+  eq(st.players[3].dev, ['knight'], 'what player 2 bought is theirs to play from now on');
+  // round a whole table: player 2 is always three to the left
+  for (let i = 0; i < 12; i++) {
+    while (E.decision(st).type !== 'main' || E.decision(st).paired) E.apply(st, E.decision(st).type === 'main' ? { t: 'end_turn' } : E.randomAction(st, { rng: i }));
+    const p1 = st.cur;
+    E.apply(st, { t: 'end_turn' });
+    if (st.phase === 'over') break;
+    eq(E.decision(st).player, (p1 + 3) % 6);
+  }
+});
+test('player 2 builds roads, ships, settlements and cities, buys cards and trades with the supply', () => {
+  const st = blankN(5);
+  E.apply(st, { t: 'end_turn' });
+  const p = st.p2;
+  const v = coastVert(st, { island: E.homeIslandIds(st)[0] });
+  B(st, v, p);
+  give(st, p, { wood: 6, brick: 3, wool: 5, wheat: 5, ore: 4 });
+  const road = E.roadSpots(st, p)[0];
+  E.apply(st, { t: 'build_road', e: road });
+  eq(st.roads[road], p);
+  const ship = E.shipSpots(st, p)[0];
+  E.apply(st, { t: 'build_ship', e: ship });
+  eq(st.ships[ship], p);
+  E.apply(st, { t: 'build_city', v });
+  eq(st.buildings[v], { p, type: 'city' });
+  E.apply(st, { t: 'buy_dev' });
+  eq(st.players[p].devNew.length + st.players[p].vpCards, 1);
+  const wood = st.players[p].hand.wood, ratio = E.tradeRatio(st, p, 'wood');
+  E.apply(st, { t: 'supply_trade', give: 'wood', get: 'brick' });
+  eq([st.players[p].hand.wood, st.players[p].hand.brick], [wood - ratio, 3], 'wood for a brick at the supply');
+  const acts = E.actions(st);
+  ok(acts.some((a) => a.t === 'end_turn'));
+  ok(!acts.some((a) => a.t === 'roll' || a.t === 'offer_trade'), 'nothing forbidden is listed');
+  eq(E.decision(st).player, p);
+});
+test('player 2 may not roll or trade with other players; illegal moves leave everything as it was', () => {
+  const st = blankN(6);
+  E.apply(st, { t: 'end_turn' });
+  const p = st.p2;
+  give(st, p, { wood: 2, ore: 2 });
+  const before = JSON.stringify(E.clone(st));
+  let r = E.tryApply(st, { t: 'roll' });
+  ok(!r.ok && /does not roll/.test(r.error), r.error);
+  r = E.tryApply(st, { t: 'offer_trade', to: 0, give: { wood: 1 }, get: { wheat: 1 } });
+  ok(!r.ok && /only with the supply/.test(r.error), r.error);
+  eq(JSON.stringify(E.clone(st)), before);
+  // nobody else acts in player 2's part
+  for (const q of [0, 1, 2, 4, 5]) eq(E.decision(st).player === q, false);
+  // player 1, though, may trade with anyone, player 2 included
+  const s2 = blankN(6);
+  give(s2, 0, { wool: 1 }); give(s2, 3, { ore: 1 });
+  E.apply(s2, { t: 'offer_trade', to: 3, give: { wool: 1 }, get: { ore: 1 } });
+  eq([E.decision(s2).type, E.decision(s2).player], ['trade_response', 3]);
+  E.apply(s2, { t: 'respond', accept: true });
+  eq([s2.players[0].hand.ore, s2.players[3].hand.wool], [1, 1]);
+});
+test('player 2 moves one ship by the usual rules; a ship built in this part stays put', () => {
+  const st = blankN(6);
+  // player 1 moves a ship of their own first: that does not use up player 2's move
+  const w0 = (() => { const v = coastVert(st); const w = waterPath(st, v, 2); B(st, v, 0); for (const e of w.edges) st.ships[e] = 0; return w; })();
+  const t0 = E.shipMoveTargets(st, 0, w0.edges[1])[0];
+  E.apply(st, { t: 'move_ship', from: w0.edges[1], to: t0 });
+  eq(E.movableShips(st, 0), [], 'player 1 has moved theirs');
+  E.apply(st, { t: 'end_turn' });
+  const p = st.p2;
+  const v = coastVert(st, { skip: [] });
+  const w = waterPath(st, v, 2);
+  B(st, v, p);
+  for (const e of w.edges) st.ships[e] = p;
+  eq(E.movableShips(st, p), [w.edges[1]], 'player 2 may move a ship at an open end');
+  eq(E.movableShips(st, 0), [], 'player 1 does not move in player 2\'s part');
+  give(st, p, { wood: 1, wool: 1 });
+  const fresh = E.shipSpots(st, p).find((e) => topoHas(st, e, w.verts[2]));
+  E.apply(st, { t: 'build_ship', e: fresh });
+  ok(!E.movableShips(st, p).includes(fresh), 'a ship built in this part cannot move');
+  // move the old end-of-line ship back? it is no longer at an open end; build a second line to move instead
+  const v2 = coastVert(st, { skip: [v] });
+  const w2 = waterPath(st, v2, 1, st.ships.map((o, e) => (o != null ? e : -1)).filter((e) => e >= 0));
+  B(st, v2, p);
+  st.ships[w2.edges[0]] = p;
+  const from = w2.edges[0];
+  ok(E.movableShips(st, p).includes(from));
+  const to = E.shipMoveTargets(st, p, from)[0];
+  E.apply(st, { t: 'move_ship', from, to });
+  eq([st.ships[from], st.ships[to]], [null, p]);
+  eq(E.movableShips(st, p), [], 'one ship move in a part');
+  throws(() => E.apply(st, { t: 'move_ship', from: to, to: from }), 'second move');
+  E.apply(st, { t: 'end_turn' });
+  eq(st.shipMoved, false, 'the next player 1 has a fresh move');
+});
+test('player 1 winning ends the game at once: player 2 never acts', () => {
+  const st = blankN(6);
+  st.target = 3;
+  B(st, coastVert(st), 0, 'city');
+  st.players[3].vpCards = 5; // player 2 would win too, but never gets their part
+  give(st, 0, { wool: 1, wheat: 1, ore: 1 });
+  st.devDeck.unshift(takeDev(st, 'victory_point'));
+  E.apply(st, { t: 'buy_dev' });
+  eq([st.phase, st.winner, st.p2], ['over', 0, null]);
+  throws(() => E.apply(st, { t: 'end_turn' }));
+  ok(!st.log.some((l) => l.kind === 'pair'));
+});
+test('player 2 can win: reaching the target in their part ends the game', () => {
+  const st = blankN(5);
+  st.target = 3;
+  E.apply(st, { t: 'end_turn' });
+  const p = st.p2;
+  B(st, coastVert(st), p, 'city');
+  eq(st.phase, 'main');
+  give(st, p, { wool: 1, wheat: 1, ore: 1 });
+  st.devDeck.unshift(takeDev(st, 'victory_point'));
+  E.apply(st, { t: 'buy_dev' });
+  eq([st.phase, st.winner, st.p2], ['over', p, p]);
+  eq(st.log[st.log.length - 1].kind, 'win');
+  // a player 2 who already holds enough when their part begins wins as it begins
+  const s2 = blankN(6);
+  s2.target = 3; s2.players[3].vpCards = 3;
+  s2.players[1].vpCards = 3; // not player 2 this turn: no win
+  E.apply(s2, { t: 'end_turn' });
+  eq([s2.phase, s2.winner], ['over', 3]);
+});
+test('player 2\'s development card: one per part, never one bought in the same part; a knight moves the robber for player 2', () => {
+  const st = blankN(6);
+  E.apply(st, { t: 'end_turn' });
+  const p = st.p2;
+  st.players[p].dev.push(takeDev(st, 'knight'), takeDev(st, 'monopoly'));
+  // a rival settlement on a land hex, with cards to steal
+  const topo = E.topo(st);
+  const hex = E.robberHexes(st).find((h) => topo.hexes[h].v.every((v) => !st.buildings[v]));
+  B(st, topo.hexes[hex].v[0], 1);
+  give(st, 1, { ore: 1 });
+  ok(E.canPlay(st, p, 'knight'));
+  E.apply(st, { t: 'play', card: 'knight' });
+  eq(E.decision(st), { type: 'move_thief', player: p, reason: 'knight' });
+  E.apply(st, { t: 'move_robber', hex });
+  eq([st.robber, st.players[p].hand.ore, st.players[p].knights], [hex, 1, 1], 'player 2 robs for themselves');
+  eq(E.decision(st), { type: 'main', player: p, paired: true });
+  throws(() => E.apply(st, { t: 'play', card: 'monopoly', res: 'ore' }), 'one card a part');
+  // a card bought in this part waits for a later part
+  const s2 = blankN(6);
+  E.apply(s2, { t: 'end_turn' });
+  give(s2, 3, { wool: 1, wheat: 1, ore: 1 });
+  s2.devDeck.unshift(takeDev(s2, 'monopoly'));
+  E.apply(s2, { t: 'buy_dev' });
+  ok(!E.canPlay(s2, 3, 'monopoly'));
+  throws(() => E.apply(s2, { t: 'play', card: 'monopoly', res: 'ore' }), 'bought in this part');
+  E.apply(s2, { t: 'end_turn' });
+  // ... and can be played when seat 3 next acts, here as player 1
+  s2.cur = 3; s2.phase = 'preroll';
+  ok(E.canPlay(s2, 3, 'monopoly'), 'bought as player 2, played as player 1');
+  // and player 1's own card flags do not carry into player 2's part
+  const s3 = blankN(6);
+  s3.players[0].dev.push(takeDev(s3, 'invention'));
+  s3.players[3].dev.push(takeDev(s3, 'invention'));
+  E.apply(s3, { t: 'play', card: 'invention', res: ['ore', 'ore'] });
+  E.apply(s3, { t: 'end_turn' });
+  ok(E.canPlay(s3, 3, 'invention'), 'player 2 has a card play of their own');
+});
+test('player 2 in the mist: a discovery pays player 2, and gold asks player 2 to pick', () => {
+  const st = blankN(6, 'mist');
+  E.apply(st, { t: 'end_turn' });
+  const p = st.p2;
+  const topo = E.topo(st);
+  let pick = null;
+  for (const e of topo.edges) {
+    if (!E.shipEdgeOk(st, e.id) || e.hexes.includes(st.pirate)) continue;
+    const hs = new Set();
+    for (const v of [e.a, e.b]) for (const h of topo.verts[v].hexes) if (st.hexes[h].hidden) hs.add(h);
+    if (hs.size !== 1) continue;
+    for (const v of [e.a, e.b]) {
+      const feed = topo.verts[v].edges.find((x) => x !== e.id && E.shipEdgeOk(st, x) && !topo.verts[other(topo, x, v)].hexes.some((h) => st.hexes[h].hidden) && !topo.verts[v].hexes.every((h) => st.hexes[h].hidden));
+      if (feed != null) { pick = { e: e.id, feed, hex: [...hs][0] }; break; }
+    }
+    if (pick) break;
+  }
+  ok(pick, 'found a fog frontier');
+  st.ships[pick.feed] = p;
+  st.fog.bag.splice(st.fog.bag.indexOf('gold'), 1); st.fog.bag.unshift('gold');
+  give(st, p, { wood: 1, wool: 1 });
+  E.apply(st, { t: 'build_ship', e: pick.e });
+  eq(st.hexes[pick.hex].terrain, 'gold');
+  const d = E.decision(st);
+  eq([d.type, d.player, d.reason], ['gold_pick', p, 'discovery']);
+  E.apply(st, { t: 'gold', cards: { wheat: 1 } });
+  eq(st.players[p].hand.wheat, 1);
+  eq(E.decision(st), { type: 'main', player: p, paired: true });
+  ok(st.log.some((l) => l.kind === 'discover' && l.p === p));
+});
+test('views and saves: paired and p2 pass through; nothing private reaches any of the six seats; old saves load', () => {
+  const st = blankN(6);
+  for (let q = 0; q < 6; q++) give(st, q, { ore: q + 1 });
+  st.players[4].dev.push(takeDev(st, 'knight'));
+  E.apply(st, { t: 'end_turn' });
+  for (let q = 0; q < 6; q++) {
+    const v = E.viewFor(st, q);
+    eq([v.paired, v.p2, E.actor(v), E.decision(v).player], [true, 3, 3, 3]);
+    for (let o = 0; o < 6; o++) {
+      if (o === q) { eq(v.players[o].hand.ore, o + 1); continue; }
+      eq([v.players[o].hand.ore, v.players[o].hand.hidden], [0, o + 1], 'seat ' + q + ' sees the hand of seat ' + o);
+      ok(v.players[o].dev.every((c) => c === '?'));
+    }
+  }
+  const old = E.clone(blank());
+  delete old.paired; delete old.p2;
+  eq(E.migrate(old), true);
+  eq([old.paired, old.p2], [false, null]);
+  eq(E.migrate(E.clone(blankN(5))), false, 'a current game is left alone');
+});
+test('a full random game with 5 and with 6 players runs from setup to a winner on every scenario', () => {
+  for (const n of [5, 6]) {
+    for (const sc of SF.SCENARIOS) {
+      const st = E.newGame({ seed: 21 + n, scenario: sc.id, players: seats(n), board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true } });
+      const box = { rng: 5 };
+      let parts = 0;
+      for (let k = 0; k < 30000 && st.phase !== 'over'; k++) {
+        let a = E.randomAction(st, box);
+        if (a.t === 'end_turn' && BH.rand(box) < 0.9) a = E.randomAction(st, box);
+        if (a.t === 'end_turn' && E.decision(st).paired) parts++;
+        E.apply(st, a);
+      }
+      eq(st.phase, 'over', sc.id + '/' + n + ' finished');
+      ok(E.vp(st, st.winner) >= st.target && st.winner === E.actor(st));
+      ok(parts >= st.turn - 2, 'player 2 had a part nearly every turn');
+    }
+  }
+});
+
 // ------------------------------------------------------------------ misc
 console.log('engine plumbing');
 test('illegal actions leave the state untouched; tryApply reports the rule', () => {
