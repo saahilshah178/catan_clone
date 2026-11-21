@@ -380,5 +380,95 @@ test('viewFor hides the stack order, keeps cargo, delivered counts and barbarian
   ok(st.stacks.quarry.every((c) => c !== '?'));
 });
 
+console.log('Traders & Barbarians with 5 and 6 players');
+const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
+const big = (n, o) => blank(Object.assign({ players: seatsOf(n) }, o || {}));
+const plazasOfKind = (st, k) => st.layout.commodityList.filter((c) => c.key === k).map((c) => st.layout.plazas.find((p) => p.hex === c.hex));
+test('config 5-6: the 37-hex island, 18-token stacks shared by every hex of a kind, the 37-card deck, 3 barbarians, 5 gold each', () => {
+  for (const n of [5, 6]) {
+    const st = game({ players: seatsOf(n) });
+    eq([st.target, st.coins, st.robber, st.devDeck.length, st.barbarians.length], [13, true, -1, 37, 3]);
+    eq(st.players.map((p) => p.gold), new Array(n).fill(5));
+    for (const k of ['quarry', 'glassworks', 'ccastle']) {
+      eq(st.stacks[k].length, 18);
+      eq(st.stacks[k].slice().sort(), TB.stackListBig(k).sort());
+    }
+    eq([plazasOfKind(st, 'quarry').length, plazasOfKind(st, 'glassworks').length, plazasOfKind(st, 'ccastle').length], [3, 3, 1]);
+  }
+});
+test('5-6: 2 and 12 are not rolled again; those hexes produce', () => {
+  const st = preroll(big(5));
+  const h = st.hexes.findIndex((x) => x.num === 2);
+  const v = T(st).hexes[h].v.find((x) => E.vertexOk(st, x) && !st.buildings[x]);
+  B(st, v, 1, 'city');
+  E.apply(st, { t: 'roll', fixed: [[1, 1], [2, 3]] });
+  eq([st.rolls[2], st.rolls[5]], [1, 0]);
+  const res = TB.TERRAIN[st.hexes[h].terrain].res;
+  eq(st.players[1].hand[res], 2);
+});
+test('5-6 commodity hexes: the new ones take settlements on all six corners and roads on their coast sides; the old ones keep their X sides', () => {
+  const st = big(6);
+  const nw = st.layout.commodityList.find((c) => !c.old && c.key === 'quarry');
+  const old = st.layout.commodityList.find((c) => c.old);
+  const pzNew = st.layout.plazas.find((p) => p.hex === nw.hex);
+  eq(pzNew.paths.length, 6);
+  const coast = T(st).hexes[nw.hex].e.filter((e) => T(st).edges[e].hexes.some((h) => st.hexes[h].terrain === 'sea'));
+  eq(coast.length, 3);
+  for (const e of coast) ok(!st.layout.xEdges.includes(e), 'a new hex has no X sides');
+  // a corner touching only the new hex and the sea takes a settlement
+  const pure = T(st).hexes[nw.hex].v.find((v) => T(st).verts[v].hexes.every((h) => h === nw.hex || st.hexes[h].terrain === 'sea'));
+  ok(pure != null && E.setupSpots(st).includes(pure), 'a coastal corner of a new hex is a building site');
+  B(st, pure, 0);
+  ok(coast.some((e) => E.roadSpots(st, 0).includes(e)), 'a road along its coast side');
+  // the old hex: 4 paths, its X sides never take roads, its two sea-only corners are no sites
+  const pzOld = st.layout.plazas.find((p) => p.hex === old.hex);
+  eq(pzOld.paths.length, 4);
+  const oldPure = T(st).hexes[old.hex].v.filter((v) => T(st).verts[v].hexes.every((h) => h === old.hex || st.hexes[h].terrain === 'sea'));
+  eq(oldPure.length, 2);
+  for (const v of oldPure) ok(!E.setupSpots(st).includes(v));
+  ok(!E.setupSpots(st).includes(pzNew.v), 'never on a plaza');
+});
+test('5-6: a wagon delivers at any hex that wants the commodity and draws from that kind\'s one stack', () => {
+  const st = big(5);
+  const qs = plazasOfKind(st, 'quarry');
+  for (const q of qs) {
+    const s2 = big(5);
+    const corner = otherEnd(s2, q.paths[0], q.v);
+    s2.stacks.quarry = ['marble', 'sand'];
+    wagonAt(s2, 0, corner, { cargo: 'tools', level: 2 });
+    E.apply(s2, { t: 'wagon_step', e: q.paths[0] });
+    eq(E.decision(s2), { type: 'deliver', player: 0, hex: q.hex, key: 'quarry' });
+    E.apply(s2, { t: 'deliver', yes: true });
+    eq([s2.players[0].delivered, s2.players[0].gold, s2.players[0].wagon.cargo, s2.stacks.quarry], [1, 7, 'marble', ['sand']]);
+  }
+});
+test('player 2 upgrades and moves their wagon at the end of their part; Swift Journey works per part', () => {
+  for (const n of [5, 6]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    const g = plazasOfKind(st, 'glassworks')[1];
+    const corner = otherEnd(st, g.paths[0], g.v);
+    st.players[p2].wagon.v = corner;
+    st.players[p2].wagon.cargo = 'sand';
+    setHand(st, p2, { wood: 1, wool: 1, ore: 1 });
+    st.players[p2].dev = ['swift_journey'];
+    E.apply(st, { t: 'end_turn' });   // player 1 has no wagon on the board here: straight on
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    E.apply(st, { t: 'upgrade_wagon' });
+    E.apply(st, { t: 'play', card: 'swift_journey' });
+    eq(st.players[p2].wagon.level, 2);
+    E.apply(st, { t: 'end_turn' });
+    const d = E.decision(st);
+    eq([d.type, d.player, d.mp, d.moves], ['wagon', p2, 5, 2]);
+    E.apply(st, { t: 'wagon_step', e: g.paths[0] });
+    eq(E.decision(st).type, 'deliver');
+    E.apply(st, { t: 'deliver', yes: true });
+    eq(st.players[p2].delivered, 1);
+    eq(E.decision(st).type, 'wagon', 'the Swift Journey move');
+    E.apply(st, { t: 'wagon_stop' });
+    eq([st.cur, st.p2, st.phase], [1, null, 'preroll']);
+  }
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

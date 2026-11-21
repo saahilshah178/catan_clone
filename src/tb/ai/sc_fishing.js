@@ -29,6 +29,8 @@
   const sum = (a) => a.reduce((s, x) => s + x, 0);
   const pname = (st, q) => (st.players[q] ? st.players[q].name : 'a neutral player');
 
+  // one lake with 3-4 players, two with 5-6
+  const lakesOf = (st) => (st.layout.lakes || (st.layout.lake != null && st.layout.lake >= 0 ? [st.layout.lake] : []));
   const myFish = (c) => (c.pl.fish || []).filter((x) => typeof x === 'number');
 
   /* Fish pips of a corner: expected tokens per roll x 36 (the lake under the robber counts half). */
@@ -39,8 +41,8 @@
     s = 0;
     const st = c.state, lay = st.layout || {};
     for (const g of lay.fishGrounds || []) if (g.verts.includes(v)) s += PIPS[g.num] || 0;
-    const lake = lay.lake;
-    if (lake != null && lake >= 0 && c.T.verts[v].hexes.includes(lake)) {
+    for (const lake of lakesOf(st)) {
+      if (!c.T.verts[v].hexes.includes(lake)) continue;
       let lp = 0;
       for (const n of E.hexNums(st.hexes[lake])) lp += PIPS[n] || 0;
       s += st.robber === lake ? lp * 0.5 : lp;
@@ -90,7 +92,7 @@
     const st = c.state;
     if (h == null || h < 0) return 0;
     const stakes = H.hexStakes(c)[h];
-    const isLake = h === st.layout.lake;
+    const isLake = lakesOf(st).includes(h);
     let pp = H.hexPips(c, h);
     if (isLake) { pp = 0; for (const n of E.hexNums(st.hexes[h])) pp += PIPS[n] || 0; pp *= fishW(c); }
     let s = 0;
@@ -111,13 +113,14 @@
     const score = (net / 36) * 6 * 2.2 - pf.paid * fishPt(c);
     if (score <= 0.6) return null;
     return { a: { t: 'fish', what: 'remove_robber', pay: pf.pay }, score,
-      why: 'Spend ' + fishWords(pf.paid) + ' to take the robber off your ' + (st.robber === st.layout.lake ? 'lake' : 'hex') + ' before it costs you more.' };
+      why: 'Spend ' + fishWords(pf.paid) + ' to take the robber off your ' + (lakesOf(st).includes(st.robber) ? 'lake' : 'hex') + ' before it costs you more.' };
   }
 
   function lakeRobber(c, h) {
-    const st = c.state, lake = st.layout.lake;
-    if (lake == null || lake < 0) return 0;
-    const val = () => {
+    const st = c.state;
+    const lakes = lakesOf(st);
+    if (!lakes.length) return 0;
+    const val = (lake) => {
       const stakes = H.hexStakes(c)[lake];
       let lp = 0;
       for (const n of E.hexNums(st.hexes[lake])) lp += PIPS[n] || 0;
@@ -130,8 +133,8 @@
       return s;
     };
     let s = 0;
-    if (h === lake) s += val();
-    if (st.robber === lake && h !== lake) s -= val();
+    if (lakes.includes(h)) s += val(h);
+    if (lakes.includes(st.robber) && h !== st.robber) s -= val(st.robber);
     return s;
   }
 
