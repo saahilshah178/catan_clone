@@ -336,9 +336,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         q2 = await until(B, () => !!document.querySelector('.dialog [data-act="respond"][data-ok="0"]'));
         await click(B, '.dialog [data-act="respond"][data-ok="0"]');
       } else {
-        // a bot first: when the queue reaches the person, they decline
-        q2 = await until(B, () => !!document.querySelector('.dialog [data-act="respond"][data-ok="0"]') || !(EP.E.decision(EP.UI.state).type === 'trade_response'), null, 10000);
-        if (await has(B, '.dialog [data-act="respond"][data-ok="0"]')) await click(B, '.dialog [data-act="respond"][data-ok="0"]');
+        // a bot first: when the queue reaches the person, they decline. The asking stops early if a bot
+        // accepts, so wait for whichever comes: the person's dialog, or the asker's round being over
+        // (looking at the person's page alone would pass before their offer has arrived)
+        const asked = '.dialog [data-act="respond"][data-ok="0"]';
+        const over = () => A.page.evaluate(() => { const t = EP.UI.ui.trade; return !!t && !t.waiting && !t.queue && !EP.UI.ui.busy && !document.querySelector('.waitline'); });
+        q2 = false;
+        for (const end = Date.now() + 10000 * SLOW; Date.now() < end && !q2;) {
+          if (await has(B, asked)) { q2 = await click(B, asked); break; }
+          if (await over()) q2 = true; else await A.page.waitForTimeout(100);
+        }
       }
       const q3 = await until(A, () => { const t = EP.UI.ui.trade; return !t.waiting && !t.queue && !EP.UI.ui.busy && !document.querySelector('.waitline') && EP.E.decision(EP.UI.state).player === EP.UI.me; }, null, 15000);
       const msgs = await A.page.evaluate(() => EP.UI.ui.trade.msgs.map((m) => ({ ok: m.ok, text: m.text.replace(/<[^>]+>/g, '') })));
