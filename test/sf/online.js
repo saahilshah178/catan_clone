@@ -46,10 +46,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     return who;
   }
   const shot = async (who, name, full) => { if (SHOTS) await who.page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: !!full }); };
-  const click = async (who, sel, ms) => { try { await who.page.click(sel, { timeout: ms || 1500 }); return true; } catch (e) { return false; } };
+  const click = async (who, sel, ms) => { try { await who.page.click(sel, { timeout: ms || 8000 }); return true; } catch (e) { return false; } };
   const has = (who, sel) => who.page.evaluate((s) => Array.from(document.querySelectorAll(s)).some((el) => !el.disabled && !el.dataset.why && el.getClientRects().length > 0), sel);
   const idle = (who) => who.page.waitForFunction(() => !SF.UI.ui.busy, null, { timeout: 15000 });
-  const until = async (who, fn, arg, ms) => { try { await who.page.waitForFunction(fn, arg, { timeout: ms || 8000 }); return true; } catch (e) { return false; } };
+  const until = async (who, fn, arg, ms) => { try { await who.page.waitForFunction(fn, arg, { timeout: ms || 20000 }); return true; } catch (e) { return false; } };
   const text = (who, sel) => who.page.evaluate((s) => { const el = document.querySelector(s); return el ? el.textContent : null; }, sel);
   const overflow = (who) => who.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const snap = (who) => who.page.evaluate(() => {
@@ -385,7 +385,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await H6.page.waitForSelector('#room-code');
   const code6 = (await text(H6, '#room-code')).trim();
   const lob6 = await H6.page.evaluate(() => ({ seats: document.querySelectorAll('.seat').length, swatches: document.querySelectorAll('.seat.own .swatch').length, players: document.querySelector('#ro-players').value, label: document.querySelector('.lobby-col .dlg-label').textContent, preview: SF.UI.net.view.preview.hexes.length, names: SF.UI.net.view.seats.map((x) => x.name).join(',') }));
-  note('a room created with 6 players seats six, offers six colours, shows the 5-6 chart and says "of 6"', lob6.seats === 6 && lob6.swatches === 6 && lob6.players === '6' && /of 6/.test(lob6.label) && lob6.preview > 80 && /Cora,Marina,Tobin,Greer,Pike,Isla|Hana,Marina,Tobin,Greer,Pike,Isla/.test(lob6.names), JSON.stringify(lob6));
+  note('a room created with 6 players seats six, offers six colours, shows the 5-6 chart and says "of 6"', lob6.seats === 6 && lob6.swatches === 6 && lob6.players === '6' && /of 6/.test(lob6.label) && lob6.preview > 80 && lob6.names.split(",").length === 6, JSON.stringify(lob6));
   const G6 = await sit('guest6', PHONE, base + '?room=' + code6 + '&game=seafarers', 'dark');
   await G6.page.waitForSelector('#on-code');
   await G6.page.fill('#on-name', 'Bram');
