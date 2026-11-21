@@ -179,7 +179,7 @@
     const list = cells(chart);
     const grid = list.map((c) => axial(c.r, c.dc));
     const topo = EP.topo(grid);
-    // index into the 14 shuffled island slots (the frame pasture is fixed), -1 elsewhere
+    // index into the shuffled island slots (14, or 21 with 5-6 players; the frame pasture is fixed), -1 elsewhere
     const slots = [];
     const idx = list.map((c, i) => {
       if (c.kind !== 'start' || c.r + ',' + c.dc === chart.FRAME_PASTURE) return -1;
