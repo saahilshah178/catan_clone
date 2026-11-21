@@ -521,6 +521,72 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('when the host leaves the lobby the other person becomes host and can start', passed);
   await shot(G, 'lobby-new-host-phone-dark');
 
+  // ============================================================ six seats and the paired turn
+  // A new room set to 6 players: the lobby grows to six seats on the bigger chart; two people and four
+  // bots play until the guest is player 2, and both pages show that part the same way.
+  const H6 = await sit('host6', DESK);
+  await openOnline(H6, 'Ines');
+  await click(H6, '[data-act="on-create"]');
+  await H6.page.waitForSelector('#room-code');
+  const code6 = (await text(H6, '#room-code')).trim();
+  const cells0 = await H6.page.evaluate(() => EP.UI.net.view.preview.grid.length);
+  await click(H6, '[data-act="lobby-players"][data-n="6"]');
+  const six = await until(H6, () => EP.UI.net.view.seats.length === 6 && EP.UI.net.view.preview.grid.length === 97 && document.querySelectorAll('.seats .seat').length === 6 && /of 6/.test(document.querySelector('.lobby .dlg-label').textContent));
+  const G6 = await sit('guest6', PHONE, base + '?room=' + code6 + '&game=explorers', 'dark');
+  await G6.page.waitForSelector('#on-code');
+  await G6.page.fill('#on-name', 'Joss');
+  await click(G6, '[data-act="on-join"]');
+  await G6.page.waitForSelector('#room-code');
+  const lobby6 = await G6.page.evaluate(() => ({
+    seats: document.querySelectorAll('.seats .seat').length, swatches: document.querySelectorAll('.seats [data-act="lobby-color"]').length, me: EP.UI.net.view.you,
+    chart: document.querySelectorAll('#lobby-chart .ep-hidden').length, pressed: (document.querySelector('[data-act="lobby-players"][aria-pressed="true"]') || {}).textContent,
+    locked: Array.from(document.querySelectorAll('[data-act="lobby-players"]')).every((b) => b.disabled),
+  }));
+  await shot(H6, 'lobby-6-host-desktop');
+  await shot(G6, 'lobby-6-guest-phone-dark', true);
+  note('the host sets 6 players: six seats with their controls, six colour swatches, the 5-6 chart in the lobby, the same on the guest\'s page (read-only)',
+    cells0 > 0 && cells0 < 97 && six && lobby6.seats === 6 && lobby6.swatches === 6 && lobby6.chart === 40 && lobby6.pressed === '6 players' && lobby6.locked && lobby6.me === 1, JSON.stringify({ cells0, six, lobby6 }));
+  note('the 6-seat lobby at 390x844 has no horizontal overflow', (await overflow(G6)) === 0, 'overflow ' + (await overflow(G6)));
+  await H6.page.selectOption('#sel-speed', 'instant');
+  await click(H6, '[data-act="lobby-start"]');
+  const started6 = (await onBoard(H6)) && (await onBoard(G6));
+  const st6 = await H6.page.evaluate(() => ({ n: EP.UI.state.players.length, paired: EP.UI.state.paired, cells: EP.UI.state.grid.length, names: EP.UI.state.players.map((p) => p.name) }));
+  note('the 6-player room starts on the 97-cell chart with the paired turn, the bots named by seat', started6 && st6.n === 6 && st6.paired && st6.cells === 97 && st6.names.slice(2).join() === 'Caspian,Delphine,Emeric,Fleur', JSON.stringify(st6));
+  // play until the guest (seat 1) is player 2 and it is their move
+  const guestP2 = (who) => who.page.evaluate(() => { const st = EP.UI.state; return !!st && st.phase === 'play' && st.p2 === 1 && EP.E.decision(st).player === 1 && !EP.UI.ui.busy && !document.querySelector('.dialog'); });
+  r = await play([H6, G6], async () => (await guestP2(G6)) && (await guestP2(H6)), null, 300000);
+  const seen = async (who) => who.page.evaluate(() => {
+    const st = EP.UI.state, rows = Array.from(document.querySelectorAll('#standings .prow'));
+    return {
+      cur: st.cur, p2: st.p2, banner: document.querySelector('#banner strong').textContent, pair: (document.querySelector('.pair-line') || {}).textContent,
+      marks: rows.map((r) => (r.querySelector('.pmark') || {}).textContent || '').join(','), steps: Array.from(document.querySelectorAll('.phasebar li')).map((l) => l.textContent).join(','),
+    };
+  });
+  const [sH6, sG6] = [await seen(H6), await seen(G6)];
+  await shot(H6, 'paired-host-desktop');
+  await shot(G6, 'paired-guest-phone-dark');
+  note('both pages show the paired turn the same way: the guest is player 2 (the 1/2 markers, the pair line, Action and Movement)',
+    r.ok && sH6.p2 === 1 && sH6.cur === 4 && sH6.marks === sG6.marks && sH6.pair === sG6.pair && /player 2/.test(sH6.banner) && /Your part as player 2/.test(sG6.banner) && sG6.steps === 'Action,Movement' && sH6.marks.split(',')[1] === '2' && sH6.marks.split(',')[4] === '1',
+    (r.why || '') + ' ' + JSON.stringify([sH6, sG6]));
+  // the guest's trade dialog: the supply only
+  await click(G6, '#build [data-act="open-trade"]');
+  await click(G6, '.dialog [data-act="trade-tab"][data-tab="rivals"]');
+  const gTrade = await G6.page.evaluate(() => ({ tab: EP.UI.ui.trade && EP.UI.ui.trade.tab, asks: document.querySelectorAll('.dialog [data-act="tr-ask"]').length }));
+  await click(G6, '.dlg-actions [data-act="close-modal"]');
+  note('online, player 2 trades with the supply only', gTrade.tab === 'supply' && gTrade.asks === 0, JSON.stringify(gTrade));
+  // the guest plays out their part (Hint and "Do it", the banner, the board) and the turn moves on
+  const acts0 = Object.assign({}, G6.acts);
+  r = await play([H6, G6], async () => (await H6.page.evaluate(() => EP.UI.state.cur === 5 || EP.UI.state.phase === 'over')), null, 120000);
+  const p2acts = Object.keys(G6.acts).filter((k) => (G6.acts[k] || 0) > (acts0[k] || 0));
+  note('the guest plays their part as player 2 through the page (action and movement phases, then End your part) and the next turn begins',
+    r.ok && p2acts.includes('end_actions') && p2acts.includes('end_turn') && !p2acts.includes('offer_trade') && !p2acts.includes('roll'), (r.why || '') + ' ' + p2acts.join(','));
+  note('no page errors in the 6-player room', !errors.length, errors.slice(0, 2).join(' | '));
+  await click(H6, '#btn-online');
+  await click(H6, '.dialog [data-act="room-leave"]');
+  await click(H6, '[data-act="confirm-yes"]');
+  await H6.ctx.close();
+  await G6.ctx.close();
+
   // ============================================================ the wrong game's page
   const ck = (await handle({ op: 'create', name: 'Kit', game: 'cities' }, store)).json.code;
   const sf = (await handle({ op: 'create', name: 'Sol', game: 'seafarers' }, store)).json.code;
