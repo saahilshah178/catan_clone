@@ -68,7 +68,8 @@ const vpSrc = mk(() => ({ settlements: 0, cities: 0, vpCards: 0, army: 0, road: 
 let illegal = 0, exceptions = 0, invariantFails = 0, stuck = 0, capped = 0, totalActions = 0, finishedTurns = 0, finished = 0;
 let humanOfferMax = 0, badHints = 0, humanPrompts = 0, humanRounds = 0;
 const hintTypes = {};
-const typeCount = {};
+const typeCount = {}, p2Count = {};
+let p2Parts = 0, p2Wins = 0;
 const box = { rng: 12345 };
 const t0 = Date.now();
 const slow = [];
@@ -150,6 +151,7 @@ for (let g = 0; g < games; g++) {
     if (failed) break;
     if (ok) {
       typeCount[a.t] = (typeCount[a.t] || 0) + 1;
+      if (d.paired) { p2Count[a.t] = (p2Count[a.t] || 0) + 1; if (a.t === 'end_turn') p2Parts++; }
       for (let i = log0; i < state.log.length; i++) {
         const l = state.log[i];
         if (l.kind === 'trade' && l.accepted && !l.supply) tot.offersDone[seat[l.p]]++;
@@ -175,6 +177,7 @@ for (let g = 0; g < games; g++) {
     winsByLevelSeat[seat[w]][w]++;
     finished++;
     finishedTurns += state.turn;
+    if (state.paired && state.winner !== state.cur) p2Wins++;
   } else if (failed || n >= ACTION_CAP) {
     stuck++;
     console.error('!! STUCK / ABORTED game  seed ' + seed + ' after ' + n + ' actions, turn ' + state.turn);
@@ -215,6 +218,11 @@ for (const l of uniq) {
 }
 if (levels.includes('human')) console.log('most bot offers involving the human seat in one turn: ' + humanOfferMax + ', offers the human answers per round ' + (humanPrompts / Math.max(1, humanRounds)).toFixed(2));
 if (allHints || levels.includes('human')) console.log('hints checked by decision type: ' + JSON.stringify(hintTypes) + '  bad hints ' + badHints);
+if (N >= 5) {
+  console.log('player 2 parts played ' + p2Parts + ', games won by player 2 ' + p2Wins + ' of ' + finished + '; their actions: '
+    + Object.entries(p2Count).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join(' '));
+  if (!p2Parts || !(p2Count.build_road || p2Count.build_settlement || p2Count.build_city || p2Count.buy_dev)) { console.log('*** player 2 never built anything ***'); process.exit(1); }
+}
 if (verbose) console.log(Object.entries(typeCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join('  '));
 if (slow.length) console.log('decisions over 100 ms: ' + slow.length + ' e.g. ' + JSON.stringify(slow.slice(0, 5)));
 const bs = CL.Bots.stats;

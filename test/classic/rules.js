@@ -1893,5 +1893,542 @@ test('same seed, same actions: the game replays identically', () => {
   eq(run(), run());
 });
 
+// ================================================================== five and six players
+// The 5-6 player extension: the 30-hex island, the bigger box, and the paired-players turn (player 1 takes
+// a normal turn, then the player three seats on takes an action phase with no roll and no player trades).
+console.log('five and six players: the big island');
+const NAMES6 = ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Fay'];
+const COLORS6 = ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'];
+const defsN = (n) => NAMES6.slice(0, n).map((nm, i) => ({ name: nm, color: COLORS6[i] }));
+const bigGame = (n, opts) => E.newGame(Object.assign({ seed: 31, players: defsN(n) }, opts || {}));
+const multiset = (arr) => { const o = {}; for (const x of arr) o[x] = (o[x] || 0) + 1; return o; };
+const landOf = (st) => st.hexes.map((h, i) => (h.terrain === 'sea' ? -1 : i)).filter((i) => i >= 0);
+
+test('5-6 board: 30 land hexes in rows of 3-4-5-6-5-4-3, 22 sea hexes, right terrain counts, two deserts', () => {
+  for (const n of [5, 6]) {
+    const st = bigGame(n);
+    eq(st.hexes.length, 52);
+    eq(landOf(st).length, 30);
+    eq(st.hexes.filter((h) => h.terrain === 'sea').length, 22);
+    eq(multiset(st.hexes.filter((h) => h.terrain !== 'sea').map((h) => h.terrain)),
+      { forest: 6, pasture: 6, fields: 6, hills: 5, mountains: 5, desert: 2 });
+    const rows = {};
+    for (const h of landOf(st)) rows[st.grid[h].r] = (rows[st.grid[h].r] || 0) + 1;
+    eq(Object.keys(rows).map(Number).sort((a, b) => a - b).map((r) => rows[r]), [3, 4, 5, 6, 5, 4, 3]);
+    eq(st.hexes[st.robber].terrain, 'desert', 'the robber starts on a desert');
+    eq(st.robber, st.hexes.findIndex((h) => h.terrain === 'desert'), 'on the first desert');
+  }
+});
+test('5-6 board: 28 number discs with the box multiset, none on the sea or a desert', () => {
+  for (const shuffle of [false, true]) {
+    for (const mode of ['spiral', 'random']) {
+      const st = bigGame(5, { board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle, numberMode: mode } });
+      const nums = st.hexes.filter((h) => h.num).map((h) => h.num);
+      eq(nums.length, 28);
+      eq(sorted(nums), [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12], mode + ' discs');
+      for (const h of st.hexes) if (h.terrain === 'sea' || h.terrain === 'desert') eq(h.num, 0, 'no disc on ' + h.terrain);
+    }
+  }
+});
+test('5-6 board: lettered discs run A..Y, Za, Zb, Zc in a spiral from each corner, skipping both deserts', () => {
+  const info = CL.boardInfo(CL.GRID_BIG);
+  eq(info.corners.length, 6, 'six corners');
+  const seen = new Set();
+  for (let seed = 1; seed < 400 && seen.size < 6; seed++) {
+    const st = bigGame(6, { seed, board: { shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral' } });
+    eq(st.hexes.filter((h) => h.letter).length, 28);
+    const A = st.hexes.findIndex((h) => h.letter === 'A');
+    ok(info.corners.includes(A), 'A sits on a corner of the island');
+    seen.add(A);
+    const all = CL.spiralOrder(A, CL.GRID_BIG);
+    eq(sorted(all), sorted(landOf(st)), 'the spiral visits every land hex once');
+    const order = all.filter((h) => st.hexes[h].terrain !== 'desert');
+    eq(order.length, 28);
+    order.forEach((h, k) => {
+      eq(st.hexes[h].letter, k < 25 ? String.fromCharCode(65 + k) : 'Z' + String.fromCharCode(97 + k - 25), 'letter ' + k);
+      eq(st.hexes[h].num, CL.BIG.SPIRAL[k], 'disc ' + k);
+    });
+    eq([st.hexes[order[24]].letter, st.hexes[order[25]].letter, st.hexes[order[26]].letter, st.hexes[order[27]].letter], ['Y', 'Za', 'Zb', 'Zc']);
+    const layers = all.map((h) => info.layer[h]);
+    for (let i = 1; i < layers.length; i++) ok(layers[i] >= layers[i - 1], 'the spiral goes inward');
+  }
+  eq(seen.size, 6, 'every corner gets used');
+});
+test('5-6 board: 11 harbors: 5 generic (3:1), 2:1 for wood, brick, wheat and ore, and two for wool', () => {
+  for (const shuffle of [false, true]) {
+    const st = bigGame(5, { board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle } });
+    eq(st.ports.length, 11);
+    eq(multiset(st.ports.map((p) => p.type)), { any: 5, wood: 1, brick: 1, wool: 2, wheat: 1, ore: 1 });
+    eq(new Set(st.ports.map((p) => p.edge)).size, 11, 'distinct edges');
+    for (const p of st.ports) {
+      const e = T(st).edges[p.edge];
+      eq(e.hexes.filter((h) => E.isLand(st, h)).length, 1, 'port edge has one land side');
+      eq(e.hexes.filter((h) => !E.isLand(st, h)).length, 1, 'and one sea side');
+    }
+  }
+});
+test('5-6 box: 24 of each resource in the supply, 34 development cards (20 knights, 5 points, 3 of each progress card)', () => {
+  for (const n of [5, 6]) {
+    const st = bigGame(n);
+    eq(st.supply, { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 });
+    eq(st.devDeck.length, 34);
+    eq(multiset(st.devDeck), { knight: 20, victory_point: 5, road_building: 3, invention: 3, monopoly: 3 });
+    eq(st.players.length, n);
+    eq(st.target, 10);
+    eq(st.paired, true);
+    eq(st.p2, null);
+    for (const pl of st.players) eq(E.pieces(st, pl.id), { roads: 15, settlements: 5, cities: 4 });
+  }
+});
+test('3-4 players keep the base box: 19 hexes, 9 ports, 19 of each, 25 cards, not paired, no player 2', () => {
+  for (const n of [3, 4]) {
+    const st = bigGame(n);
+    eq(landOf(st).length, 19);
+    eq(st.ports.length, 9);
+    eq(st.supply, { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 });
+    eq(st.devDeck.length, 25);
+    eq(st.paired, false);
+    eq(st.p2, null);
+    eq(E.second(st), -1);
+    eq(E.actor(st), st.cur);
+  }
+});
+test('5-6 board: the fair generator keeps red discs apart on the big island too', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const st = bigGame(6, { seed, board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, numberMode: seed % 2 ? 'random' : 'spiral' } });
+    ok(CL.boardFairnessReport(st).redsApart, 'red discs touch with seed ' + seed);
+    eq(landOf(st).length, 30);
+  }
+});
+test('5-6 set-up: snake order over five and six seats, then the first player rolls (no player 2 yet)', () => {
+  for (const n of [5, 6]) {
+    const st = bigGame(n, { first: 2 });
+    const who = runSetup(st);
+    const b = who.filter((w) => w.startsWith('setup_building')).map((w) => +w.split(':')[1]);
+    const first = [];
+    for (let i = 0; i < n; i++) first.push((2 + i) % n);
+    eq(b, first.concat(first.slice().reverse()));
+    eq(st.phase, 'preroll');
+    eq(st.cur, 2);
+    eq(st.p2, null);
+    eq(E.decision(st), { type: 'preroll', player: 2 });
+    eq(st.buildings.filter(Boolean).length, 2 * n);
+  }
+});
+test('5-6 players: a 7 makes every seat over seven cards discard, the fifth and sixth included', () => {
+  const st = preroll(blank({ players: defsN(6) }));
+  for (const p of [0, 3, 4, 5]) setHand(st, p, { wood: 8 });
+  roll(st, 7);
+  eq(st.pending.filter((x) => x.type === 'discard').map((x) => x.player), [0, 3, 4, 5]);
+});
+
+console.log('five and six players: the paired turn');
+// A blank paired position: player 0 is player 1 and has finished rolling; seat 3 will be player 2.
+const pairedBlank = (n, opts) => blank(Object.assign({ players: defsN(n) }, opts || {}));
+const startP2 = (st) => { E.apply(st, { t: 'end_turn' }); return st.p2; };
+// give player p a settlement with a road of two edges so there are spots for every kind of building
+function outfit(st, p) {
+  const [v] = spread(st, 1, []);
+  const c = chain(st, 2, new Set(), v);
+  B(st, v, p);
+  for (const e of c.edges) st.roads[e] = p;
+  return { v, edges: c.edges, end: c.verts[c.verts.length - 1] };
+}
+// pass whole turns (both parts) until `done(st)` holds, rolling a harmless 2 for each new player 1
+function passTurns(st, done) {
+  for (let i = 0; i < 40 && !done(st); i++) {
+    if (st.phase === 'preroll') roll(st, 2);
+    else E.apply(st, { t: 'end_turn' });
+  }
+  ok(done(st), 'passTurns reached its goal');
+}
+
+test('player 2 is the third seat to the left of player 1: seat (cur + 3) % n, for five and for six', () => {
+  for (const n of [5, 6]) {
+    for (let cur = 0; cur < n; cur++) {
+      const st = pairedBlank(n);
+      st.cur = cur;
+      eq(E.second(st), (cur + 3) % n, n + ' players, cur ' + cur);
+      eq(E.actor(st), cur);
+    }
+  }
+  const st5 = pairedBlank(5); st5.cur = 4;
+  eq(E.second(st5), 2);
+  const st6 = pairedBlank(6); st6.cur = 4;
+  eq(E.second(st6), 1);
+});
+test('player 1 ending their turn starts player 2\'s part: same cur and turn, p2 set, paired main decision, log line', () => {
+  const st = pairedBlank(5);
+  st.cur = 1; const turn = st.turn;
+  E.apply(st, { t: 'end_turn' });
+  eq(st.cur, 1); eq(st.turn, turn); eq(st.p2, 4); eq(st.phase, 'main');
+  eq(E.actor(st), 4);
+  eq(E.decision(st), { type: 'main', player: 4, paired: true });
+  eq(st.dice, null);
+  const l = st.log[st.log.length - 1];
+  eq([l.kind, l.p], ['pair', 4]);
+  ok(/Ed/.test(l.text), 'the line names player 2: ' + l.text);
+});
+test('player 2 ending their part passes the turn on: next seat rolls, p2 cleared, the turn counted once per pair', () => {
+  for (const n of [5, 6]) {
+    const st = pairedBlank(n);
+    const turn = st.turn;
+    E.apply(st, { t: 'end_turn' });
+    E.apply(st, { t: 'end_turn' });
+    eq(st.cur, 1); eq(st.p2, null); eq(st.turn, turn + 1); eq(st.phase, 'preroll');
+    eq(E.decision(st), { type: 'preroll', player: 1 });
+    eq(E.second(st), 4);
+    eq(st.flags, { devPlayed: false, offers: 0, built: false });
+  }
+});
+test('over a full cycle every seat is player 1 once and player 2 once, in order', () => {
+  for (const n of [5, 6]) {
+    const st = pairedBlank(n);
+    const first = [], second = [];
+    for (let i = 0; i < n; i++) {
+      first.push(E.decision(st).player);
+      E.apply(st, { t: 'end_turn' });
+      second.push(E.decision(st).player);
+      E.apply(st, { t: 'end_turn' });
+      roll(st, 2);
+    }
+    eq(first, Array.from({ length: n }, (_, i) => i));
+    eq(second, Array.from({ length: n }, (_, i) => (i + 3) % n));
+  }
+});
+test('3-4 players have no player 2: end_turn passes straight to the next seat', () => {
+  for (const n of [3, 4]) {
+    const st = pairedBlank(n);
+    E.apply(st, { t: 'end_turn' });
+    eq(st.cur, 1); eq(st.p2, null); eq(st.phase, 'preroll');
+    eq(E.decision(st), { type: 'preroll', player: 1 });
+  }
+});
+test('player 2 cannot roll, and nothing before the roll exists for them', () => {
+  const st = pairedBlank(5);
+  startP2(st);
+  refuses(st, { t: 'roll' });
+  refuses(st, { t: 'roll', fixed: [3, 4] });
+  eq(st.dice, null);
+  eq(E.decision(st).type, 'main');
+  ok(!E.actions(st).some((a) => a.t === 'roll'));
+});
+test('player 2 cannot make an offer to one player, several or everyone; none is ever listed or made at random', () => {
+  const st = pairedBlank(6);
+  setHand(st, 3, { wood: 3, brick: 3 });
+  setHand(st, 4, { ore: 3 });
+  startP2(st);
+  for (const to of [4, 0, 'all', [4, 5]]) refuses(st, { t: 'offer_trade', to, give: { wood: 1 }, get: { ore: 1 } });
+  eq(st.pending, []); eq(st.trade, null);
+  ok(!E.actions(st).some((a) => a.t === 'offer_trade'));
+  eq(E.canOffer(st, 3), false);
+  eq(E.canTrade(st, 3), true, 'the supply is open to them');
+  const box = { rng: 3 };
+  for (let i = 0; i < 300; i++) ok(E.randomAction(st, box).t !== 'offer_trade', 'random action offered a trade');
+  // while player 1 had the turn, offers (to anyone, player 2 included) were fine
+  const st1 = pairedBlank(6);
+  setHand(st1, 0, { wood: 1 }); setHand(st1, 3, { ore: 1 });
+  eq(E.canOffer(st1, 0), true);
+  E.apply(st1, { t: 'offer_trade', to: 3, give: { wood: 1 }, get: { ore: 1 } });
+  eq(E.decision(st1).player, 3);
+  E.apply(st1, { t: 'respond', accept: true });
+  eq(hand(st1, 0), { ore: 1 });
+});
+test('player 2 is never asked to answer an offer: nothing is open when their part starts', () => {
+  const st = pairedBlank(5);
+  setHand(st, 0, { wood: 1 }); setHand(st, 1, { ore: 1 });
+  E.apply(st, { t: 'offer_trade', to: 'all', give: { wood: 1 }, get: { ore: 1 } });
+  refuses(st, { t: 'end_turn' }); // the answers come first
+  while (st.pending.length) E.apply(st, { t: 'respond', accept: false });
+  startP2(st);
+  eq(st.pending, []); eq(st.trade, null);
+});
+test('player 2 trades with the supply: 4:1, 3:1 at a generic port, 2:1 at the second wool port', () => {
+  const st = pairedBlank(5);
+  setHand(st, 3, { wood: 4, brick: 3, ore: 2 });
+  startP2(st);
+  E.apply(st, { t: 'supply_trade', give: 'wood', get: 'wheat' });
+  eq(hand(st, 3), { brick: 3, ore: 2, wheat: 1 });
+  refuses(st, { t: 'supply_trade', give: 'brick', get: 'wool' }, 'three bricks are not enough without a port');
+  const st2 = pairedBlank(6);
+  B(st2, portVert(st2, 'any'), 3);
+  setHand(st2, 3, { brick: 3 });
+  startP2(st2);
+  eq(E.tradeRatio(st2, 3, 'brick'), 3);
+  E.apply(st2, { t: 'supply_trade', give: 'brick', get: 'ore' });
+  eq(hand(st2, 3), { ore: 1 });
+  eq([st2.supply.brick, st2.supply.ore], [24, 23]);
+  const st3 = pairedBlank(6);
+  const wool = st3.ports.filter((p) => p.type === 'wool');
+  eq(wool.length, 2);
+  B(st3, T(st3).edges[wool[1].edge].a, 3);
+  setHand(st3, 3, { wool: 2 });
+  startP2(st3);
+  eq(E.tradeRatio(st3, 3, 'wool'), 2);
+  E.apply(st3, { t: 'supply_trade', give: 'wool', get: 'wood' });
+  eq(hand(st3, 3), { wood: 1 });
+  st3.supply.ore = 0; // a resource the supply has run out of cannot be taken
+  setHand(st3, 3, { wood: 4 });
+  st3.supply.ore = 0;
+  refuses(st3, { t: 'supply_trade', give: 'wood', get: 'ore' });
+});
+test('player 2 builds roads, settlements and cities and buys a development card by the usual rules', () => {
+  const st = pairedBlank(6);
+  const mine = outfit(st, 3);
+  startP2(st);
+  setHand(st, 3, { wood: 3, brick: 3, wool: 2, wheat: 4, ore: 4 });
+  const [road] = E.roadSpots(st, 3);
+  E.apply(st, { t: 'build_road', e: road });
+  eq(st.roads[road], 3);
+  const spot = E.settlementSpots(st, 3)[0];
+  ok(spot != null, 'player 2 has a settlement spot');
+  E.apply(st, { t: 'build_settlement', v: spot });
+  eq(st.buildings[spot], { p: 3, type: 'settlement' });
+  E.apply(st, { t: 'build_city', v: mine.v });
+  eq(st.buildings[mine.v].type, 'city');
+  toTop(st, 'monopoly');
+  E.apply(st, { t: 'buy_dev' });
+  eq(st.players[3].devNew, ['monopoly']);
+  eq(st.devDeck.length, 33);
+  refuses(st, { t: 'build_settlement', v: mine.v }, 'an occupied corner');
+  eq([st.cur, st.p2], [0, 3]);
+  for (const r of RES) eq(st.supply[r] + st.players.reduce((n, p) => n + p.hand[r], 0), 24, r + ' cards add up');
+});
+test('player 2 spends only their own cards', () => {
+  const st = pairedBlank(5);
+  setHand(st, 0, { wood: 5, brick: 5, wool: 5, wheat: 5, ore: 5 });
+  outfit(st, 3);
+  startP2(st);
+  refuses(st, { t: 'build_road', e: E.roadSpots(st, 3)[0] }, 'no cards');
+  refuses(st, { t: 'buy_dev' });
+  eq(hand(st, 0), { wood: 5, brick: 5, wool: 5, wheat: 5, ore: 5 });
+});
+test('strict phases: player 2 trades with the supply first; once they build, trading is over for their part', () => {
+  const st = pairedBlank(5, { strictPhases: true });
+  outfit(st, 3);
+  startP2(st);
+  setHand(st, 3, { wood: 5, brick: 1 });
+  E.apply(st, { t: 'supply_trade', give: 'wood', get: 'brick' });
+  E.apply(st, { t: 'build_road', e: E.roadSpots(st, 3)[0] });
+  eq(st.flags.built, true);
+  setHand(st, 3, { wood: 4 });
+  refuses(st, { t: 'supply_trade', give: 'wood', get: 'ore' });
+  ok(!E.actions(st).some((a) => a.t === 'supply_trade'));
+  eq(E.canTrade(st, 3), false);
+  E.apply(st, { t: 'end_turn' });
+  eq(st.flags.built, false, 'the next turn starts fresh');
+  eq(E.canTrade(st, 1), false, 'not before the roll');
+  roll(st, 2);
+  eq(E.canTrade(st, 1), true);
+});
+test('strict phases: player 1 having built does not stop player 2 from trading in their own part', () => {
+  const st = pairedBlank(6, { strictPhases: true });
+  outfit(st, 0);
+  setHand(st, 0, { wood: 1, brick: 1 });
+  E.apply(st, { t: 'build_road', e: E.roadSpots(st, 0)[0] });
+  eq(st.flags.built, true);
+  setHand(st, 3, { ore: 4 });
+  startP2(st);
+  eq(st.flags.built, false);
+  E.apply(st, { t: 'supply_trade', give: 'ore', get: 'wood' });
+});
+test('player 2 plays one development card per part; a second is refused', () => {
+  const st = pairedBlank(5);
+  st.players[3].dev = ['knight', 'monopoly'];
+  startP2(st);
+  eq(E.canPlay(st, 3, 'knight'), true);
+  eq(E.canPlay(st, 0, 'knight'), false, 'player 1 is not acting');
+  E.apply(st, { t: 'play', card: 'knight' });
+  eq(E.decision(st).type, 'move_robber');
+  eq(E.decision(st).player, 3);
+  settle(st);
+  eq(st.players[3].knights, 1);
+  eq(E.decision(st), { type: 'main', player: 3, paired: true });
+  refuses(st, { t: 'play', card: 'monopoly', res: 'wood' }, 'one card per part');
+  eq(E.canPlay(st, 3, 'monopoly'), false);
+});
+test('a card player 2 bought in this part cannot be played in it, but an older card can', () => {
+  const st = pairedBlank(5);
+  st.players[3].dev = ['monopoly'];
+  setHand(st, 3, { wool: 1, wheat: 1, ore: 1 });
+  startP2(st);
+  toTop(st, 'knight');
+  E.apply(st, { t: 'buy_dev' });
+  eq(st.players[3].devNew, ['knight']);
+  refuses(st, { t: 'play', card: 'knight' });
+  eq(E.canPlay(st, 3, 'knight'), false);
+  E.apply(st, { t: 'play', card: 'monopoly', res: 'wood' });
+});
+test('player 1\'s card limit and player 2\'s are separate: both may play one in the same turn', () => {
+  const st = pairedBlank(6);
+  st.players[0].dev = ['knight'];
+  st.players[3].dev = ['knight'];
+  E.apply(st, { t: 'play', card: 'knight' });
+  settle(st);
+  refuses(st, { t: 'play', card: 'knight' });
+  startP2(st);
+  eq(st.flags.devPlayed, false);
+  E.apply(st, { t: 'play', card: 'knight' });
+  settle(st);
+  eq([st.players[0].knights, st.players[3].knights], [1, 1]);
+});
+test('a card bought as player 2 is playable later as player 1, and one bought as player 1 later as player 2', () => {
+  const st = pairedBlank(5);
+  setHand(st, 3, { wool: 1, wheat: 1, ore: 1 });
+  setHand(st, 0, { wool: 1, wheat: 1, ore: 1 });
+  toTop(st, 'knight'); // seat 0 buys a knight now
+  E.apply(st, { t: 'buy_dev' });
+  eq(st.players[0].devNew, ['knight']);
+  startP2(st);
+  eq(st.players[0].dev, ['knight'], 'the new card is settled when player 1 ends their part');
+  toTop(st, 'monopoly');
+  E.apply(st, { t: 'buy_dev' });
+  eq(st.players[3].devNew, ['monopoly']);
+  E.apply(st, { t: 'end_turn' });
+  eq(st.players[3].dev, ['monopoly']); eq(st.players[3].devNew, []);
+  // later, seat 0 is player 2 (when cur is 2) and may play the knight it bought as player 1
+  passTurns(st, (s) => s.p2 === 0 || (s.phase === 'preroll' && s.cur === 2));
+  if (st.phase === 'preroll') { roll(st, 2); E.apply(st, { t: 'end_turn' }); }
+  eq(st.p2, 0);
+  eq(E.canPlay(st, 0, 'knight'), true);
+  // and seat 3 plays the monopoly as player 1 (cur = 3)
+  E.apply(st, { t: 'end_turn' });
+  passTurns(st, (s) => s.phase === 'preroll' && s.cur === 3);
+  roll(st, 2);
+  eq(E.canPlay(st, 3, 'monopoly'), true);
+});
+test('player 2 can play Monopoly (taking from all five others), Invention and Road Building', () => {
+  const st = pairedBlank(6);
+  for (const q of [0, 1, 2, 4, 5]) setHand(st, q, { ore: 2 });
+  st.players[3].dev = ['monopoly', 'invention', 'road_building'];
+  startP2(st);
+  E.apply(st, { t: 'play', card: 'monopoly', res: 'ore' });
+  eq(st.players[3].hand.ore, 10);
+  for (const q of [0, 1, 2, 4, 5]) eq(E.handSize(st, q), 0);
+  const st2 = pairedBlank(5);
+  st2.players[3].dev = ['invention'];
+  startP2(st2);
+  E.apply(st2, { t: 'play', card: 'invention', res: ['wheat', 'ore'] });
+  eq(hand(st2, 3), { wheat: 1, ore: 1 });
+  const st3 = pairedBlank(5);
+  outfit(st3, 3);
+  st3.players[3].dev = ['road_building'];
+  startP2(st3);
+  E.apply(st3, { t: 'play', card: 'road_building' });
+  eq(E.decision(st3), { type: 'free_road', player: 3, count: 2 });
+  E.apply(st3, { t: 'place_road', e: E.roadSpots(st3, 3)[0] });
+  E.apply(st3, { t: 'skip' });
+  eq(E.decision(st3), { type: 'main', player: 3, paired: true });
+});
+test('player 2\'s knight moves the robber and steals for player 2, then play returns to their paired decision', () => {
+  const st = pairedBlank(5);
+  const v = landVerts(st)[0];
+  B(st, v, 0);
+  setHand(st, 0, { wood: 1 });
+  const hex = T(st).verts[v].hexes.find((h) => E.isLand(st, h) && h !== st.robber);
+  st.players[3].dev = ['knight'];
+  startP2(st);
+  E.apply(st, { t: 'play', card: 'knight' });
+  E.apply(st, { t: 'move_robber', hex });
+  eq(st.robber, hex);
+  eq(hand(st, 3), { wood: 1 });
+  eq(hand(st, 0), {});
+  eq(E.decision(st), { type: 'main', player: 3, paired: true });
+});
+test('player 1 reaching the target ends the game at once: player 2 never acts', () => {
+  const st = pairedBlank(5);
+  makeVp(st, 0, 9);
+  setHand(st, 0, { wool: 1, wheat: 1, ore: 1 });
+  toTop(st, 'victory_point');
+  E.apply(st, { t: 'buy_dev' });
+  eq(st.phase, 'over'); eq(st.winner, 0); eq(st.p2, null);
+  eq(E.decision(st), { type: 'over', player: 0 });
+  refuses(st, { t: 'end_turn' });
+});
+test('player 2 can win: reaching 10 points in their part ends the game with player 2 as the winner', () => {
+  const st = pairedBlank(6);
+  const vs = spread(st, 6, []);
+  vs.forEach((v, i) => B(st, v, 3, i < 3 ? 'city' : 'settlement')); // 9 points
+  setHand(st, 3, { wheat: 2, ore: 3 });
+  startP2(st);
+  eq(st.phase, 'main'); // nine points do not win by themselves
+  E.apply(st, { t: 'build_city', v: vs[3] });
+  eq(st.phase, 'over'); eq(st.winner, 3); eq(st.cur, 0); eq(st.p2, null);
+  eq(E.decision(st), { type: 'over', player: 3 });
+  const last = st.log[st.log.length - 1];
+  eq([last.kind, last.p], ['win', 3]);
+  ok(/Di wins/.test(last.text), last.text);
+});
+test('player 2 can win with a hidden victory point card', () => {
+  const st = pairedBlank(5);
+  makeVp(st, 3, 9);
+  setHand(st, 3, { wool: 1, wheat: 1, ore: 1 });
+  startP2(st);
+  toTop(st, 'victory_point');
+  E.apply(st, { t: 'buy_dev' });
+  eq([st.phase, st.winner], ['over', 3]);
+});
+test('only the player whose part it is can win: another seat reaching 10 during player 2\'s part does not end the game', () => {
+  const st = pairedBlank(5);
+  startP2(st);
+  makeVp(st, 1, 10);
+  setHand(st, 3, { wood: 4 });
+  E.apply(st, { t: 'supply_trade', give: 'wood', get: 'ore' });
+  eq(st.phase, 'main');
+  eq(st.winner, null);
+});
+test('the views of a paired game carry paired and p2 and hide the fifth and sixth seats\' cards', () => {
+  const st = pairedBlank(6);
+  setHand(st, 4, { wood: 2, ore: 1 }); setHand(st, 5, { brick: 3 });
+  st.players[5].dev = ['knight']; st.players[5].vpCards = 1;
+  startP2(st);
+  for (let p = -1; p < 6; p++) {
+    const v = E.viewFor(st, p);
+    eq([v.paired, v.p2, v.cur], [true, 3, 0]);
+    eq(E.decision(v), { type: 'main', player: 3, paired: true });
+    if (p !== 4) { eq(E.handSize(v, 4), 3); ok(RES.every((r) => !v.players[4].hand[r])); }
+    if (p !== 5) { eq(E.handSize(v, 5), 3); ok(RES.every((r) => !v.players[5].hand[r])); eq(v.players[5].dev, ['?', '?']); eq(v.players[5].vpCards, 0); }
+    ok(!('rng' in v) && !('seed' in v));
+    ok(v.devDeck.every((c) => c === '?'));
+  }
+});
+test('E.migrate: an older save without paired or p2 is filled in; a current one is left alone', () => {
+  const st = pairedBlank(4);
+  delete st.paired; delete st.p2;
+  eq(E.migrate(st), true);
+  eq([st.paired, st.p2], [false, null]);
+  eq(E.migrate(st), false);
+  const six = pairedBlank(6);
+  delete six.paired; delete six.p2;
+  eq(E.migrate(six), true);
+  eq([six.paired, six.p2], [true, null]);
+});
+test('a paired game saved in the middle of player 2\'s part resumes exactly', () => {
+  const st = pairedBlank(5);
+  startP2(st);
+  const copy = JSON.parse(JSON.stringify(st));
+  E.apply(st, { t: 'end_turn' });
+  E.apply(copy, { t: 'end_turn' });
+  eq(snap(st), snap(copy));
+  eq(st.cur, 1);
+});
+test('random play of a six player game replays identically and every part ends in the right place', () => {
+  const run = () => {
+    const st = bigGame(6, { seed: 77 });
+    runSetup(st);
+    const box = { rng: 11 };
+    let p2Parts = 0;
+    for (let i = 0; i < 1500 && st.phase !== 'over'; i++) {
+      const was = st.p2;
+      E.apply(st, E.randomAction(st, box));
+      if (was == null && st.p2 != null) p2Parts++;
+      ok(st.p2 == null || st.p2 === (st.cur + 3) % 6);
+    }
+    ok(p2Parts > 5, 'player 2 parts happened');
+    return snap(st);
+  };
+  eq(run(), run());
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
