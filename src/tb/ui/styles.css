@@ -496,3 +496,33 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   .rules-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; min-height: 46px; position: sticky; top: -1px; z-index: 2; background: var(--panel); margin: 0 -2px; padding: 2px 2px 8px; scrollbar-width: thin; }
   .rules-tabs button { flex: none; white-space: nowrap; }
 }
+
+/* ======================================================================= five and six players */
+/* the paired turn: "1" and "2" markers by the names (standings, banner, lobby) */
+.tb-pm { display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%; font: 800 10.5px/1 var(--font-display); color: #fff; background: #6c757d; border: 1.5px solid rgba(0, 0, 0, 0.35); vertical-align: 1px; }
+.tb-pm.one { background: #2f6fb0; }
+.tb-pm.two { background: #b06a1f; }
+.tb-pm.on { box-shadow: 0 0 0 2px var(--accent); }
+.tb-pairline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; font-size: 12.5px; color: var(--ink-2); }
+.tb-pl { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px 1px 2px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font-weight: 600; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-pl.on { border-color: var(--pc); box-shadow: inset 0 0 0 1px var(--pc); }
+.prow.second { border-left-style: double; border-left-width: 6px; }
+.prows.many { gap: 4px; }
+.prows.many .prow { padding: 5px 8px; gap: 2px; }
+.prows.many .vpline { font-size: 11.5px; }
+.tb-pairnote { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tb-p2why { margin-top: 6px; }
+/* the New game dialog: how many play */
+.choices.pcounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.choice.pcount { display: grid; gap: 1px; justify-items: center; text-align: center; padding: 6px 4px; min-height: 0; }
+.choice.pcount strong { font: 800 18px/1.1 var(--font-display); }
+.choice.pcount .muted { font-size: 11.5px; }
+.choice.pcount.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); }
+.rivals.many { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.tb .swatches { flex-wrap: wrap; }
+.scen-now .tb-56 { display: block; margin-top: 3px; color: var(--ink-2); }
+@media (max-width: 680px) {
+  .tb-ng .f-players { order: 1; }
+}
+.tb-l2 .cl-letter circle { r: 8.4px; }
+.tb-l2 .cl-letter text { font-size: 7.4px; letter-spacing: -0.3px; }

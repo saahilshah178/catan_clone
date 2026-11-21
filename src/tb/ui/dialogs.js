@@ -266,7 +266,7 @@
     const h = st.players[me].hand;
     let body = `<div class="tabs" role="tablist">` +
       `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">Supply and ports</button>` +
-      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">${st.players.length > 2 ? 'Other players' : esc(U.nameOf(1 - me))}</button></div>`;
+      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals"${st.p2 === me ? ` title="${esc(U.P2_TRADE_WHY)}"` : ''}>${st.players.length > 2 ? 'Other players' : esc(U.nameOf(1 - me))}</button></div>`;
     let actions = '';
     const open = U.safe(() => E_.canTrade(st, me), false);
     if (t.tab === 'supply') {
@@ -286,8 +286,11 @@
       actions = btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${what}` : 'Choose what to give and take', 'supply-trade', 'primary', ready ? '' : 'disabled');
     } else {
       const g = sum(t.og, KEYS()), w = sum(t.ow, KEYS());
-      body += offerEditor({ give: t.og, get: t.ow }, 'tr', !open);
-      const ok = g > 0 && w > 0 && open;
+      // player 2 of a paired turn may not trade with other players
+      const p2 = !U.safe(() => (E_.canOfferTrade ? E_.canOfferTrade(st, me) : open), open);
+      if (p2 && open) body += `<p class="warnline tb-p2why">${esc(U.P2_TRADE_WHY)} The Supply and ports tab is open to you.</p>`;
+      body += offerEditor({ give: t.og, get: t.ow }, 'tr', !open || p2);
+      const ok = g > 0 && w > 0 && open && !p2;
       const rivals = st.players.filter((p) => p.id !== me);
       body += `<div class="askrow">` + rivals.map((p) =>
         btn('Offer to ' + esc(p.name) + ` <span class="muted">${plural(U.handSize(st, p.id), 'card')}</span>`, 'tr-ask', 'small' + (rivals.length === 1 ? ' primary' : ''), `data-p="${p.id}"` + (ok ? '' : ' disabled'))).join('') +
@@ -321,13 +324,26 @@
     barbarians: { numberMode: 'Barbarian Attack prints its numbers on the island; tick Shuffle the numbers to deal them at random instead (red numbers never touch).' },
   };
   U.FIXED = FIXED;
+  const RIVAL_WORD = { 3: 'three', 4: 'four', 5: 'five' };
+  /* How many play: 4, 5 or 6, beside the two-player variant (Catan for Two), which is a game for exactly two:
+   * picking a count switches it off, and ticking it leaves the count aside until it is switched off again. */
+  function playersField(v, count) {
+    const b = (n) => `<button class="choice pcount${!v.two && count === n ? ' on' : ''}" data-act="ng-players" data-n="${n}" aria-pressed="${!v.two && count === n}"><strong>${n}</strong><span class="muted">${n === 4 ? 'the classic table' : n + ' players'}</span></button>`;
+    const note = v.two
+      ? 'Two players (Catan for Two) is ticked above: you play one rival. Picking 4, 5 or 6 switches it off.'
+      : count > 4
+        ? 'Five or six: a bigger island (30 hexes, 37 in Traders &amp; Barbarians, with the extension\'s extra pieces), and each turn a second player, three seats on, gets a part to build and trade with the supply. Two players cannot be combined with it.'
+        : 'Pick 5 or 6 for the bigger island and the paired turn of the 5–6 extension.';
+    return `<div class="field f-players"><span>Players</span><div class="choices pcounts" role="group" aria-label="Number of players">${[4, 5, 6].map(b).join('')}</div><p class="muted small" id="ng-pnote">${note}</p></div>`;
+  }
   function newModal(m) {
     const s = U.settings;
     const v = s.variants;
     const scen = s.scenario;
     const fixed = FIXED[scen] || {};
     const colors = Object.keys(Art.COLORS);
-    const key = [m.seed, scen, v.two, s.shuffleTiles, s.shuffleNumbers, s.numberMode, s.shufflePorts, s.fair].join(':');
+    const count = U.playerCount();
+    const key = [m.seed, scen, v.two, v.two ? 2 : count, s.shuffleTiles, s.shuffleNumbers, s.numberMode, s.shufflePorts, s.fair].join(':');
     if (!previewCache[key]) {
       let svg = '', vb = '0 0 100 70';
       try {
@@ -353,18 +369,19 @@
       check('v.friendlyRobber', 'Friendly robber', 'The robber leaves alone anyone with 2 points or fewer.') +
       check('v.ports', 'Harbors (Strongest Ports)', 'Buildings on ports score toward a 2-point card; you play to 1 point more.') +
       check('v.events', 'Event cards', 'A deck of event cards replaces the dice; each card has a number and something happening.') +
-      check('v.two', 'Two players', 'You against one rival, with two neutral colours you build for. Two productions a turn, trade tokens.') + `</div>` +
+      check('v.two', 'Two players', 'You against one rival, with two neutral colours you build for. Two productions a turn, trade tokens.' + (U.playerCount() > 4 ? ' Ticking it switches the table from ' + U.playerCount() + ' players to two.' : '')) + `</div>` +
       `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
+      playersField(v, count) +
       (v.two
         ? `<div class="field"><span>Your rival</span><div class="rivals">${sel(0)}</div><p class="muted small">The two neutral players (grey and green) are built by you and your rival.</p></div>`
-        : `<div class="field"><span>Your three rivals</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
+        : `<div class="field"><span>Your ${RIVAL_WORD[count - 1] || count - 1} rivals</span><div class="rivals${count > 4 ? ' many' : ''}">${Array.from({ length: count - 1 }, (x, i) => sel(i)).join('')}</div>` +
         `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>`) +
       `<div class="field f-island"><span>The island</span>` +
       check('shuffleTiles', 'Shuffle the hexes', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
       check('shuffleNumbers', 'Shuffle the numbers', 'Off: the number discs always go down the same way.') +
-      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (A–R)', 'Laid round from a corner towards the centre, skipping hexes without a disc.')}` +
+      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (!v.two && count > 4 ? 'A–Zc' : 'A–R') + ')', 'Laid round from a corner towards the centre, skipping hexes without a disc.')}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       (fixed.numberMode ? `<p class="muted small">${esc(fixed.numberMode)}</p>` : '') +
       check('shufflePorts', 'Shuffle the ports', '') +
@@ -375,7 +392,7 @@
       targets.map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}</option>`).join('') + `</select></label>` +
       check('strictPhases', 'Strict turn order', 'Trade first, then build: once you build or buy, no more trading that turn.') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
-      `<p class="scen-now"><b>${esc(TB.SCENARIO_NAMES[scen])}</b>: ${esc(U.SCENARIO_NOTES[scen])} First to ${s.target || dflt} points.</p>` +
+      `<p class="scen-now"><b>${esc(TB.SCENARIO_NAMES[scen])}</b>: ${esc(U.SCENARIO_NOTES[scen])} First to ${s.target || dflt} points.${!v.two && count > 4 ? ` <span class="tb-56">${count} players: ${esc(U.BIG_NOTES[scen] || 'the bigger island')}.</span>` : ''}</p>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Five scenarios and four variants for the classic island game. Pick one, gather wood, brick, wool, wheat and ore, and race your rivals to victory. New to it? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
     return {
@@ -387,7 +404,7 @@
   // ------------------------------------------------------------ final scores
   function overModal() {
     const st = U.state, E_ = E();
-    const w = st.winner != null ? st.winner : st.cur;
+    const w = st.winner != null ? st.winner : U.actor(st);
     const rows = st.players.slice().sort((a, b) => E_.vp(st, b.id) - E_.vp(st, a.id)).map((p) => {
       const v = U.safe(() => E_.vpBreakdown(st, p.id), {});
       const items = (v.items || []).reduce((n, it) => n + it.vp, 0);
@@ -531,7 +548,7 @@
     },
     'open-trade'() {
       ui.mode = null;
-      const tab = ui.trade ? ui.trade.tab : 'supply';
+      const tab = ui.trade && U.state.p2 !== U.me ? ui.trade.tab : 'supply'; // player 2 trades with the supply only
       ui.trade = Object.assign(newTrade(), { tab });
       ui.modal = { type: 'trade' };
       U.render();
@@ -624,7 +641,14 @@
 
     'ng-scen'(ds) { readName(); U.settings.scenario = ds.s; ui.keepScroll = true; U.render(); },
     'ng-color'(ds) { readName(); U.settings.color = ds.c; ui.keepScroll = true; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l]; ui.keepScroll = true; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = U.settings.levels.map(() => ds.l); ui.keepScroll = true; U.render(); },
+    'ng-players'(ds) {
+      readName();
+      U.settings.players = parseInt(ds.n, 10) || 4;
+      U.settings.variants.two = false; // a player count and Catan for Two exclude each other
+      ui.keepScroll = true;
+      U.render();
+    },
     'ng-nums'(ds) { readName(); U.settings.numberMode = ds.m; ui.keepScroll = true; U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); ui.keepScroll = true; U.render(); },
     'ng-start'() { readName(); const seed = ui.modal.seed; ui.modal = null; U.newGame(seed); },
