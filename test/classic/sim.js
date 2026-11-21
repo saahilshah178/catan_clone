@@ -1,6 +1,7 @@
 // Oakhaven (classic island game) bot-vs-bot tournament harness.
 // Usage: node test/classic/sim.js <games> <levelsCSV> [seedBase] [--verbose] [--hints] [--strict] [--set=level.key=value ...]
 //   e.g. node test/classic/sim.js 200 hard,medium,medium,easy
+// With 5 or 6 levels the game is paired (the 5-6 player extension: every turn has a second part for the player three seats on).
 // Levels rotate through the seats from game to game so seat order cannot bias the result. A level may be
 // `human`: that seat has bot: null and plays whatever CL.Bots.hint advises (so hints are exercised in every
 // decision type, including answering the bots' offers). --hints also asks for a hint at every decision of
@@ -21,8 +22,8 @@ const CAP = 300; // player-turns
 const ACTION_CAP = 40000;
 
 if (!CL.Bots) { console.error('src/classic/ai/bots.js did not load'); process.exit(2); }
-if (levels.length < 2 || levels.length > 4 || levels.some((l) => l !== 'human' && !CL.Bots.PROFILE[l])) {
-  console.error('levels must be 2-4 of: human, ' + Object.keys(CL.Bots.PROFILE).join(', '));
+if (levels.length < 2 || levels.length > 6 || levels.some((l) => l !== 'human' && !CL.Bots.PROFILE[l])) {
+  console.error('levels must be 2-6 of: human, ' + Object.keys(CL.Bots.PROFILE).join(', '));
   process.exit(2);
 }
 const N = levels.length;
@@ -44,15 +45,17 @@ function check(state, where) {
       if (p.hand[r] < 0) bad('negative hand ' + r);
       n += p.hand[r];
     }
-    if (n !== CL.SUPPLY_START[r]) bad('card count drift for ' + r + ': ' + n);
+    if (n !== CL.boxFor(state.players.length).supply[r]) bad('card count drift for ' + r + ': ' + n);
   }
   let cards = state.devDeck.length;
   for (const p of state.players) cards += p.dev.length + p.devNew.length + p.vpCards + p.played.length;
-  if (cards !== 25) bad('development cards drifted: ' + cards);
+  if (cards !== CL.devDeckList(state.players.length).length) bad('development cards drifted: ' + cards);
   for (const p of state.players) {
     const pc = E.pieces(state, p.id);
     for (const k in pc) if (pc[k] < 0) bad('piece limit broken ' + JSON.stringify(pc));
   }
+  if (state.paired !== (state.players.length >= 5)) bad('paired flag wrong');
+  if (state.p2 != null && state.p2 !== (state.cur + 3) % state.players.length) bad('player 2 is not three seats on');
   if (state.phase === 'over' && E.vp(state, state.winner) < state.target) bad('winner below target');
 }
 
@@ -77,7 +80,7 @@ for (let g = 0; g < games; g++) {
   const state = E.newGame({
     seed, strictPhases: strict,
     board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, numberMode: g % 2 ? 'random' : 'spiral' },
-    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet'][i], bot: lv === 'human' ? null : lv })),
+    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'][i], bot: lv === 'human' ? null : lv })),
   });
   let n = 0, failed = false;
   let curTurn = -1, curMs = 0, humanOffers = 0, curSeat = -1;
@@ -114,11 +117,12 @@ for (let g = 0; g < games; g++) {
       }
     }
     const ms = Number(process.hrtime.bigint() - h0) / 1e6;
-    if (d.player === state.cur && state.phase !== 'setup') { curMs += ms; curSeat = state.cur; }
+    if (d.player === E.actor(state) && state.phase !== 'setup') { curMs += ms; curSeat = state.cur; }
     tot.ms[lv] += ms; tot.dec[lv]++;
     if (ms > tot.msMax[lv]) tot.msMax[lv] = ms;
     if (ms > 100) slow.push({ seed, lv, type: d.type, ms: ms.toFixed(1) });
     if (a && a.t === 'offer_trade') {
+      if (state.p2 != null) { illegal++; console.error('!! OFFER IN PLAYER 2 PART seed ' + seed + ' ' + JSON.stringify(a)); }
       tot.offers[lv]++;
       const to = a.to === 'all' ? state.players.map((p) => p.id).filter((q) => q !== d.player) : Array.isArray(a.to) ? a.to : [a.to];
       if (to.some((q) => seat[q] === 'human')) humanOffers++;

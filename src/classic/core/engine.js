@@ -19,9 +19,18 @@
  *   Trade:     canTrade(state, p), tradeOk(state, from, to, give, get)
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p)
  *
+ * Five or six players (the 5-6 player extension, "paired players"): every turn has two parts. Player 1 (state.cur)
+ *   takes a normal turn. When they end it, the player three seats to their left (E.second) is player 2 and takes
+ *   an action phase of their own (state.p2 holds their seat while it lasts, E.actor(state) is whoever is acting):
+ *   no roll, supply and port trades but no trades with players, building, one development card (never one bought
+ *   in the same part). They can win. Then the turn passes to the next seat. With strictPhases, player 2 follows
+ *   the same order as player 1: supply trades first, then building.
+ *   Paired-turn helpers: second(state), actor(state), canOffer(state, p).
+ *
  * Decisions (E.decision): setup_building {kind, round}, setup_road {v, round}, preroll, main,
  *   discard {count}, move_robber {reason}, steal {options}, free_road {count},
  *   trade_response {from, give, get, offer, to}, trade_choose {offer, options}, over.
+ *   (During player 2's part, main carries `paired: true` and player: state.p2.)
  *
  * Actions: place_building {v}, place_road {e}, roll, play {card, res?}, discard {cards}, move_robber {hex},
  *   steal {target}, skip (free roads), respond {accept}, choose_trade {pick},
@@ -76,6 +85,13 @@
   E.newGame = function (opts) {
     opts = opts || {};
     const seed = (opts.seed == null ? Math.floor(Math.random() * 4294967296) : opts.seed) >>> 0;
+    const defs = opts.players || [
+      { name: 'You', color: 'crimson', bot: null },
+      { name: 'Wren', color: 'azure', bot: 'medium' },
+      { name: 'Osric', color: 'ivory', bot: 'medium' },
+      { name: 'Maud', color: 'violet', bot: 'medium' },
+    ];
+    const box = CL.boxFor(defs.length); // five or six players use the 5-6 player box
     const state = {
       version: 1, game: 'classic', seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
@@ -83,12 +99,12 @@
       grid: null, hexes: null, ports: null, numberMode: 'spiral',
       buildings: null, roads: null, robber: -1, devDeck: [], players: [],
       largestArmy: null, longestRoute: null, roadLen: [],
-      supply: Object.assign({}, CL.SUPPLY_START),
+      supply: Object.assign({}, box.supply), paired: box.big, p2: null,
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0, startRolls: [],
       dice: null, rolls: new Array(13).fill(0), flags: { devPlayed: false, offers: 0, built: false },
       pending: [], trade: null, tradeSeq: 0, winner: null, lastTrade: null, log: [], seq: 0,
     };
-    const board = CL.generateBoard(state, opts.board || {});
+    const board = CL.generateBoard(state, Object.assign({}, opts.board || {}, { players: defs.length }));
     state.grid = board.grid;
     state.hexes = board.hexes;
     state.ports = board.ports;
@@ -97,19 +113,13 @@
     const topo = T(state);
     state.buildings = new Array(topo.verts.length).fill(null);
     state.roads = new Array(topo.edges.length).fill(null);
-    const defs = opts.players || [
-      { name: 'You', color: 'crimson', bot: null },
-      { name: 'Wren', color: 'azure', bot: 'medium' },
-      { name: 'Osric', color: 'ivory', bot: 'medium' },
-      { name: 'Maud', color: 'violet', bot: 'medium' },
-    ];
     defs.forEach((d, i) => {
       state.players.push({
         id: i, name: d.name, color: d.color, bot: d.bot || null,
         hand: emptyHand(), dev: [], devNew: [], vpCards: 0, knights: 0, played: [],
       });
     });
-    state.devDeck = BH.shuffle(state, CL.devDeckList());
+    state.devDeck = BH.shuffle(state, CL.devDeckList(defs.length));
     log(state, 'The island is laid out. First to ' + state.target + ' victory points on their own turn wins.', { kind: 'info' });
     if (opts.first == null) {
       // everyone rolls both dice; the highest roll starts, ties roll again
@@ -135,6 +145,11 @@
     log(state, name(state, state.first) + ' places the first settlement.', { kind: 'info' });
     return state;
   };
+
+  /* Paired players: the seat that is (or will be) player 2 this turn, three to the left of player 1 (-1 when
+   * the game is not paired), and the seat whose part of the turn it is. */
+  E.second = (state) => (state.paired ? (state.cur + 3) % state.players.length : -1);
+  E.actor = (state) => (state.p2 != null ? state.p2 : state.cur);
 
   E.clone = function (state, keepLog) {
     const l = state.log;
@@ -518,6 +533,8 @@
     const d = E.decision(state);
     return d.type === 'main' && d.player === p && !(state.strictPhases && state.flags.built);
   };
+  /* May p make offers to other players now? Not in player 2's part: they deal only with the supply. */
+  E.canOffer = (state, p) => E.canTrade(state, p) && state.p2 == null;
   function doTrade(state, from, to, give, get) {
     for (const k in give) transfer(state, from, to, k, give[k]);
     for (const k in get) transfer(state, to, from, k, get[k]);
@@ -551,15 +568,17 @@
   // ---------------------------------------------------------------- engine loop
   function checkWin(state) {
     if (state.phase === 'setup' || state.phase === 'over') return;
-    const vp = E.vp(state, state.cur);
+    const who = E.actor(state); // only the player whose part of the turn it is can win (player 2 included)
+    const vp = E.vp(state, who);
     if (vp >= state.target) {
-      const pl = state.players[state.cur];
+      const pl = state.players[who];
       state.phase = 'over';
-      state.winner = state.cur;
+      state.winner = who;
       state.pending = [];
       state.trade = null;
-      log(state, name(state, state.cur) + ' wins with ' + vp + ' victory points'
-        + (pl.vpCards ? ', revealing ' + plural(pl.vpCards, 'victory point card') : '') + '!', { kind: 'win', p: state.cur });
+      state.p2 = null;
+      log(state, name(state, who) + ' wins with ' + vp + ' victory points'
+        + (pl.vpCards ? ', revealing ' + plural(pl.vpCards, 'victory point card') : '') + '!', { kind: 'win', p: who });
     }
   }
 
@@ -608,6 +627,7 @@
       return { type: 'setup_road', player: s.order[s.i], v: s.v, round };
     }
     if (state.phase === 'preroll') return { type: 'preroll', player: state.cur };
+    if (state.p2 != null) return { type: 'main', player: state.p2, paired: true };
     return { type: 'main', player: state.cur };
   };
 
@@ -913,6 +933,7 @@
           break;
         }
         case 'offer_trade': {
+          need(state.p2 == null, 'In your extra turn you may trade only with the supply, not with other players.');
           need(!(state.strictPhases && state.flags.built), 'Trading is over for this turn: you have started building.');
           let to;
           if (a.to === 'all') to = orderFrom(state, p).slice(1);
@@ -936,6 +957,14 @@
           pl.dev.push(...pl.devNew);
           pl.devNew = [];
           state.flags = { devPlayed: false, offers: 0, built: false };
+          if (state.paired && state.p2 == null) {
+            // player 1 is done: the player three seats on takes their own action phase (no roll)
+            state.p2 = E.second(state);
+            state.dice = null;
+            log(state, name(state, state.p2) + ' takes the second part of this turn: trade with the supply, build, play a card.', { kind: 'pair', p: state.p2 });
+            break;
+          }
+          state.p2 = null;
           state.cur = (state.cur + 1) % state.players.length;
           state.turn++;
           state.phase = 'preroll';
@@ -1042,7 +1071,7 @@
   E.randomAction = function (state, box) {
     const d = E.decision(state);
     if (d.type === 'discard') return { t: 'discard', cards: E.sampleCards(state.players[d.player].hand, d.count, box) };
-    if (d.type === 'main' && E.canTrade(state, d.player) && BH.randInt(box, 12) === 0) {
+    if (d.type === 'main' && E.canOffer(state, d.player) && BH.randInt(box, 12) === 0) {
       // now and then, a random offer to one player or to everyone
       const pl = state.players[d.player];
       const have = RES.filter((r) => pl.hand[r] > 0);
@@ -1068,6 +1097,8 @@
   E.migrate = function (state) {
     if (!state || typeof state !== 'object') return false;
     let dirty = false;
+    if (state.paired === undefined) { state.paired = (state.players || []).length >= 5; dirty = true; }
+    if (state.p2 === undefined) { state.p2 = null; dirty = true; }
     if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
     if (Object.prototype.hasOwnProperty.call(state, 'longestRoad')) {
       if (!Object.prototype.hasOwnProperty.call(state, 'longestRoute')) state.longestRoute = state.longestRoad;
