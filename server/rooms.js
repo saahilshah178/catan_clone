@@ -12,6 +12,10 @@
 // 4 seats, or 5 or 6 when the host sets `players` in the options (every game then plays its 5–6
 // player rules: the bigger board and the paired players turn), except a Traders & Barbarians room
 // set for two players, which has 2. The host's options add and remove the last seats in the lobby.
+//
+// A seat's number is its place in the turn order: every game goes round by seat from whoever
+// starts. In the lobby the seats fill in the order people arrive, so `start` draws the seating
+// afresh (people and bots alike) and the order of play owes nothing to who joined when.
 'use strict';
 
 const crypto = require('crypto');
@@ -345,7 +349,47 @@ const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z
 const isBot = (seat) => seat.kind !== 'human';
 
 const openSeat = (i) => ({ kind: 'open', name: '', color: COLORS[i], level: null, token: null });
-const botSeat = (G, i, level, color) => ({ kind: 'bot', name: G.botNames[i], color: color || COLORS[i], level: LEVELS.includes(level) ? level : 'medium', token: null });
+// A bot is named after its seat. Once the seating has been drawn a bot may sit away from the seat
+// that named it, so a bot taking seat `i` of `room` keeps the name of the bot already there, or
+// else gets the first name no other seat is using.
+function botName(G, i, room) {
+  const was = room && room.seats[i];
+  if (was && was.kind !== 'human' && was.name) return was.name;
+  const used = room ? room.seats.filter((s, j) => j !== i).map((s) => s.name) : [];
+  return [G.botNames[i]].concat(G.botNames).find((n) => !used.includes(n)) || G.botNames[i];
+}
+const botSeat = (G, i, level, color, room) => ({ kind: 'bot', name: botName(G, i, room), color: color || COLORS[i], level: LEVELS.includes(level) ? level : 'medium', token: null });
+
+// Every order of n seats, each as likely as any other: order[i] is the lobby seat that takes seat i.
+// (Fisher-Yates; the draw for each place rejects the few values that would favour the low seats.)
+function randomBelow(n) {
+  const limit = 4294967296 - (4294967296 % n);
+  let x;
+  do { x = randomU32(); } while (x >= limit);
+  return x % n;
+}
+function randomOrder(n) {
+  const order = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = randomBelow(i + 1);
+    const t = order[i]; order[i] = order[j]; order[j] = t;
+  }
+  return order;
+}
+// Tests that need to know who sits where replace `seating.order` (n -> an order as above).
+const seating = { order: randomOrder };
+// Seats everyone afresh, each keeping their name, colour, level and token, and the host their chair.
+// Returns the order used, so presence (kept by seat number) can follow.
+function drawSeats(room) {
+  const n = room.seats.length;
+  const order = seating.order(n);
+  const ok = Array.isArray(order) && order.length === n && order.slice().sort((a, b) => a - b).every((x, i) => x === i);
+  if (!ok) throw new Error('seating.order must return each seat once');
+  const was = room.seats;
+  room.seats = order.map((i) => was[i]);
+  room.host = order.indexOf(room.host);
+  return order;
+}
 
 function seatOf(room, token) {
   if (typeof token !== 'string' || !token) return -1;
@@ -566,6 +610,9 @@ const OPS = {
     if (upgrade(room)) await store.put(room, room.v);
     const seat = seatOf(room, b.token);
     need(seat >= 0, 'forbidden', 'You are no longer seated in this room.', 403);
+    // a page that has not heard yet that its seat moved (the seating is drawn at the start): the
+    // heartbeat belongs to where it sits now
+    if (beat && seat !== b.seat) await store.beat(code, seat);
     const first = !(Number.isInteger(b.since) && b.since >= 0);
     return { ok: true, view: viewOf(room, seat, beat || first ? await store.online(code) : null) };
   },
@@ -582,9 +629,9 @@ const OPS = {
       need(b.kind === 'open' || b.kind === 'bot', 'bad_request', 'A seat can be opened or given to a bot.');
       const color = room.seats[i].color;
       const G = gameOf(room);
-      if (b.kind === 'bot') room.seats[i] = botSeat(G, i, b.level, color);
+      if (b.kind === 'bot') room.seats[i] = botSeat(G, i, b.level, color, room);
       else if (room.phase === 'lobby') room.seats[i] = Object.assign(openSeat(i), { color });
-      else room.seats[i] = Object.assign(botSeat(G, i, b.level || room.seats[i].level, color), { kind: 'open' }); // a bot keeps the seat warm until someone joins
+      else room.seats[i] = Object.assign(botSeat(G, i, b.level || room.seats[i].level, color, room), { kind: 'open' }); // a bot keeps the seat warm until someone joins
       syncPlayers(room);
     });
     return { ok: true, view: viewOf(room, me, await store.online(code)) };
@@ -630,16 +677,23 @@ const OPS = {
   async start(b, store) {
     const code = cleanCode(b.code);
     let me = -1;
-    const { room } = await mutate(store, code, (room) => {
+    const { room, out } = await mutate(store, code, (room) => {
       me = mustSit(room, b.token);
       need(me === room.host, 'host_only', 'Only the host can start the game.', 403);
       need(room.phase === 'lobby', 'bad_request', 'The game has already started.');
       const G = gameOf(room);
-      room.seats.forEach((s, i) => { if (s.kind === 'open') room.seats[i] = botSeat(G, i, 'medium', s.color); });
+      room.seats.forEach((s, i) => { if (s.kind === 'open') room.seats[i] = botSeat(G, i, 'medium', s.color, room); });
+      // the order of play is drawn here: nobody's place follows from when they joined
+      const order = drawSeats(room);
+      me = room.host;
       room.state = G.newGame(room, room.seats.map((s, i) => ({ name: s.name || G.botNames[i], color: s.color, bot: isBot(s) ? s.level || 'medium' : null })));
       room.phase = 'playing';
       room.mem = null;
+      return { order };
     });
+    // presence is kept by seat number: whoever was online before the draw is online in their new seat
+    const was = await store.online(code);
+    await Promise.all(out.order.map((from, to) => (from !== to && was[from] && room.seats[to].kind === 'human' ? store.beat(code, to) : null)));
     return { ok: true, view: viewOf(room, me, await store.online(code)) };
   },
 
@@ -692,7 +746,7 @@ const OPS = {
     await mutate(store, code, (room) => {
       const me = mustSit(room, b.token);
       const color = room.seats[me].color;
-      room.seats[me] = room.phase === 'lobby' ? Object.assign(openSeat(me), { color }) : botSeat(gameOf(room), me, 'medium', color);
+      room.seats[me] = room.phase === 'lobby' ? Object.assign(openSeat(me), { color }) : botSeat(gameOf(room), me, 'medium', color, room);
       if (nextHost(room) < 0) return { remove: true }; // nobody left at the table
       syncPlayers(room);
     });
@@ -730,4 +784,4 @@ async function handle(body, store) {
   }
 }
 
-module.exports = { handle, Fail, COLORS, BOT_NAMES, LEVELS, GAMES, MAX_SEATS, SEAT_COUNTS };
+module.exports = { handle, Fail, COLORS, BOT_NAMES, LEVELS, GAMES, MAX_SEATS, SEAT_COUNTS, seating, randomOrder };

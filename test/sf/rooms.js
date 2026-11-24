@@ -1,6 +1,6 @@
 // Server-level tests for Saltwind Isles online rooms: drives server/rooms.js directly (no HTTP,
 // memory store), with "players" who only ever see their own view. Usage: node test/sf/rooms.js [games]
-const { handle } = require('../../server/rooms.js');
+const { handle, seating } = require('../../server/rooms.js');
 const { memoryStore } = require('../../server/store.js');
 const SF = require('../../server/sfcore.js');
 const E = SF.E;
@@ -10,7 +10,16 @@ const games = parseInt(process.argv[2] || '1', 10);
 let passed = 0, failed = 0;
 const eq = (a, b, msg) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((msg || 'expected') + ': ' + JSON.stringify(b) + ', got ' + JSON.stringify(a)); };
 const ok = (c, msg) => { if (!c) throw new Error(msg || 'assertion failed'); };
+// The seating is drawn when a game starts (the order of play owes nothing to who joined when).
+// Most tests here name seats by number, so `test` keeps everyone where they joined; a test that
+// calls realDraw() gets the seating as the site draws it, and seated(order) one it chose itself
+// (order[i] is the lobby seat that takes seat i).
+const drawSeating = seating.order;
+const asJoined = (n) => Array.from({ length: n }, (_, i) => i);
+const realDraw = () => { seating.order = drawSeating; };
+const seated = (order) => { seating.order = () => order.slice(); };
 async function test(name, fn) {
+  seating.order = asJoined;
   try { await fn(); passed++; console.log('  ok  ' + name); }
   catch (err) { failed++; console.log('FAIL  ' + name + '\n      ' + (err.stack || err).split('\n').slice(0, 4).join('\n      ')); }
 }
@@ -50,7 +59,7 @@ function client(store) {
   c.call = async (op, args) => {
     const r = await handle(Object.assign({ op, code: c.code, token: c.token, game: c.game }, args || {}), store);
     const j = r.json;
-    if (j.ok && j.view) { c.view = j.view; checkPrivate(j.view, op); }
+    if (j.ok && j.view) { c.view = j.view; c.seat = j.view.you; checkPrivate(j.view, op); } // the seat follows the view, as on the page
     return j;
   };
   c.create = async (name, opts) => { const j = await c.call('create', { name, opts }); c.code = j.code; c.token = j.token; c.seat = j.seat; return j; };
@@ -98,6 +107,7 @@ async function playOut(humans, g, maxSteps) {
   const lead = humans[0];
   const moves = new Map(humans.map((h) => [h, policy(h, g)]));
   const tally = { hint: 0, random: 0, offer: 0, tick: 0 };
+  for (const h of humans) await h.poll(); // the start drew the seating: everyone learns their seat
   let steps = 0, lastV = lead.view.v;
   while (lead.view.phase === 'playing' && steps++ < (maxSteps || 8000)) {
     const d = E.decision(lead.view.state);
@@ -359,11 +369,64 @@ async function playOutUntil(lead, until, others) {
     ok(saw, 'room.mem holds the bots\' notes for the turn');
   });
 
+  console.log('seating (the order of play)');
+  await test('start draws the seating: everyone keeps their name and colour, the host their chair, and each page learns its new seat', async () => {
+    const store = memoryStore();
+    const a = client(store), b = client(store), c = client(store);
+    await a.create('Ann', { fair: false }); await b.join(a.code, 'Bo'); await c.join(a.code, 'Cy');
+    ok((await a.call('seat', { seat: 3, kind: 'bot', level: 'hard' })).ok);
+    const lobby = a.view.seats.map((s) => [s.name, s.color, s.kind, s.level].join());
+    seated([3, 2, 0, 1]); // seat 0 goes to the bot, 1 to Cy, 2 to Ann, 3 to Bo
+    ok((await a.call('start')).ok);
+    eq(a.view.seats.map((s) => [s.name, s.color, s.kind, s.level].join()), [lobby[3], lobby[2], lobby[0], lobby[1]]);
+    eq([a.view.you, a.view.host, a.seat], [2, 2, 2], 'the host is told their new seat in the answer, and still hosts');
+    eq(a.view.state.players.map((p) => p.name + ',' + p.color), a.view.seats.map((s) => s.name + ',' + s.color), 'the players are the seats');
+    eq(a.view.state.players.map((p) => p.bot || null), ['hard', null, null, null]);
+    eq(a.view.seats.map((s) => s.online), [true, true, true, true], 'nobody drops offline for having moved');
+    eq(b.seat, 1, 'Bo\'s page still believes in seat 1 until its next poll');
+    await b.poll(); await c.poll();
+    eq([b.seat, b.view.you, c.seat, c.view.you, b.view.host, c.view.host], [3, 3, 1, 1, 2, 2]);
+    const d = E.decision(a.view.state);
+    for (const h of [a, b, c]) eq(!!(await h.call('hint')).hint, h.seat === d.player, 'a hint only for the seat to move');
+    eq((await b.call('seat', { seat: 0, kind: 'bot' })).reason, 'host_only', 'the host is still the host, and only the host');
+    ok((await a.call('seat', { seat: 0, kind: 'bot', level: 'easy' })).ok);
+  });
+  await test('the order of play is drawn afresh for every game: all 24 orders of four people turn up, and nobody starts more than their share', async () => {
+    realDraw();
+    const store = memoryStore();
+    const names = ['Ann', 'Bo', 'Cy', 'Di'];
+    const people = names.map(() => client(store));
+    const host = people[0];
+    await host.create(names[0], { fair: false }); // a quicker deal: this test is about seats
+    for (let i = 1; i < 4; i++) ok((await people[i].join(host.code, names[i])).ok);
+    const N = 480, orders = new Map(), starts = {}, hostSeats = [0, 0, 0, 0];
+    let joinOrder = 0;
+    for (let g = 0; g < N; g++) {
+      ok((await host.call('start')).ok);
+      const v = host.view, first = E.decision(v.state).player; // whoever places first starts
+      eq([v.host, v.seats[v.you].name], [v.you, 'Ann'], 'the host stays the host');
+      const order = v.seats.map((s, i) => v.seats[(first + i) % 4].name); // who plays after whom
+      eq(order.slice().sort(), names, 'the same four people');
+      orders.set(order.join(), (orders.get(order.join()) || 0) + 1);
+      starts[order[0]] = (starts[order[0]] || 0) + 1;
+      hostSeats[v.you]++;
+      if (order.join() === names.join()) joinOrder++;
+      ok((await host.call('rematch')).ok);
+    }
+    eq(orders.size, 24, 'orders of play seen in ' + N + ' games');
+    // each has an expected share of N/4 = 120; a fair draw strays this far about once in ten million runs
+    for (const n of names) ok(starts[n] > 68 && starts[n] < 172, n + ' started ' + starts[n] + ' of ' + N + ' games');
+    for (const k of hostSeats) ok(k > 68 && k < 172, 'the host sat in one seat ' + k + ' times of ' + N);
+    ok(joinOrder < 50, 'the order people joined in came up ' + joinOrder + ' times of ' + N + ' (expected about 20)');
+    console.log('        ' + N + ' games: 24 orders, each between ' + Math.min(...orders.values()) + ' and ' + Math.max(...orders.values()) + ' times; starts ' + names.map((n) => n + ' ' + starts[n]).join(', '));
+  });
+
   console.log('whole games (a policy for people, ticks for bots)');
   const mixes = [[1, 'one person and three bots'], [2, 'two people and two bots'], [4, 'four people']];
   for (const sc of SF.SCENARIOS) {
     for (const [n, label] of mixes) {
       await test(sc.id + ': ' + games + ' game' + (games === 1 ? '' : 's') + ' with ' + label + ' finish, nothing private leaks, versions agree', async () => {
+        realDraw();
         let turns = 0;
         const tally = {};
         for (let g = 0; g < games; g++) {
@@ -434,6 +497,7 @@ async function playOutUntil(lead, until, others) {
     for (const sc of SF.SCENARIOS) {
       const people = n === 6 && sc.id === 'mist' ? 6 : 2;
       await test(sc.id + ' with ' + n + ' seats: a whole game with ' + people + ' people and ' + (n - people) + ' bots finishes, nothing private leaks to any seat', async () => {
+        realDraw();
         const store = memoryStore();
         const humans = [client(store)];
         await humans[0].create('P0', { scenario: sc.id, players: n });

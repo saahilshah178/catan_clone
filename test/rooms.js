@@ -1,6 +1,6 @@
 // Server-level tests for online rooms: drives server/rooms.js directly (no HTTP, memory store),
 // with "players" who only ever see their own view. Usage: node test/rooms.js [games]
-const { handle } = require('../server/rooms.js');
+const { handle, seating } = require('../server/rooms.js');
 const { memoryStore } = require('../server/store.js');
 const BH = require('../server/core.js');
 const E = BH.E;
@@ -36,7 +36,7 @@ function client(store) {
   c.call = async (op, args) => {
     const r = await handle(Object.assign({ op, code: c.code, token: c.token }, args || {}), store);
     const j = r.json;
-    if (j.ok && j.view) { c.view = j.view; checkPrivate(j.view, op); }
+    if (j.ok && j.view) { c.view = j.view; c.seat = j.view.you; checkPrivate(j.view, op); } // the seat follows the view, as on the page
     return j;
   };
   c.create = async (name) => { const j = await c.call('create', { name }); c.code = j.code; c.token = j.token; c.seat = j.seat; return j; };
@@ -45,10 +45,23 @@ function client(store) {
   return c;
 }
 
+// The seating is drawn when the game starts. A test that names seats by number keeps everyone
+// where they joined (or puts them where it says: order[i] is the lobby seat that takes seat i).
+const asJoined = (n) => Array.from({ length: n }, (_, i) => i);
+async function seated(order, fn) {
+  const real = seating.order;
+  seating.order = order;
+  try { return await fn(); } finally { seating.order = real; }
+}
+const seatNamed = (view, name) => view.seats.findIndex((s) => s.name === name);
+// who plays after whom, by name, from whoever starts
+const orderOfPlay = (view) => view.seats.map((s, i) => view.seats[(view.state.first + i) % view.seats.length].name);
+
 // plays a room to the end: humans follow the server's hint, bots are ticked by whoever is first
 // (`onStep(d, actor)`, if given, looks at each waiting decision before it is answered)
 async function playOut(humans, maxSteps, onStep) {
   const lead = humans[0];
+  for (const h of humans) await h.poll(); // the start drew the seating: everyone learns their seat
   let steps = 0, lastV = lead.view.v;
   while (lead.view.phase === 'playing' && steps++ < (maxSteps || 6000)) {
     const d = E.decision(lead.view.state);
@@ -149,6 +162,119 @@ async function playOut(humans, maxSteps, onStep) {
     eq((await handle({ op: 'poll', code: a.code, token: c.token, since: -1 }, store)).json.reason, 'not_found', 'an empty room is deleted');
   });
 
+  console.log('seating (the order of play)');
+  await test('start draws the seating: everyone keeps their name, colour and seat token, the host their chair, and learns the new seat', async () => {
+    const store = memoryStore();
+    const a = client(store), b = client(store), c = client(store);
+    await a.create('Ann'); await b.join(a.code, 'Bo'); await c.join(a.code, 'Cy');
+    await a.call('seat', { seat: 3, kind: 'bot', level: 'hard' });
+    await b.call('me', { color: 'violet' });
+    await a.poll();
+    const lobby = a.view.seats.map((s) => [s.name, s.color, s.kind, s.level].join());
+    // seat 0 goes to the bot, 1 to Cy, 2 to Ann, 3 to Bo
+    await seated(() => [3, 2, 0, 1], async () => { ok((await a.call('start')).ok); });
+    eq(a.view.seats.map((s) => [s.name, s.color, s.kind, s.level].join()), [lobby[3], lobby[2], lobby[0], lobby[1]]);
+    eq([a.view.you, a.view.host, a.seat], [2, 2, 2], 'the host is told their new seat in the answer, and still hosts');
+    eq(a.view.state.players.map((p) => [p.name, p.color, p.bot].join()), ['Maud,onyx,hard', 'Cy,ivory,', 'Ann,crimson,', 'Bo,violet,'], 'the players are the seats');
+    eq(a.view.seats.map((s) => s.online), [true, true, true, true], 'nobody drops offline for having moved');
+    // Bo's page still believes it sits in seat 1 until its next poll, which also carries the heartbeat
+    eq(b.seat, 1);
+    await b.poll();
+    eq([b.seat, b.view.you, b.view.host, b.view.state.players[3].hand.hidden], [3, 3, 2, undefined], 'Bo holds the hand of the seat they were drawn into');
+    ok(b.view.state.players[1].hand.hidden !== undefined || BH.ALL.every((k) => b.view.state.players[1].hand[k] === 0), 'and not the one they left');
+    await c.poll();
+    eq([c.seat, c.view.you], [1, 1]);
+    // each acts only as the seat they now hold
+    const d = E.decision(a.view.state);
+    const people = [a, b, c];
+    for (const h of people) {
+      const r = await h.call('hint');
+      eq(!!r.hint, h.seat === d.player, 'a hint only for the seat to move');
+    }
+    eq((await b.call('seat', { seat: 0, kind: 'bot' })).reason, 'host_only', 'the host is still the host, and only the host');
+    ok((await a.call('seat', { seat: 0, kind: 'bot', level: 'easy' })).ok);
+  });
+  await test('a stale seat number in a heartbeat is put right, and a seat a bot takes over mid-game gets a name of its own', async () => {
+    const base = memoryStore();
+    const beats = [];
+    const store = Object.assign({}, base, { beat: async (code, seat) => { beats.push(seat); return base.beat(code, seat); } });
+    const a = client(store), b = client(store);
+    await a.create('Ann'); await b.join(a.code, 'Bo');
+    // Ann to seat 1, Bo to seat 3; the bots named for seats 2 and 3 (Osric, Maud) take seats 0 and 2
+    await seated(() => [2, 0, 3, 1], async () => { ok((await a.call('start')).ok); });
+    eq(a.view.seats.map((s) => s.name), ['Osric', 'Ann', 'Maud', 'Bo']);
+    beats.length = 0;
+    ok((await b.call('poll', { since: -1, seat: 1, beat: true })).ok);
+    ok(beats.includes(3), 'the heartbeat reached the seat Bo holds now (beats: ' + beats + ')');
+    eq(b.seat, 3);
+    // Bo leaves seat 3: the bot named for seat 3 (Maud) already sits in seat 2
+    await b.call('leave');
+    await a.poll();
+    eq([a.view.seats[3].kind, a.view.seats[3].name === 'Maud'], ['bot', false]);
+    eq(new Set(a.view.seats.map((s) => s.name)).size, 4, 'four different names: ' + a.view.seats.map((s) => s.name));
+    eq(a.view.state.players.map((p) => p.name), a.view.seats.map((s) => s.name));
+    const named = a.view.seats.map((s) => s.name);
+    ok((await a.call('seat', { seat: 0, kind: 'bot', level: 'hard' })).ok);
+    ok((await a.call('seat', { seat: 3, kind: 'open' })).ok);
+    ok((await a.call('seat', { seat: 3, kind: 'bot', level: 'easy' })).ok);
+    eq([a.view.seats.map((s) => s.name), a.view.seats[0].level, a.view.seats[3].level], [named, 'hard', 'easy'], 'a bot keeps its name when the host changes its level or opens and closes its seat');
+  });
+  await test('the order of play is drawn afresh for every game: all 24 orders of four people turn up, and nobody starts more than their share', async () => {
+    const store = memoryStore();
+    const people = [client(store), client(store), client(store), client(store)];
+    const names = ['Ann', 'Bo', 'Cy', 'Di'];
+    await people[0].create(names[0]);
+    for (let i = 1; i < 4; i++) ok((await people[i].join(people[0].code, names[i])).ok);
+    await people[0].call('opts', { opts: { fair: false } }); // a quicker deal: this test is about seats
+    const host = people[0];
+    const N = 720, orders = new Map(), starts = {}, seatsOfHost = [0, 0, 0, 0], after = {};
+    let joinOrder = 0;
+    for (let g = 0; g < N; g++) {
+      ok((await host.call('start')).ok);
+      const v = host.view;
+      eq(v.seats.map((s) => s.name).sort(), names, 'the same four people');
+      eq([v.host, v.seats[v.you].name], [v.you, 'Ann'], 'the host stays the host');
+      const order = orderOfPlay(v);
+      orders.set(order.join(), (orders.get(order.join()) || 0) + 1);
+      starts[order[0]] = (starts[order[0]] || 0) + 1;
+      seatsOfHost[v.you]++;
+      const next = order[(order.indexOf('Ann') + 1) % 4];
+      after[next] = (after[next] || 0) + 1;
+      if (order.join() === names.join()) joinOrder++;
+      ok((await host.call('rematch')).ok);
+    }
+    eq(orders.size, 24, 'orders of play seen in ' + N + ' games');
+    // each of these has an expected share of N/4 = 180 or N/3 = 240; a fair draw strays this far about once in a million runs
+    for (const n of names) ok(starts[n] > 120 && starts[n] < 245, n + ' started ' + starts[n] + ' of ' + N + ' games');
+    for (const k of seatsOfHost) ok(k > 120 && k < 245, 'the host sat in one seat ' + k + ' times of ' + N);
+    for (const n of names.slice(1)) ok(after[n] > 170 && after[n] < 315, n + ' played straight after the host in ' + after[n] + ' of ' + N + ' games');
+    ok(joinOrder < 70, 'the order people joined in came up ' + joinOrder + ' times of ' + N + ' (expected about 30)');
+    console.log('        ' + N + ' games: 24 orders, each between ' + Math.min(...orders.values()) + ' and ' + Math.max(...orders.values()) + ' times; starts ' + names.map((n) => n + ' ' + starts[n]).join(', '));
+  });
+  await test('five and six seats, bots and open seats are drawn too', async () => {
+    const store = memoryStore();
+    const a = client(store), b = client(store);
+    await a.create('Ann');
+    ok((await a.call('opts', { opts: { players: 6, fair: false } })).ok);
+    ok((await b.join(a.code, 'Bo')).ok);
+    await a.call('seat', { seat: 2, kind: 'bot', level: 'hard' });
+    const seen = new Set(), annSeats = new Set();
+    for (let g = 0; g < 60; g++) {
+      ok((await a.call('start')).ok);
+      const v = a.view;
+      eq(v.seats.length, 6);
+      eq(v.seats.filter((s) => s.kind === 'human').map((s) => s.name).sort(), ['Ann', 'Bo']);
+      eq(new Set(v.seats.map((s) => s.name)).size, 6, 'six different names: ' + v.seats.map((s) => s.name));
+      eq(new Set(v.seats.map((s) => s.color)).size, 6, 'six different colours');
+      eq(v.state.players.map((p) => p.name + p.color), v.seats.map((s) => s.name + s.color));
+      seen.add(v.seats.map((s) => s.kind[0]).join(''));
+      annSeats.add(v.you);
+      ok((await a.call('rematch')).ok);
+    }
+    eq(annSeats.size, 6, 'the host was drawn into every seat over 60 games');
+    ok(seen.size > 8, 'people and bots mix: ' + seen.size + ' patterns');
+  });
+
   console.log('playing');
   await test('moves: only the seat whose decision it is, illegal moves refused, stale ticks ignored', async () => {
     const store = memoryStore();
@@ -156,7 +282,9 @@ async function playOut(humans, maxSteps, onStep) {
     await a.create('Ann'); await b.join(a.code, 'Bo');
     await a.call('seat', { seat: 2, kind: 'bot', level: 'easy' });
     ok((await a.call('start')).ok);
-    eq([a.view.phase, a.view.seats.map((s) => s.kind), a.view.state.players.map((p) => p.bot)], ['playing', ['human', 'human', 'bot', 'bot'], [null, null, 'easy', 'medium']]);
+    eq(a.view.phase, 'playing');
+    eq(a.view.seats.map((s) => s.kind + ':' + s.name + ':' + (s.level || '')).sort(), ['bot:Maud:medium', 'bot:Osric:easy', 'human:Ann:', 'human:Bo:'], 'the same four sit down, wherever the draw put them');
+    eq(a.view.state.players.map((p) => p.name + ':' + p.bot), a.view.seats.map((s) => s.name + ':' + (s.kind === 'human' ? null : s.level)), 'the players mirror the seats');
     eq((await a.call('start')).reason, 'bad_request');
     await b.poll();
     const d = E.decision(a.view.state);
@@ -182,27 +310,30 @@ async function playOut(humans, maxSteps, onStep) {
     const a = client(store);
     await a.create('Ann');
     await a.call('start');
-    await playOutUntil(a, (st) => st.phase === 'main' && st.cur === 0 && E.decision(st).type === 'main' && E.handSize(st, 0) > 0);
-    const hand = a.view.state.players[0].hand;
+    const me = a.seat, to = (me + 1) % 4;
+    await playOutUntil(a, (st) => st.phase === 'main' && st.cur === me && E.decision(st).type === 'main' && E.handSize(st, me) > 0);
+    const hand = a.view.state.players[me].hand;
     const give = BH.ALL.find((k) => hand[k] > 0), get = BH.ALL.find((k) => k !== give);
-    const r = await a.call('act', { action: { t: 'offer_trade', to: 1, give: { [give]: 1 }, get: { [get]: 1 } } });
+    const r = await a.call('act', { action: { t: 'offer_trade', to, give: { [give]: 1 }, get: { [get]: 1 } } });
     ok(r.ok, r.error);
-    eq(E.decision(a.view.state), { type: 'main', player: 0 }, 'the offer is already answered');
-    ok(a.view.state.lastTrade && a.view.state.lastTrade.from === 0 && a.view.state.lastTrade.to === 1);
+    eq(E.decision(a.view.state), { type: 'main', player: me }, 'the offer is already answered');
+    ok(a.view.state.lastTrade && a.view.state.lastTrade.from === me && a.view.state.lastTrade.to === to);
   });
   await test('leaving mid-game hands the seat to a bot; the host can reopen it and a friend takes over', async () => {
     const store = memoryStore();
     const a = client(store), b = client(store), c = client(store);
     await a.create('Ann'); await b.join(a.code, 'Bo');
     await a.call('start');
+    const bo = seatNamed(a.view, 'Bo'); // wherever the draw seated them
     await b.call('leave');
     await a.poll();
-    eq([a.view.seats[1].kind, a.view.state.players[1].bot], ['bot', 'medium']);
-    ok((await a.call('seat', { seat: 1, kind: 'open' })).ok);
-    eq([a.view.seats[1].kind, a.view.state.players[1].bot], ['open', 'medium'], 'a bot keeps an open seat warm');
+    eq([a.view.seats[bo].kind, a.view.state.players[bo].bot], ['bot', 'medium']);
+    eq(new Set(a.view.seats.map((s) => s.name)).size, 4, 'the bot that takes over has a name of its own');
+    ok((await a.call('seat', { seat: bo, kind: 'open' })).ok);
+    eq([a.view.seats[bo].kind, a.view.state.players[bo].bot], ['open', 'medium'], 'a bot keeps an open seat warm');
     ok((await c.join(a.code, 'Cy')).ok);
-    eq([c.seat, c.view.phase, c.view.state.players[1].name, c.view.state.players[1].bot], [1, 'playing', 'Cy', null]);
-    eq(c.view.state.players[1].hand.hidden, undefined, 'the newcomer sees the hand they inherited');
+    eq([c.seat, c.view.phase, c.view.state.players[bo].name, c.view.state.players[bo].bot], [bo, 'playing', 'Cy', null]);
+    eq(c.view.state.players[bo].hand.hidden, undefined, 'the newcomer sees the hand they inherited');
     await playOut([a, c], 400);
     ok(a.view.state.turn > 3, 'the game moved on with the new player');
   });
