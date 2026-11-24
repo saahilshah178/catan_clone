@@ -7,6 +7,16 @@ const path = require('path');
 const { chromium } = require('playwright');
 const { start } = require('../server/dev.js');
 const { getStore } = require('../server/store.js');
+const { seating } = require('../server/rooms.js');
+
+// The seating is drawn when a game starts, so the order of play owes nothing to who joined when.
+// Room A's long scenario names seats by number and keeps everyone where they joined. Room B is
+// dealt an order in which every one of its four people moves, so each page has to find its new
+// seat. Everything after that (the sync room, the six-seat room) takes the real draw.
+const drawSeating = seating.order;
+const asJoined = (n) => Array.from({ length: n }, (_, i) => i);
+const MOVED = [2, 3, 1, 0]; // MOVED[i] is the lobby seat that takes seat i: nobody stays put
+seating.order = asJoined;
 
 const SHOTS = process.env.SHOT_DIR || '';
 const DESK = { width: 1360, height: 900 };
@@ -168,6 +178,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const linked = await until(H, (want) => { const el = document.querySelector('#rc-link'); return (el && el.value === want) || /Link copied/.test(document.querySelector('[data-act="room-copy"]').textContent); }, base + '?room=' + code, 3000);
   note('copy invite link copies it, or shows it selected when the clipboard is not available', linked);
 
+  const drawNote = [await text(H, '#lobby-order'), await text(G, '#lobby-order')];
+  note('the lobby tells everyone that the turn order is drawn at random at the start', drawNote.every((t) => /turn order is drawn at random/.test(t || '')), String(drawNote[1]));
   note('lobby at 390x844 has no horizontal overflow', (await overflow(G)) === 0, 'overflow ' + (await overflow(G)));
   await shot(H, 'lobby-host-desktop');
   await shot(G, 'lobby-guest-phone-dark');
@@ -391,9 +403,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await shot(L, 'online-dialog-error');
   await L.ctx.close();
 
-  // ---- 8. start, and all four finish their setup placements on the board
+  // ---- 8. start: the seating is drawn, and all four finish their setup placements on the board
+  seating.order = () => MOVED.slice();
   await click(H, '[data-act="lobby-start"]');
+  seating.order = drawSeating; // every later game takes the real draw
   const allIn = (await Promise.all(P.map(onBoard))).every(Boolean);
+  // each page, from what it shows and holds: its seat, the name and colour there, its own hand, the seat it would ask for after a reload
+  const NAMES = ['Hana', 'Ines', 'Jo', 'Kit'], HUES = ['crimson', 'azure', 'ivory', 'onyx'];
+  const drawn = await Promise.all(P.map((who) => who.page.evaluate(() => {
+    const U = BH.UI, v = U.net.view, st = U.state, me = U.me;
+    return {
+      me, you: v.you, host: v.host, name: st.players[me].name, color: st.players[me].color,
+      table: st.players.map((p) => p.name).join(), rows: Array.from(document.querySelectorAll('#standings .pname')).map((e) => e.textContent).join(),
+      own: !('hidden' in st.players[me].hand), others: st.players.every((p, i) => i === me || Number.isInteger(p.hand.hidden)),
+      kept: JSON.parse(localStorage.getItem('brackenhold.room')).seat,
+    };
+  })));
+  const table = MOVED.map((i) => NAMES[i]).join();
+  note('the start draws the seating: each of the four pages finds itself in its new seat, under its own name and colour, holding its own hand',
+    allIn && drawn.every((d, i) => d.me === MOVED.indexOf(i) && d.you === d.me && d.kept === d.me && d.name === NAMES[i] && d.color === HUES[i] && d.own && d.others && d.table === table && d.rows === table && d.host === MOVED.indexOf(0)),
+    drawn.map((d, i) => NAMES[i] + ' seat ' + d.me).join(', ') + '; table ' + drawn[0].rows);
   let stuckAt = Date.now(), last = -1, placed = 0;
   for (;;) {
     const s = await Promise.all(P.map(snap));
@@ -407,7 +436,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const all = await settled(P);
   const pubs = await Promise.all(P.map(pub));
   const mineB = await Promise.all(P.map((who) => who.page.evaluate(() => { const st = BH.UI.state, me = BH.UI.me; return st.buildings.filter((b) => b && b.p === me).length + '/' + st.roads.filter((x) => x === me).length + (st.phase !== 'setup' ? '' : ' setup'); })));
-  note('four people start and all four finish their setup placements through the UI', allIn && placed >= 16 && mineB.every((m) => m === '2/2') && !!all && pubs.every((p) => p === pubs[0]) && all.every((x, i) => x.me === i),
+  note('four people start and all four finish their setup placements through the UI', allIn && placed >= 16 && mineB.every((m) => m === '2/2') && !!all && pubs.every((p) => p === pubs[0]) && all.every((x, i) => x.me === MOVED.indexOf(i)),
     mineB.join(' ') + ', ' + placed + ' clicks');
   note('four-player table at 390x844 has no horizontal overflow', (await overflow(P[3])) === 0);
 
@@ -432,11 +461,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const lobbyAgain = (await Promise.all(P.map((who) => until(who, () => BH.UI.net.view && BH.UI.net.view.phase === 'lobby' && !!document.querySelector('#room-code'))))).every(Boolean);
   note('"New game" there asks to leave the room first; the host\'s "Back to lobby" returns all four to the lobby', mustLeave && lobbyAgain && (await P[1].page.evaluate(() => BH.UI.net.on)));
 
-  // ---- the host leaves from the lobby: the room passes to the next person
+  // ---- the host leaves from the lobby: the room passes to the next person (the first seat still
+  // held by a person: the lobby keeps the seating the last game drew, so that is Jo in seat 0)
+  const hostWas = MOVED.indexOf(0), heir = MOVED.findIndex((i) => i !== 0);
   await click(H, '.dialog [data-act="room-leave"]');
-  const passed = (await until(P[1], () => BH.UI.net.view.host === 1 && BH.UI.net.view.seats[0].kind === 'open' && !!document.querySelector('[data-act="lobby-start"]')))
+  const passed = (await until(P[MOVED[heir]], (a) => BH.UI.net.view.host === a[1] && BH.UI.net.view.you === a[1] && BH.UI.net.view.seats[a[0]].kind === 'open' && !!document.querySelector('[data-act="lobby-start"]'), [hostWas, heir]))
     && (await until(H, () => !BH.UI.net.on && localStorage.getItem('brackenhold.room') === null));
-  note('when the host leaves the lobby the next person becomes host and can start', passed);
+  const others = await Promise.all(P.slice(1).filter((who) => who !== P[MOVED[heir]]).map((who) => who.page.evaluate(() => !!document.querySelector('[data-act="lobby-start"]'))));
+  note('when the host leaves the lobby the next person becomes host and can start', passed && others.every((x) => !x), NAMES[MOVED[heir]] + ' hosts from seat ' + heir);
 
   // ============================================================ the sync loop itself
   const S = await sit('sync', DESK);
@@ -534,7 +566,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     note('as player 2 the Players tab is disabled with a reason, and the dialog stays on supply trading', rv.dis === 'true' && /supply only/.test(rv.why) && stay.tab === 'supply' && /supply only/.test(stay.toast), JSON.stringify([rv, stay]));
     await click(X, '.dlg-actions [data-act="close-modal"]');
     const seenY = await Y.page.evaluate(() => ({ p2: BH.UI.state.p2, banner: document.querySelector('#banner').innerText }));
-    note('the other person sees who is player 2 and what they are doing', seenY.p2 === 0 && /Hana takes their action phase as player 2/.test(seenY.banner), JSON.stringify(seenY));
+    const seatX = await X.page.evaluate(() => BH.UI.me); // wherever the draw seated the host
+    note('the other person sees who is player 2 and what they are doing', seenY.p2 === seatX && /Hana takes their action phase as player 2/.test(seenY.banner), JSON.stringify(seenY));
     // the engine refuses what player 2 may not do, and the page only asks for what is legal: use Hint, then end the part
     const turnWas = await X.page.evaluate(() => BH.UI.state.turn);
     await click(X, '#build [data-act="hint"]');

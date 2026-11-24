@@ -138,6 +138,8 @@
       U.render();
       Net.plan();
     }
+    // the seating is drawn when a game starts: a reload should ask for the seat we hold now
+    if (prev && prev.you !== view.you) store.set(KEY, { code: net.code, token: net.token, seat: view.you, name: net.name });
     return true;
   }
   function presence(list) {
@@ -450,7 +452,8 @@
     const hostName = v.seats[v.host] ? v.seats[v.host].name : 'the host';
     const body =
       codeBlock() +
-      `<div class="lobby sf-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of ${v.seats.length}</p>${seatsHTML(v, true)}</div>` +
+      `<div class="lobby sf-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of ${v.seats.length}</p>${seatsHTML(v, true)}` +
+      `<p class="muted" id="lobby-order">The turn order is drawn at random when the game starts.</p></div>` +
       `<div class="lobby-col"><p class="dlg-label">Game options</p>${optsHTML(v)}</div></div>`;
     // the line that says what happens next sits beside the buttons, where it is always in view
     const next = host

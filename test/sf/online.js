@@ -10,7 +10,15 @@ const fs = require('fs');
 const { chromium } = require('playwright');
 const { start } = require('../../server/dev.js');
 const { getStore } = require('../../server/store.js');
-const { handle } = require('../../server/rooms.js');
+const { handle, seating } = require('../../server/rooms.js');
+
+// The seating is drawn when a game starts, so the order of play owes nothing to who joined when.
+// The first room's long scenario names seats by number and keeps everyone where they joined. The
+// six-seat room is dealt an order in which both people (and every bot) move, so each page has to
+// find its new seat, play from it and come back to it after a reload.
+const asJoined = (n) => Array.from({ length: n }, (_, i) => i);
+const MOVED6 = [2, 3, 1, 5, 0, 4]; // MOVED6[i] is the lobby seat that takes seat i: nobody stays put
+seating.order = asJoined;
 
 const SHOTS = process.env.SHOT_DIR || '';
 const DESK = { width: 1360, height: 900 };
@@ -404,8 +412,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await shot(G6, 'online6-lobby-guest-phone-dark');
   await shot(H6, 'online6-lobby-host-desktop');
   await H6.page.selectOption('#sel-speed', 'instant');
+  // the seating is drawn at the start: MOVED6 moves both people and every bot
+  const drawNote6 = [await text(H6, '#lobby-order'), await text(G6, '#lobby-order')];
+  note('the lobby tells everyone that the turn order is drawn at random at the start', drawNote6.every((t) => /turn order is drawn at random/.test(t || '')), String(drawNote6[1]));
+  const LOBBY6 = ['Hana', 'Bram', 'Tobin', 'Greer', 'Pike', 'Isla'];
+  const lobbyHues6 = await H6.page.evaluate(() => SF.UI.net.view.seats.map((s) => s.color));
+  const TABLE6 = MOVED6.map((i) => LOBBY6[i]).join(), HUES6 = MOVED6.map((i) => lobbyHues6[i]).join();
+  const SEAT_H6 = MOVED6.indexOf(0), SEAT_G6 = MOVED6.indexOf(1);
+  seating.order = () => MOVED6.slice();
   await click(H6, '[data-act="lobby-start"]');
-  note('the 6-player game starts and both pages reach the 5-6 board', (await onBoard(H6)) && (await onBoard(G6)) && (await H6.page.evaluate(() => SF.UI.state.paired && SF.UI.state.players.length === 6)));
+  const started6 = (await onBoard(H6)) && (await onBoard(G6));
+  note('the 6-player game starts and both pages reach the 5-6 board', started6 && (await H6.page.evaluate(() => SF.UI.state.paired && SF.UI.state.players.length === 6)));
+  seating.order = asJoined;
+  // each page, from what it shows and holds: its seat, the names and colours round the table, its own hand, the seat it would ask for after a reload
+  const drawn6 = await Promise.all([H6, G6].map((who) => who.page.evaluate(() => {
+    const U = SF.UI, v = U.net.view, st = U.state, me = U.me;
+    return {
+      me, you: v.you, host: v.host, name: st.players[me].name,
+      table: st.players.map((p) => p.name).join(), hues: st.players.map((p) => p.color).join(), seats: v.seats.map((s) => s.name).join(), seatHues: v.seats.map((s) => s.color).join(),
+      rows: Array.from(document.querySelectorAll('#standings .pname')).map((e) => e.textContent).join(),
+      own: !('hidden' in st.players[me].hand), others: st.players.every((p, i) => i === me || Number.isInteger(p.hand.hidden)),
+      kept: JSON.parse(localStorage.getItem('saltwind.room')).seat,
+    };
+  })));
+  note('the start draws the seating: both pages find themselves in their new seats, under their own names and colours, holding their own hands',
+    started6 && drawn6[0].me === SEAT_H6 && drawn6[1].me === SEAT_G6 && drawn6[0].name === LOBBY6[0] && drawn6[1].name === LOBBY6[1]
+      && drawn6.every((d) => d.you === d.me && d.kept === d.me && d.host === SEAT_H6 && d.table === TABLE6 && d.seats === TABLE6 && d.hues === HUES6 && d.seatHues === HUES6 && d.rows === TABLE6 && d.own && d.others),
+    JSON.stringify(drawn6));
   let both6 = await settled([H6, G6]);
   note('the public position of the six-seat game is identical on both pages', !!both6 && (await pub(H6)) === (await pub(G6)));
   // play until one of the two people is player 2, then look at both pages
@@ -435,8 +468,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('both people play on through further paired turns (hints, bots on ticks) and stay in step', r6.ok && !!both6 && (await pub(H6)) === (await pub(G6)) && !errors.length, r6.why || ('turn ' + r6.turn));
   // a reload in the middle keeps the seat
   await G6.page.reload();
-  const back6 = await until(G6, () => window.SF && SF.UI.net.on && SF.UI.net.view && SF.UI.net.view.state && !document.querySelector('.dialog') && SF.UI.me === 1);
-  note('reloading a page in a six-seat room resumes its seat', back6 && (await overflow(G6)) === 0);
+  const back6 = await until(G6, () => window.SF && SF.UI.net.on && SF.UI.net.view && SF.UI.net.view.state && !document.querySelector('.dialog'));
+  note('reloading a page in a six-seat room resumes its seat (the one the draw gave it)', back6 && (await G6.page.evaluate(() => SF.UI.me)) === SEAT_G6 && (await overflow(G6)) === 0, 'seat ' + SEAT_G6);
   await click(G6, '#btn-online');
   await G6.page.waitForSelector('.dialog [data-act="room-leave"]');
   await shot(G6, 'online6-room-dialog-phone-dark');

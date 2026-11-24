@@ -15,7 +15,17 @@ const fs = require('fs');
 const { chromium } = require('playwright');
 const { start } = require('../../server/dev.js');
 const { getStore } = require('../../server/store.js');
-const { handle } = require('../../server/rooms.js');
+const { handle, seating } = require('../../server/rooms.js');
+
+// The seating is drawn when a game starts, so the order of play owes nothing to who joined when.
+// The first room's long scenario names seats by number and keeps everyone where they joined. The
+// six-seat room is dealt an order in which both people (and every bot) move, so each page has to
+// find its new seat, play from it and come back to it after a reload.
+// The rooms in between (Catan for Two, one person with three bots) take the real draw.
+const drawSeating = seating.order;
+const asJoined = (n) => Array.from({ length: n }, (_, i) => i);
+const MOVED6 = [2, 3, 1, 5, 0, 4]; // MOVED6[i] is the lobby seat that takes seat i: nobody stays put
+seating.order = asJoined;
 
 const SHOTS = process.env.SHOT_DIR || '';
 const DESK = { width: 1360, height: 900 };
@@ -439,6 +449,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await until(G, () => !TB.UI.net.on);
 
   // ============================================================ room 2: Catan for Two, the Traders & Barbarians scenario
+  seating.order = drawSeating; // rooms 2 and 3: whoever the draw seats where
   await openOnline(H, 'Hana');
   await click(H, '[data-act="on-create"]');
   await waitSel(H, '#room-code');
@@ -522,8 +533,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await shot(G, 'tb-online-lobby-six-phone-dark', true);
   note('the six-seat lobby at 390x844 has no horizontal overflow', (await overflow(G)) === 0, 'overflow ' + (await overflow(G)));
   await H.page.evaluate(() => { TB.UI.settings.speed = 'instant'; });
+  // the seating is drawn at the start: MOVED6 moves both people and every bot
+  const drawNote6 = [await text(H, '#lobby-order'), await text(G, '#lobby-order')];
+  note('the lobby tells everyone that the turn order is drawn at random at the start', drawNote6.every((t) => /turn order is drawn at random/.test(t || '')), String(drawNote6[1]));
+  const LOBBY6 = ['Hana', 'Bram', 'Odile', 'Pell', 'Quill', 'Rosa'];
+  const lobbyHues6 = await H.page.evaluate(() => TB.UI.net.view.seats.map((s) => s.color));
+  const TABLE6 = MOVED6.map((i) => LOBBY6[i]).join(), HUES6 = MOVED6.map((i) => lobbyHues6[i]).join();
+  const SEAT_H6 = MOVED6.indexOf(0), SEAT_G6 = MOVED6.indexOf(1);
+  seating.order = () => MOVED6.slice();
   await click(H, '[data-act="lobby-start"]');
   const on4 = (await onBoard(H)) && (await onBoard(G));
+  seating.order = drawSeating;
+  // each page, from what it shows and holds: its seat, the names and colours round the table, its own hand, the seat it would ask for after a reload
+  const drawn6 = await Promise.all([H, G].map((who) => who.page.evaluate(() => {
+    const U = TB.UI, v = U.net.view, st = U.state, me = U.me;
+    return {
+      me, you: v.you, host: v.host, name: st.players[me].name,
+      table: st.players.map((p) => p.name).join(), hues: st.players.map((p) => p.color).join(), seats: v.seats.map((s) => s.name).join(), seatHues: v.seats.map((s) => s.color).join(),
+      rows: Array.from(document.querySelectorAll('#standings .pname')).map((e) => e.textContent).join(),
+      own: !('hidden' in st.players[me].hand), others: st.players.every((p, i) => i === me || Number.isInteger(p.hand.hidden)),
+      kept: JSON.parse(localStorage.getItem('traders.room')).seat,
+    };
+  })));
+  note('the start draws the seating: both pages find themselves in their new seats, under their own names and colours, holding their own hands',
+    on4 && drawn6[0].me === SEAT_H6 && drawn6[1].me === SEAT_G6 && drawn6[0].name === LOBBY6[0] && drawn6[1].name === LOBBY6[1]
+      && drawn6.every((d) => d.you === d.me && d.kept === d.me && d.host === SEAT_H6 && d.table === TABLE6 && d.seats === TABLE6 && d.hues === HUES6 && d.seatHues === HUES6 && d.rows === TABLE6 && d.own && d.others),
+    JSON.stringify(drawn6));
   const seen = { p2: {}, other: {} };
   // while a person is player 2: their banner names their part; the other page names the second part too
   const watch = async (who) => {
@@ -531,12 +566,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (!sNow.paired || sNow.over) return false;
     const look = await Promise.all([H, G].map((x) => x.page.evaluate(() => ({ title: (document.querySelector('#banner strong') || {}).textContent || '', pair: !!document.querySelector('#banner .tb-pairline'), marks: document.querySelectorAll('#standings .prow .tb-pm').length }))));
     if (sNow.mine) seen.p2[who.label] = look[who === H ? 0 : 1];
-    else if (sNow.who === (who === H ? 1 : 0)) seen.other[who.label] = look[who === H ? 0 : 1];
+    else if (sNow.who === (who === H ? SEAT_G6 : SEAT_H6)) seen.other[who.label] = look[who === H ? 0 : 1];
     return false;
   };
   r = on4 ? await play([H, G], async () => {
     const st = await H.page.evaluate(() => TB.UI.state.log.filter((en) => en.kind === 'pair').map((en) => en.p));
-    return st.includes(0) && st.includes(1) && Object.keys(seen.p2).length === 2;
+    return st.includes(SEAT_H6) && st.includes(SEAT_G6) && Object.keys(seen.p2).length === 2;
   }, watch) : { ok: false, why: 'never on the board' };
   const p6 = await priv(G);
   note('six seats online: both people play through paired turns, each acting as player 2 (banner "Your part as player 2"); the other page shows it as the second part; 1/2 marks on both',

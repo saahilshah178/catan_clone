@@ -13,7 +13,15 @@ const fs = require('fs');
 const { chromium } = require('playwright');
 const { start } = require('../../server/dev.js');
 const { getStore } = require('../../server/store.js');
-const { handle } = require('../../server/rooms.js');
+const { handle, seating } = require('../../server/rooms.js');
+
+// The seating is drawn when a game starts, so the order of play owes nothing to who joined when.
+// The first room's long scenario names seats by number and keeps everyone where they joined. The
+// six-seat room is dealt an order in which both people (and every bot) move, so each page has to
+// find its new seat, play from it and come back to it after a reload.
+const asJoined = (n) => Array.from({ length: n }, (_, i) => i);
+const MOVED6 = [2, 3, 1, 5, 0, 4]; // MOVED6[i] is the lobby seat that takes seat i: nobody stays put
+seating.order = asJoined;
 
 const SHOTS = process.env.SHOT_DIR || '';
 const DESK = { width: 1360, height: 900 };
@@ -495,15 +503,39 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await until(G6, () => CL.UI.net.view.seats.length === 6);
   note('the count can be changed back and forth in the lobby (5 then 6) and both pages follow', five && fiveG && (await until(H6, () => document.querySelectorAll('.seat').length === 6)));
   await H6.page.selectOption('#sel-speed', 'instant');
+  // the seating is drawn at the start: MOVED6 moves both people and every bot
+  const drawNote6 = [await text(H6, '#lobby-order'), await text(G6, '#lobby-order')];
+  note('the lobby tells everyone that the turn order is drawn at random at the start', drawNote6.every((t) => /turn order is drawn at random/.test(t || '')), String(drawNote6[1]));
+  const LOBBY6 = ['Hana', 'Bram', 'Osric', 'Maud', 'Tilda', 'Fenn'];
+  const lobbyHues6 = await H6.page.evaluate(() => CL.UI.net.view.seats.map((s) => s.color));
+  const TABLE6 = MOVED6.map((i) => LOBBY6[i]).join(), HUES6 = MOVED6.map((i) => lobbyHues6[i]).join();
+  const SEAT_H6 = MOVED6.indexOf(0), SEAT_G6 = MOVED6.indexOf(1);
+  seating.order = () => MOVED6.slice();
   await click(H6, '[data-act="lobby-start"]');
   const started = (await onBoard(H6)) && (await onBoard(G6));
+  seating.order = asJoined;
+  // each page, from what it shows and holds: its seat, the names and colours round the table, its own hand, the seat it would ask for after a reload
+  const drawn6 = await Promise.all([H6, G6].map((who) => who.page.evaluate(() => {
+    const U = CL.UI, v = U.net.view, st = U.state, me = U.me;
+    return {
+      me, you: v.you, host: v.host, name: st.players[me].name,
+      table: st.players.map((p) => p.name).join(), hues: st.players.map((p) => p.color).join(), seats: v.seats.map((s) => s.name).join(), seatHues: v.seats.map((s) => s.color).join(),
+      rows: Array.from(document.querySelectorAll('#standings .pname')).map((e) => e.textContent).join(),
+      own: !('hidden' in st.players[me].hand), others: st.players.every((p, i) => i === me || Number.isInteger(p.hand.hidden)),
+      kept: JSON.parse(localStorage.getItem('oakhaven.room')).seat,
+    };
+  })));
+  note('the start draws the seating: both pages find themselves in their new seats, under their own names and colours, holding their own hands',
+    started && drawn6[0].me === SEAT_H6 && drawn6[1].me === SEAT_G6 && drawn6[0].name === LOBBY6[0] && drawn6[1].name === LOBBY6[1]
+      && drawn6.every((d) => d.you === d.me && d.kept === d.me && d.host === SEAT_H6 && d.table === TABLE6 && d.seats === TABLE6 && d.hues === HUES6 && d.seatHues === HUES6 && d.rows === TABLE6 && d.own && d.others),
+    JSON.stringify(drawn6));
   const sixTable = await Promise.all([H6, G6].map((who) => who.page.evaluate(() => {
     const st = CL.UI.state, rows = Array.from(document.querySelectorAll('#standings .prow'));
     return { n: st.players.length, paired: st.paired, ports: document.querySelectorAll('#board .port').length, discs: document.querySelectorAll('#board .cl-disc').length, rows: rows.length, bots: rows.slice(1).map((r) => (r.querySelector('.plevel') || {}).textContent).join(), names: st.players.map((p) => p.name).join(), colors: new Set(st.players.map((p) => p.color)).size, deck: st.devDeck.length };
   })));
   both = await settled([H6, G6]);
   note('the game starts with six seats on the island from the lobby: six standings rows, bots named Osric to Fenn with their levels, 11 ports, 28 discs, identical position on both pages',
-    started && !!both && sixTable.every((t) => t.n === 6 && t.paired && t.ports === 11 && t.discs === 28 && t.rows === 6 && t.colors === 6 && t.deck === 34 && t.names === 'Hana,Bram,Osric,Maud,Tilda,Fenn') && (await pub(H6)) === (await pub(G6)), JSON.stringify(sixTable));
+    started && !!both && sixTable.every((t) => t.n === 6 && t.paired && t.ports === 11 && t.discs === 28 && t.rows === 6 && t.colors === 6 && t.deck === 34 && t.names === TABLE6) && (await pub(H6)) === (await pub(G6)), JSON.stringify(sixTable));
   await shot(H6, 'online-six-table-host-desktop');
   await shot(G6, 'online-six-table-guest-phone-dark');
   note('the six-seat table at 390x844 has no horizontal overflow', (await overflow(G6)) === 0, 'overflow ' + (await overflow(G6)));
@@ -526,7 +558,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (!f) return false;
     const key = who === H6 ? 'H6' : 'G6', other = who === H6 ? 'G6' : 'H6';
     if (f.mine && f.paired && f.mark && f.p1 && !part2[key]) part2[key] = f;
-    if (f.p2 === (who === H6 ? 1 : 0) && f.mark && f.p1 && /second part/.test(f.title)) part2.seenByOther[other] = true; // this page watches the other person's part
+    if (f.p2 === (who === H6 ? SEAT_G6 : SEAT_H6) && f.mark && f.p1 && /second part/.test(f.title)) part2.seenByOther[other] = true; // this page watches the other person's part
     return false;
   };
   r = await play([H6, G6], (s) => s.turn >= 3 && !!part2.H6 && !!part2.G6 && part2.seenByOther.H6 && part2.seenByOther.G6, watch);
@@ -554,7 +586,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await G6.page.reload();
   const backG = await until(G6, () => window.CL && CL.UI.net.on && CL.UI.net.view && CL.UI.net.view.state && !document.querySelector('.dialog'));
   const rows6 = backG ? await G6.page.evaluate(() => document.querySelectorAll('#standings .prow').length) : 0;
-  note('reloading the guest\'s phone page rejoins the six-seat game at the same position', backG && rows6 === 6 && (await G6.page.evaluate(() => CL.UI.me)) === 1 && (await overflow(G6)) === 0, 'rows ' + rows6);
+  note('reloading the guest\'s phone page rejoins the six-seat game at the same position', backG && rows6 === 6 && (await G6.page.evaluate(() => CL.UI.me)) === SEAT_G6 && (await overflow(G6)) === 0, 'rows ' + rows6 + ', seat ' + SEAT_G6);
   await until(G6, () => CL.UI.net.view.v >= 0);
 
   // the end of the game: the sheet lists six players; the host's rematch returns everyone to a six-seat lobby

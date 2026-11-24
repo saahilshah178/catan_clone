@@ -212,6 +212,13 @@ shuffle, with the real chart shown in the lobby; in Traders & Barbarians the sce
 with the dealt island shown (two seats with Catan for Two). In each, Deal again deals another. If someone drops out the host
 can hand their seat to a bot, or reopen it for a friend.
 
+The turn order is drawn at random when the host starts the game, in all five games. The lobby
+fills its seats in the order people arrive, and every game goes round the table by seat, so the
+server deals the seating afresh at the start (people and bots alike, each keeping their name and
+colour): who plays after whom owes nothing to who joined when. Who starts is then decided as in a
+solo game (at random, or by the roll for first player in Oakhaven and Traders & Barbarians). A
+rematch draws again.
+
 A room plays the game it was created in, and its invite link says which (`&game=seafarers`,
 `&game=classic`, `&game=explorers`; Cities & Knights links say nothing). A code typed into another game's page sends
 you on to the right page with the code filled in.
@@ -335,7 +342,7 @@ node test/tb/flows.js
 | `src/core/boardgen.js` | Seeded RNG and fair island generation |
 | `src/core/engine.js` | The rules: one JSON state, `E.decision(state)` and `E.apply(state, action)` |
 | `src/ai/bots.js` | Easy, medium and hard bots, and the hint advisor |
-| `server/rooms.js` | Online rooms for all five games: create, join, seats, moves, bot turns, per-player views (one adapter per game) |
+| `server/rooms.js` | Online rooms for all five games: create, join, seats, the random seating at the start, moves, bot turns, per-player views (one adapter per game) |
 | `server/core.js`, `server/sfcore.js`, `server/clcore.js`, `server/epcore.js`, `server/tbcore.js` | The five game cores loaded into Node for the room server |
 | `server/store.js` | Room storage: memory for local play, Upstash Redis when deployed |
 | `api/room.js` | The Vercel function that exposes the room server |
@@ -368,7 +375,7 @@ node test/tb/flows.js
 | `src/ui/` | Artwork (procedural SVG), board renderer, dice tray and city improvement board (`table.js`), panels, dialogs, rulebook, styles |
 | `test/rules.js` | Scenario tests for individual rules |
 | `test/fuzz.js` | Random-play fuzzing with invariant checks after every action |
-| `test/rooms.js` | Room server tests: permissions, contention, whole online games with privacy checks |
+| `test/rooms.js` | Room server tests: permissions, contention, the seating drawn at the start (every order of play turns up, nobody favoured), whole online games with privacy checks |
 | `test/online.js` | Several browsers in one room, played through the real page (needs Playwright) |
 | `test/sim.js` | Bot-versus-bot tournaments |
 | `test/flows.js` | Scripted click-through of every build, knight order, trade and progress card in headless Chromium (needs Playwright) |
