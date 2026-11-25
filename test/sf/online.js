@@ -466,6 +466,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   r6 = await play([H6, G6], (s) => s.turn >= turnBefore + 2);
   both6 = await settled([H6, G6]);
   note('both people play on through further paired turns (hints, bots on ticks) and stay in step', r6.ok && !!both6 && (await pub(H6)) === (await pub(G6)) && !errors.length, r6.why || ('turn ' + r6.turn));
+  // The table can have stopped on a question for one of them (a bot's trade offer, a discard). Its
+  // dialog would cover the page for what follows, so they answer until none is open.
+  for (let i = 0; i < 24; i++) {
+    const asked = [];
+    for (const who of [H6, G6]) if (await who.page.evaluate(() => !!document.querySelector('.dialog'))) asked.push(who);
+    if (!asked.length) break;
+    for (const who of asked) await move(who);
+    await settled([H6, G6]);
+  }
   // a reload in the middle keeps the seat
   await G6.page.reload();
   const back6 = await until(G6, () => window.SF && SF.UI.net.on && SF.UI.net.view && SF.UI.net.view.state && !document.querySelector('.dialog'));
@@ -475,7 +484,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await shot(G6, 'online6-room-dialog-phone-dark');
   await click(G6, '.dialog [data-act="room-leave"]');
   await click(G6, '[data-act="confirm-yes"]');
-  await click(H6, '#btn-online');
+  // (a bot now plays for the guest and may ask the host something first: the host answers, then opens the room dialog)
+  for (let i = 0; i < 24 && !(await has(H6, '.dialog [data-act="room-leave"]')); i++) {
+    if (await H6.page.evaluate(() => !!document.querySelector('.dialog'))) await move(H6);
+    else await click(H6, '#btn-online');
+    await sleep(150);
+  }
   await H6.page.waitForSelector('.dialog [data-act="room-leave"]');
   await click(H6, '.dialog [data-act="room-leave"]');
   await click(H6, '[data-act="confirm-yes"]');
