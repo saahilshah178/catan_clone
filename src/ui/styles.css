@@ -827,3 +827,76 @@ select:disabled { opacity: 0.75; }
   .board-wrap:has(#board.big) { overflow-x: auto; justify-items: start; -webkit-overflow-scrolling: touch; }
   #board.big { width: 135%; max-width: none; flex: none; }
 }
+
+/* ================= room chat (src/ui/chat.js) =================
+   The people in an online room talk here; bots do not. One element, in one of two places: a slot
+   in the lobby dialog, or docked in the corner of the table behind a Chat button. */
+.chat-box {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; min-width: 0; min-height: 0; overflow: hidden;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+}
+.chat-head { display: flex; align-items: center; gap: 8px; padding: 9px 9px 8px 14px; border-bottom: 1px solid var(--line); }
+.chat-head h2 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.chat-sub { font-size: 12px; margin-right: auto; }
+.chat-head .x { width: 30px; height: 30px; font-size: 18px; }
+.chat-list {
+  list-style: none; margin: 0; padding: 8px 14px; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.4;
+}
+.chat-list > :first-child { margin-top: auto; } /* a short talk sits at the foot, beside the box you write in */
+.chat-list:focus-visible { outline-offset: -2px; }
+.chat-line { overflow-wrap: anywhere; }
+.chat-line .pdot { display: inline-block; vertical-align: -1px; margin-right: 6px; }
+.chat-who { font-weight: 700; }
+.chat-line.pending { opacity: 0.55; }
+.chat-empty { margin: auto 0; color: var(--ink-2); font-size: 13px; text-align: center; text-wrap: balance; }
+.chat-note { margin: 0 12px 6px; padding: 5px 9px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 12.5px; font-weight: 600; }
+.chat-form { display: flex; gap: 6px; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
+.chat-form input[type='text'] { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 36px; }
+.chat-form .btn { flex: none; }
+
+/* at the table: a button in the corner, and the window it opens. Dialogs cover both. */
+.chat.dock {
+  position: fixed; z-index: 40; right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px));
+  display: grid; justify-items: end; pointer-events: none;
+}
+.chat.dock > * { pointer-events: auto; }
+.chat-fab {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 16px 8px 13px; border-radius: 99px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--ink); font-weight: 700; font-size: 14px; white-space: nowrap;
+  box-shadow: var(--shadow);
+}
+.chat-fab:hover { border-color: var(--accent); }
+.chat-fab.new { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chat-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center;
+  background: var(--accent-ink); color: var(--accent); font: 800 12px/1 var(--font-display); font-variant-numeric: tabular-nums;
+}
+/* the window is as tall as the talk, up to a limit, so a few lines cover little of the table */
+.chat.dock .chat-box {
+  display: none; width: min(340px, calc(100vw - 32px)); max-height: min(430px, calc(var(--chat-room, 100vh) - 32px));
+  box-shadow: var(--shadow), 0 14px 34px rgba(10, 25, 30, 0.2);
+}
+.chat.dock.open .chat-box { display: grid; }
+.chat.dock .chat-list { min-height: 112px; }
+/* room at the foot of the page, so the last panel can be scrolled clear of the button */
+body:has(.chat.dock:not([hidden])) .app { padding-bottom: 84px; }
+body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px)); }
+
+/* in the lobby: a block under the seats, like the others in that dialog */
+.chat-slot { height: 200px; min-width: 0; }
+.dialog:has(.chat-slot) { max-height: min(100%, 860px); } /* the lobby holds more now: let it use a tall screen */
+.chat.slot { height: 100%; }
+.chat.slot .chat-box { height: 100%; background: var(--panel-2); border-radius: 12px; }
+.chat.slot .chat-head { padding: 9px 12px 4px; border-bottom: 0; }
+.chat.slot .chat-head h2 { font: 700 12px/1.45 var(--font-body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); }
+.chat.slot .chat-head .x, .chat.slot .chat-sub { display: none; }
+.chat.slot .chat-list { padding: 4px 12px 8px; }
+.chat.slot .chat-form { border-top: 0; padding: 0 10px 10px; }
+
+@media (max-width: 640px) {
+  .chat.dock { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px)); }
+  .chat.dock .chat-box { width: calc(100vw - 24px); max-height: min(430px, calc(var(--chat-room, 100vh) - 24px)); }
+  .chat-form input[type='text'] { font-size: 16px; } /* smaller, and a phone zooms the page on focus */
+}

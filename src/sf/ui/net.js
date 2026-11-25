@@ -11,6 +11,7 @@
   const ui = U.ui, net = U.net, esc = U.esc, btn = U.btn, ACT = U.ACT, store = U.store;
   const $ = (s) => document.querySelector(s);
   const Net = (SF.Net = {});
+  const Chat = root.BH.Chat; // the room chat, shared by every game (src/ui/chat.js)
 
   const GAME = 'seafarers';
   const KEY = 'saltwind.room';         // { code, token, seat, name }: this browser's seat, kept across reloads
@@ -39,7 +40,7 @@
     let p;
     try {
       p = fetch(ENDPOINT, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ game: GAME }, body)),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ game: GAME, chat: Chat.last() }, body)),
         cache: 'no-store', signal: ctl ? ctl.signal : undefined,
       }).then(
         (res) => res.json().then((j) => (j && typeof j === 'object' ? j : lostReply(res.status)), () => lostReply(res.status)),
@@ -56,6 +57,23 @@
   // separate answer for a request only the host may make). A room of the other game is no seat here either.
   const isOut = (op, r) => r.reason === 'not_found' || r.reason === 'forbidden' || r.reason === 'wrong_game';
   const QUIET = { ok: false, quiet: true };
+
+  // The people in the room talk through the chat every game shares (src/ui/chat.js). A line goes
+  // straight to the server and never waits for a move: it is not part of the game. Bots do not chat.
+  Chat.bind({
+    say(text, id) {
+      if (!net.on) return Promise.resolve(null);
+      const room = net.code;
+      return request({ op: 'say', code: net.code, token: net.token, text, id }).then((r) => {
+        if (!net.on || net.code !== room) return null;
+        if (!r.ok && isOut('say', r)) { quit(r); return null; }
+        return r;
+      });
+    },
+    color: (c) => (Art.COLORS[c] || Art.COLORS.crimson).fill,
+    me: () => (net.view && net.view.seats[net.view.you]) || null,
+    toast: (msg) => U.toast(msg, ''),
+  });
 
   // A request the player made that must not be sent twice: input is blocked until it is answered.
   function call(body) {
@@ -102,10 +120,10 @@
   };
   // resolves to { hint } for the position on screen, or null if there is nothing to show
   Net.hint = function () {
-    const v0 = net.v;
+    const v0 = net.view ? net.view.v : -1;
     return call({ op: 'hint' }).then((r) => {
       if (!r.ok) { if (!r.quiet) U.toast(r.error || UNREACHABLE, 'err'); return null; }
-      return net.on && net.v === v0 ? { hint: r.hint || null } : null; // the table moved on while we asked
+      return net.on && net.view && net.view.v === v0 ? { hint: r.hint || null } : null; // the table moved on while we asked
     });
   };
 
@@ -113,6 +131,7 @@
   // Every answer that carries a view comes through here. Only a newer version is taken.
   function take(view) {
     if (!net.on || !view || view.code !== net.code) return false;
+    Chat.hear(view.chat); // lines are told apart by their number, so even a stale view may bring some
     if (net.view && view.v <= net.v) return false;
     const prev = net.view;
     // most views carry no presence for people (it is only read with a heartbeat): keep what we knew
@@ -123,6 +142,7 @@
     });
     net.view = view;
     net.v = view.v;
+    Chat.room(view);
     net.vAt = Date.now();
     net.seat = view.you;
     if (view.state) {
@@ -200,7 +220,11 @@
           else if (++net.quick >= 3) net.plain = true;
         }
         if (r.view) take(r.view);
-        else if (r.online) presence(r.online);
+        else {
+          // only the chat moved: nothing is redrawn, and the next poll waits on the new version
+          if (r.chat) { Chat.hear(r.chat); if (Number.isInteger(r.v) && r.v > net.v) net.v = r.v; }
+          if (r.online) presence(r.online);
+        }
       } else if (isOut('poll', r)) {
         quit(r);
         return;
@@ -281,6 +305,7 @@
     });
     Object.assign(ui, { modal: null, mode: null, hint: null, trade: null, peek: false });
     setLost(false);
+    Chat.enter(code);
   }
   // after a successful create or join
   function enter(r, name) {
@@ -310,6 +335,7 @@
     Object.assign(net, { on: false, solo: null, view: null, v: -1, code: null, token: null, seat: -1, ticking: false });
     store.del(KEY);
     setLost(false);
+    Chat.leave();
     U.setBusy(false);
     if (U.playable(st)) {
       U.state = st;
@@ -453,7 +479,7 @@
     const body =
       codeBlock() +
       `<div class="lobby sf-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of ${v.seats.length}</p>${seatsHTML(v, true)}` +
-      `<p class="muted" id="lobby-order">The turn order is drawn at random when the game starts.</p></div>` +
+      `<p class="muted" id="lobby-order">The turn order is drawn at random when the game starts.</p><div class="chat-slot" id="chat-slot"></div></div>` +
       `<div class="lobby-col"><p class="dlg-label">Game options</p>${optsHTML(v)}</div></div>`;
     // the line that says what happens next sits beside the buttons, where it is always in view
     const next = host

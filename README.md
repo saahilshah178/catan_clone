@@ -227,6 +227,13 @@ In Oakhaven an offer to everyone is answered seat by seat: each person from thei
 bot inside the request; the table waits for every answer, and when several accept, the player who
 asked chooses whom to trade with.
 
+**Chat.** Everyone in a room can talk to the others, in all five games. In the lobby the chat sits
+under the seats. At the table a **Chat** button in the corner opens it; when something is said
+while it is closed, the button counts the new lines and a short toast shows the latest. Only people
+chat: a bot never writes a line, and the server takes one only from someone seated in the room.
+The room remembers the last 80 lines (240 characters each), so a friend who joins later, or
+reloads the page, can read back. The chat goes when the room does.
+
 How it works:
 
 - The server owns the game. Browsers send one request per move to `POST /api/room` and poll
@@ -239,6 +246,9 @@ How it works:
   other. A room is deleted when the last person leaves, or a day after its last move.
 - Bots run on the server. Whoever is connected nudges them along one move at a time, so
   everyone watches the same paced turn.
+- Chat lines are kept with the room and are not part of the game. A line does not redraw anyone's
+  table: a browser that already shows the latest position is sent the new lines alone. One person
+  may send five lines in ten seconds.
 
 Run it locally with rooms kept in memory:
 
@@ -313,6 +323,14 @@ node test/classic/rooms.js 3
 
 ```bash
 node test/classic/online.js
+```
+
+```bash
+node test/chat.js
+```
+
+```bash
+node test/chat_ui.js
 ```
 
 ```bash
