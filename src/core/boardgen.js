@@ -1,5 +1,6 @@
 /* Catan — seeded RNG and fair island generation.
- * BH.generateBoard builds the 19-hex island, or with `big` the 30-hex island of the 5–6 player box. */
+ * BH.generateBoard builds the 19-hex island, or with `big` the 30-hex island of the 5–6 player box,
+ * or with `huge` the 44-hex island of this project's own 7–8 player box. */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
@@ -48,6 +49,25 @@
   BH.BIG_BOX = { tiles: BIG_TILE_BAG, numbers: BIG_NUMBER_BAG, ports: BIG_PORT_BAG };
   // with six hexes of a kind the big island allows a few more touching pairs of the same terrain
   const BIG_CLUMPS = { each: 2, total: 5 };
+
+  /* The 7–8 player box (this project's own design, no such box is in print): 44 hexes, 42 number
+   * discs, 13 ports. The bags are the classic core's (CL.HUGE), copied here because this page does
+   * not load the classic core: nine forests and pastures, eight of each other terrain, two deserts;
+   * three 2s and 12s, four each of 3, 6, 8 and 11, five each of 4, 5, 9 and 10; six 3:1 ports, two
+   * wool, two wheat and one each of the rest. */
+  const HUGE_TILE_BAG = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+    'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+    'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+    'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills',
+    'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+    'desert', 'desert',
+  ];
+  const HUGE_NUMBER_BAG = [2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 11, 11, 11, 11, 12, 12, 12];
+  const HUGE_PORT_BAG = ['any', 'any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wool', 'wheat', 'wheat', 'ore'];
+  BH.HUGE_BOX = { tiles: HUGE_TILE_BAG, numbers: HUGE_NUMBER_BAG, ports: HUGE_PORT_BAG };
+  // nine hexes of a kind: a few more touching pairs again (the classic core's CL.HUGE_CLUMPS)
+  const HUGE_CLUMPS = { each: 3, total: 9 };
 
   function tilesFair(topo, tiles, limit) {
     // no terrain may form a clump: at most one touching pair per terrain, two pairs island-wide
@@ -149,25 +169,25 @@
     return last;
   }
 
-  // ---- the big island
-  function drawBigTiles(topo, box, fair) {
+  // ---- the big island (and the huge one: `set` is the box whose bags are drawn)
+  function drawBigTiles(topo, box, fair, set) {
     let last = null;
     for (let n = 0; n < 5000; n++) {
-      const tiles = BH.shuffle(box, BIG_TILE_BAG.slice());
+      const tiles = BH.shuffle(box, set.tiles.slice());
       last = tiles;
-      if (!fair || tilesFair(topo, tiles, BIG_CLUMPS)) return tiles;
+      if (!fair || tilesFair(topo, tiles, set.clumps)) return tiles;
     }
     return last;
   }
 
-  /* With 28 discs a plain shuffle almost never passes every fair rule at once, so this starts from a
-   * shuffle and swaps pairs of discs, keeping a swap whenever it adds no fault, until none are left. */
-  function drawBigNumbers(topo, box, tiles, fair) {
+  /* With 28 discs (or 42) a plain shuffle almost never passes every fair rule at once, so this starts
+   * from a shuffle and swaps pairs of discs, keeping a swap whenever it adds no fault, until none are left. */
+  function drawBigNumbers(topo, box, tiles, fair, set) {
     const spots = [];
     tiles.forEach((t, i) => { if (t !== 'desert') spots.push(i); });
     let last = null;
     for (let round = 0; round < 40; round++) {
-      const bag = BH.shuffle(box, BIG_NUMBER_BAG.slice());
+      const bag = BH.shuffle(box, set.numbers.slice());
       const nums = tiles.map(() => 0);
       for (const h of spots) nums[h] = bag.pop();
       last = nums;
@@ -186,23 +206,28 @@
     return last;
   }
 
-  function generateBig(box, opts) {
-    const topo = BH.topo(true);
+  const BIG_SET = { tiles: BIG_TILE_BAG, numbers: BIG_NUMBER_BAG, ports: BIG_PORT_BAG, clumps: BIG_CLUMPS };
+  const HUGE_SET = { tiles: HUGE_TILE_BAG, numbers: HUGE_NUMBER_BAG, ports: HUGE_PORT_BAG, clumps: HUGE_CLUMPS };
+
+  function generateBig(box, opts, huge) {
+    const topo = BH.topo(huge ? 'huge' : true);
+    const set = huge ? HUGE_SET : BIG_SET;
     const fair = opts.fair !== false;
-    const tiles = drawBigTiles(topo, opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true);
-    const nums = drawBigNumbers(topo, opts.shuffleNumbers ? box : { rng: 0x0badcafe }, tiles, opts.shuffleNumbers ? fair : true);
-    const bag = BH.shuffle(opts.shufflePorts ? box : { rng: 0x00c0ffee }, BIG_PORT_BAG.slice());
+    const tiles = drawBigTiles(topo, opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true, set);
+    const nums = drawBigNumbers(topo, opts.shuffleNumbers ? box : { rng: 0x0badcafe }, tiles, opts.shuffleNumbers ? fair : true, set);
+    const bag = BH.shuffle(opts.shufflePorts ? box : { rng: 0x00c0ffee }, set.ports.slice());
     const hexes = tiles.map((t, i) => ({ terrain: t, num: nums[i] }));
     const ports = topo.portSlots.map((edge, i) => ({ edge, type: bag[i] }));
-    return { hexes, ports, big: true };
+    return huge ? { hexes, ports, big: true, huge: true } : { hexes, ports, big: true };
   }
 
-  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair, big } — anything not shuffled comes from
-   * the house chart (a fixed seed run through the same fair generator). `big` builds the 30-hex
-   * island of the 5–6 player box. */
+  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair, big, huge } — anything not shuffled comes
+   * from the house chart (a fixed seed run through the same fair generator). `big` builds the 30-hex
+   * island of the 5–6 player box, `huge` the 44-hex island of the 7–8 player box. */
   BH.generateBoard = function (box, opts) {
     opts = opts || {};
-    if (opts.big) return generateBig(box, opts);
+    if (opts.huge) return generateBig(box, opts, true);
+    if (opts.big) return generateBig(box, opts, false);
     const topo = BH.topo();
     const fair = opts.fair !== false;
     const house = { rng: 0x5eed1234 };
@@ -216,12 +241,13 @@
     return { hexes, ports };
   };
 
-  // `board` is a generated board or a game state; the big island is told apart by its 30 hexes
+  // `board` is a generated board or a game state; the big and huge islands are told apart by their 30 and 44 hexes
   BH.boardFairnessReport = function (board) {
+    const huge = board.hexes.length === HUGE_TILE_BAG.length;
     const big = board.hexes.length === BIG_TILE_BAG.length;
-    const topo = BH.topo(big);
+    const topo = BH.topo(huge ? 'huge' : big);
     const tiles = board.hexes.map((h) => h.terrain);
     const nums = board.hexes.map((h) => h.num);
-    return { tiles: tilesFair(topo, tiles, big ? BIG_CLUMPS : undefined), numbers: numbersFair(topo, tiles, nums) };
+    return { tiles: tilesFair(topo, tiles, huge ? HUGE_CLUMPS : big ? BIG_CLUMPS : undefined), numbers: numbersFair(topo, tiles, nums) };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

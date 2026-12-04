@@ -274,6 +274,36 @@ async function playOut(humans, maxSteps, onStep) {
     eq(annSeats.size, 6, 'the host was drawn into every seat over 60 games');
     ok(seen.size > 8, 'people and bots mix: ' + seen.size + ' patterns');
   });
+  await test('seven and eight seats: the lobby grows and shrinks, eight names and colours, the huge island', async () => {
+    const store = memoryStore();
+    const a = client(store), b = client(store);
+    await a.create('Ann');
+    ok((await a.call('opts', { opts: { players: 8 } })).ok);
+    eq([a.view.opts.players, a.view.seats.length], [8, 8]);
+    ok((await b.join(a.code, 'Bo')).ok);
+    for (let i = 2; i < 7; i++) ok((await client(store).join(a.code, 'P' + i)).ok, 'person ' + i + ' joins');
+    eq(a.view.seats.filter((s) => s.kind === 'human').length, 1, 'the host has not polled yet');
+    await a.poll();
+    eq(a.view.seats.filter((s) => s.kind === 'human').length, 7);
+    eq((await a.call('opts', { opts: { players: 6 } })).reason, 'bad_request', 'seven people do not fit six seats');
+    ok((await a.call('opts', { opts: { players: 7 } })).ok, 'seven people fit seven seats');
+    eq(a.view.seats.length, 7);
+    eq((await client(store).join(a.code, 'Late')).reason, 'full');
+    ok((await a.call('opts', { opts: { players: 8 } })).ok);
+    const annSeats = new Set();
+    for (let g = 0; g < 40; g++) {
+      ok((await a.call('start')).ok);
+      const v = a.view;
+      eq([v.seats.length, v.state.players.length, v.state.big, v.state.huge, v.state.paired, v.state.hexes.length], [8, 8, true, true, true, 44]);
+      eq(new Set(v.seats.map((s) => s.name)).size, 8, 'eight different names: ' + v.seats.map((s) => s.name));
+      eq(new Set(v.seats.map((s) => s.color)).size, 8, 'eight different colours');
+      eq(v.state.players.map((p) => p.name + p.color), v.seats.map((s) => s.name + s.color));
+      eq(v.state.supply.wood + v.state.supply.coin, 54, '30 wood and 24 coin in the supply');
+      annSeats.add(v.you);
+      ok((await a.call('rematch')).ok);
+    }
+    ok(annSeats.size >= 7, 'the host was drawn into nearly every seat over 40 games: ' + annSeats.size);
+  });
 
   console.log('playing');
   await test('moves: only the seat whose decision it is, illegal moves refused, stale ticks ignored', async () => {
@@ -382,8 +412,8 @@ async function playOut(humans, maxSteps, onStep) {
     });
   }
 
-  console.log('five and six players (the big island, the paired players turn)');
-  for (const [n, people] of [[5, 2], [6, 3]]) {
+  console.log('five to eight players (the big and huge islands, the paired players turn)');
+  for (const [n, people] of [[5, 2], [6, 3], [7, 3], [8, 4]]) {
     const count = Math.max(1, Math.ceil(games / 2));
     await test(count + ' games with ' + n + ' players (' + people + ' people) finish, nothing private leaks, player 2 cannot trade with players', async () => {
       let turns = 0, refused = 0, p2wins = 0;
@@ -397,11 +427,12 @@ async function playOut(humans, maxSteps, onStep) {
         for (let i = people; i < n; i++) await humans[0].call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][(g + i) % 3] });
         ok((await humans[0].call('start')).ok);
         const st0 = humans[0].view.state;
-        eq([st0.players.length, st0.big, st0.paired, st0.hexes.length], [n, true, true, 30]);
+        eq([st0.players.length, st0.big, st0.paired, !!st0.huge, st0.hexes.length], [n, true, true, n >= 7, n >= 7 ? 44 : 30]);
         let tried = false;
-        await playOut(humans, 9000, async (d, actor) => {
+        await playOut(humans, 12000, async (d, actor) => {
           if (!d.paired) return;
           eq([d.player, d.type], [actor.view.state.p2, 'main'], 'the paired decision belongs to player 2');
+          eq(d.player, (actor.view.state.cur + (n >= 7 ? 4 : 3)) % n, 'player 2 sits three seats on (four with seven or eight)');
           if (tried) return;
           tried = true;
           const hand = actor.view.state.players[actor.seat].hand;

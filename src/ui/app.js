@@ -11,7 +11,7 @@
   const low = (k) => LABEL[k].toLowerCase();
   U.esc = esc;
 
-  // the island of the game on the table (the bigger one in a 5–6 player game)
+  // the island of the game on the table (the bigger one in a 5–6 player game, the huge one with 7–8)
   const topoOf = () => BH.topoFor(U.state);
   U.topo = topoOf;
 
@@ -31,22 +31,30 @@
   const decision = () => (backdrop() ? { type: 'wait', player: -1 } : E.decision(U.state));
   U.decision = decision;
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'],
+    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'],
     shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 13,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
   // the rivals of a solo game, in the order the room server seats its bots (seat 0 is you)
-  const BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Tilda', 'Fenn'];
+  const BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Tilda', 'Fenn', 'Gisela', 'Hob'];
   U.BOT_NAMES = BOT_NAMES;
-  // settings saved by an older version have three levels and no player count
+  // how many may sit at the table: 4 (the base box), 5–6 (the 5–6 box), 7–8 (this project's 7–8 box)
+  U.PLAYER_COUNTS = [4, 5, 6, 7, 8];
+  // settings saved by an older version have fewer levels (three, or five) and maybe no player count
   function cleanSettings(s) {
-    s.players = [4, 5, 6].includes(s.players) ? s.players : 4;
+    s.players = U.PLAYER_COUNTS.includes(s.players) ? s.players : 4;
     const lv = Array.isArray(s.levels) ? s.levels.filter((l) => LEVEL_LABEL[l]) : [];
-    while (lv.length < 5) lv.push('medium');
-    s.levels = lv.slice(0, 5);
+    while (lv.length < BOT_NAMES.length) lv.push('medium');
+    s.levels = lv.slice(0, BOT_NAMES.length);
     return s;
   }
   U.cleanSettings = cleanSettings;
+  // the line under the player count, in the New game dialog and the lobby
+  U.countNote = function (n) {
+    if (BH.isHuge(n)) return 'Seven or eight players deal the huge island (44 hexes) and a bigger supply again: this game\'s own set-up, as no 7–8 extension is published. Each turn a second player, four seats on, gets an action phase of their own: build and trade with the supply, but no roll and no trading with players.';
+    if (BH.isBig(n)) return 'Five or six players deal the bigger island and a bigger supply. Each turn a second player gets an action phase of their own: build and trade with the supply, but no roll and no trading with players.';
+    return 'Four players on the standard island. Choose 5 or 6 for the bigger island and the paired players turn, 7 or 8 for the huge island.';
+  };
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
   // ------------------------------------------------------------ storage
@@ -641,7 +649,7 @@
       if (p.vpCards.length) tags.push(`<span class="tag" title="${esc(p.vpCards.map((x) => CARDS[x].name).join(', '))}">Point card ×${p.vpCards.length}</span>`);
       for (const t of TRACK_IDS) if (st.halls[t] && st.halls[t].p === p.id) tags.push(`<span class="tag t-${t}" title="Metropolis: 2 victory points">${TRACKS[t].name} Metropolis</span>`);
       const tracks = TRACK_IDS.map((t) => `<span class="tl t-${t}" title="${TRACKS[t].name} level ${p.tracks[t]}">${icon(t, 'sm')}${p.tracks[t]}</span>`).join('');
-      // with five or six players two seats play each turn: a small 1 and 2 by their names
+      // with five or more players two seats play each turn: a small 1 and 2 by their names
       const seatNo = st.paired && st.phase !== 'setup' && st.phase !== 'over'
         ? (st.cur === p.id ? '<i class="seatno" title="Player 1 this turn: rolls and takes the turn">1</i>'
           : E.second(st) === p.id ? '<i class="seatno two" title="Player 2 this turn: takes an action phase after player 1 (no roll, no trading with players)">2</i>' : '') : '';
@@ -724,6 +732,7 @@
       if (fr.big && wrap) setTimeout(() => { wrap.scrollLeft = Math.max(0, (wrap.scrollWidth - wrap.clientWidth) / 2); }, 0);
     }
     boardEl.classList.toggle('big', fr.big);
+    boardEl.classList.toggle('ck-huge', fr.huge);
     boardEl.innerHTML = Board.render(st, {
       targets, fresh: ui.fresh, selected: ui.mode && ui.mode.type === 'knight' ? ui.mode.v : null,
       hint: ui.hint && ui.hint.action, pulseNum: ui.pulse, me: U.me,

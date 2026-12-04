@@ -11,14 +11,17 @@
  * normal turn, then player 2, the third seat to their left, takes an action phase of their own
  * (state.p2 is set while it lasts): no roll, no trading with other players, everything else as
  * usual, Alchemy excepted. Either can win during their own part. They play on the 30-hex island
- * (state.big); get the island for any state with BH.topoFor(state) (also E.topo).
+ * (state.big). Seven or eight players (this project's own 7–8 box, not a published one) play the
+ * same paired turn with player 2 the fourth seat to the left, on the 44-hex island (state.huge, with
+ * state.big also set); get the island for any state with BH.topoFor(state) (also E.topo).
  */
 (function (root) {
   'use strict';
   const BH = root.BH;
   const E = (BH.E = {});
   const { RES, GOODS, ALL, TERRAIN, TRACKS, TRACK_IDS, COST, LIMITS, CARDS, LABEL } = BH;
-  // the island a game is played on: BH.topo() for 3–4 players, BH.topo(true) for 5–6 (state.big)
+  // the island a game is played on: BH.topo() for 3–4 players, BH.topo(true) for 5–6 (state.big),
+  // BH.topo('huge') for 7–8 (state.huge)
   const T = BH.topoFor;
 
   // ---------------------------------------------------------------- helpers
@@ -60,9 +63,11 @@
       { name: 'Osric', color: 'ivory', bot: 'medium' },
       { name: 'Maud', color: 'violet', bot: 'medium' },
     ];
-    // five or six players: the 5–6 player box (bigger island and supply) and the paired players turn
+    if (defs.length > BH.MAX_PLAYERS) throw new Error('At most ' + BH.MAX_PLAYERS + ' players can play.');
+    // five or six players: the 5–6 player box (bigger island and supply) and the paired players turn;
+    // seven or eight: the 7–8 box, the huge island and a bigger supply again, with the same paired turn
     const box = BH.boxFor(defs.length);
-    const topo = BH.topo(box.big);
+    const topo = BH.topo(box.huge ? 'huge' : box.big);
     const state = {
       version: 1, seed, rng: seed, artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973, target: opts.target || 13,
       hexes: null, ports: null, players: [],
@@ -73,12 +78,12 @@
       decks: {}, halls: { science: null, trade: null, politics: null },
       longestRoute: null, roadLen: [],
       supply: Object.assign({}, box.supply),
-      big: box.big, paired: box.big, p2: null,
+      big: box.big, huge: box.huge, paired: box.big, p2: null,
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0,
       dice: null, rolls: new Array(13).fill(0), flags: { winds: [], offers: 0 },
       pending: [], steps: [], winner: null, log: [], seq: 0,
     };
-    const board = BH.generateBoard(state, box.big ? Object.assign({}, opts.board, { big: true }) : opts.board || {});
+    const board = BH.generateBoard(state, box.big ? Object.assign({}, opts.board, { big: true, huge: box.huge }) : opts.board || {});
     state.hexes = board.hexes;
     state.ports = board.ports;
     defs.forEach((d, i) => {
@@ -167,6 +172,8 @@
     // a game saved before five and six players were possible: four or fewer, the 19-hex island
     if (state.big == null) state.big = false;
     if (state.paired == null) state.paired = false;
+    // and before seven and eight: not the huge island
+    if (state.huge == null) state.huge = false;
     if (state.p2 === undefined) state.p2 = null;
     return walkOld(state) || dirty;
   };
@@ -200,13 +207,14 @@
 
   // ---------------------------------------------------------------- queries
   E.topo = T;
-  // the seat that is (or will be) player 2 this turn: the third to the left of player 1; -1 unless paired
-  E.second = (state) => (state.paired ? (state.cur + 3) % state.players.length : -1);
+  // the seat that is (or will be) player 2 this turn: the third to the left of player 1 (the fourth
+  // with seven or eight, so the pair sits across the table); -1 unless paired
+  E.second = (state) => (state.paired ? (state.cur + (state.huge ? 4 : 3)) % state.players.length : -1);
   // whose part of the turn it is: player 2 during their action phase, otherwise player 1
   E.actor = (state) => (state.p2 != null ? state.p2 : state.cur);
   // what the supply held at the start, and how many Defender of Catan tokens the game has
-  E.supplyStart = (state) => (state.big ? BH.SUPPLY_BIG : BH.SUPPLY_START);
-  E.defenderTokens = (state) => (state.big ? BH.DEFENDER_TOKENS_BIG : BH.DEFENDER_TOKENS);
+  E.supplyStart = (state) => (state.huge ? BH.SUPPLY_HUGE : state.big ? BH.SUPPLY_BIG : BH.SUPPLY_START);
+  E.defenderTokens = (state) => (state.huge ? BH.DEFENDER_TOKENS_HUGE : state.big ? BH.DEFENDER_TOKENS_BIG : BH.DEFENDER_TOKENS);
 
   E.handSize = (state, p) => sumHand(state.players[p].hand);
 

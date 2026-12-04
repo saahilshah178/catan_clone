@@ -687,7 +687,7 @@ test('13 points on your turn ends the game', () => {
 
 // ---------------------------------------------------------------- five and six players
 const BIG = BH.topo(true);
-const seats = (n) => Array.from({ length: n }, (x, i) => ({ name: 'P' + i, color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'][i], bot: null }));
+const seats = (n) => Array.from({ length: n }, (x, i) => ({ name: 'P' + i, color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber', 'teal', 'rose'][i], bot: null }));
 // a blank mid-game position for n players: seat 0 is player 1, in the main phase
 function blankN(n, seed) {
   const st = E.newGame({ seed: seed || 7, first: 0, players: seats(n) });
@@ -1040,6 +1040,212 @@ test('bots and hints: player 2 gets a legal move, never a player trade', () => {
       const hint = BH.Bot.advise(st);
       ok(hint && hint.action && E.tryApply(E.clone(st), hint.action).ok, 'hint is legal');
       const a = BH.Bot.choose(st, ['easy', 'medium', 'hard'][i % 3]);
+      if (d.paired && a.t === 'end_turn') parts++;
+      E.apply(st, a);
+    }
+    ok(parts > 0, 'player 2 parts were played');
+  }
+  eq(BH.Bot.stats.errors, 0, 'no bot errors');
+});
+
+// ---------------------------------------------------------------- seven and eight players
+const HUGE = BH.topo('huge');
+
+console.log('seven and eight players: the island');
+test('the huge island: 44 hexes in rows of 4-5-6-7-7-6-5-4, 112 intersections, 155 edges, 13 ports', () => {
+  eq([HUGE.hexes.length, HUGE.verts.length, HUGE.edges.length, HUGE.coast.length, HUGE.portSlots.length], [44, 112, 155, 46, 13]);
+  eq([HUGE.big, HUGE.huge, BIG.huge, BH.topo().huge], [true, true, false, false]);
+  const rows = {};
+  for (const h of HUGE.hexes) rows[h.r] = (rows[h.r] || 0) + 1;
+  eq([-4, -3, -2, -1, 0, 1, 2, 3].map((r) => rows[r]), [4, 5, 6, 7, 7, 6, 5, 4]);
+  // the classic core's huge island: r in [-4, 3], q in [-3, 3], q + r in [-4, 3]
+  ok(HUGE.hexes.every((h) => h.q >= -3 && h.q <= 3 && h.r >= -4 && h.r <= 3 && h.q + h.r >= -4 && h.q + h.r <= 3), 'the shape');
+  const used = new Set();
+  for (const e of HUGE.portSlots) {
+    ok(HUGE.edges[e].coastal, 'ports sit on the coast');
+    for (const v of [HUGE.edges[e].a, HUGE.edges[e].b]) { ok(!used.has(v), 'ports share an intersection'); used.add(v); }
+  }
+  // spaced 4-3 round the 46 coast lanes
+  const at = HUGE.portSlots.map((e) => HUGE.coast.indexOf(e));
+  eq(at.slice(1).map((x, i) => x - at[i]), [4, 3, 4, 3, 4, 3, 4, 3, 4, 3, 4, 3]);
+  ok(BH.topo('huge') === HUGE && BH.topo(true) === BIG && BH.topo().hexes.length === 19, 'each island is built once');
+  ok(BH.topoFor({ big: true, huge: true }) === HUGE && BH.topoFor({ huge: true }) === HUGE && BH.topoFor({ big: true, huge: false }) === BIG);
+});
+test('huge boards: the 7-8 box of tiles, discs and ports, fair every time', () => {
+  const sorted = (a) => a.slice().sort();
+  for (let s = 1; s <= 40; s++) {
+    const n = 7 + (s % 2);
+    const shuffled = s % 4 !== 0;
+    const st = E.newGame({ seed: s, players: seats(n), board: { shuffleTiles: shuffled, shuffleNumbers: shuffled, shufflePorts: shuffled } });
+    eq(st.hexes.length, 44);
+    const rep = BH.boardFairnessReport({ hexes: st.hexes });
+    ok(rep.tiles && rep.numbers, 'seed ' + s + ' is unfair');
+    const count = {};
+    st.hexes.forEach((h) => { count[h.terrain] = (count[h.terrain] || 0) + 1; });
+    eq(['forest', 'pasture', 'fields', 'hills', 'mountains', 'desert'].map((t) => count[t]), [9, 9, 8, 8, 8, 2], 'tile mix');
+    eq(st.hexes.map((h) => h.num).filter(Boolean).sort((a, b) => a - b),
+      [2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 11, 11, 11, 11, 12, 12, 12]);
+    ok(st.hexes.every((h) => (h.terrain === 'desert') === !h.num), 'deserts and only deserts have no disc');
+    eq(sorted(st.ports.map((p) => p.type)), sorted(['any', 'any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wool', 'wheat', 'wheat', 'ore']));
+    eq(st.ports.map((p) => p.edge), HUGE.portSlots);
+  }
+  eq(BH.generateBoard({ rng: 1 }, { big: true, huge: true }), BH.generateBoard({ rng: 2 }, { huge: true }), 'the house chart is fixed');
+});
+test('the box: 7 or 8 players get the huge island, 30 of each resource, 24 of each commodity, 10 tokens', () => {
+  for (const n of [7, 8]) {
+    const st = E.newGame({ seed: 4, players: seats(n) });
+    eq([st.big, st.huge, st.paired, st.p2, st.target], [true, true, true, null, 13]);
+    eq([st.buildings.length, st.knights.length, st.roads.length], [112, 112, 155]);
+    eq(st.supply, { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30, paper: 24, cloth: 24, coin: 24 });
+    eq([E.supplyStart(st), E.defenderTokens(st)], [BH.SUPPLY_HUGE, 10]);
+    eq(BH.TRACK_IDS.map((t) => st.decks[t].length), [18, 18, 18], 'the same 54 progress cards');
+    eq(E.pieces(st, n - 1), { roads: 15, settlements: 5, cities: 4, walls: 3, knights: [0, 2, 2, 2] }, 'pieces per player unchanged');
+    ok(E.topo(st) === HUGE);
+  }
+  for (const n of [5, 6]) {
+    const st = E.newGame({ seed: 4, players: seats(n) });
+    eq([st.big, st.huge, st.hexes.length, st.supply.wood, st.supply.coin, E.defenderTokens(st)], [true, false, 30, 24, 18, 8]);
+  }
+  eq([BH.boxFor(4).huge, BH.boxFor(6).huge, BH.boxFor(7).huge, BH.boxFor(8).big], [false, false, true, true]);
+  let refused = false;
+  try { E.newGame({ seed: 4, players: seats(8).concat([{ name: 'P8', color: 'crimson', bot: null }]) }); } catch (e) { refused = true; }
+  ok(refused, 'nine players are refused');
+});
+test('setup with eight: settlements clockwise, then cities back the other way', () => {
+  const st = E.newGame({ seed: 3, first: 5, players: seats(8) });
+  const order = [];
+  for (let i = 0; i < 16; i++) {
+    const d = E.decision(st);
+    order.push(d.player + (d.kind === 'city' ? 'c' : 's'));
+    E.apply(st, { t: 'place_building', v: E.setupSpots(st)[0] });
+    E.apply(st, E.actions(st)[0]);
+  }
+  eq(order.join(' '), '5s 6s 7s 0s 1s 2s 3s 4s 4c 3c 2c 1c 0c 7c 6c 5c');
+  eq([st.phase, st.cur, st.p2, E.second(st)], ['preroll', 5, null, 1]);
+});
+
+console.log('seven and eight players: the paired players turn');
+test('player 2 is the fourth seat to the left of player 1, with seven and with eight', () => {
+  const st7 = blankN(7), st8 = blankN(8);
+  eq([0, 1, 2, 3, 4, 5, 6].map((c) => { st7.cur = c; return E.second(st7); }), [4, 5, 6, 0, 1, 2, 3]);
+  eq([0, 1, 2, 3, 4, 5, 6, 7].map((c) => { st8.cur = c; return E.second(st8); }), [4, 5, 6, 7, 0, 1, 2, 3]);
+  // a game of six saved before there was a huge flag keeps the third seat
+  const st6 = blankN(6);
+  delete st6.huge;
+  E.migrate(st6);
+  eq([st6.huge, E.second(st6)], [false, 3]);
+});
+test('with seven and eight: player 1 ends, player 2 four seats on takes an action phase, then the turn passes', () => {
+  for (const n of [7, 8]) {
+    const st = blankN(n);
+    const dice = st.dice;
+    E.apply(st, { t: 'end_turn' });
+    eq([st.cur, st.p2, st.turn, st.phase, E.actor(st)], [0, 4, 10, 'main', 4]);
+    eq(E.decision(st), { type: 'main', player: 4, paired: true });
+    eq(st.dice, dice, 'player 2 does not roll');
+    eq([st.log[st.log.length - 1].kind, st.log[st.log.length - 1].p], ['pair', 4]);
+    E.apply(st, { t: 'end_turn' });
+    eq([st.cur, st.p2, st.turn, st.phase, E.second(st)], [1, null, 11, 'preroll', 5]);
+    E.apply(st, { t: 'roll' });
+    const box = { rng: 3 };
+    while (E.decision(st).type !== 'main') E.apply(st, E.randomAction(st, box));
+    E.apply(st, { t: 'end_turn' });
+    eq([st.cur, st.p2], [1, 5]);
+    // the last seat's player 2 wraps round the table
+    E.apply(st, { t: 'end_turn' });
+    st.cur = n - 1; st.phase = 'main';
+    E.apply(st, { t: 'end_turn' });
+    eq(st.p2, (n - 1 + 4) % n);
+  }
+});
+test('player 2 with eight: no player trades, no roll, no Alchemy; supply trades and building as usual', () => {
+  const st = blankN(8);
+  E.apply(st, { t: 'end_turn' });
+  give(st, 4, { wool: 5 }); give(st, 0, { ore: 2 });
+  hold(st, 4, 'alchemy');
+  const r = E.tryApply(st, { t: 'offer_trade', to: 0, give: { wool: 1 }, get: { ore: 1 } });
+  ok(!r.ok && /Player 2 may not trade with other players/.test(r.error), r.error);
+  throws(() => E.apply(st, { t: 'roll' }), 'no roll');
+  ok(E.actions(st).every((a) => a.t !== 'offer_trade' && a.t !== 'roll' && a.card !== 'alchemy'));
+  E.apply(st, { t: 'supply_trade', give: 'wool', get: 'brick' });
+  eq([st.players[4].hand.wool, st.players[4].hand.brick], [1, 1]);
+  const o = outpost(st, 4, spreadOn(HUGE, 1)[0], 2);
+  give(st, 4, { wood: 1, wheat: 2, ore: 3 });
+  E.apply(st, { t: 'build_road', e: E.roadSpots(st, 4).find((x) => !o.edges.includes(x)) });
+  E.apply(st, { t: 'build_city', v: o.verts[0] });
+  eq(st.buildings[o.verts[0]].type, 'city');
+  eq(E.decision(st), { type: 'main', player: 4, paired: true });
+});
+test('player 2 reaching 13 with seven wins at once; player 1 at 13 ends the turn before player 2', () => {
+  const st = blankN(7);
+  E.apply(st, { t: 'end_turn' });
+  st.players[4].tokens = 11;
+  const o = outpost(st, 4, spreadOn(HUGE, 1)[0], 2);
+  give(st, 4, { wheat: 2, ore: 3 });
+  E.apply(st, { t: 'build_city', v: o.verts[0] });
+  eq([st.phase, st.winner], ['over', 4]);
+  const st2 = blankN(8);
+  const o2 = outpost(st2, 0, spreadOn(HUGE, 1)[0], 2);
+  st2.players[0].tokens = 11;
+  give(st2, 0, { wood: 1, brick: 1, wool: 1, wheat: 1 });
+  E.apply(st2, { t: 'build_settlement', v: o2.verts[2] });
+  eq([st2.phase, st2.winner, st2.p2], ['over', 0, null]);
+  const st3 = blankN(8);
+  st3.players[3].tokens = 13; // the third seat on is not player 2 with eight
+  E.apply(st3, { t: 'end_turn' });
+  eq([st3.phase, st3.winner, st3.p2], ['main', null, 4]);
+});
+test('raids with eight: barbarians count every city, ten tokens exist', () => {
+  const st = blankN(8);
+  const vs = spreadOn(HUGE, 8);
+  B(st, vs[0], 0, 'city'); B(st, vs[1], 6, 'city'); B(st, vs[2], 7, 'city');
+  G(st, vs[4], 7, 3, true);
+  eq([E.raidForecast(st).strength, E.raidForecast(st).defense], [3, 3]);
+  st.players[1].tokens = 8;
+  forceRaid(st);
+  eq([st.lastRaid.held, st.lastRaid.hero, st.players[7].tokens], [true, 7, 1], 'the ninth of ten tokens');
+  eq(st.hexes[st.robber].terrain, 'desert');
+  const st2 = blankN(8);
+  B(st2, vs[0], 0, 'city'); B(st2, vs[1], 6, 'city');
+  G(st2, vs[4], 7, 3, true);
+  st2.players[1].tokens = 10;
+  forceRaid(st2);
+  eq([st2.lastRaid.held, st2.lastRaid.hero, st2.players[7].tokens], [true, null, 0], 'all ten handed out');
+  const st3 = blankN(7);
+  B(st3, vs[0], 0, 'city'); B(st3, vs[1], 6, 'city'); B(st3, vs[2], 2, 'city');
+  G(st3, vs[4], 5, 1, true);
+  forceRaid(st3);
+  eq([st3.lastRaid.held, st3.lastRaid.razed.slice().sort()], [false, [0, 2, 6]], 'too weak: every city owner who sent no knight is pillaged');
+});
+test('views and old saves with eight: huge passes through, nothing private reaches an eighth seat', () => {
+  const st = blankN(8);
+  E.apply(st, { t: 'end_turn' });
+  give(st, 4, { ore: 2 }); hold(st, 4, 'wedding');
+  const v = E.viewFor(st, 7);
+  eq([v.paired, v.p2, v.big, v.huge], [true, 4, true, true]);
+  eq([v.players[4].hand.ore, v.players[4].cards, E.handSize(v, 4)], [0, ['?'], 2]);
+  eq(E.decision(v), E.decision(st));
+  ok(E.topo(v) === HUGE);
+  const old = blank();
+  delete old.big; delete old.paired; delete old.p2; delete old.huge;
+  E.migrate(old);
+  eq([old.big, old.huge, old.paired, old.p2], [false, false, false, null]);
+  ok(E.topo(old) === BH.topo());
+});
+test('bots and hints with seven and eight: player 2 gets a legal move, never a player trade', () => {
+  for (const n of [7, 8]) {
+    const st = E.newGame({ seed: 30 + n, players: seats(n).map((s) => Object.assign(s, { bot: 'hard' })) });
+    let parts = 0;
+    for (let i = 0; i < 5000 && st.phase !== 'over' && parts < 25; i++) {
+      const d = E.decision(st);
+      for (const level of ['easy', 'medium', 'hard']) {
+        const a = BH.Bot.choose(E.clone(st), level);
+        if (d.paired) ok(a.t !== 'offer_trade', level + ' bot offered a trade as player 2');
+      }
+      const hint = BH.Bot.advise(st);
+      ok(hint && hint.action && E.tryApply(E.clone(st), hint.action).ok, 'hint is legal');
+      const a = BH.Bot.choose(st, ['easy', 'medium', 'hard'][i % 3]);
+      if (d.paired) eq(d.player, (st.cur + 4) % n, 'player 2 is four seats on');
       if (d.paired && a.t === 'end_turn') parts++;
       E.apply(st, a);
     }
