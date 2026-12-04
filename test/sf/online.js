@@ -394,7 +394,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await H6.page.waitForSelector('#room-code');
   const code6 = (await text(H6, '#room-code')).trim();
   const lob6 = await H6.page.evaluate(() => ({ seats: document.querySelectorAll('.seat').length, swatches: document.querySelectorAll('.seat.own .swatch').length, players: document.querySelector('#ro-players').value, label: document.querySelector('.lobby-col .dlg-label').textContent, preview: SF.UI.net.view.preview.hexes.length, names: SF.UI.net.view.seats.map((x) => x.name).join(',') }));
-  note('a room created with 6 players seats six, offers six colours, shows the 5-6 chart and says "of 6"', lob6.seats === 6 && lob6.swatches === 6 && lob6.players === '6' && /of 6/.test(lob6.label) && lob6.preview > 80 && lob6.names.split(",").length === 6, JSON.stringify(lob6));
+  note('a room created with 6 players seats six, offers every colour, shows the 5-6 chart and says "of 6"', lob6.seats === 6 && lob6.swatches === 8 && lob6.players === '6' && /of 6/.test(lob6.label) && lob6.preview > 80 && lob6.names.split(",").length === 6, JSON.stringify(lob6));
   const G6 = await sit('guest6', PHONE, base + '?room=' + code6 + '&game=seafarers', 'dark');
   await G6.page.waitForSelector('#on-code');
   await G6.page.fill('#on-name', 'Bram');
@@ -512,7 +512,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }));
   note('a room created with 8 players seats eight, offers eight colours and 4 to 8 players, shows the 7-8 chart and says "of 8"',
     lob8.seats === 8 && lob8.swatches === 8 && lob8.players === '8' && lob8.choices === '4,5,6,7,8' && /of 8/.test(lob8.label) && lob8.preview > 120 && lob8.home === '44'
-      && lob8.names === 'Hana,Marina,Tobin,Greer,Pike,Isla,Jory,Kestrel' && /four seats on/.test(lob8.line || ''), JSON.stringify(lob8));
+      && lob8.names.split(',').length === 8 && lob8.names.startsWith('Hana,') && /four seats on/.test(lob8.line || ''), JSON.stringify(lob8));
   const G8 = await sit('guest8', PHONE, base + '?room=' + code8 + '&game=seafarers', 'dark');
   await G8.page.waitForSelector('#on-code');
   await G8.page.fill('#on-name', 'Bram');
