@@ -9,6 +9,9 @@
   const PIPS = BH.PIPS;
   const hot = (n) => n === 6 || n === 8;
   const isLandT = (t) => t !== 'sea' && t != null;
+  // red numbers one terrain may hold: two, or three on the 7–8 charts where a terrain has more than 8
+  // numbered hexes (no 3–4 or 5–6 chart has that many, so the rule is the same for them as ever)
+  const hotCap = (count) => (count > 8 ? 3 : 2);
 
   function hashStr(s) {
     let h = 0x811c9dc5;
@@ -98,7 +101,7 @@
       if (hot(nums[i])) hots[t] = (hots[t] || 0) + 1;
     }
     for (const t in tot) {
-      if ((hots[t] || 0) > 2) return false;
+      if ((hots[t] || 0) > hotCap(cnt[t])) return false;
       if (cnt[t] < 2) continue;
       const avg = tot[t] / cnt[t];
       if (avg < 2.4 || avg > 4.0) return false;
@@ -155,7 +158,7 @@
       if (hot(nums[i])) hots[t] = (hots[t] || 0) + 1;
     }
     for (const t in tot) {
-      if ((hots[t] || 0) > 2) n += hots[t] - 2;
+      if ((hots[t] || 0) > hotCap(cnt[t])) n += hots[t] - hotCap(cnt[t]);
       if (cnt[t] < 2) continue;
       const avg = tot[t] / cnt[t];
       if (avg < 2.4 || avg > 4.0) n++;
@@ -187,16 +190,17 @@
 
   // ------------------------------------------------------------------ generation
   /* opts: { players, shuffleTiles, shuffleNumbers, shufflePorts, fair }. With 5 or 6 `players` the
-   * scenario's 5–6 chart is dealt (SF.scenarioFor); anything else deals the 3–4 chart exactly as before. */
+   * scenario's 5–6 chart is dealt (SF.scenarioFor), with 7 or 8 its 7–8 chart; anything else deals the 3–4
+   * chart exactly as before. The 7–8 charts are dealt and settled like the 5–6 ones. */
   SF.generateBoard = function (box, scenarioId, opts) {
     opts = opts || {};
     const sc = SF.scenarioFor(scenarioId, opts.players || 4);
-    const big = !!sc.big;
+    const big = !!sc.big, huge = !!sc.huge;
     const fair = opts.fair !== false;
-    const hseed = hashStr(big ? sc.id + ':56' : sc.id);
+    const hseed = hashStr(huge ? sc.id + ':78' : big ? sc.id + ':56' : sc.id);
     let layout = sc.layout, bags = sc.bags;
     if (sc.generated) {
-      const g = big ? SF.randomLayoutBig(box) : SF.randomLayout(box);
+      const g = huge ? SF.randomLayoutHuge(box) : big ? SF.randomLayoutBig(box) : SF.randomLayout(box);
       layout = g.layout;
       bags = g.bags;
     }

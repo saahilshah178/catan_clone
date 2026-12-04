@@ -1,7 +1,8 @@
 // Saltwind Isles online play, end to end: real browser pages against the local room server
 // (server/dev.js), every move made through the UI. Two people and two bots share one room: the
 // lobby, the chart, setup and a dozen turns, a trade between the two people, the hint, a reload,
-// a lost connection, leaving and rejoining, the end of the game and the rematch. Then the routes
+// a lost connection, leaving and rejoining, the end of the game and the rematch; then a six-seat and an
+// eight-seat room with the paired turn. Then the routes
 // between the games: an invite through the main menu, and a code typed into the wrong game's page.
 // Each page is its own browser context, so each has its own storage and its own seat.
 // Usage: node test/sf/online.js        (SHOT_DIR=some/dir also saves screenshots along the way)
@@ -393,7 +394,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await H6.page.waitForSelector('#room-code');
   const code6 = (await text(H6, '#room-code')).trim();
   const lob6 = await H6.page.evaluate(() => ({ seats: document.querySelectorAll('.seat').length, swatches: document.querySelectorAll('.seat.own .swatch').length, players: document.querySelector('#ro-players').value, label: document.querySelector('.lobby-col .dlg-label').textContent, preview: SF.UI.net.view.preview.hexes.length, names: SF.UI.net.view.seats.map((x) => x.name).join(',') }));
-  note('a room created with 6 players seats six, offers six colours, shows the 5-6 chart and says "of 6"', lob6.seats === 6 && lob6.swatches === 6 && lob6.players === '6' && /of 6/.test(lob6.label) && lob6.preview > 80 && lob6.names.split(",").length === 6, JSON.stringify(lob6));
+  note('a room created with 6 players seats six, offers every colour, shows the 5-6 chart and says "of 6"', lob6.seats === 6 && lob6.swatches === 8 && lob6.players === '6' && /of 6/.test(lob6.label) && lob6.preview > 80 && lob6.names.split(",").length === 6, JSON.stringify(lob6));
   const G6 = await sit('guest6', PHONE, base + '?room=' + code6 + '&game=seafarers', 'dark');
   await G6.page.waitForSelector('#on-code');
   await G6.page.fill('#on-name', 'Bram');
@@ -495,6 +496,63 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await click(H6, '[data-act="confirm-yes"]');
   await H6.ctx.close();
   await G6.ctx.close();
+
+  // ============================================================ an eight-seat room (this site's own 7-8 box)
+  const H8 = await sit('host8', DESK);
+  await H8.page.evaluate(() => { SF.UI.settings.players = 8; });
+  await openOnline(H8, 'Hana');
+  await click(H8, '[data-act="on-create"]');
+  await H8.page.waitForSelector('#room-code');
+  const code8 = (await text(H8, '#room-code')).trim();
+  const lob8 = await H8.page.evaluate(() => ({
+    seats: document.querySelectorAll('.seat').length, swatches: document.querySelectorAll('.seat.own .swatch').length, players: document.querySelector('#ro-players').value,
+    choices: Array.from(document.querySelectorAll('#ro-players option')).map((o) => o.value).join(), label: document.querySelector('.lobby-col .dlg-label').textContent,
+    preview: SF.UI.net.view.preview.hexes.length, home: SF.UI.net.view.preview.islands.filter((I) => I.home).map((I) => I.hexes.length).join(), names: SF.UI.net.view.seats.map((x) => x.name).join(','),
+    line: (document.querySelector('.ng-big') || {}).textContent,
+  }));
+  note('a room created with 8 players seats eight, offers eight colours and 4 to 8 players, shows the 7-8 chart and says "of 8"',
+    lob8.seats === 8 && lob8.swatches === 8 && lob8.players === '8' && lob8.choices === '4,5,6,7,8' && /of 8/.test(lob8.label) && lob8.preview > 120 && lob8.home === '44'
+      && lob8.names.split(',').length === 8 && lob8.names.startsWith('Hana,') && /four seats on/.test(lob8.line || ''), JSON.stringify(lob8));
+  const G8 = await sit('guest8', PHONE, base + '?room=' + code8 + '&game=seafarers', 'dark');
+  await G8.page.waitForSelector('#on-code');
+  await G8.page.fill('#on-name', 'Bram');
+  await click(G8, '[data-act="on-join"]');
+  await G8.page.waitForSelector('#room-code');
+  await until(H8, () => /Bram/.test(document.querySelector('.seats').textContent));
+  // the host goes down to seven and back up to eight: seats follow, the chart is dealt again
+  await H8.page.selectOption('#ro-players', '7');
+  const seven = await until(G8, () => SF.UI.net.view.seats.length === 7 && document.querySelectorAll('.seat').length === 7 && document.querySelector('#ro-players').value === '7');
+  await H8.page.selectOption('#ro-players', '8');
+  const eight = await until(G8, () => SF.UI.net.view.seats.length === 8 && document.querySelectorAll('.seat').length === 8);
+  await until(H8, () => SF.UI.net.view.seats.length === 8);
+  note('the host switches between 7 and 8 players: both lobbies follow', seven && eight);
+  note('the eight-seat lobby at 390x844 has no horizontal overflow', (await overflow(G8)) === 0, 'overflow ' + (await overflow(G8)));
+  await shot(G8, 'online8-lobby-guest-phone-dark');
+  await shot(H8, 'online8-lobby-host-desktop');
+  await H8.page.selectOption('#sel-speed', 'instant');
+  const MOVED8 = [3, 2, 7, 0, 6, 1, 5, 4]; // the host ends in seat 3, the guest in seat 5
+  const SEAT_H8 = MOVED8.indexOf(0), SEAT_G8 = MOVED8.indexOf(1);
+  seating.order = () => MOVED8.slice();
+  await click(H8, '[data-act="lobby-start"]');
+  const started8 = (await onBoard(H8)) && (await onBoard(G8));
+  const st8 = await H8.page.evaluate(() => ({ n: SF.UI.state.players.length, paired: SF.UI.state.paired, huge: SF.UI.state.huge, me: SF.UI.me, deck: SF.UI.state.devDeck.length, colors: new Set(SF.UI.state.players.map((p) => p.color)).size }));
+  note('the 8-player game starts, both pages reach the 7-8 chart in the seats the draw gave them', started8 && st8.n === 8 && st8.paired && st8.huge && st8.me === SEAT_H8 && st8.colors === 8
+    && (await G8.page.evaluate(() => SF.UI.me)) === SEAT_G8, JSON.stringify(st8));
+  seating.order = asJoined;
+  let r8 = await play([H8, G8], async () => (await p2Person(H8)) || (await p2Person(G8)));
+  const both8 = await settled([H8, G8]);
+  const [jH, jG] = [await p2info(H8), await p2info(G8)];
+  const [jP, jO] = jH.mine ? [jH, jG] : [jG, jH];
+  note('on a paired turn of eight both pages show player 2, four seats on from player 1, with eight standing rows',
+    r8.ok && !!both8 && jH.p2 === jG.p2 && jP.mine && jP.p2 === (jP.cur + 4) % 8 && jP.end === 'End my part' && /second part/.test(jO.banner) && /2\*/.test(jH.marks) && jH.rows === 8 && jG.rows === 8,
+    r8.why || JSON.stringify([jP, jO]).slice(0, 500));
+  const turn8 = (await snap(H8)).turn;
+  r8 = await play([H8, G8], (s) => s.turn >= turn8 + 2);
+  note('both people play on through further turns of eight and stay in step; the phone page does not overflow',
+    r8.ok && !!(await settled([H8, G8])) && (await pub(H8)) === (await pub(G8)) && (await overflow(G8)) === 0 && !errors.length, r8.why || ('turn ' + r8.turn));
+  await shot(G8, 'online8-table-phone-dark');
+  await H8.ctx.close();
+  await G8.ctx.close();
 
   // ============================================================ the wrong game's page
   // a Cities & Knights page given a Saltwind Isles code sends the player on, code and name filled in

@@ -10,9 +10,9 @@
  *
  * The level comes from state.players[p].bot ('easy' | 'medium' | 'hard'; a human seat is advised as hard).
  *
- * With 5 or 6 players a bot that is player 2 of someone's turn plays its part with the same planner as its
- * own turn (building, supply trades, one card, one ship move) but makes no offers to other players; the
- * deck odds count the 34-card deck.
+ * With 5 to 8 players a bot that is player 2 of someone's turn (three seats on, four with 7 or 8) plays its
+ * part with the same planner as its own turn (building, supply trades, one card, one ship move) but makes
+ * no offers to other players; the deck odds count the 34-card deck, or the 43-card one with 7 or 8.
  *
  * The bots read only what a player at the table could know: the board, the pieces, everyone's hand SIZE,
  * how many development cards each rival holds (never which), the cards played, the dice and their own hand.
@@ -163,7 +163,7 @@
     const P = state.players.length;
     const c = { state, p, L, mem, T, P, pl: state.players[p], hand: state.players[p].hand };
     c.box = { rng: (seedOf(state) ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    // my own action phase: my turn, or (with 5-6 players) my part as the second player of someone's turn
+    // my own action phase: my turn, or (with 5 to 8 players) my part as the second player of someone's turn
     c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
     c.second = state.p2 === p; // as player 2: no trades with other players
     c.setup = state.phase === 'setup';
@@ -447,7 +447,7 @@
   function deckOdds(c) {
     const st = c.state;
     const left = {};
-    const n = SF.boxFor(st.players.length).dev; // 25 cards, or 34 with the 5-6 box
+    const n = SF.boxFor(st.players.length).dev; // 25 cards, 34 with the 5-6 box, 43 with the 7-8 one
     for (const id of DEV_IDS) left[id] = n[id];
     for (const q of st.players) for (const card of q.played) left[card]--;
     for (const card of c.pl.dev) left[card]--;

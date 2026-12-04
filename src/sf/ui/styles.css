@@ -112,7 +112,7 @@
   .menu-link { padding: 4px 9px; }
 }
 
-/* ---------- five and six players ---------- */
+/* ---------- five to eight players ---------- */
 .pairno {
   display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; flex: none;
   font: 800 11px/1 var(--font-display); border: 1.5px solid var(--ink-2); color: var(--ink-2); background: transparent;
@@ -129,3 +129,7 @@
 .sf .prows { gap: 5px; }
 .sf .prow { padding: 5px 8px; }
 @media (max-width: 640px) { .sf .rivals { grid-template-columns: 1fr; } }
+/* seven or eight players: eight standings rows, kept short */
+.sf .prows.many { gap: 4px; }
+.sf .prows.many .prow { padding: 4px 8px; gap: 2px; }
+.sf .prows.many .prow-stats { font-size: 12.5px; }

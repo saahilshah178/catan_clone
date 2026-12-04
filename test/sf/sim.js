@@ -2,6 +2,7 @@
 // Usage: node test/sf/sim.js <games> <levelsCSV> [scenario|all] [seedBase] [--verbose] [--set=level.key=value ...]
 //   e.g. node test/sf/sim.js 100 hard,medium,medium,easy all
 //        node test/sf/sim.js 24 hard,medium,medium,easy,easy,medium all   (six seats: the 5-6 charts, paired turns)
+//        node test/sf/sim.js 8 hard,medium,medium,easy,hard,medium,easy,medium all   (eight seats: the 7-8 charts)
 // Levels rotate through the seats from game to game so seat order cannot bias the result; with `all` the
 // scenarios rotate too. Every bot action is checked with E.tryApply and core invariants after each one.
 const SF = require('./load.js');
@@ -18,8 +19,8 @@ const CAP = 300; // player-turns
 const ACTION_CAP = 40000;
 
 if (!SF.Bots) { console.error('src/sf/ai/bots.js did not load'); process.exit(2); }
-if (levels.length < 2 || levels.length > 6 || levels.some((l) => !SF.Bots.PROFILE[l])) {
-  console.error('levels must be 2-6 of: ' + Object.keys(SF.Bots.PROFILE).join(', '));
+if (levels.length < 2 || levels.length > 8 || levels.some((l) => !SF.Bots.PROFILE[l])) {
+  console.error('levels must be 2-8 of: ' + Object.keys(SF.Bots.PROFILE).join(', '));
   process.exit(2);
 }
 const scenarios = scArg === 'all' ? SF.SCENARIOS.map((s) => s.id) : [scArg];
@@ -49,8 +50,9 @@ function check(state, where) {
   let cards = state.devDeck.length;
   for (const p of state.players) cards += p.dev.length + p.devNew.length + p.vpCards + p.played.length;
   if (cards !== BOX.devTotal) bad('development cards drifted: ' + cards);
-  if (state.paired !== N >= 5) bad('paired flag');
-  if (state.p2 != null && state.p2 !== E.second(state)) bad('player 2 is not third to the left of player 1');
+  if (state.paired !== N >= 5 || state.huge !== N >= 7) bad('paired or huge flag');
+  if (state.p2 != null && state.p2 !== E.second(state)) bad('player 2 is not third (fourth with 7-8) to the left of player 1');
+  if (state.p2 != null && state.p2 !== (state.cur + (N >= 7 ? 4 : 3)) % N) bad('player 2 in the wrong seat');
   for (const p of state.players) {
     const pc = E.pieces(state, p.id);
     for (const k in pc) if (pc[k] < 0) bad('piece limit broken ' + JSON.stringify(pc));
@@ -79,7 +81,7 @@ for (let g = 0; g < games; g++) {
   const state = E.newGame({
     seed, scenario: sc,
     board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true },
-    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'][i], bot: lv })),
+    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber', 'teal', 'rose'][i], bot: lv })),
   });
   let n = 0, failed = false;
   while (state.phase !== 'over' && state.turn <= CAP && n < ACTION_CAP) {

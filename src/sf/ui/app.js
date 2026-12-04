@@ -33,12 +33,12 @@
   const decision = () => (backdrop() ? { type: 'wait', player: -1 } : E().decision(U.state));
   U.decision = decision;
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'],
+    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'],
     scenario: 'outer_isles', shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 0,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  U.BOT_NAMES = ['Marina', 'Tobin', 'Greer', 'Pike', 'Isla']; // the rivals' names, as the room server seats them
-  U.PLAYER_COUNTS = [4, 5, 6];
+  U.BOT_NAMES = ['Marina', 'Tobin', 'Greer', 'Pike', 'Isla', 'Jory', 'Kestrel']; // the rivals' names, as the room server seats them
+  U.PLAYER_COUNTS = [4, 5, 6, 7, 8]; // 5-6: the extension's bigger charts; 7-8: this site's own bigger charts still
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   U.LEVEL_LABEL = LEVEL_LABEL;
   const DEV_NAME = (c) => (SF.DEV[c] && SF.DEV[c].name) || c;
@@ -153,13 +153,13 @@
   }
   U.resetUi = resetUi;
 
-  // settings saved by an older version have three levels and no player count
+  // settings saved by an older version have three (or five) levels and no player count
   U.fixSettings = function () {
     const s = U.settings;
     if (!U.PLAYER_COUNTS.includes(s.players)) s.players = 4;
     if (!Array.isArray(s.levels)) s.levels = [];
-    s.levels = s.levels.slice(0, 5);
-    while (s.levels.length < 5) s.levels.push('medium');
+    s.levels = s.levels.slice(0, 7);
+    while (s.levels.length < 7) s.levels.push('medium');
     s.levels = s.levels.map((l) => (LEVEL_LABEL[l] ? l : 'medium'));
   };
 
@@ -660,6 +660,8 @@
     const st = U.state, E_ = E();
     let rows = '';
     const second = st.paired && st.phase !== 'setup' ? E_.second(st) : -1;
+    // seven or eight rows: tighter, with the line of where the points come from moved into the row's tooltip
+    const many = st.players.length >= 7;
     for (const p of st.players) {
       const c = Art.COLORS[p.color];
       const vp = U.visibleVP(st, p.id);
@@ -678,7 +680,7 @@
       if (v.route) parts.push(v.route + ' route');
       if (p.id === U.me && v.vpCards) parts.push(v.vpCards + ' cards');
       rows +=
-        `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}">` +
+        `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}"${many && parts.length ? ` title="${esc(p.name)}: ${parts.join(', ')}"` : ''}>` +
         `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
         (second >= 0 && p.id === st.cur ? `<span class="pairno one${st.p2 == null ? ' now' : ''}" title="Player 1 this turn: rolls and plays the whole turn">1</span>` : '') +
         (second >= 0 && p.id === second ? `<span class="pairno two${st.p2 != null ? ' now' : ''}" title="Player 2 this turn: after player 1, builds and trades with the supply">2</span>` : '') +
@@ -689,11 +691,11 @@
         `<span title="Knights played (Largest Army needs 3, and more than anyone else)">${icon('army', 'sm')}${p.knights || 0}</span>` +
         `<span title="Longest trade route: roads and ships in one unbroken line">${icon('road', 'sm')}${(st.routeLen && st.routeLen[p.id]) || 0}</span>` +
         `<span title="Ships on the water">${icon('ship', 'sm')}${(st.ships || []).filter((x) => x === p.id).length}</span></div>` +
-        (parts.length ? `<div class="vpline">${parts.join(' · ')}</div>` : '') +
+        (parts.length && !many ? `<div class="vpline">${parts.join(' · ')}</div>` : '') +
         (tags.length ? `<div class="prow-tags">${tags.join('')}</div>` : '') +
         `</li>`;
     }
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target}</span></div><ul class="prows">${rows}</ul>`;
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target}</span></div><ul class="prows${many ? ' many' : ''}">${rows}</ul>`;
   }
 
   function logHTML() {

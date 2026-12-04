@@ -35,6 +35,10 @@
  * player 2 (three seats to their left, state.p2) takes an action phase of their own: no roll, supply
  * and port trades only, building, buying, one development card and one ship move. Either can win
  * during their own part; player 2's end_turn passes the turn to the next seat.
+ *
+ * Seven and eight players (state.huge, with state.paired too): this project's own 7–8 box (no such
+ * extension is in print): the scenario's 7–8 chart, 30 of each resource, 43 development cards, and the
+ * same paired turns, with player 2 the fourth player to player 1's left.
  */
 (function (root) {
   'use strict';
@@ -87,7 +91,7 @@
       { name: 'Osric', color: 'ivory', bot: 'medium' },
       { name: 'Maud', color: 'violet', bot: 'medium' },
     ];
-    // 5 or 6 players: the 5–6 chart, the bigger supply and deck, and paired turns
+    // 5 or 6 players: the 5–6 chart, the bigger supply and deck, and paired turns; 7 or 8: the 7–8 chart and box
     const box = SF.boxFor(defs.length);
     const sc = SF.scenarioFor(opts.scenario, defs.length);
     const state = {
@@ -99,7 +103,7 @@
       robber: -1, pirate: -1, devDeck: [], players: [],
       largestArmy: null, longestRoute: null, routeLen: [],
       supply: Object.assign({}, box.supply),
-      phase: 'setup', setup: null, cur: 0, first: 0, turn: 0, paired: box.big, p2: null,
+      phase: 'setup', setup: null, cur: 0, first: 0, turn: 0, paired: box.big, huge: box.huge, p2: null,
       dice: null, rolls: new Array(13).fill(0), flags: { devPlayed: false, offers: 0 },
       pending: [], winner: null, lastTrade: null, log: [], seq: 0,
     };
@@ -132,17 +136,19 @@
     log(state, 'A new chart is unrolled: ' + sc.name + '. First to ' + state.target + ' points wins. '
       + name(state, state.first) + ' settles first.', { kind: 'info' });
     if (state.paired) {
-      log(state, 'With ' + defs.length + ' players every turn is shared: after the player whose turn it is, the player third to '
+      log(state, 'With ' + defs.length + ' players every turn is shared: after the player whose turn it is, the player '
+        + (state.huge ? 'fourth' : 'third') + ' to '
         + 'their left takes a second part to build and trade with the supply (no dice, no trades with other players).', { kind: 'info' });
     }
     return state;
   };
 
-  /* Paired turns (5 or 6 players). state.cur is player 1 for the whole turn; player 2, the third player to
-   * their left, takes a second part after player 1 ends theirs: no roll, trades with the supply only, but
-   * building, buying, one development card and one ship move by the usual rules. state.p2 is player 2's
-   * seat while that part is under way, otherwise null. */
-  E.second = (state) => (state.paired ? (state.cur + 3) % state.players.length : -1);
+  /* Paired turns (5 to 8 players). state.cur is player 1 for the whole turn; player 2, the third player to
+   * their left (the fourth with seven or eight, so the pair still sits about half the table apart), takes a
+   * second part after player 1 ends theirs: no roll, trades with the supply only, but building, buying,
+   * one development card and one ship move by the usual rules. state.p2 is player 2's seat while that part
+   * is under way, otherwise null. */
+  E.second = (state) => (state.paired ? (state.cur + (state.huge ? 4 : 3)) % state.players.length : -1);
   E.actor = (state) => (state.p2 != null ? state.p2 : state.cur);
 
   E.clone = function (state, keepLog) {
@@ -1265,6 +1271,8 @@
     // saved before paired turns: a game of up to four players, never paired
     if (state.paired === undefined && Array.isArray(state.players)) { state.paired = state.players.length >= 5; dirty = true; }
     if (state.p2 === undefined && Array.isArray(state.players)) { state.p2 = null; dirty = true; }
+    // saved before seven and eight players: never huge
+    if (state.huge === undefined && Array.isArray(state.players)) { state.huge = false; dirty = true; }
     if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
     for (const k of ['devDeck']) dirty = renameCard(state[k], 'year_of_plenty', 'invention') || dirty;
     for (const pl of state.players || []) {

@@ -1,5 +1,5 @@
 /* Saltwind Isles — constants, building costs, piece limits and the development deck (25 cards; 34 with
- * the 5–6 player extension). */
+ * the 5–6 player extension, 43 with this project's own 7–8 player box). */
 (function (root) {
   'use strict';
   const SF = (root.SF = root.SF || {});
@@ -57,15 +57,27 @@
     SUPPLY_START: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },
     DEV_N: { knight: 20, victory_point: 5, road_building: 3, invention: 3, monopoly: 3 },
   };
-  SF.MAX_PLAYERS = 6;
+  /* The 7–8 player box is this project's own design: no 7–8 player extension is in print for this game.
+   * It grows the 5–6 box by the same step again: 30 of each resource in the supply and 43 development
+   * cards (26 knights, 5 Victory Points, 4 each of Road Building, Invention and Monopoly). Pieces stay the
+   * same. Every 5–6 rule (the paired turn above all) carries over; only player 2 sits one seat further on,
+   * the fourth player to player 1's left. The bigger charts are in scenarios.js. */
+  SF.HUGE = {
+    SUPPLY_START: { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30 },
+    DEV_N: { knight: 26, victory_point: 5, road_building: 4, invention: 4, monopoly: 4 },
+  };
+  SF.MAX_PLAYERS = 8;
   SF.isBig = (nPlayers) => nPlayers >= 5;
-  /* The box for a number of players: { big, supply, dev: {card: copies}, devTotal }. */
+  SF.isHuge = (nPlayers) => nPlayers >= 7;
+  /* The box for a number of players: { big, huge, supply, dev: {card: copies}, devTotal }. The 7–8 box is
+   * a big box too (`big` is set), so everything that holds for five or six holds for seven or eight. */
   SF.boxFor = function (nPlayers) {
-    const big = SF.isBig(nPlayers || 4);
+    const big = SF.isBig(nPlayers || 4), huge = SF.isHuge(nPlayers || 4);
+    const set = huge ? SF.HUGE : big ? SF.BIG : null;
     const dev = {};
     let devTotal = 0;
-    for (const id of SF.DEV_IDS) { dev[id] = big ? SF.BIG.DEV_N[id] : SF.DEV[id].n; devTotal += dev[id]; }
-    return { big, supply: big ? SF.BIG.SUPPLY_START : SF.SUPPLY_START, dev, devTotal };
+    for (const id of SF.DEV_IDS) { dev[id] = set ? set.DEV_N[id] : SF.DEV[id].n; devTotal += dev[id]; }
+    return { big, huge, supply: set ? set.SUPPLY_START : SF.SUPPLY_START, dev, devTotal };
   };
 
   SF.devDeckList = function (nPlayers) {
