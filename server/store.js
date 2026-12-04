@@ -8,7 +8,7 @@
 
 const TTL = 60 * 60 * 24; // a room lives one day past its last change
 const BEAT = 25;          // seconds one heartbeat keeps a seat "online"
-const SEATS = [0, 1, 2, 3, 4, 5]; // a room has at most six seats
+const SEATS = [0, 1, 2, 3, 4, 5, 6, 7]; // a room has at most eight seats
 
 function memoryStore() {
   const rooms = new Map();

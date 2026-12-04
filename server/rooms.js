@@ -9,8 +9,9 @@
 // default, and what every room stored before there was a choice plays), `seafarers` (Saltwind
 // `classic` (Oakhaven, the classic island game), `explorers` (Corsair Reach) or `traders`
 // (Traders & Barbarians). Everything that differs between them goes through GAMES below. A room has
-// 4 seats, or 5 or 6 when the host sets `players` in the options (every game then plays its 5–6
-// player rules: the bigger board and the paired players turn), except a Traders & Barbarians room
+// 4 seats, or 5 to 8 when the host sets `players` in the options (every game then plays its 5–6
+// player rules, the bigger board and the paired players turn, or with 7 or 8 its 7–8 rules, a bigger
+// board still), except a Traders & Barbarians room
 // set for two players, which has 2. The host's options add and remove the last seats in the lobby.
 //
 // A seat's number is its place in the turn order: every game goes round by seat from whoever
@@ -32,10 +33,10 @@ const EP = require('./epcore.js');
 const TB = require('./tbcore.js');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I: codes get read out loud
-const COLORS = ['crimson', 'azure', 'ivory', 'onyx', 'violet', 'amber'];
-const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud', 'Tilda', 'Fenn'];
-const MAX_SEATS = 6;
-const SEAT_COUNTS = [4, 5, 6]; // what the host may set `players` to
+const COLORS = ['crimson', 'azure', 'ivory', 'onyx', 'violet', 'amber', 'teal', 'rose'];
+const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud', 'Tilda', 'Fenn', 'Gisela', 'Hob'];
+const MAX_SEATS = 8;
+const SEAT_COUNTS = [4, 5, 6, 7, 8]; // what the host may set `players` to
 const LEVELS = ['easy', 'medium', 'hard'];
 const LOG_KEEP = 200;
 const MAX_WAIT = 20; // seconds a poll may be held open
@@ -93,7 +94,7 @@ const GAMES = {
   seafarers: {
     id: 'seafarers',
     E: SF.E,
-    botNames: ['Cora', 'Marina', 'Tobin', 'Greer', 'Pike', 'Isla'],
+    botNames: ['Cora', 'Marina', 'Tobin', 'Greer', 'Pike', 'Isla', 'Jory', 'Kestrel'],
     defaultOpts: () => ({ players: 4, scenario: 'outer_isles', target: 0, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base);
@@ -140,7 +141,7 @@ const GAMES = {
   classic: {
     id: 'classic',
     E: CL.E,
-    botNames: ['Alder', 'Wren', 'Osric', 'Maud', 'Tilda', 'Fenn'],
+    botNames: ['Alder', 'Wren', 'Osric', 'Maud', 'Tilda', 'Fenn', 'Gisela', 'Hob'],
     defaultOpts: () => ({ players: 4, shuffleTiles: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 10, strictPhases: false }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base);
@@ -192,7 +193,7 @@ const GAMES = {
   explorers: {
     id: 'explorers',
     E: EP.E,
-    botNames: ['Anouk', 'Bram', 'Caspian', 'Delphine', 'Emeric', 'Fleur'],
+    botNames: ['Anouk', 'Bram', 'Caspian', 'Delphine', 'Emeric', 'Fleur', 'Gideon', 'Hester'],
     defaultOpts: () => ({ players: 4, target: 17, shuffleTiles: true, shuffleNumbers: false, fair: true }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base);
@@ -251,7 +252,7 @@ const GAMES = {
   traders: {
     id: 'traders',
     E: TB.E,
-    botNames: ['Tamsin', 'Bram', 'Odile', 'Pell', 'Quill', 'Rosa'],
+    botNames: ['Tamsin', 'Bram', 'Odile', 'Pell', 'Quill', 'Rosa', 'Silas', 'Thea'],
     defaultOpts: () => ({
       players: 4, scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false },
       target: 0, shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral', shufflePorts: true, fair: true,
@@ -442,7 +443,7 @@ function nextHost(room) {
   return i;
 }
 
-// The number of seats follows the options (4, 5 or 6; Catan for Two has 2) and is only changed in the lobby.
+// The number of seats follows the options (4 to 8; Catan for Two has 2) and is only changed in the lobby.
 // Shrinking drops the last seats; a person sitting there moves into a kept seat that has no person
 // (keeping their colour and, if they host, the host's chair). With more people than seats, refused.
 function fitSeats(room, G) {

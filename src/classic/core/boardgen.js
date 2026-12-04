@@ -1,7 +1,8 @@
 /* Oakhaven — the island and its fair generation.
  * The island is the 19-hex radius-2 board ringed by 18 sea hexes (the frame). With five or six
  * players it is the bigger island of the 5–6 player box: 30 hexes in rows of 3-4-5-6-5-4-3, ringed by
- * 22 sea hexes (CL.GRID_BIG). Terrain, number discs and ports are each either shuffled from the game's
+ * 22 sea hexes (CL.GRID_BIG); with seven or eight, the huge island of this project's 7–8 box: 44 hexes in
+ * rows of 4-5-6-7-7-6-5-4 in its frame of sea (CL.GRID_HUGE). Terrain, number discs and ports are each either shuffled from the game's
  * seed or taken from a fixed "house" island. Number discs go down either in the rulebook spiral (the
  * lettered discs, laid counterclockwise from a corner towards the centre, skipping the deserts) or in
  * a random order that keeps the red 6s and 8s apart. With `fair` on, terrain may not clump and random
@@ -34,9 +35,20 @@
     }
   }
   CL.GRID_BIG = GRID_BIG;
+  // the huge island of the 7–8 player box: rows of 4-5-6-7-7-6-5-4 (top to bottom), and every sea hex that touches it
+  const hugeLand = (q, r) => q >= -3 && q <= 3 && r >= -4 && r <= 3 && q + r >= -4 && q + r <= 3;
+  const GRID_HUGE = [];
+  for (let r = -5; r <= 4; r++) {
+    for (let q = -4; q <= 4; q++) {
+      if (hugeLand(q, r) || NEIGHBOURS.some(([dq, dr]) => hugeLand(q + dq, r + dr))) GRID_HUGE.push({ q, r });
+    }
+  }
+  CL.GRID_HUGE = GRID_HUGE;
+  CL.hugeLand = hugeLand;
+  CL.bigLand = bigLand;
   // the island for this many players
-  CL.gridFor = (nPlayers) => (CL.isBig(nPlayers) ? GRID_BIG : GRID);
-  const landTest = (grid) => (grid === GRID_BIG ? (g) => bigLand(g.q, g.r) : (g) => ring(g.q, g.r) <= 2);
+  CL.gridFor = (nPlayers) => (CL.isHuge(nPlayers) ? GRID_HUGE : CL.isBig(nPlayers) ? GRID_BIG : GRID);
+  const landTest = (grid) => (grid === GRID_HUGE ? (g) => hugeLand(g.q, g.r) : grid === GRID_BIG ? (g) => bigLand(g.q, g.r) : (g) => ring(g.q, g.r) <= 2);
 
   const ang = (x, y) => { let a = Math.atan2(x, -y); if (a < 0) a += Math.PI * 2; return a; }; // 0 at top, clockwise
 
@@ -50,7 +62,8 @@
     grid = grid || GRID;
     let info = infos.get(grid);
     if (info) return info;
-    const big = grid === GRID_BIG;
+    const huge = grid === GRID_HUGE;
+    const big = grid === GRID_BIG || huge; // the huge island is a big one too
     const topo = CL.topo(grid);
     const test = landTest(grid);
     const isLand = grid.map(test);
@@ -76,11 +89,11 @@
       .sort((a, b) => from(topo.edges[a]) - from(topo.edges[b]));
     const portSlots = [];
     let k = 1;
-    const gaps = big ? [3, 4] : [3, 3, 4];
-    for (let n = 0; n < (big ? 11 : 9); n++) { portSlots.push(coast[k % coast.length]); k += gaps[n % gaps.length]; }
+    const gaps = huge ? [4, 3] : big ? [3, 4] : [3, 3, 4];
+    for (let n = 0; n < (huge ? 13 : big ? 11 : 9); n++) { portSlots.push(coast[k % coast.length]); k += gaps[n % gaps.length]; }
     // the corners of the island: coastal land hexes with three sea neighbours
     const corners = land.filter((h) => layer[h] === 1 && topo.hexes[h].adj.filter((y) => !isLand[y]).length === 3);
-    info = { grid, big, topo, land, sea, isLand, layer, depth, centre, coast, portSlots, corners };
+    info = { grid, big, huge, topo, land, sea, isLand, layer, depth, centre, coast, portSlots, corners };
     infos.set(grid, info);
     return info;
   };
@@ -136,8 +149,9 @@
     return true;
   }
   CL.BIG_CLUMPS = { each: 2, total: 5 };
+  CL.HUGE_CLUMPS = { each: 3, total: 9 };
   // the clump limit for an island of this grid (undefined for the 19-hex one: the strict default)
-  CL.clumpLimit = (grid) => (grid === GRID_BIG ? CL.BIG_CLUMPS : undefined);
+  CL.clumpLimit = (grid) => (grid === GRID_HUGE ? CL.HUGE_CLUMPS : grid === GRID_BIG ? CL.BIG_CLUMPS : undefined);
   const redsApart = (topo, nums) => topo.edges.every((e) => e.hexes.length < 2 || !(hot(nums[e.hexes[0]]) && hot(nums[e.hexes[1]])));
   function numbersFair(topo, tiles, nums) {
     for (const e of topo.edges) {
@@ -284,14 +298,15 @@
   }
 
   /* opts: { players, shuffleTiles, shuffleNumbers, numberMode: 'spiral' | 'random', shufflePorts, fair }.
-   * `players` (a count) picks the island: five or six get the big one, anything else the 19-hex one.
+   * `players` (a count) picks the island: five or six get the big one, seven or eight the huge one,
+   * anything else the 19-hex one.
    * Returns { grid, hexes: [{terrain, num, letter}], ports: [{edge, type}], robber, numberMode, big }. */
   CL.generateBoard = function (box, opts) {
     opts = opts || {};
     const fair = opts.fair !== false;
     const mode = opts.numberMode === 'random' ? 'random' : 'spiral';
     const set = CL.boxFor(opts.players || 4);
-    const grid = set.big ? GRID_BIG : GRID;
+    const grid = set.huge ? GRID_HUGE : set.big ? GRID_BIG : GRID;
     const info = CL.boardInfo(grid);
     const tiles = drawTiles(opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true, info, set.tiles);
     const nb = opts.shuffleNumbers ? box : { rng: 0x0badcafe };
@@ -305,7 +320,7 @@
     });
     const ports = info.portSlots.map((edge, i) => ({ edge, type: bag[i] }));
     const robber = tiles.indexOf('desert'); // with two deserts, the first
-    return { grid, hexes, ports, robber, numberMode: mode, spiralStart: n.corner, big: set.big };
+    return { grid, hexes, ports, robber, numberMode: mode, spiralStart: n.corner, big: set.big, huge: set.huge };
   };
 
   CL.boardFairnessReport = function (state) {

@@ -259,6 +259,9 @@
     // the fifth and sixth colours, for games of five or six
     violet: { fill: '#8f5bd8', dark: '#4d2a8c', line: '#1c0f38', text: '#ffffff', name: 'Violet' },
     amber: { fill: '#f08c1e', dark: '#9a4f08', line: '#3a1d02', text: '#2b1a05', name: 'Amber' },
+    // the seventh and eighth, for games of seven or eight
+    teal: { fill: '#14a39a', dark: '#0a5c57', line: '#032624', text: '#ffffff', name: 'Teal' },
+    rose: { fill: '#f27fb0', dark: '#a8366a', line: '#3d0c22', text: '#2b0716', name: 'Rose' },
   };
 
   Art.settlement = function (c) {

@@ -56,20 +56,46 @@
     SUPPLY_START: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },
     DEV_N: { knight: 20, victory_point: 5, road_building: 3, invention: 3, monopoly: 3 },
   };
-  CL.MAX_PLAYERS = 6;
-  // five or six players use the big box
+  /* The 7–8 player box (this project's own design: no 7–8 box is in print for this edition). With
+   * seven or eight at the table the island grows again, to 44 hexes in rows of 4-5-6-7-7-6-5-4 with
+   * two deserts, ringed by sea (CL.GRID_HUGE). 42 discs lettered A to Y, then Za to Zq: three 2s and
+   * three 12s, four each of 3, 6, 8 and 11, five each of 4, 5, 9 and 10, so the rarest and the red
+   * numbers keep the same share as in the 5–6 box. 13 ports (six 3:1, two wool, two wheat, one each
+   * of the rest), 30 of each resource, and a 43-card development deck. Everything that is true of
+   * the big box (the paired players turn above all) is true of this one too: `big` is set as well. */
+  CL.HUGE = {
+    TILE_BAG: [
+      'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+      'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+      'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+      'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+      'desert', 'desert',
+    ],
+    NUMBER_BAG: [2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 11, 11, 11, 11, 12, 12, 12],
+    // laid from any corner with the deserts in the middle, no reds, twins, 2 beside 12 or corner over 12 pips touch
+    SPIRAL: [2, 10, 3, 12, 6, 3, 6, 10, 5, 10, 4, 8, 3, 8, 4, 5, 8, 5, 9, 6, 5, 11, 4, 9, 4, 9, 12, 9, 11, 12, 10, 2, 11, 2, 3, 8, 11, 6, 4, 9, 5, 10],
+    PORT_BAG: ['any', 'any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wool', 'wheat', 'wheat', 'ore'],
+    SUPPLY_START: { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30 },
+    DEV_N: { knight: 26, victory_point: 5, road_building: 4, invention: 4, monopoly: 4 },
+  };
+  CL.MAX_PLAYERS = 8;
+  // five or more players use the big box (and its paired players turn); seven or eight the huge island
   CL.isBig = (nPlayers) => nPlayers >= 5;
+  CL.isHuge = (nPlayers) => nPlayers >= 7;
   // the letter on the k-th disc of a spiral: A..R for the base box, A..Y then Za, Zb, Zc for the big one
+  // (Za to Zq for the huge one)
   CL.discLetter = (k) => (k < 25 ? String.fromCharCode(65 + k) : 'Z' + String.fromCharCode(97 + k - 25));
   /* What is in the box for this many players: { big, tiles, numbers, spiral, ports, supply, dev } with
    * `dev` the number of each development card. */
   CL.boxFor = function (nPlayers) {
-    const big = CL.isBig(nPlayers);
+    const big = CL.isBig(nPlayers), huge = CL.isHuge(nPlayers);
+    const set = huge ? CL.HUGE : big ? CL.BIG : null;
     const dev = {};
-    for (const id of CL.DEV_IDS) dev[id] = big ? CL.BIG.DEV_N[id] : CL.DEV[id].n;
-    return big
-      ? { big, tiles: CL.BIG.TILE_BAG, numbers: CL.BIG.NUMBER_BAG, spiral: CL.BIG.SPIRAL, ports: CL.BIG.PORT_BAG, supply: CL.BIG.SUPPLY_START, dev }
-      : { big, tiles: CL.TILE_BAG, numbers: CL.NUMBER_BAG, spiral: CL.SPIRAL, ports: CL.PORT_BAG, supply: CL.SUPPLY_START, dev };
+    for (const id of CL.DEV_IDS) dev[id] = set ? set.DEV_N[id] : CL.DEV[id].n;
+    return set
+      ? { big, huge, tiles: set.TILE_BAG, numbers: set.NUMBER_BAG, spiral: set.SPIRAL, ports: set.PORT_BAG, supply: set.SUPPLY_START, dev }
+      : { big, huge, tiles: CL.TILE_BAG, numbers: CL.NUMBER_BAG, spiral: CL.SPIRAL, ports: CL.PORT_BAG, supply: CL.SUPPLY_START, dev };
   };
 
   CL.TARGET = 10;    // victory points to win, on your own turn
