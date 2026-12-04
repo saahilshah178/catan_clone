@@ -1,8 +1,9 @@
 # Corsair Reach — design spec (the explorers & pirates game)
 
 Corsair Reach is this repo's fourth game: the rules of the *Explorers & Pirates* expansion (final
-scenario, from the 2025 rulebook), 3–6 players (5–6 with the extension's chart, box and paired-players turn:
-see "Five and six players" at the end), first to **17 VP on their own turn** (or their own part of one) wins. Like the
+scenario, from the 2025 rulebook), 3–8 players (5–6 with the extension's chart, box and paired-players turn:
+see "Five and six players"; 7–8 with this project's own bigger chart and box: see "Seven and eight players"
+at the end), first to **17 VP on their own turn** (or their own part of one) wins. Like the
 other games it has original art and original names for proper nouns. Resource and piece names follow the
 rest of the repo: wood, brick, wool, wheat, ore, gold; road, settlement, harbor settlement, ship,
 settler, crew, pirate ship, fish haul, spice sack.
@@ -161,6 +162,7 @@ rulebook text).
 - *Fish roll*: once per movement phase, before or after moving a ship (not in the middle: if the ship you are
   moving has moved and is not done, the roll ends its movement and it becomes `done`), roll 1 die: if an
   explored shoal shows that number, has no fish haul, no pirate, and the supply has a haul, a fish haul is placed there.
+  (With 7–8 two shoals can show the same number: each such shoal gets a haul, in chart order, while the supply lasts.)
 - `end_turn`: then each pirate lair captured this turn (its 3rd crew arrived) is resolved: going clockwise from
   the active player, each player with a crew there takes 2 gold and moves 1 space on the lairs track; then each
   of them rolls 1 die + their crews there; highest is the hero (tie: more crews there; still tied: those players
@@ -178,7 +180,7 @@ rulebook text).
 
 ## Engine API (`EP.E`, mirror SF.E)
 
-`newGame(opts)`: `{seed, players:[{name,color,bot}] (3 to 6; 5-6 get the extension), first, target (default 17), board:{shuffleTiles,
+`newGame(opts)`: `{seed, players:[{name,color,bot}] (3 to 8; 5-6 get the extension, 7-8 this project's 7-8 box), first, target (default 17), board:{shuffleTiles,
 shuffleNumbers, fair}}`. `decision(state)`, `apply(state, a)` (throws Error with `.rule = true` when illegal),
 `tryApply`, `actions(state)` (every legal action for the decider, with large spaces sensibly enumerated),
 `randomAction(state, box)`, `clone(state, keepLog)`, `viewFor(state, p)` (hide bags, rng, other hands as counts?
@@ -208,7 +210,7 @@ missions:  {lairs:[pos per p], fish:[...], spice:[...]}, missionAt: {lairs:[seq.
 players:   [{id, name, color, bot, hand:{wood..ore}, gold, farms:[hexIds with their crew], sacks:[farm hexIds taken]}]
 phase:     'setup' | 'play' | 'over'
 step:      'roll' | 'action' | 'movement'      (inside 'play')
-turn, cur, first, paired, p2 (5-6 players: see the end), dice, rolls[13], flags: {goldBuys, fastGold, fishRolled, activeShip, offers}, captured:[hexIds],
+turn, cur, first, paired, huge, p2 (5-8 players: see the end), dice, rolls[13], flags: {goldBuys, fastGold, fishRolled, activeShip, offers}, captured:[hexIds],
 pending: [], winner, log, seq
 ```
 
@@ -344,3 +346,95 @@ paired-players sheet. A game with 5 or 6 entries in `opts.players` uses all of t
 - `E.viewFor` passes `paired` and `p2` through; privacy per seat is unchanged (6 seats). `E.migrate` adds
   `paired: false, p2: null` to older saves (`E.actor` and `E.second` also work without them).
 - Bots: as player 2 they plan the action phase without player trades (no offers) and then sail as usual.
+
+## Seven and eight players (this project's own 7–8 box)
+
+**No 7–8 extension exists for this game.** The 7–8 box is this project's own design: the 5–6 extension
+grown again by about the same step, with every 5–6 rule kept (above all the paired-players turn). A game
+with 7 or 8 entries in `opts.players` gets it (`EP.boxFor(n)` answers `{big: true, huge: true, ...}` from
+`EP.HUGE`; `EP.chartFor(n)` is `EP.CHART_HUGE`); 3–6 players are unchanged (same seed and actions, same game).
+`EP.isBig(n)` = n ≥ 5, `EP.isHuge(n)` = n ≥ 7, `EP.MAX_PLAYERS` = 8.
+
+### The chart (`EP.CHART_HUGE`)
+
+11 rows, doubled columns as in `EP.CHART`, 124 cells (3–4: 72, 5–6: 97):
+
+```
+     0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26
+ 1                 L10   L 9    ~     ~     P     ~     P     ~     P
+ 2              L 6   L 4    ~     ~     P     P     P     P     P     P
+ 3           L 4   L11    ~     ~     P     P     P     P     P     P     P
+ 4        L 3   L 5   L 8    ~     ~     P     P     P     P     P     P     P
+ 5     L10   L 6   L10    ~     ~     ~     ~     P     ~     P     ~     P     ~
+ 6  F 6   L11   L12   L 3   L 8    C     ~     ~     ~     ~     ~     ~     ~     f
+ 7     L 9   L 6   L 5    ~     ~     ~     ~     G     ~     G     ~     G     ~
+ 8        L11   L 3   L 8    ~     ~     G     G     G     G     G     G     G
+ 9           L10   L 4    ~     ~     G     G     G     G     G     G     G
+10              L 5   L 9    ~     ~     G     G     G     G     G     G
+11                 L 2   L 8    ~     ~     G     ~     G     ~     G
+L = starting island (printed disc), F = frame pasture (always 6), C = Council Isle, ~ = sea, f = frame sea,
+P = Parrot hexes, G = Goose hexes
+```
+
+- **Starting island**: 28 shuffled land hexes (4 hills, 7 forest, 6 pasture, 4 fields, 7 mountains) plus the
+  pasture on the frame at the western tip (row 6, dc 0, always 6): 29 discs, 2, 3×3, 4×3, 5×3, 6×4 (one on
+  the frame), 8×4, 9×3, 10×4, 11×3, 12. Rows 2-2-2-3-3-5-3-3-2-2-2: the west coast is the same diamond as
+  before, and the middle row reaches east as a **cape** with a bay of sea on each side. The printed discs
+  were found by a search that keeps every number check of the fair shuffle (no touching 6/8, no touching
+  twins, no corner over 12 pips) and spreads the pips evenly over the coast and between north and south.
+- **Council Isle** at (6, 10), off the cape's tip: it touches the island at one hex only and has open sea on
+  its five other sides, so both anchors (top and bottom corners) lie on open water.
+- **Sea**: a strait two hexes wide along the whole east coast, the bays beside the cape, teeth of sea at the
+  regions' rim and channel edges, and the channel along row 6 to the frame sea hex at (6, 26): 41 face-up sea
+  hexes plus the frame's. 26 starting harbor spots, 12 no-pirate sea hexes.
+- **Regions**: Parrot hexes in rows 1–5 (3+6+7+7+3 = 26) and Goose hexes in rows 7–11, the exact mirror image
+  across row 6, so every distance from the island and the Council Isle is the same for both.
+
+### The box (`EP.HUGE`)
+
+| | 3–4 | 5–6 | 7–8 |
+|---|---|---|---|
+| Resource cards | 19 each | 24 each | 30 each |
+| Island land hexes (+ frame pasture) | 14 | 21 | 28 |
+| Face-down hexes per region | 16 | 20 | 26 |
+| Gold fields / lair tokens | 6 | 8 | 10 (3, 4, 4, 5, 5, 9, 9, 10, 10, 11) |
+| Fish shoals / fish hauls | 6 / 6 | 6 / 8 | 8 / 10 |
+| Spice farms / spice sacks | 6 / 24 | 6 / 36 | 6 / 48 |
+
+- Parrot stack: 1 sea, 2 hills, 3 forest, 2 pasture, 3 fields, 3 mountains, 5 gold fields, 4 fish shoals
+  (1, 2, 3, 4), 3 spice farms; discs 2, 3, 3, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11 (42 pips).
+- Goose stack: 1 sea, 3 hills, 2 forest, 3 pasture, 3 fields, 2 mountains, 5 gold fields, 4 fish shoals
+  (3, 4, 5, 6), 3 spice farms; discs 3, 3, 4, 4, 5, 6, 8, 9, 9, 10, 10, 11, 12 (41 pips). The parrot stack
+  has a pip more and the goose stack a brick and a wool more, as with 5–6.
+- **Spice farms stay at six** (one of each kind per region): 48 sacks is one per player on each of six farms,
+  and "crew on both farms" keeps its meaning. A farm takes up to eight crews.
+- **Eight shoals, six die faces**: each region has a 3 and a 4. A fish roll fills **every** explored shoal
+  showing the number that has no haul and no pirate, while the supply lasts (in chart order). With 3–6
+  players every number is on one shoal, so the rule reads exactly as before.
+- Unchanged: pieces per player, starting gold, costs, ship movement, mission tracks (with up to eight
+  markers; the chart draws a crowded space in three stacks), bonus tiles, 17 points to win, one pirate ship
+  on the chart at a time.
+
+### Fair island with 7–8
+
+`tilesFair` allows three touching pairs per terrain and eight in all (about one deal in five passes, as with
+5–6's two and five); `numbersFair` keeps at most three 6/8 discs per resource. With shuffled numbers a plain
+shuffle of 29 discs passes the neighbour checks only about once in 30 000 draws, so the 7–8 island lays its
+discs hex by hex instead (`dealDiscs`: each disc drawn at random from those that keep the checks with the
+hexes already laid, stepping back from dead ends). 3–6 player deals are drawn exactly as before.
+
+### The paired turn with 7–8
+
+Everything in "Rules for player 2, as built" holds, with one change: **player 2 is the fourth player to
+player 1's left**, `E.second(state)` = `(cur + 4) % n` when `state.huge` (with 5–6 still `(cur + 3) % n`).
+With eight players the table splits into two halves that take their turns together; over eight turns every
+seat is player 1 once and player 2 once. `state.huge` is set by `newGame` (true for 7–8, false otherwise)
+and passed through `E.viewFor`; a state without it (saved before there was one) is not huge, and
+`E.migrate` leaves it alone.
+
+### UI and rooms
+
+New game offers 3 to 8 players (rivals Wren, Osric, Maud, Emeric, Fleur, Gideon, Hester; colours in
+`BH.Art.COLORS` order, teal and rose for the seventh and eighth); rooms take 4 to 8 seats
+(`server/rooms.js` SEAT_COUNTS). The rulebook has a "Seven or eight" page that says plainly that this box
+is the game's own design.

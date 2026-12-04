@@ -1,8 +1,8 @@
 /* Corsair Reach (the explorers & pirates game) — constants: terrains, costs, piece limits, the supply,
  * the two unexplored regions' contents, spice farm abilities and the three mission tracks.
  * Everything here follows the explorers & pirates rulebook (final scenario, 3-4 players); the 5-6 player
- * extension's box (bigger regions, more lairs, hauls and sacks, a bigger supply) is EP.BIG, and
- * EP.boxFor(n) picks the right set for n players. */
+ * extension's box (bigger regions, more lairs, hauls and sacks, a bigger supply) is EP.BIG, this project's
+ * own 7-8 player box is EP.HUGE, and EP.boxFor(n) picks the right set for n players. */
 (function (root) {
   'use strict';
   const EP = (root.EP = root.EP || {});
@@ -139,13 +139,66 @@
     START_DISCS: [2, 3, 3, 4, 4, 4, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 10, 10, 10, 11, 11, 12],
   };
 
-  /* The components for a game of n players: { big, supply, fishHauls, spiceSacks, regions, lairNumbers,
-   * startTiles, startDiscs }. 3-4 players get exactly the constants above. */
+  /* The 7-8 player box: this project's own design. No 7-8 extension is in print for this game, so this
+   * box scales the 5-6 one by about the same step again (EP.CHART_HUGE in boardgen.js is its chart).
+   * Everything that is true with 5-6 is true here too (the paired-players turn above all; player 2 is the
+   * fourth player to the left). Pieces per player, starting gold, the ships' movement, the costs, the
+   * mission tracks and the 17 points to win stay as they are. */
+  EP.HUGE = {
+    SUPPLY_START: { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30 },
+    FISH_HAULS: 10,           // two more than there are shoals, as the 5-6 box has 8 for 6
+    SPICE_SACKS: 48,          // one per player on each of the six spice farms, as with 5-6
+    // 26 face-down hexes each: a fifth gold field, a fourth fish shoal and four more land hexes per region
+    // (still one sea hex and one spice farm of each kind, so "both farms" keeps its meaning)
+    REGIONS: {
+      parrot: {
+        name: 'Parrot hexes',
+        tiles: ['hills', 'hills', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'fields', 'fields', 'fields',
+          'mountains', 'mountains', 'mountains', 'sea',
+          'gold', 'gold', 'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
+        // eight shoals share six die faces: a 3 and a 4 in each region, so neither region has the twin
+        shoals: [1, 2, 3, 4],
+        discs: [2, 3, 3, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11],
+        spices: ['swift', 'fastgold', 'pirate'],
+        pirateBonus: 5,
+      },
+      goose: {
+        name: 'Goose hexes',
+        tiles: ['hills', 'hills', 'hills', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'fields', 'fields', 'fields',
+          'mountains', 'mountains', 'sea',
+          'gold', 'gold', 'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
+        shoals: [3, 4, 5, 6],
+        discs: [3, 3, 4, 4, 5, 6, 8, 9, 9, 10, 10, 11, 12],
+        spices: ['swift', 'fastgold', 'pirate'],
+        pirateBonus: 4,
+      },
+    },
+    // ten lair tokens (one per gold field): the eight of the 5-6 box plus a 4 and a 5, still off 6 and 8
+    LAIR_NUMBERS: [3, 4, 4, 5, 5, 9, 9, 10, 10, 11],
+    // the starting island's 28 shuffled land hexes and the 29 discs printed on the chart (the 29th is the
+    // 6 on the frame pasture)
+    START_TILES: ['hills', 'hills', 'hills', 'hills',
+      'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+      'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+      'fields', 'fields', 'fields', 'fields',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains'],
+    START_DISCS: [2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 10, 10, 10, 10, 11, 11, 11, 12],
+  };
+
+  // the three sizes of box: 3-4 players the base game, 5-6 the extension, 7-8 this project's own
+  EP.isBig = (n) => n >= 5;
+  EP.isHuge = (n) => n >= 7;
+  EP.MAX_PLAYERS = 8;
+
+  /* The components for a game of n players: { big, huge, supply, fishHauls, spiceSacks, regions,
+   * lairNumbers, startTiles, startDiscs }. 3-4 players get exactly the constants above; `big` is set
+   * for 7-8 as well, so every 5-6 rule carries over. */
   EP.boxFor = function (n) {
-    const big = n >= 5;
-    const B = big ? EP.BIG : EP;
+    const big = EP.isBig(n), huge = EP.isHuge(n);
+    const B = huge ? EP.HUGE : big ? EP.BIG : EP;
     return {
       big,
+      huge,
       supply: Object.assign({}, B.SUPPLY_START),
       fishHauls: B.FISH_HAULS,
       spiceSacks: B.SPICE_SACKS,

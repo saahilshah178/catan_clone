@@ -625,6 +625,98 @@ async function playOutUntil(lead, until, others) {
     });
   }
 
+  console.log('seven and eight players');
+  await test('a 7-player room shows the 7-8 chart in the lobby; 8 seats deal it again; the game is paired four seats on', async () => {
+    const store = memoryStore();
+    const a = client(store), b = client(store);
+    const cr = await a.create('Ann', { players: 7 });
+    ok(cr.ok, cr.error);
+    eq([a.view.opts.players, a.view.seats.length], [7, 7]);
+    const huge = (pv, where) => {
+      eq(pv.hexes.length, 124, where + ': the 7-8 chart');
+      eq(pv.hexes.filter((h) => h.region === 'start').length, 29, where + ': 28 island hexes and the frame pasture');
+      eq([pv.hexes.filter((h) => h.hidden && h.region === 'parrot').length, pv.hexes.filter((h) => h.hidden && h.region === 'goose').length], [26, 26], where + ': both regions face down');
+      eq(pv.hexes.filter((h) => !h.hidden && h.terrain === 'sea').length, 42, where + ': 41 sea hexes and the frame one');
+      eq(pv.hexes[pv.council].terrain, 'council');
+      eq(pv.cargo, { fish: 10, spice: 48 }, where + ': the 7-8 box');
+      ok(pv.hexes.every((h) => !h.hidden || (h.terrain == null && !h.num)), where + ': nothing shows through the face-down hexes');
+    };
+    huge(a.view.preview, 'seven seats');
+    const d7 = a.view.preview.deal;
+    ok((await b.join(a.code, 'Bo')).ok);
+    eq(b.view.preview.deal, d7, 'everyone sees the same chart');
+    ok((await a.call('opts', { opts: { players: 8 } })).ok);
+    eq(a.view.seats.length, 8);
+    ok(a.view.preview.deal !== d7, 'a new seat count deals a new chart');
+    huge(a.view.preview, 'eight seats');
+    ok((await a.call('opts', { opts: { players: 6 } })).ok);
+    eq(a.view.preview.hexes.length, 97, 'six seats: the 5-6 chart again');
+    ok((await a.call('opts', { opts: { players: 8 } })).ok);
+    for (let i = 2; i < 8; i++) ok((await a.call('seat', { seat: i, kind: 'bot', level: 'easy' })).ok);
+    eq(a.view.seats.slice(6).map((s) => s.name), ['Gideon', 'Hester'], 'eight bot names');
+    eq(new Set(a.view.seats.map((s) => s.color)).size, 8, 'eight colours');
+    const chart = JSON.stringify(a.view.preview.hexes);
+    ok((await a.call('start')).ok);
+    const st = a.view.state;
+    eq(JSON.stringify(st.hexes), chart, 'the game is played on the chart shown in the lobby');
+    eq([st.players.length, st.paired, st.huge, st.p2, st.target], [8, true, true, null, 17]);
+    eq(E.second(st), (st.cur + 4) % 8);
+    eq(st.bags, { parrot: { tiles: 26, discs: 13 }, goose: { tiles: 26, discs: 13 }, lairs: 10 }, 'the bags are counts');
+    const room = await store.get(a.code);
+    ok(room.state.bags.parrot.tiles.length === 26 && room.state.bags.lairs.length === 10, 'the bags stay on the server');
+    eq(Object.values(room.state.supply), [30, 30, 30, 30, 30]);
+  });
+
+  await test('player 2\'s part online with seven: four seats to the left, no offers, and the turn passes on', async () => {
+    const store = memoryStore();
+    const people = [];
+    const a = client(store);
+    await a.create('P0', { players: 7 });
+    people.push(a);
+    for (let i = 1; i < 7; i++) { const c = client(store); ok((await c.join(a.code, 'P' + i)).ok); people.push(c); }
+    ok((await a.call('start')).ok);
+    await playOutUntil(a, (st) => st.phase === 'play' && st.p2 != null && E.decision(st).type === 'action', people.slice(1));
+    const st = a.view.state;
+    const p2 = st.p2;
+    eq(p2, (st.cur + 4) % 7, 'four seats to the left of player 1');
+    const who = people.find((c) => c.seat === p2);
+    await who.poll();
+    const r = await who.call('act', { action: { t: 'offer_trade', to: 'all', give: { gold: 1 }, get: { wood: 1 } } });
+    eq([r.ok, r.reason], [false, 'rule'], 'player 2 may not trade with other players');
+    ok((await who.call('act', { action: { t: 'end_actions' } })).ok);
+    const cur = who.view.state.cur;
+    ok((await who.call('act', { action: { t: 'end_turn' } })).ok);
+    eq([who.view.state.cur, who.view.state.p2, who.view.state.step], [(cur + 1) % 7, null, 'roll'], 'the next seat rolls');
+  });
+
+  const mixes78 = [[7, 3, 'seven seats: three people and four bots'], [8, 8, 'eight seats: eight people']];
+  for (const [seats, n, label] of mixes78) {
+    await test(games + ' game' + (games === 1 ? '' : 's') + ' with ' + label + ' finish, every seat\'s view stays private', async () => {
+      realDraw();
+      for (let g = 0; g < games; g++) {
+        const store = memoryStore();
+        const humans = [client(store)];
+        await humans[0].create('P0', { players: seats, shuffleNumbers: g % 2 === 0 });
+        for (let i = 1; i < n; i++) { const c = client(store); ok((await c.join(humans[0].code, 'P' + i)).ok); humans.push(c); }
+        for (let i = n; i < seats; i++) await humans[0].call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][(g + i) % 3] });
+        ok((await humans[0].call('start')).ok);
+        const before = checked;
+        await playOut(humans, g + seats * 37, 40000);
+        const v = humans[0].view;
+        eq(v.phase, 'over', 'game ' + g + ' did not finish (turn ' + v.state.turn + ')');
+        ok(E.vp(v.state, v.state.winner) >= v.state.target, 'the winner reaches the target');
+        for (const h of humans) eq([h.view.v, h.view.phase, h.view.state.winner], [v.v, 'over', v.state.winner], 'players disagree at the end');
+        ok(v.state.log.some((l) => l.kind === 'pair'), 'player 2 took parts');
+        ok(checked - before > 100, 'views were checked along the way');
+        for (const h of humans) checkPrivate(h.view, 'seat ' + h.seat + ' at the end');
+        for (let q = 0; q < seats; q++) {
+          const pv = E.viewFor((await store.get(humans[0].code)).state, q);
+          checkPrivate({ state: pv, you: q, game: 'explorers' }, 'seat ' + q);
+        }
+      }
+    });
+  }
+
 
   console.log(`\n${passed} passed, ${failed} failed (${checked} views checked for privacy)`);
   process.exit(failed ? 1 : 0);

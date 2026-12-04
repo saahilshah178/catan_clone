@@ -169,7 +169,7 @@
     c.hand = c.pl.hand;
     c.gold = c.pl.gold;
     c.box = { rng: hash(state.artSeed | 0, state.turn | 0, state.seq | 0, p) };
-    // the turn-part is ours: as player 1, or as player 2 in a 5-6 player game
+    // the turn-part is ours: as player 1, or as player 2 in a game of 5 to 8 players
     c.myTurn = state.phase === 'play' && E.actor(state) === p && !state.pending.length;
     c.inMove = c.myTurn && state.step === 'movement';
     c.pieces = E.pieces(state, p);
@@ -1047,7 +1047,7 @@
    * no gold buy or 3:1 trade can supply). An offer made in the last three rounds is not repeated. */
   function makeOffer(c, goal) {
     const st = c.state, L = c.L;
-    if (st.p2 != null) return null;   // player 2 (5-6 players) trades only with the supply
+    if (st.p2 != null) return null;   // player 2 (5 to 8 players) trades only with the supply
     if (!L.offers || st.flags.offers >= L.offers || (c.mem && c.mem.offers.length >= L.offers)) return null;
     if (!c.mem && st.flags.offers) return null;
     if (missingCount(c, goal.cost) !== 1) return null;

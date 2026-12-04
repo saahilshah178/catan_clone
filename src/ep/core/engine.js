@@ -24,16 +24,18 @@
  *              [{e, cost, tribute, explores}], battleReady(state, p) -> [shipId], loadOptions(state, id) ->
  *              [ready-to-apply actions], cargoUsed(cargo)
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p)
- *   Turns:     second(state) -> seat of this turn's player 2 (-1 unless 5-6 players), actor(state) -> the seat
+ *   Turns:     second(state) -> seat of this turn's player 2 (-1 unless 5 to 8 players), actor(state) -> the seat
  *              whose turn-part it is (player 2 while state.p2 is set, else state.cur)
  *
- * Five and six players (the paired-players turn): state.paired is true and every turn has two players.
+ * Five to eight players (the paired-players turn): state.paired is true and every turn has two players.
  * Player 1 (state.cur) plays a whole turn: production, action, movement. Unless they won, player 2 (the
- * third seat to their left, E.second) then takes an action phase and a movement phase of their own: no
+ * third seat to their left, the fourth with 7-8, E.second) then takes an action phase and a movement phase of their own: no
  * roll, no trades with other players, everything else as usual (supply trades, gold buys, Fast Gold,
  * building, sailing and everything ships do). While they do, state.p2 holds their seat and E.decision
  * names them with `paired: true`. Their end_turn passes the turn to the next seat. Per-turn limits (gold
  * buys, Fast Gold, the fish roll, ship movement and tribute, ships built this turn) count per part.
+ * Seven or eight players play this project's own 7-8 box (EP.HUGE, EP.CHART_HUGE; state.huge is true) with
+ * everything above; a state without `huge` (saved before there was one) is not huge.
  *
  * Decisions (E.decision): setup_harbor, setup_settlement, setup_road {v}, setup_ship {v}, roll,
  *   discard {count}, place_pirate {reason:'seven'|'chase'}, steal {options, hex}, action, movement,
@@ -88,8 +90,9 @@
   }
   E.orderFrom = orderFrom;
 
-  // the seat that is (or will be) player 2 this turn: three to the left of player 1; -1 with 3-4 players
-  E.second = (state) => (state.paired ? (state.cur + 3) % state.players.length : -1);
+  // the seat that is (or will be) player 2 this turn: three to the left of player 1 (four with 7-8, so the
+  // pairs keep spreading round the table); -1 with 3-4 players
+  E.second = (state) => (state.paired ? (state.cur + (state.huge ? 4 : 3)) % state.players.length : -1);
   // whose turn-part it is: player 2 while their part is under way, else player 1
   const actor = (state) => (state.p2 != null ? state.p2 : state.cur);
   E.actor = actor;
@@ -112,8 +115,9 @@
       { name: 'Osric', color: 'ivory', bot: 'medium' },
       { name: 'Maud', color: 'violet', bot: 'medium' },
     ];
-    if (defs.length < 3 || defs.length > 6) throw new Error('Corsair Reach is for 3 to 6 players.');
-    // 5-6 players: the extension's chart and components, and the paired-players turn
+    if (defs.length < 3 || defs.length > EP.MAX_PLAYERS) throw new Error('Corsair Reach is for 3 to 8 players.');
+    // 5-6 players: the extension's chart and components, and the paired-players turn; 7-8 players: this
+    // project's own bigger chart and box, with the paired-players turn too
     const kit = EP.boxFor(defs.length);
     const state = {
       version: 1, game: 'explorers', seed, rng: seed,
@@ -125,7 +129,7 @@
       supply: kit.supply,
       missions: {}, missionAt: {}, arrivals: 0,
       players: [],
-      phase: 'setup', step: null, setup: null, turn: 0, cur: 0, first: 0, paired: kit.big, p2: null,
+      phase: 'setup', step: null, setup: null, turn: 0, cur: 0, first: 0, paired: kit.big, huge: kit.huge, p2: null,
       dice: null, rolls: new Array(13).fill(0), flags: freshFlags(), captured: [],
       pending: [], winner: null, lastTrade: null, log: [], seq: 0,
     };
@@ -153,7 +157,7 @@
     state.setup = { order: order.concat(order.slice().reverse(), order), i: 0, stage: 'harbor', harbor: {}, settlement: {} };
     log(state, 'A new chart of the Reach is unrolled. First to ' + state.target + ' victory points on their own turn wins. '
       + 'Everyone starts with ' + EP.START_GOLD + ' gold. ' + name(state, state.first) + ' goes first.'
-      + (state.paired ? ' With ' + defs.length + ' players every turn is shared: after each turn the third player to the left takes an action phase and a movement phase of their own.' : ''), { kind: 'info' });
+      + (state.paired ? ' With ' + defs.length + ' players every turn is shared: after each turn the ' + (state.huge ? 'fourth' : 'third') + ' player to the left takes an action phase and a movement phase of their own.' : ''), { kind: 'info' });
     return state;
   };
 
@@ -503,7 +507,7 @@
   E.onFrame = function (state, h) {
     const x = state.hexes[h];
     if (x.frame) return true;
-    if (state.players && state.players.length >= 5) return false;   // the 5-6 chart always marks it
+    if (state.players && state.players.length >= 5) return false;   // the 5-6 and 7-8 charts always mark it
     const at = EP.CHART && EP.CHART.FRAME_SEA && EP.CHART.FRAME_SEA.split(',').map(Number);
     const g = state.grid[h];
     return !!(at && g && x.region == null && x.terrain === 'sea' && g.r === at[0] && g.q === (at[1] - at[0]) / 2);
@@ -1277,15 +1281,17 @@
           }
           const n = a.fixed != null ? a.fixed : die(state);
           state.flags.fishRolled = true;
-          const h = state.hexes.findIndex((x) => !x.hidden && x.terrain === 'fish' && x.shoal === n);
-          const x = h >= 0 ? state.hexes[h] : null;
-          if (x && !x.fish && !(state.pirate && state.pirate.hex === h) && state.cargo.fish > 0) {
+          // every explored shoal showing n gets a haul if it has none and no pirate, while the supply lasts
+          // (3-6 players: one shoal per number; the 7-8 chart has two 3s and two 4s, one in each region)
+          let got = 0;
+          state.hexes.forEach((x, h) => {
+            if (x.hidden || x.terrain !== 'fish' || x.shoal !== n || x.fish || (state.pirate && state.pirate.hex === h) || state.cargo.fish <= 0) return;
             x.fish = true;
             state.cargo.fish--;
+            got++;
             log(state, name(state, p) + ' rolls ' + n + ' for fish: a fish haul gathers on shoal ' + n + '.', { kind: 'fish', p, die: n, hex: h });
-          } else {
-            log(state, name(state, p) + ' rolls ' + n + ' for fish: nothing gathers.', { kind: 'fish', p, die: n });
-          }
+          });
+          if (!got) log(state, name(state, p) + ' rolls ' + n + ' for fish: nothing gathers.', { kind: 'fish', p, die: n });
           break;
         }
         case 'exchange': {

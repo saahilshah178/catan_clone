@@ -81,7 +81,7 @@
     const pl = st.players[me];
     const h = pl.hand;
     const myAction = E_.decision(st).type === 'action' && E_.decision(st).p === me;
-    // player 2 (5-6 players) trades with the supply only: the other players' tab says why it is closed
+    // player 2 (5 to 8 players) trades with the supply only: the other players' tab says why it is closed
     const two = U.inPart2() && st.p2 === me;
     const part = two ? 'part' : 'turn';
     if (two) t.tab = 'supply';
@@ -245,18 +245,21 @@
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
       `<div class="field"><span>Players</span><div class="seg" role="group" aria-label="Number of players">` +
-      U.PLAYER_COUNTS.map((k) => btn(k + ' players', 'ng-players', n === k ? 'on small' : 'small', 'data-n="' + k + '" aria-pressed="' + (n === k) + '"')).join('') + `</div>` +
-      `<small class="ng-56">${box.big
-        ? 'Five or six: a bigger chart (9 rows, a 21-hex island, 20 hexes in each unknown region) and a paired turn: after each turn a second player takes an action phase and a movement phase, trading with the supply only.'
-        : 'With five or six players the chart grows and each turn a second player gets an action and movement phase of their own.'}</small></div>` +
-      `<div class="field"><span>Your rivals</span><div class="rivals${n > 4 ? ' many' : ''}">${rivals}</div>` +
+      // six counts: the buttons show just the number, so they stay on one line
+      U.PLAYER_COUNTS.map((k) => btn(String(k), 'ng-players', n === k ? 'on small' : 'small', 'data-n="' + k + '" aria-pressed="' + (n === k) + '" aria-label="' + k + ' players" title="' + k + ' players"')).join('') + `</div>` +
+      `<small class="ng-56">${box.huge
+        ? 'Seven or eight: this game\'s own bigger chart still (11 rows, a 28-hex island, 26 hexes in each unknown region) and the paired turn, with player 2 four seats to the left.'
+        : box.big
+          ? 'Five or six: a bigger chart (9 rows, a 21-hex island, 20 hexes in each unknown region) and a paired turn: after each turn a second player takes an action phase and a movement phase, trading with the supply only.'
+          : 'With five to eight players the chart grows and each turn a second player gets an action and movement phase of their own.'}</small></div>` +
+      `<div class="field"><span>Your rivals</span><div class="rivals${n > 4 ? ' many' : ''}${n > 6 ? ' lots' : ''}">${rivals}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field f-late"><span>The starting island</span>` +
-      check('shuffleTiles', 'Shuffle the island terrain', 'The rulebook shuffles the ' + box.startTiles.length + ' land hexes of the starting island.') +
-      check('shuffleNumbers', 'Shuffle the island numbers', 'Off: the number discs lie where the rulebook prints them.') +
+      check('shuffleTiles', 'Shuffle the island terrain', box.huge ? 'Deal the ' + box.startTiles.length + ' land hexes of the starting island at random, as the rulebook does with fewer players.' : 'The rulebook shuffles the ' + box.startTiles.length + ' land hexes of the starting island.') +
+      check('shuffleNumbers', 'Shuffle the island numbers', box.huge ? 'Off: the number discs lie where the 7-8 chart prints them.' : 'Off: the number discs lie where the rulebook prints them.') +
       check('fair', 'Keep it fair', 'No clumps of one terrain, no 6 beside an 8, and every resource gets a share of the good numbers.') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board ep-preview" role="img" aria-label="Preview of the chart">${pv.svg}</svg>` +
-      `<p class="scen-now"><strong>The Reach.</strong> The starting island in the west, the Council Isle off its coast, and two unexplored regions, Parrot hexes and Goose hexes, waiting to be discovered. ${box.big ? 'The five-and-six chart: ' + n + ' players. First to ' + EP.TARGET + ' points in their own turn or part wins.' : 'First to ' + EP.TARGET + ' points on their own turn wins.'}</p>` +
+      `<p class="scen-now"><strong>The Reach.</strong> The starting island in the west, the Council Isle off its coast, and two unexplored regions, Parrot hexes and Goose hexes, waiting to be discovered. ${box.big ? (box.huge ? 'The seven-and-eight chart: ' : 'The five-and-six chart: ') + n + ' players. First to ' + EP.TARGET + ' points in their own turn or part wins.' : 'First to ' + EP.TARGET + ' points on their own turn wins.'}</p>` +
       `<div class="quick">${btn('Deal again', 'ng-reroll', 'small')}<span class="muted">This is the chart you will play on. Who goes first is rolled for when you start.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Sail out from the starting island, explore the unknown waters, land crews on pirate lairs and spice farms, haul fish and spice to the Council, and settle new coasts. Choose your colour and how tough your rivals are.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';

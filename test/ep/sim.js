@@ -2,7 +2,8 @@
 // Usage: node test/ep/sim.js <games> <levelsCSV> [seedBase] [--views=N] [--verbose] [--set=level.key=value ...]
 //   e.g. node test/ep/sim.js 40 hard,medium,medium,easy
 //        node test/ep/sim.js 12 hard,medium,medium,easy,easy,medium   (5-6 levels: the 5-6 chart and the
-//        paired-players turn; player 2's parts are counted and checked too)
+//        paired-players turn; player 2's parts are counted and checked too; 7-8 levels: the 7-8 chart, and
+//        player 2 four seats to the left)
 // Levels rotate through the seats from game to game so seat order cannot bias the result. Every bot action
 // is checked with E.tryApply on the full state and core invariants are checked after each one.
 // --views=N (default 1 in 4 games): in those games every bot decides from E.viewFor(state, p) — what that
@@ -23,8 +24,8 @@ const CAP = 400; // player-turns
 const ACTION_CAP = 60000;
 
 if (!EP.Bots) { console.error('src/ep/ai/bots.js did not load'); process.exit(2); }
-if (levels.length < 3 || levels.length > 6 || levels.some((l) => !EP.Bots.PROFILE[l])) {
-  console.error('levels must be 3-6 of: ' + Object.keys(EP.Bots.PROFILE).join(', '));
+if (levels.length < 3 || levels.length > 8 || levels.some((l) => !EP.Bots.PROFILE[l])) {
+  console.error('levels must be 3-8 of: ' + Object.keys(EP.Bots.PROFILE).join(', '));
   process.exit(2);
 }
 for (const f of flags) {
@@ -55,6 +56,7 @@ function check(state, where) {
   }
   if (state.phase === 'over' && E.vp(state, state.winner) < state.target) bad('winner below target');
   if (state.p2 != null && (!state.paired || state.p2 !== E.second(state))) bad('player 2 in the wrong seat');
+  if (state.p2 != null && state.p2 !== (state.cur + (state.players.length >= 7 ? 4 : 3)) % state.players.length) bad('player 2 not three (7-8: four) seats left');
   if (state.p2 != null && state.pending.some((d) => d.type === 'trade_response')) bad('player 2 traded with a player');
 }
 
@@ -80,7 +82,7 @@ for (let g = 0; g < games; g++) {
   if (onViews) viewGames++;
   const state = E.newGame({
     seed, board: { shuffleTiles: true, shuffleNumbers: g % 2 === 1, fair: true },
-    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'][i], bot: lv })),
+    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber', 'teal', 'rose'][i], bot: lv })),
   });
   let n = 0, failed = false;
   let turnStart = state.turn, turnClock = 0;

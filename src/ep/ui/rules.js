@@ -40,11 +40,13 @@
     { id: 'missions', name: 'Missions' },
     { id: 'farms', name: 'Spice farms' },
     { id: 'five', name: 'Five or six' },
+    { id: 'seven', name: 'Seven or eight' },
     { id: 'strategy', name: 'Strategy' },
     { id: 'almanac', name: 'Almanac' },
   ];
-  // the extension's box (5-6 players), with the 3-4 box as a fallback
+  // the extension's box (5-6 players), with the 3-4 box as a fallback; this game's own 7-8 box
   const BIG = () => (EP.boxFor ? EP.boxFor(6) : null);
+  const HUGE = () => (EP.boxFor && EP.HUGE ? EP.boxFor(8) : null);
   const tileList = (tiles) => {
     const n = count(tiles);
     return Object.keys(n).map((t) => n[t] + ' ' + (TNAME[t] ? TNAME[t][n[t] > 1 ? 1 : 0] : t)).join(', ');
@@ -64,7 +66,7 @@
       </tbody></table>
       <p>Everything is public: there are no hidden cards that score. There are no cities, no development cards and no robber in this game.</p>
       <h3>The chart</h3>
-      <p>With three or four players the chart is seven rows of hexes inside a sea frame (with five or six it grows to nine rows: see <b>Five or six</b>). In the west lies the <b>starting island</b>, 15 land hexes with their number discs (the pasture at its western tip is printed on the frame and always carries a 6). Just east of it is the <b>Council Isle</b>, where fish and spices are delivered at its two anchors, on its top and bottom corners. Beyond a strait of open sea lie two unexplored regions: <b>Parrot hexes</b> in the north-east (green outline) and <b>Goose hexes</b> in the south-east (orange outline), separated by a channel of open sea. Their hexes are face down until a ship discovers them. The channel's last sea hex, at the chart's eastern tip, is printed on the frame: ships sail its edges, but no pirate ship may be placed on the frame.</p>
+      <p>With three or four players the chart is seven rows of hexes inside a sea frame (with five or six it grows to nine rows, with seven or eight to eleven: see <b>Five or six</b> and <b>Seven or eight</b>). In the west lies the <b>starting island</b>, 15 land hexes with their number discs (the pasture at its western tip is printed on the frame and always carries a 6). Just east of it is the <b>Council Isle</b>, where fish and spices are delivered at its two anchors, on its top and bottom corners. Beyond a strait of open sea lie two unexplored regions: <b>Parrot hexes</b> in the north-east (green outline) and <b>Goose hexes</b> in the south-east (orange outline), separated by a channel of open sea. Their hexes are face down until a ship discovers them. The channel's last sea hex, at the chart's eastern tip, is printed on the frame: ships sail its edges, but no pirate ship may be placed on the frame.</p>
       <p>The three mission tracks are printed on the frame, each with its bonus tile beside the last space.</p>
       <table class="rt"><thead><tr><th>Hex</th><th>What it does</th></tr></thead><tbody>
         <tr><td>Forest, hills, pasture, fields, mountains</td><td>${icon('wood', 'sm')}${icon('brick', 'sm')}${icon('wool', 'sm')}${icon('wheat', 'sm')}${icon('ore', 'sm')} 1 card per settlement or harbor settlement beside it when its number is rolled (harbor settlements are not doubled)</td></tr>
@@ -104,7 +106,7 @@
       <p>Roll both dice.</p>
       <ul>
         <li>Every hex with that number produces: 1 resource card for each settlement <i>or</i> harbor settlement beside it. A captured gold field pays 2 gold for each building beside it instead.</li>
-        <li>The supply holds 19 of each resource (24 with five or six players). If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; they take what is left.</li>
+        <li>The supply holds 19 of each resource (24 with five or six players, 30 with seven or eight). If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; they take what is left.</li>
         <li><b>Gold for the unlucky:</b> then every player who received nothing from a producing hex this roll takes 1 gold. A captured gold field is a producing hex: a player who took gold from one gets no extra gold.</li>
       </ul>
       <h3>A roll of 7</h3>
@@ -137,9 +139,9 @@
       <p><b>Holds.</b> A ship has room for <b>1 large piece</b> (a settler or a fish haul) <b>or 2 small pieces</b> (crews, spice sacks). A harbor settlement holds the same: new settlers and crews arrive there, and ships may unload any piece onto it. If there is no room anywhere for a new settler or crew, you may first send one piece in such a place back to your supply (a fish haul or spice sack goes back to the general supply, not to its shoal or farm).</p>
       <p><b>Where you can't build.</b> A road or settlement needs every hex at its edge or corner explored, at least one of them land, and none of them a gold field whose lair is not yet captured or a spice farm without your crew on it. Edges and corners on the border of unexplored waters stay empty until it is explored.</p>
       <h3>3. Movement</h3>
-      <p>Sail your ships, explore, load and unload, chase the pirate and roll for fish: see <b>Ships and the sea</b>. Then end your turn. Lairs captured during your turn are resolved (see <b>Missions</b>), and play passes to the left. With five or six players, the third player to your left first takes their part as player 2 (see <b>Five or six</b>).</p>
+      <p>Sail your ships, explore, load and unload, chase the pirate and roll for fish: see <b>Ships and the sea</b>. Then end your turn. Lairs captured during your turn are resolved (see <b>Missions</b>), and play passes to the left. With five or more players, the third player to your left (the fourth with seven or eight) first takes their part as player 2 (see <b>Five or six</b>).</p>
       <h3>Winning</h3>
-      <p>You win the moment you have ${T()} or more points during your own turn (or, with five or six players, during your part as player 2): this is checked after everything you do, and at the start of your turn or part. Points reached on someone else's turn count once your turn comes round.</p>`,
+      <p>You win the moment you have ${T()} or more points during your own turn (or, with five to eight players, during your part as player 2): this is checked after everything you do, and at the start of your turn or part. Points reached on someone else's turn count once your turn comes round.</p>`,
 
     sea: () => `
       <h3>Movement points</h3>
@@ -176,7 +178,7 @@
         <li><b>Settle:</b> a ship carrying a settler, with an end on a corner where a settlement could stand (explored land, the distance rule; no road needed), founds a settlement there. The ship and the settler go back to your supply.</li>
       </ul>
       <h3>The fish roll</h3>
-      <p>Once per movement phase, before or after moving a ship (not in the middle of its move: rolling while a ship is under way ends that ship's movement for the turn), you may roll 1 die. If an explored shoal shows that number, has no fish haul and no pirate, and the supply still has a haul, a fish haul is placed there.</p>`,
+      <p>Once per movement phase, before or after moving a ship (not in the middle of its move: rolling while a ship is under way ends that ship's movement for the turn), you may roll 1 die. If an explored shoal shows that number, has no fish haul and no pirate, and the supply still has a haul, a fish haul is placed there (with seven or eight players two shoals can show the same number: each of them gets a haul, while the supply lasts).</p>`,
 
     missions: () => `
       <p>Three tracks run round the frame. Every marker starts on the anchor space before space 1. Moving past the last space keeps you on it. The number by your space is what that track is worth to you; a 1 VP bonus tile sits beside the last space of each.</p>
@@ -225,7 +227,7 @@
       </tbody></table>
       <p>Each of the six spice farms (three per region, one of each kind) takes one crew from every player, so up to six crews can share a farm. Every mission track simply holds a marker for each player; when a space gets crowded the markers stand in two stacks. There is still only one pirate ship on the chart at a time.</p>
       <h3>The paired turn</h3>
-      <p>Every turn now has two players. <b>Player 1</b> is the player whose turn it is. <b>Player 2</b> is the third player to their left (with five players as with six). The chart's banner and the standings mark them with a small ${'<b>1</b>'} and ${'<b>2</b>'}.</p>
+      <p>Every turn now has two players. <b>Player 1</b> is the player whose turn it is. <b>Player 2</b> is the third player to their left (with five players as with six; the fourth with seven or eight). The chart's banner and the standings mark them with a small ${'<b>1</b>'} and ${'<b>2</b>'}.</p>
       <ol>
         <li><b>Player 1</b> plays a whole turn as usual: production (the roll, and a 7 with its pirate), action phase, movement phase. If they reach ${T()} points, they win at once and player 2 does not play.</li>
         <li>Then <b>player 2</b> takes an <b>action phase</b> and a <b>movement phase</b> of their own:
@@ -238,9 +240,34 @@
             <li>Pirate lairs captured during player 2's part fall when they end it, going clockwise from player 2.</li>
             <li>Player 2 <b>can win</b>: reaching ${T()} points during their part ends the game at once.</li>
           </ul></li>
-        <li>When player 2 ends their part, the turn passes to the left: the next player becomes player 1 and rolls, and the third player to their left is the new player 2.</li>
+        <li>When player 2 ends their part, the turn passes to the left: the next player becomes player 1 and rolls, and the third player to their left (the fourth with seven or eight) is the new player 2.</li>
       </ol>
       <p class="muted">Playing player 2 here: the banner says "Your part as player 2". The Trade dialog opens on the supply (the other players' tab is closed), and the last button reads "End your part". Hint and the keyboard shortcuts work as in your own turn.</p>`;
+    },
+
+    seven: () => {
+      const B = HUGE();
+      if (!B) return '<p>Seven and eight players need this game\'s 7-8 box, which this build does not have.</p>';
+      const R = B.regions;
+      return `
+      <p>Choose 7 or 8 players in the New game dialog (or in a room's lobby) for an even bigger Reach. <b>No seven-and-eight box has been published for this game</b>: this one is Corsair Reach's own design. It takes the five-and-six extension and grows it again by about the same step, and keeps every rule of <b>Five or six</b>, the paired turn above all. Costs, the pieces each player owns, starting gold, ship movement, the three mission tracks and ${T()} points to win stay the same.</p>
+      <h3>The chart</h3>
+      <p>The chart has <b>eleven rows</b>. The starting island has <b>${B.startTiles.length} land hexes</b> (${esc(tileList(B.startTiles))}) plus the pasture printed on the frame, so ${B.startDiscs.length} number discs; its middle row reaches east as a cape, and the Council Isle lies off the cape's tip with open sea all round it. A strait of open sea two hexes wide follows the island's east coast (41 open sea hexes in all, plus the one printed on the frame at the eastern tip). The <b>Parrot hexes</b> and the <b>Goose hexes</b> hold ${R.parrot.tiles.length} face-down hexes each and mirror each other across the channel, so neither side is closer. There are 26 starting harbor spots.</p>
+      <table class="rt"><thead><tr><th>Region</th><th>Face-down hexes</th><th>Discs</th><th>Shoals</th></tr></thead><tbody>
+        <tr><td>Parrot hexes</td><td>${esc(tileList(R.parrot.tiles))}</td><td>${R.parrot.discs.join(', ')}</td><td>${R.parrot.shoals.join(', ')}</td></tr>
+        <tr><td>Goose hexes</td><td>${esc(tileList(R.goose.tiles))}</td><td>${R.goose.discs.join(', ')}</td><td>${R.goose.shoals.join(', ')}</td></tr>
+      </tbody></table>
+      <h3>What the box holds</h3>
+      <table class="rt"><tbody>
+        <tr><td>Resource cards</td><td>${B.supply.wood} of each resource</td></tr>
+        <tr><td>Pirate lairs</td><td>${B.lairNumbers.length} lair tokens (numbers ${B.lairNumbers.join(', ')}), one for each gold field</td></tr>
+        <tr><td>Fish hauls</td><td>${B.fishHauls}</td></tr>
+        <tr><td>Spice sacks</td><td>${B.spiceSacks}: each spice farm gets one sack per player when it is discovered</td></tr>
+        <tr><td>Two more colours</td><td>teal and rose, each with the full set of pieces and a pirate ship</td></tr>
+      </tbody></table>
+      <p>There are still six spice farms, one of each kind in each region, so "both farms" means the same as before; up to eight crews can share a farm. Each region now has four fish shoals, and eight shoals share the six faces of the die: there is a 3 and a 4 in each region. <b>A fish roll fills every explored shoal that shows the number</b> and has no haul and no pirate on it, as long as the supply has hauls (with fewer players every number is on one shoal only, so nothing changes there).</p>
+      <h3>The paired turn</h3>
+      <p>As with five or six, every turn has a player 1 and a player 2, but <b>player 2 is the fourth player to player 1's left</b>, so with eight at the table the two halves of the table take turns together. Player 2 still takes an action phase and a movement phase of their own, trades with the supply only, and can win in their part.</p>`;
     },
 
     strategy: () => `
@@ -324,7 +351,12 @@
           <tr><td>Chart</td><td>9 rows: a ${BIG() ? BIG().startTiles.length : 21}-hex starting island plus the frame pasture, 20 face-down hexes in each region</td></tr>
           <tr><td>Supply</td><td>${BIG() ? BIG().supply.wood : 24} of each resource, ${BIG() ? BIG().fishHauls : 8} fish hauls, ${BIG() ? BIG().spiceSacks : 36} spice sacks, ${BIG() ? BIG().lairNumbers.length : 8} lair tokens</td></tr>
           <tr><td>Each turn</td><td>player 1: production, action, movement; then player 2 (third to the left): action and movement, supply trades only</td></tr>
-        </tbody></table>`;
+        </tbody></table>` + (HUGE() ? `
+        <h3>With seven or eight players (this game's own box)</h3><table class="rt"><tbody>
+          <tr><td>Chart</td><td>11 rows: a ${HUGE().startTiles.length}-hex starting island plus the frame pasture, ${HUGE().regions.parrot.tiles.length} face-down hexes in each region</td></tr>
+          <tr><td>Supply</td><td>${HUGE().supply.wood} of each resource, ${HUGE().fishHauls} fish hauls, ${HUGE().spiceSacks} spice sacks, ${HUGE().lairNumbers.length} lair tokens</td></tr>
+          <tr><td>Each turn</td><td>as with five or six, but player 2 is the fourth to the left</td></tr>
+        </tbody></table>` : '');
       return s;
     },
   };
