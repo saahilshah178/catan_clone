@@ -304,7 +304,7 @@ test('two players: a fish road also builds a neutral road; fish come from produc
 });
 
 console.log('Fishing on Catan with 5 and 6 players');
-const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
+const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
 const big = (n, opts) => blank(Object.assign({ players: seatsOf(n) }, opts || {}));
 function settleAll(st) {
   for (let i = 0; i < 60; i++) {
@@ -381,6 +381,60 @@ test('5-6 setup: a second settlement on either lake or a ground draws a token', 
   }
   eq(st.players.map((p) => p.fish.length + (p.boot ? 1 : 0)), [1, 1, 1, 1, 1, 1]);
   eq(tokenCount(st), 44);
+});
+
+console.log('Fishing on Catan with 7 and 8 players');
+test('set-up 7-8: 58 tokens (19 x 1, 20 x 2, 18 x 3, the boot), two lakes, ten grounds, the 43-card deck', () => {
+  for (const n of [7, 8]) {
+    const st = E.newGame({ seed: 3, scenario: 'fishing', players: seatsOf(n) });
+    eq(st.fishSupply.length, 58);
+    eq([1, 2, 3, 'boot'].map((k) => st.fishSupply.filter((x) => x === k).length), [19, 20, 18, 1]);
+    eq([st.layout.lakes.length, st.layout.fishGrounds.length, st.devDeck.length, st.robber, st.target], [2, 10, 43, -1, 10]);
+    eq(st.players.map((p) => p.fish.length), new Array(n).fill(0));
+  }
+});
+test('7-8: a ground pays on its number to every building on its three corners', () => {
+  const st = preroll(big(8));
+  const g = st.layout.fishGrounds.find((x) => x.num === 4);
+  const twin = st.layout.fishGrounds.find((x) => x.num === 4 && x !== g);
+  ok(twin, 'two grounds show 4');
+  for (const x of st.layout.fishGrounds) if (x !== g && x.num === 4) x.num = 5;
+  B(st, g.verts[1], 6, 'city');
+  roll(st, 4);
+  settleAll(st);
+  eq(pip(st, 6), 2, 'a city on the notch draws 2 tokens');
+});
+test('player 2 (four seats on) spends fish and hands on the old boot during their part with 7 and 8', () => {
+  for (const n of [7, 8]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    eq(p2, 4);
+    giveFish(st, p2, [3, 1]);
+    st.fishSupply.splice(st.fishSupply.indexOf('boot'), 1);
+    st.players[p2].boot = true;
+    E.apply(st, { t: 'end_turn' });
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    E.apply(st, { t: 'fish', what: 'take', res: 'ore' });
+    eq([st.players[p2].hand.ore, st.players[p2].fish], [1, []]);
+    E.apply(st, { t: 'give_boot', to: (p2 + 1) % n });
+    eq([st.players[p2].boot, st.players[(p2 + 1) % n].boot], [false, true]);
+    eq(tokenCount(st), 58);
+  }
+});
+test('7-8 setup: every second settlement on a lake or a ground draws a token', () => {
+  const st = E.newGame({ seed: 6, scenario: 'fishing', first: 0, players: seatsOf(8) });
+  const water = (v) => st.layout.fishGrounds.some((g) => g.verts.includes(v)) || T(st).verts[v].hexes.some((h) => st.layout.lakes.includes(h));
+  let guard = 0;
+  while (st.phase === 'setup' && guard++ < 100) {
+    const d = E.decision(st);
+    if (d.type === 'setup_building') {
+      const spots = E.setupSpots(st);
+      const v = d.round === 2 ? spots.find(water) : spots.find((x) => !water(x));
+      E.apply(st, { t: 'place_building', v });
+    } else E.apply(st, { t: 'place_road', e: E.setupRoadSpots(st)[0] });
+  }
+  eq(st.players.map((p) => p.fish.length + (p.boot ? 1 : 0)), new Array(8).fill(1));
+  eq(tokenCount(st), 58);
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

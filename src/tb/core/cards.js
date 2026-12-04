@@ -163,8 +163,8 @@
   // ------------------------------------------------------------------ five and six players
   /* What the 5–6 player boxes add (CATAN 5–6 and Traders & Barbarians 5–6). A game with 5 or 6 players uses
    * these automatically; 3–4 player games and Catan for Two never read them. */
-  TB.MAX_PLAYERS = 6;
-  // the scenarios that can be played with 5 or 6 players (TB.supportsBig(id) in engine.js)
+  TB.MAX_PLAYERS = 8; // 7 and 8: this project's own 7–8 box, below
+  // the scenarios that can be played with 5 to 8 players (TB.supportsBig(id) in engine.js)
   TB.BIG_READY = ['base', 'fishing', 'rivers', 'caravans', 'barbarians', 'traders'];
   TB.BIG = {
     supply: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },
@@ -205,6 +205,58 @@
   TB.stackListBig = function (hex) {
     const out = [];
     const s = TB.STACKS_BIG[hex];
+    for (const k in s) for (let i = 0; i < s[k]; i++) out.push(k);
+    return out;
+  };
+
+  // ------------------------------------------------------------------ seven and eight players
+  /* The 7–8 player box is this project's own design: no 7–8 extension is in print for this game. It grows
+   * everything again by about as much as the 5–6 box grew the base game, and keeps every 5–6 rule (the paired
+   * turn above all; a 7–8 game is `paired` and `huge`). Every scenario is laid on the 44-hex island of the
+   * shared 7–8 box (CL.GRID_HUGE, its tiles, 42 discs and 13 ports); Traders & Barbarians on a 52-hex island of
+   * its own (TB.GRID_TBH). Player 2 of a paired turn is the fourth seat to the left of player 1. */
+  TB.HUGE = {
+    supply: { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30 },
+    pairOffset: 4,
+  };
+  // the classic deck grows to 43 (as the shared 7–8 box); the Traders & Barbarians deck to 46; Barbarian
+  // Attack keeps its 26 (it is shuffled again from the discards, so it never runs out)
+  TB.DEV_DECKS.base_huge = { knight: 26, victory_point: 5, road_building: 4, invention: 4, monopoly: 4 };
+  TB.DEV_DECKS.traders_huge = { knight: 27, road_building: 8, swift_journey: 8, victory_point: 3 };
+  TB.DEV_TEXT.traders_huge = TB.DEV_TEXT.traders;
+  TB.FISH_TOKENS_HUGE = { 1: 19, 2: 20, 3: 18, boot: 1 };          // + 4 one-fish, 5 two-fish, 5 three-fish again
+  TB.FISH_GROUND_NUMS_HUGE = [4, 4, 5, 5, 6, 8, 9, 9, 10, 10];    // + two grounds showing 4 and 10
+  TB.LAKE_NUMS_HUGE = TB.LAKE_NUMS_BIG;                           // still the two deserts' worth of lakes
+  // Rivers 7–8: four rivers (14 hexes, the same 2 swamps); the island besides them
+  TB.RIVER_TILES_HUGE = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+    'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+    'hills', 'hills', 'hills', 'hills', 'hills', 'mountains', 'mountains', 'mountains', 'mountains',
+  ];
+  TB.CARAVAN_WAGONS_HUGE = 44;      // three watering holes, nine trains: + 11 wagons again
+  // Barbarian Attack 7–8: three castles and one desert on the coast, 16 coastal and 24 inner hexes, 60 barbarians
+  TB.BARB_HUGE = {
+    barbarians: 60,
+    coastalTiles: ['hills', 'hills', 'hills', 'hills', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture',
+      'fields', 'fields', 'fields', 'mountains', 'mountains'],
+    innerTiles: ['hills', 'hills', 'hills', 'hills', 'forest', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture',
+      'pasture', 'pasture', 'fields', 'fields', 'fields', 'fields', 'fields', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains'],
+    // the printed discs (boardgen.js places them): one 2 and one 12 on the coast, as with 3–6 players
+    coastalNums: [2, 3, 3, 4, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11, 11, 12],
+    innerNums: [2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 12],
+  };
+  // Traders & Barbarians 7–8: + 18 commodity tokens again (4 a stack of each kind) and a fourth barbarian
+  TB.STACKS_HUGE = { quarry: { sand: 12, marble: 12 }, glassworks: { glass: 12, tools: 12 }, ccastle: { tools: 12, sand: 12 } };
+  TB.TRADERS_BARBARIANS_HUGE = 4;
+  TB.fishTokenListHuge = function () {
+    const out = [];
+    for (const k of [1, 2, 3]) for (let i = 0; i < TB.FISH_TOKENS_HUGE[k]; i++) out.push(k);
+    out.push('boot');
+    return out;
+  };
+  TB.stackListHuge = function (hex) {
+    const out = [];
+    const s = TB.STACKS_HUGE[hex];
     for (const k in s) for (let i = 0; i < s[k]; i++) out.push(k);
     return out;
   };

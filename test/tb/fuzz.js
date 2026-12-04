@@ -1,9 +1,10 @@
 // Traders & Barbarians random-play fuzz test: random legal actions over many seeds for the base game, each
-// variant alone, all variants together, Catan for Two, every scenario with 5 and 6 players, and every scenario id (with whatever scenario modules
+// variant alone, all variants together, Catan for Two, every scenario with 5 and 6 players and with 7 and 8, and every scenario id (with whatever scenario modules
 // are present in src/tb/core/sc_*.js; unregistered ids play base rules on their own island), checking the
 // rules' invariants after every single action. Loads the engine and scenario modules, never the bots.
 // Usage: node test/tb/fuzz.js [games] [maxActions] [filter] [only]
-//   filter: a substring of the configuration name; only: run just this game number (to replay a failure)
+//   filter: a substring of the configuration name (e.g. "huge" for every 7-8 player configuration);
+//   only: run just this game number (to replay a failure)
 const TB = require('./load.js');
 const BH = globalThis.BH;
 const E = TB.E;
@@ -38,6 +39,15 @@ for (const sc of TB.SCENARIOS) {
 CONFIGS.push({ name: 'base+friendly@6', scenario: 'base', variants: { friendlyRobber: true }, seats: 6 });
 CONFIGS.push({ name: 'base+ports@5', scenario: 'base', variants: { ports: true }, seats: 5 });
 CONFIGS.push({ name: 'base+events@6', scenario: 'base', variants: { events: true }, seats: 6 });
+// seven and eight players (the paired turn with player 2 four seats on, the 7-8 islands): the same again, cycling
+// between 7 and 8 seats; every name says "huge" so that `fuzz.js 30 30000 huge` plays them all with 7 and with 8
+for (const sc of TB.SCENARIOS) {
+  CONFIGS.push({ name: 'huge ' + sc + '@7', scenario: sc, variants: {}, seats: 7 });
+  CONFIGS.push({ name: 'huge ' + sc + '+all@8', scenario: sc, variants: ALL, seats: 8 });
+}
+CONFIGS.push({ name: 'huge base+friendly@8', scenario: 'base', variants: { friendlyRobber: true }, seats: 8 });
+CONFIGS.push({ name: 'huge base+ports@7', scenario: 'base', variants: { ports: true }, seats: 7 });
+CONFIGS.push({ name: 'huge base+events@8', scenario: 'base', variants: { events: true }, seats: 8 });
 const configs = CONFIGS.filter((c) => c.name.includes(filter));
 
 // exhaustive longest-trail search from every vertex over the engine's road network (weights included)
@@ -69,8 +79,8 @@ function check(state, where, start) {
   const n = state.players.length;
   const m = TB.SC[state.scenario] || {};
   const seats = E.seats(state);
-  // resources: 19 of each (24 with 5-6 players) in the supply and hands together
-  const supplyStart = state.paired ? TB.BIG.supply : TB.SUPPLY_START;
+  // resources: 19 of each (24 with 5-6 players, 30 with 7-8) in the supply and hands together
+  const supplyStart = state.huge ? TB.HUGE.supply : state.paired ? TB.BIG.supply : TB.SUPPLY_START;
   for (const r of RES) {
     let total = state.supply[r];
     if (state.supply[r] < 0) bad('negative bank ' + r);
@@ -142,11 +152,12 @@ function check(state, where, start) {
       if (E.publicVp(state, pl.id) !== vp - pl.vpCards) bad('public vp');
     }
   }
-  // the paired turn: player 2 (three seats left of player 1) acts only in their own part, after player 1
+  // the paired turn: player 2 (three seats left of player 1, four with 7-8) acts only in their own part, after player 1
   if (state.paired !== (n >= 5)) bad('paired turn with ' + n + ' players');
+  if (!!state.huge !== (n >= 7)) bad('huge box with ' + n + ' players');
   if (state.p2 != null) {
     if (!state.paired) bad('player 2 in an unpaired game');
-    if (state.p2 !== E.second(state)) bad('player 2 is not three seats left of player 1');
+    if (state.p2 !== E.second(state) || (state.p2 - state.cur + n) % n !== (state.huge ? 4 : 3)) bad('player 2 is not three (7-8: four) seats left of player 1');
     if (state.phase !== 'main' && state.phase !== 'endturn' && state.phase !== 'over') bad('player 2 in phase ' + state.phase);
   }
   const actor = E.actor(state);
@@ -267,8 +278,9 @@ for (let g = 0; g < games; g++) {
   const k = Math.floor(g / configs.length);
   const mode = (g + k) % 2 ? 'random' : 'spiral';
   const shuffle = (g + k) % 3 !== 0;
-  const nPlayers = conf.seats ? (k % 2 ? 11 - conf.seats : conf.seats) : conf.variants.two ? 2 : (g % 5 === 4 ? 3 : 4);
-  const defs = ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo'].slice(0, nPlayers).map((nm, i) => ({ name: nm, color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'][i] }));
+  // 5 <-> 6 and 7 <-> 8 seats from one round to the next
+  const nPlayers = conf.seats ? (k % 2 ? (conf.seats >= 7 ? 15 : 11) - conf.seats : conf.seats) : conf.variants.two ? 2 : (g % 5 === 4 ? 3 : 4);
+  const defs = ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'].slice(0, nPlayers).map((nm, i) => ({ name: nm, color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber', 'teal', 'rose'][i] }));
   const state = E.newGame({
     seed: 9000 + g, players: defs, scenario: conf.scenario, variants: conf.variants, strictPhases: g % 7 === 5,
     // an unregistered scenario plays base rules, so it gets the base target (its own can be out of reach)

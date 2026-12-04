@@ -173,7 +173,8 @@
         if (sum !== 7 && !rolled.includes(sum)) break;
       }
       rolled.push(sum);
-      // with 5-6 players two coastal hexes show 5 and two show 9: a barbarian lands on each
+      // with 5-6 players two coastal hexes show 5 and two show 9 (with 7-8 most numbers are on two): a barbarian
+      // lands on each
       for (const h of coastal(s).filter((x) => s.hexes[x].num === sum)) {
         if (barbs(s, h) < CONQ) {
           if (s.barbSupply <= 0) { K.log(s, 'There are no barbarians left in the supply.', { kind: 'info' }); break; }
@@ -415,7 +416,7 @@
     init(s) {
       let out = 0;
       s.hexes.forEach((hx) => { if (hx.terrain !== 'sea') { hx.barbarians = hx.barbarians || 0; hx.conquered = hx.barbarians >= CONQ; out += hx.barbarians; } });
-      s.barbSupply = (s.paired ? TB.BARB_BIG.barbarians : TB.BARBARIANS.barbarians) - out;
+      s.barbSupply = (s.huge ? TB.BARB_HUGE.barbarians : s.paired ? TB.BARB_BIG.barbarians : TB.BARBARIANS.barbarians) - out;
       s.knights = {};
       s.neutralKnight = false;
       s.neutralPrisoners = 0;

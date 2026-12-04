@@ -29,7 +29,7 @@ Files / names
 
 ```
 opts = {
-  seed, players: [{name, color, bot}],         // 4 players normally; 2 when variants.two (you + 1 bot)
+  seed, players: [{name, color, bot}],         // 4 players normally (3 to 8; 5-8: sections 9 and 10); 2 when variants.two
   scenario: 'base' | 'fishing' | 'rivers' | 'caravans' | 'barbarians' | 'traders',
   variants: { friendlyRobber, harbors, events, two },   // booleans, freely combinable (see 7)
   target,                                       // optional override; default from scenario (+1 if harbors)
@@ -286,8 +286,9 @@ Sources: the Traders & Barbarians 5–6 rulebook (2025 edition; the 2020/2023 ed
 leaves out) and the publisher's paired-players sheet. A game with 5 or 6 entries in `opts.players` is a 5–6
 player game; there is no separate option. 3–4 player games and Catan for Two are untouched (same seed, same
 actions, same game). Catan for Two with 5 or 6 players is refused by `newGame` ("Catan for Two is a two-player
-game: it cannot be played with 5 players."); more than 6 players is refused too. `TB.supportsBig(id)` says
-whether a scenario can be played with 5–6 (all six can; `TB.BIG_READY` lists them; a module may set `big: false`).
+game: it cannot be played with 5 players."); more than 8 players is refused too (7 and 8: section 10).
+`TB.supportsBig(id)` says whether a scenario can be played with 5–8 (all six can; `TB.BIG_READY` lists them; a
+module may set `big: false`).
 
 ### The paired turn (engine)
 - `state.paired` (true with 5–6), `state.p2` (player 2's seat while their part is under way, else null),
@@ -378,3 +379,79 @@ Fair checks use the loosened `CL.BIG_CLUMPS`; random numbers on the big islands 
   player 2 round the table; player 2 places when nobody bids or votes are tied).
 - Barbarian Attack: player 2's buildings set off attacks as player 1's do; the expel at the end of player 2's
   part resolves prisoners in table order from player 2.
+
+## 10. Seven and eight players (this project's own 7–8 box)
+
+There is no 7–8 player extension in print for this game. This box is our own design, made in the spirit of the
+5–6 extension: it keeps every 5–6 rule (section 9) and grows the islands, the supply, the decks and each
+scenario's pieces again by about as much as the 5–6 box grew the 3–4 game. It shares its 44-hex island, tiles,
+discs and ports with the 7–8 box of the classic game (`CL.GRID_HUGE`, `CL.HUGE`). A game with 7 or 8 entries in
+`opts.players` is a 7–8 game (`TB.isHuge(n)`); 3–6 player games are untouched (same seed, same actions, same
+game), Catan for Two with 7 or 8 is refused as with 5 or 6, and more than `TB.MAX_PLAYERS` (8) is refused.
+
+### Rules
+- `state.huge` (true with 7–8; such a game is also `paired`, so every 5–6 rule and every `paired` branch
+  applies). `E.migrate` gives older saves `huge: false`.
+- Player 2 is **four** seats to the left of player 1 (`TB.HUGE.pairOffset`; with eight, the one opposite):
+  `E.second(state)` = `(cur + 4) % n`. Everything else about the paired turn is section 9's.
+- Targets, points, building costs and pieces per player do not change; the variants work unchanged.
+
+### Components (cards.js, "seven and eight players")
+- Supply 30 of each resource (`TB.HUGE.supply`). Development decks: `base_huge` 43 (26 knight, 5 VP, 4 road
+  building, 4 invention, 4 monopoly) for base, fishing, rivers and merchant trains; `traders_huge` 46 (27/8/8/3);
+  Barbarian Attack keeps its 26. The engine picks `TB.DEV_DECKS[deck + '_huge']` first, then `_big`.
+- Fishing: 58 tokens (`TB.FISH_TOKENS_HUGE` 19 x 1, 20 x 2, 18 x 3, boot), the two lakes keep the 5–6 numbers,
+  ten grounds `[4,4,5,5,6,8,9,9,10,10]`. Merchant Trains: 44 wagons. Barbarian Attack: 60 barbarians
+  (`TB.BARB_HUGE`), 6 knights each. Traders: stacks of 24 (`TB.STACKS_HUGE`, 12 of each kind), 4 barbarians
+  (`TB.TRADERS_BARBARIANS_HUGE`), 5 gold each. Rivers: 3 bridges each.
+
+### Islands (boardgen.js: `HUGE_KIT`, `TB.LAYOUTS_HUGE`; axial {q, r} as in section 9)
+`TB.generateBoard(box, scenario, {players: n})` with n >= 7 lays the 7–8 island. Every scenario but Traders &
+Barbarians uses `CL.GRID_HUGE`: land q in [-3, 3], r in [-4, 3], q + r in [-4, 3] (rows of 4-5-6-7-7-6-5-4 = 44
+hexes) in a frame of 26 sea hexes; its 13 port slots are `CL.boardInfo(CL.GRID_HUGE).portSlots`, the port bag
+`CL.HUGE.PORT_BAG`, fair checks `CL.HUGE_CLUMPS`. The 5–6 layout code (`LB.*`) is shared: each layout takes a kit
+(`BIG_KIT` for 5–6, unchanged; `HUGE_KIT` for 7–8).
+- **base**: exactly `CL.generateBoard(box, {players: 7, ...})` (two deserts, 42 discs lettered A..Y, Za..Zq,
+  robber on the first desert).
+- **fishing**: both deserts become lakes at random among the inner hexes (layer >= 2), numbered [2,3,11,12] and
+  [4,10]; 42 discs elsewhere. Ten fishing grounds, one at every notch of the frame without a port, between
+  (1,-4)|(2,-4), (3,-3)|(3,-2), (3,-1)|(3,0), (3,0)|(2,1), (1,2)|(0,3), (-1,3)|(0,3), (-3,3)|(-2,3),
+  (-3,2)|(-3,3), (-3,0)|(-3,1), (-1,-3)|(-2,-2); numbers shuffled. Robber off the board.
+- **rivers**: four rivers. [(-2,0) mountains → (-2,1) hills → (-2,2) pasture → (-2,3) swamp, mouth toward
+  (-2,4)], [(-1,-2) mountains → (0,-3) hills → (1,-4) swamp, mouth toward (2,-5)], [(1,-2) mountains → (2,-2)
+  pasture → (3,-2) pasture, mouth toward (4,-3)] and the new [(0,0) mountains → (0,1) hills → (0,2) fields →
+  (0,3) pasture, mouth toward (-1,4)], the last two without a swamp. 14 bridge sites (10 crossings, 4 mouths).
+  The other 30 hexes: `TB.RIVER_TILES_HUGE` (9 forest, 5 pasture, 7 fields, 5 hills, 4 mountains); 42 discs
+  skipping the swamps; the 2 stays where it falls. Robber on a swamp.
+- **caravans**: three watering holes in a triangle round the middle, (-1,-2), (2,-2) and (-1,1); nine train
+  starts, three per hole. The two deserts and one forest stay in the box, and so does the last disc of the
+  spiral (Zq, a 10): 41 discs on the 41 other hexes.
+- **barbarians** (printed, all ours): castles at (3,-1) (right), (-1,3) (bottom) and (-3,0) (left), turned the
+  same way; a desert at (1,-4) (top). Coastal (C) and inner (I) hexes with their printed numbers:
+  r=-4: C6 desert C3 C9 · r=-3: C2 I3 I9 I5 C4 · r=-2: C11 I5 I6 I2 I9 C10 · r=-1: C5 I8 I12 I11 I4 I5 castle ·
+  r=0: castle I10 I4 I6 I10 I4 C9 · r=1: C3 I6 I10 I3 I8 C12 · r=2: C4 I11 I8 I9 C11 · r=3: C8 C5 castle C10.
+  16 coastal hexes (4 hills, 4 forest, 3 pasture, 3 fields, 2 mountains) and 24 inner ones (4 hills, 5 forest,
+  5 pasture, 5 fields, 5 mountains). Every coastal number but 2, 6, 8 and 12 is on two coastal hexes, so an
+  attack lands a barbarian on each. Barbarians start on the coastal 2 (-1,-3) and 12 (2,1). Expelling starts
+  at (-3,-1), beside the left castle at its upper left, and goes clockwise round the 16 coastal hexes.
+- **traders**: its own 52-hex island `TB.GRID_TBH`: land q in [-3, 4], r in [-4, 3], q + r in [-4, 4] (rows of
+  5-6-7-8-8-7-6-5) ringed by sea. Commodity hexes: quarry (0,-4) old, glassworks (4,-4), glassworks (-3,-1),
+  castle (-1,0), castle (2,-1), quarry (4,0), quarry (-3,3), glassworks (1,3) old (the six corners of the
+  island, as on the 37-hex island, and two castles left and right of the middle). Deserts (1,-3) and (0,2).
+  Printed discs (the 42 of the 7–8 bag):
+  r=-4: Q 8 5 12 G · r=-3: 6 4 D 3 6 2 · r=-2: 9 3 5 6 11 4 8 · r=-1: G 5 10 2 4 castle 12 9 ·
+  r=0: 9 11 castle 11 10 6 10 Q · r=1: 5 10 12 8 3 11 5 · r=2: 9 3 9 D 8 4 · r=3: Q 10 4 2 G.
+  Ports [q, r, side]: (1,-4,e4) (2,-4,e5) (3,-4,e5) (4,-3,e5) (4,-2,e0) (3,1,e0) (2,2,e1) (0,3,e1) (-1,3,e2)
+  (-3,2,e2) (-3,1,e3) (-2,-2,e3) (-1,-3,e4). Four barbarians on the sides (2,-3)|(2,-2), (2,0)|(2,1),
+  (-1,2)|(-1,1), (-1,-2)|(-1,-1). 2 and 12 are not rolled again (as with 5–6). Every hex of a kind draws from
+  that kind's one stack (both castles from the castle stack).
+- The printed discs of Barbarian Attack and Traders & Barbarians were chosen with a search so that no 6 and 8
+  touch and no two equal numbers are neighbours; every layout was checked over many seeds in the fuzzer
+  (`node test/tb/fuzz.js 30 30000 huge`) and in bot games at 7 and 8 (`node test/tb/sim.js`).
+
+### The table and the room
+- New game and the lobby offer 4 to 8 players (`U.PLAYER_COUNTS`); the 7th and 8th solo rivals are Silas and
+  Thea; the note under the count says the 7–8 box is this game's own. `U.HUGE_NOTES` says what each 7–8 island
+  holds. The standings get a tighter layout (`.prows.crowd`) for 7–8 rows; the board's viewBox fits the bigger
+  islands as it does the 5–6 ones. The rulebook has a "Seven or eight" tab.
+- Rooms: `server/rooms.js` takes 4 to 8 seats for every game already; nothing in the traders entry changes.

@@ -1,6 +1,7 @@
 /* Traders & Barbarians — the in-game rulebook, in our own words: a recap of the base game, the three
- * variants, the two-player game, five or six players (the bigger islands and the paired turn), the five
- * scenarios, every card list with its counts, a strategy primer per scenario and the dice odds. */
+ * variants, the two-player game, five or six players (the bigger islands and the paired turn), seven or eight
+ * (this project's own 7–8 box), the five scenarios, every card list with its counts, a strategy primer per
+ * scenario and the dice odds. */
 (function (root) {
   'use strict';
   const BH = root.BH, TB = root.TB;
@@ -21,6 +22,7 @@
     { id: 'variants', name: 'Variants' },
     { id: 'two', name: 'Two players' },
     { id: 'big', name: 'Five or six' },
+    { id: 'huge', name: 'Seven or eight' },
     { id: 'fishing', name: 'Fishing' },
     { id: 'rivers', name: 'Rivers' },
     { id: 'caravans', name: 'Merchant Trains' },
@@ -36,6 +38,7 @@
     if (st.scenario && st.scenario !== 'base' && R.TABS.some((t) => t.id === st.scenario)) return st.scenario;
     const v = st.variants || {};
     if (v.two) return 'two';
+    if (st.huge || (st.players && st.players.length > 6)) return 'huge';
     if (st.paired || (st.players && st.players.length > 4)) return 'big';
     if (v.friendlyRobber || v.ports || v.events) return 'variants';
     return 'basics';
@@ -50,10 +53,10 @@
     basics: () => `
       <p class="lede"><b>Traders &amp; Barbarians</b> adds five scenarios and four ways to vary the classic island game. Every one of them is built on the same base rules, recapped here. Pick a scenario in <i>New game</i>; the tabs above explain each.</p>
       <h3>The island</h3>
-      <p>Nineteen land hexes sit inside a frame of 18 sea hexes with 9 ports. There are 4 forest (${icon('wood', 'sm')} wood), 3 hills (${icon('brick', 'sm')} brick), 4 pasture (${icon('wool', 'sm')} wool), 4 fields (${icon('wheat', 'sm')} wheat), 3 mountains (${icon('ore', 'sm')} ore) and 1 desert. Each producing hex carries a number disc from 2 to 12 (no 7). The scenarios swap some of these hexes for new ones. With five or six players the island is bigger: see <i>Five or six</i>.</p>
+      <p>Nineteen land hexes sit inside a frame of 18 sea hexes with 9 ports. There are 4 forest (${icon('wood', 'sm')} wood), 3 hills (${icon('brick', 'sm')} brick), 4 pasture (${icon('wool', 'sm')} wool), 4 fields (${icon('wheat', 'sm')} wheat), 3 mountains (${icon('ore', 'sm')} ore) and 1 desert. Each producing hex carries a number disc from 2 to 12 (no 7). The scenarios swap some of these hexes for new ones. With five or six players the island is bigger (see <i>Five or six</i>), and bigger again with seven or eight (see <i>Seven or eight</i>).</p>
       <h3>Setting up</h3>
       <ol class="rsteps">
-        <li>Everyone rolls; the highest roll places first (with five or six, that player is player 1 of the first turn).</li>
+        <li>Everyone rolls; the highest roll places first (with five to eight, that player is player 1 of the first turn).</li>
         <li>Round one goes round the table: each player places a settlement on a free corner and a road touching it.</li>
         <li>Round two goes back the other way: a second building and road. The second building pays 1 card for each producing hex around it.</li>
         <li>The <b>distance rule</b> always applies: no building may stand on a corner next to another building.</li>
@@ -73,7 +76,7 @@
       <h3>A 7, the robber and knights</h3>
       <p>On a 7 nobody produces. Anyone holding more than ${TB.HAND_LIMIT} cards gives back half (rounded down). Then the roller moves the robber to another land hex and takes a random card from a player with a building beside it. A Knight card does the same without the discards and counts toward the <b>Largest Army</b> (3 knights or more, and more than anyone: 2 points). The <b>Longest Route</b> (5 or more in one line, the longest on the island) is also worth 2 points.</p>
       <h3>Winning</h3>
-      <p>Reach the target on your own turn (or, with five or six players, in your part as player 2): ${T.base} points in the base game. Each scenario sets its own target (shown in <i>New game</i>), and the ports variant adds 1.</p>
+      <p>Reach the target on your own turn (or, with five to eight players, in your part as player 2): ${T.base} points in the base game. Each scenario sets its own target (shown in <i>New game</i>), and the ports variant adds 1.</p>
       <table class="rt"><thead><tr><th>Scenario</th><th class="num">Points to win</th><th>No longer used</th></tr></thead><tbody>
         <tr><td>${name('base')}</td><td class="num">${T.base}</td><td>–</td></tr>
         <tr><td>${name('fishing')}</td><td class="num">${T.fishing}</td><td>the desert (replaced by the lake); the holder of the old boot needs 1 more</td></tr>
@@ -164,6 +167,35 @@
       </tbody></table>
       <p class="muted">The exact spots of a few pieces on the bigger islands (the eight fishing grounds, the river mouths, the Traders &amp; Barbarians harbours and barbarians) follow the rulebook's diagrams as closely as they can be read.</p>`;
     },
+
+    huge: () => {
+      const H = TB.HUGE || { supply: { wood: 30 } };
+      const deck = (id) => (TB.DEV_DECKS[id] ? TB.devDeckList(id).length : 0);
+      const fish = TB.FISH_TOKENS_HUGE || { 1: 19, 2: 20, 3: 18 };
+      const fishN = fish[1] + fish[2] + fish[3] + 1;
+      const barb = (TB.BARB_HUGE && TB.BARB_HUGE.barbarians) || 60;
+      const stacks = TB.STACKS_HUGE ? Object.keys(TB.STACKS_HUGE).map((h) => Object.keys(TB.STACKS_HUGE[h]).reduce((n, k) => n + TB.STACKS_HUGE[h][k], 0)) : [24, 24, 24];
+      const pm = (n) => `<span class="tb-pm ${n === 1 ? 'one' : 'two'}">${n}</span>`;
+      return `
+      <p class="lede"><b>Seven or eight</b> can play any scenario too. There is no 7–8 extension in print for this game: this is <b>this game's own design</b>, made in the spirit of the 5–6 extension. It keeps every rule of <i>Five or six</i> (the paired turn above all) and grows the island and the pieces again by about as much as the 5–6 extension grew the base game. Catan for Two does not mix with it.</p>
+      <h3>The paired turn with seven or eight</h3>
+      <ol class="rsteps">
+        <li>${pm(1)} <b>Player 1</b> takes a whole ordinary turn, as with five or six.</li>
+        <li>${pm(2)} <b>Player 2</b> is the player <b>four seats to the left</b> of player 1 (with eight, the one opposite), and takes their part with the same limits: no roll, no trading with other players, one development card, and the scenario's end-of-turn step. Everything in <i>Five or six</i> about player 2 holds, scenario by scenario.</li>
+        <li>Then the turn moves one seat on, and player 2 is again four seats on.</li>
+      </ol>
+      <h3>The 7–8 islands</h3>
+      <p>Every island except Traders &amp; Barbarians grows to <b>44 land hexes</b> (rows of 4, 5, 6, 7, 7, 6, 5 and 4) in a sea frame of its own. The supply holds <b>${H.supply.wood}</b> of each resource. Targets stay as they are, and the variants work unchanged.</p>
+      <table class="rt"><thead><tr><th>Scenario</th><th>On the 7–8 island</th></tr></thead><tbody>
+        <tr><td>${name('base')}</td><td>Two deserts, 42 number discs (laid in a spiral A to Y, then Za to Zq, or at random) and 13 ports. Development deck of <b>${deck('base_huge')}</b> cards.</td></tr>
+        <tr><td>${name('fishing')}</td><td>Both deserts become <b>lakes</b> in the inner part of the island, numbered as with five or six. <b>Ten</b> fishing grounds (4, 4, 5, 5, 6, 8, 9, 9, 10, 10), one at every notch of the frame without a harbour; <b>${fishN}</b> fish tokens (the old boot included). Development deck of ${deck('base_huge')}.</td></tr>
+        <tr><td>${name('rivers')}</td><td><b>Four</b> rivers: the three of the 5–6 island and a fourth down the middle of the island (mountains, hills, fields, pasture) to the bottom coast. <b>Fourteen</b> bridge sites. Still 3 bridges each, and the 2 stays where it falls. Development deck of ${deck('base_huge')}.</td></tr>
+        <tr><td>${name('caravans')}</td><td><b>Three</b> watering holes in a triangle round the middle, three train starts at each: nine merchant trains. <b>${TB.CARAVAN_WAGONS_HUGE || 44}</b> wagons. Development deck of ${deck('base_huge')}.</td></tr>
+        <tr><td>${name('barbarians')}</td><td><b>Three</b> castles on the coast (left, right and bottom), turned the same way, and one desert at the top; 16 coastal and 24 inner hexes with printed numbers. Every coastal number but the 2, 6, 8 and 12 is on two coastal hexes, so an attack can land on up to six. Expelling starts beside the left castle and goes clockwise. <b>${barb}</b> barbarians, still 6 knights each and the same ${deck('barbarians')}-card deck.</td></tr>
+        <tr><td>${name('traders')}</td><td>An island of <b>52 hexes</b> in its own frame: <b>three quarries</b> and <b>three glassworks</b> on its six corners (the top-left quarry and the bottom-right glassworks are the 3–4 game's hexes with four paths), and <b>two castles</b> left and right of the middle; two deserts, 42 printed number discs (2 and 12 rolled normally) and 13 harbours. Every hex of a kind draws from one stack (${stacks.join(', ')} tokens), <b>${TB.TRADERS_BARBARIANS_HUGE || 4}</b> barbarians, 5 gold each and a development deck of <b>${deck('traders_huge')}</b>.</td></tr>
+      </tbody></table>
+      <p class="muted">Every number on these islands (how many hexes, discs, pieces and cards, and where the scenario hexes sit) is this game's own choice, tried out over many bot games with seven and eight players.</p>`;
+    },
     fishing: () => `
       <div class="scen-head">${sa(Art.fishToken(2), 17, 48)}<p class="lede">${name('fishing')}: a lake in the middle of the island and six fishing grounds off its coast. Fish are a currency of their own. First to <b>${T.fishing}</b> points.</p></div>
       <h3>The island</h3>
@@ -218,7 +250,7 @@
       <h3>The island</h3>
       <ul>
         <li>The <b>watering hole</b> sits in the centre instead of the desert: no number, no production. The robber starts off the board.</li>
-        <li>Three trains start from it, on the outward path from every second corner of the watering hole. With five or six players there are two watering holes and six trains.</li>
+        <li>Three trains start from it, on the outward path from every second corner of the watering hole. With five or six players there are two watering holes and six trains; with seven or eight, three and nine.</li>
       </ul>
       <h3>Placing wagons</h3>
       <ul>
@@ -236,7 +268,7 @@
       <div class="scen-head">${sa(Art.barbarian(), 18, 48)}<p class="lede">${name('barbarians')}: raiders land on the coast and take whole hexes. Knights from the castle drive them out and take prisoners. First to <b>${T.barbarians}</b> points.</p></div>
       <h3>The island</h3>
       <ul>
-        <li>The <b>castle</b> stands in the bottom-left corner and the desert in the top-right (with five or six players: two castles and two deserts, see <i>Five or six</i>); the other hexes are split into <b>coastal</b> and <b>inner</b> ones with fixed numbers (the board options can shuffle them). One forest and one 11 are left out.</li>
+        <li>The <b>castle</b> stands in the bottom-left corner and the desert in the top-right (with five or six players: two castles and two deserts, see <i>Five or six</i>; with seven or eight, three castles, see <i>Seven or eight</i>); the other hexes are split into <b>coastal</b> and <b>inner</b> ones with fixed numbers (the board options can shuffle them). One forest and one 11 are left out.</li>
         <li>No robber, no base development cards and no Largest Army. A barbarian starts on the coastal 12 hex and another on the coastal 2.</li>
         <li>Your <b>second</b> setup building is a <b>city</b>; it pays 1 card per hex around it.</li>
       </ul>
@@ -263,7 +295,7 @@
       <div class="scen-head">${sa(Art.wagon(Art.COLORS.crimson), 20, 48)}<p class="lede">${name('traders')}: drive your wagon between the quarry, the glassworks and the castle, carrying goods for gold and points while barbarians lurk on the roads. First to <b>${T.traders}</b> points.</p></div>
       <h3>The island</h3>
       <ul>
-        <li>Three <b>commodity hexes</b> take corners of the island (seven on the 5–6 island, see <i>Five or six</i>): the <b>quarry</b> (top right), the <b>castle</b> (left) and the <b>glassworks</b> (bottom). Each has paths from four of its corners to a <b>plaza</b> in its centre, and red X markers on its coast where no road may go. Nobody may settle on a plaza.</li>
+        <li>Three <b>commodity hexes</b> take corners of the island (seven on the 5–6 island, see <i>Five or six</i>; eight on the 7–8 island, see <i>Seven or eight</i>): the <b>quarry</b> (top right), the <b>castle</b> (left) and the <b>glassworks</b> (bottom). Each has paths from four of its corners to a <b>plaza</b> in its centre, and red X markers on its coast where no road may go. Nobody may settle on a plaza.</li>
         <li>No robber and no Longest Route; 2s and 12s are re-rolled, and the 2 and 12 discs are out. Three <b>barbarians</b> stand on paths in the middle of the island.</li>
         <li>Everyone starts with <b>5 gold</b>. Your <b>second</b> setup building is a <b>city</b>, and your wagon starts on its corner.</li>
       </ul>
@@ -314,13 +346,13 @@
       <table class="rt cardlist"><tbody>${devRow('barbarians')}</tbody></table>
       <p><b>Traders &amp; Barbarians</b> (25 cards):</p>
       <table class="rt cardlist"><tbody>${devRow('traders')}</tbody></table>
-      <p><b>With five or six players</b> the extension adds cards: the base deck (Fishing, Rivers and Merchant Trains too) has ${TB.devDeckList('base_big').length}, the Traders &amp; Barbarians deck ${TB.devDeckList('traders_big').length}; Barbarian Attack keeps its 26.</p>
-      <table class="rt"><thead><tr><th>5–6 deck</th>${Object.keys(TB.DEV_DECKS.traders_big).concat(Object.keys(TB.DEV_DECKS.base_big)).filter((x, i, a) => a.indexOf(x) === i).map((id) => `<th class="num">${TB.DEV[id].name}</th>`).join('')}</tr></thead><tbody>
-        ${['base_big', 'traders_big'].map((d) => `<tr><td>${d === 'base_big' ? 'Base' : 'Traders &amp; Barbarians'}</td>${Object.keys(TB.DEV_DECKS.traders_big).concat(Object.keys(TB.DEV_DECKS.base_big)).filter((x, i, a) => a.indexOf(x) === i).map((id) => `<td class="num">${TB.DEV_DECKS[d][id] || '–'}</td>`).join('')}</tr>`).join('')}
+      <p><b>With five or six players</b> the extension adds cards: the base deck (Fishing, Rivers and Merchant Trains too) has ${TB.devDeckList('base_big').length}, the Traders &amp; Barbarians deck ${TB.devDeckList('traders_big').length}; Barbarian Attack keeps its 26. <b>With seven or eight</b> (this game's own box) the base deck has ${TB.devDeckList('base_huge').length} and the Traders &amp; Barbarians deck ${TB.devDeckList('traders_huge').length}.</p>
+      <table class="rt"><thead><tr><th>Bigger decks</th>${Object.keys(TB.DEV_DECKS.traders_big).concat(Object.keys(TB.DEV_DECKS.base_big)).filter((x, i, a) => a.indexOf(x) === i).map((id) => `<th class="num">${TB.DEV[id].name}</th>`).join('')}</tr></thead><tbody>
+        ${['base_big', 'traders_big', 'base_huge', 'traders_huge'].map((d) => `<tr><td>${/^base/.test(d) ? 'Base' : 'Traders &amp; Barbarians'}, ${/_huge$/.test(d) ? '7–8' : '5–6'}</td>${Object.keys(TB.DEV_DECKS.traders_big).concat(Object.keys(TB.DEV_DECKS.base_big)).filter((x, i, a) => a.indexOf(x) === i).map((id) => `<td class="num">${TB.DEV_DECKS[d][id] || '–'}</td>`).join('')}</tr>`).join('')}
       </tbody></table>
-      <h3>Fish tokens (30; ${(TB.FISH_TOKENS_BIG ? TB.FISH_TOKENS_BIG[1] + TB.FISH_TOKENS_BIG[2] + TB.FISH_TOKENS_BIG[3] + 1 : 44)} with five or six)</h3>
+      <h3>Fish tokens (30; ${(TB.FISH_TOKENS_BIG ? TB.FISH_TOKENS_BIG[1] + TB.FISH_TOKENS_BIG[2] + TB.FISH_TOKENS_BIG[3] + 1 : 44)} with five or six, ${TB.fishTokenListHuge().length} with seven or eight)</h3>
       <table class="rt"><tbody><tr><td>1 fish</td><td class="num">${TB.FISH_TOKENS[1]}</td></tr><tr><td>2 fish</td><td class="num">${TB.FISH_TOKENS[2]}</td></tr><tr><td>3 fish</td><td class="num">${TB.FISH_TOKENS[3]}</td></tr><tr><td>Old boot</td><td class="num">1</td></tr></tbody></table>
-      <h3>Commodity tokens (36; 54 with five or six, 18 a stack)</h3>
+      <h3>Commodity tokens (36; 54 with five or six, 18 a stack; 72 with seven or eight, 24 a stack)</h3>
       <table class="rt"><tbody>${Object.keys(TB.STACKS).map((h) => `<tr><td>${h === 'ccastle' ? 'Castle' : h.charAt(0).toUpperCase() + h.slice(1)}</td><td>${Object.keys(TB.STACKS[h]).map((k) => TB.STACKS[h][k] + ' ' + k).join(', ')}</td><td>wants ${TB.WANTS[h].join(' and ')}</td></tr>`).join('')}</tbody></table>
       <h3>Wagon board</h3>
       <table class="rt"><thead><tr><th>Level</th><th class="num">Moves</th><th>Drive-off on</th><th class="num">Delivery gold</th></tr></thead><tbody>
@@ -330,8 +362,8 @@
       <table class="rt"><tbody>
         <tr><td>Gold</td><td>100 in coins (15 fives, 25 ones); in practice it never runs out.</td></tr>
         <tr><td>Bridges</td><td>3 per player (Rivers)</td></tr>
-        <tr><td>Merchant train wagons</td><td>${TB.CARAVAN_WAGONS} (${TB.CARAVAN_WAGONS_BIG || 33} with five or six players)</td></tr>
-        <tr><td>Barbarians</td><td>${TB.BARBARIANS.barbarians} (Barbarian Attack; ${(TB.BARB_BIG && TB.BARB_BIG.barbarians) || 48} with five or six), ${TB.BARBARIANS.traders} (Traders &amp; Barbarians)</td></tr>
+        <tr><td>Merchant train wagons</td><td>${TB.CARAVAN_WAGONS} (${TB.CARAVAN_WAGONS_BIG || 33} with five or six players, ${TB.CARAVAN_WAGONS_HUGE || 44} with seven or eight)</td></tr>
+        <tr><td>Barbarians</td><td>${TB.BARBARIANS.barbarians} (Barbarian Attack; ${(TB.BARB_BIG && TB.BARB_BIG.barbarians) || 48} with five or six, ${(TB.BARB_HUGE && TB.BARB_HUGE.barbarians) || 60} with seven or eight), ${TB.BARBARIANS.traders} (Traders &amp; Barbarians; ${TB.TRADERS_BARBARIANS_HUGE || 4} with seven or eight)</td></tr>
         <tr><td>Knights</td><td>6 per player (Barbarian Attack)</td></tr>
         <tr><td>Trade tokens</td><td>20: 5 each and 10 in the supply (two players)</td></tr>
       </tbody></table>`;

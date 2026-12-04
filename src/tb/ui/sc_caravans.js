@@ -16,9 +16,9 @@
   const SC = () => TB.SC.caravans;
   const ui = U.ui, esc = U.esc, icon = Art.icon, btn = U.btn, plural = U.plural, low = U.low;
   const VR = TB.VOTE_RES || ['wool', 'wheat'];
-  // wagons in the box: 22, or 33 with the 5–6 extension (six trains from two watering holes)
-  const total = (st) => (st && st.paired && TB.CARAVAN_WAGONS_BIG) || TB.CARAVAN_WAGONS || 22;
-  const TCOL = ['#e0b23a', '#4fa3d6', '#d9719a', '#7bc96f', '#b08ee0', '#f08a5d'];
+  // wagons in the box: 22, or 33 with the 5–6 extension (six trains from two watering holes), 44 with 7–8 (nine)
+  const total = (st) => (st && st.huge && TB.CARAVAN_WAGONS_HUGE) || (st && st.paired && TB.CARAVAN_WAGONS_BIG) || TB.CARAVAN_WAGONS || 22;
+  const TCOL = ['#e0b23a', '#4fa3d6', '#d9719a', '#7bc96f', '#b08ee0', '#f08a5d', '#5cc2b5', '#c9a070', '#8f9fc4'];
   const D = 180 / Math.PI;
 
   U.toastHTML = U.toastHTML || function (html, kind) {

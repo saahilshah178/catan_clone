@@ -150,8 +150,8 @@
     let marks = '', edges = '', pieces = '', top = '';
     const d = E().decision(st);
     const mine = d.player === U.me && st.phase !== 'over';
-    // commodity stacks: beside their hex on the 19-hex island; on the 5–6 island every hex of a kind draws
-    // from one stack, so the three stacks sit in the corners of the frame, named, and each hex gets a small tag
+    // commodity stacks: beside their hex on the 19-hex island; on the 5–6 and 7–8 islands every hex of a kind
+    // draws from one stack, so the three stacks sit in the corners of the frame, named, and each hex gets a small tag
     const big = (st.layout.commodityList || []).length > KEYS.length;
     const corner = { quarry: [0.1, 0.1], glassworks: [0.9, 0.1], ccastle: [0.1, 0.88] };
     for (const k of KEYS) {
