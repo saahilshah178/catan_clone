@@ -839,6 +839,11 @@ select:disabled { opacity: 0.75; }
   .board-wrap:has(#board.big) { overflow-x: auto; justify-items: start; -webkit-overflow-scrolling: touch; }
   #board.big { width: 135%; max-width: none; flex: none; }
 }
+/* seven and eight players (Cities & Knights only, hence the ck- prefix: the other games load this file too):
+   the huge island is nearly square, and wider still on a phone */
+#board.ck-huge { aspect-ratio: 903.4 / 942; width: min(100%, max(430px, calc((100vh - 200px) * 0.959))); }
+.preview-board.ck-huge { aspect-ratio: 903.4 / 942; }
+@media (max-width: 640px) { #board.ck-huge { width: 165%; max-width: none; flex: none; } }
 
 /* ================= room chat (src/ui/chat.js) =================
    The people in an online room talk here; bots do not. One element, in one of two places: a slot
@@ -1003,7 +1008,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     </svg>
     <div>
       <h1>Choose your game</h1>
-      <p>Five hex-island strategy games, each against computer players, with up to six at the table. Pick one to start or carry on.</p>
+      <p>Five hex-island strategy games, each against computer players, with up to eight at the table. Pick one to start or carry on.</p>
     </div>
   </header>
   <main class="games">
@@ -1324,6 +1329,9 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     // the fifth and sixth colours, for games of five or six
     violet: { fill: '#8f5bd8', dark: '#4d2a8c', line: '#1c0f38', text: '#ffffff', name: 'Violet' },
     amber: { fill: '#f08c1e', dark: '#9a4f08', line: '#3a1d02', text: '#2b1a05', name: 'Amber' },
+    // the seventh and eighth, for games of seven or eight
+    teal: { fill: '#14a39a', dark: '#0a5c57', line: '#032624', text: '#ffffff', name: 'Teal' },
+    rose: { fill: '#f27fb0', dark: '#a8366a', line: '#3d0c22', text: '#2b0716', name: 'Rose' },
   };
 
   Art.settlement = function (c) {

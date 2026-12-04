@@ -836,6 +836,11 @@ select:disabled { opacity: 0.75; }
   .board-wrap:has(#board.big) { overflow-x: auto; justify-items: start; -webkit-overflow-scrolling: touch; }
   #board.big { width: 135%; max-width: none; flex: none; }
 }
+/* seven and eight players (Cities & Knights only, hence the ck- prefix: the other games load this file too):
+   the huge island is nearly square, and wider still on a phone */
+#board.ck-huge { aspect-ratio: 903.4 / 942; width: min(100%, max(430px, calc((100vh - 200px) * 0.959))); }
+.preview-board.ck-huge { aspect-ratio: 903.4 / 942; }
+@media (max-width: 640px) { #board.ck-huge { width: 165%; max-width: none; flex: none; } }
 
 /* ================= room chat (src/ui/chat.js) =================
    The people in an online room talk here; bots do not. One element, in one of two places: a slot
@@ -1422,10 +1427,15 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 .prows.many { gap: 4px; }
 .prows.many .prow { padding: 5px 8px; gap: 2px; }
 .prows.many .vpline { font-size: 11.5px; }
+/* seven or eight: tighter still, so the standings fit beside the board */
+.prows.crowd { gap: 3px; }
+.prows.crowd .prow { padding: 4px 8px; gap: 1px; }
+.prows.crowd .prow-stats { font-size: 12px; gap: 2px 8px; }
+.prows.crowd .vpline { font-size: 11px; }
 .tb-pairnote { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .tb-p2why { margin-top: 6px; }
 /* the New game dialog: how many play */
-.choices.pcounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.choices.pcounts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .choice.pcount { display: grid; gap: 1px; justify-items: center; text-align: center; padding: 6px 4px; min-height: 0; }
 .choice.pcount strong { font: 800 18px/1.1 var(--font-display); }
 .choice.pcount .muted { font-size: 11.5px; }
@@ -1506,7 +1516,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 <script>
 // ---- src/core/boardgen.js
 /* Catan — seeded RNG and fair island generation.
- * BH.generateBoard builds the 19-hex island, or with `big` the 30-hex island of the 5–6 player box. */
+ * BH.generateBoard builds the 19-hex island, or with `big` the 30-hex island of the 5–6 player box,
+ * or with `huge` the 44-hex island of this project's own 7–8 player box. */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
@@ -1555,6 +1566,25 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   BH.BIG_BOX = { tiles: BIG_TILE_BAG, numbers: BIG_NUMBER_BAG, ports: BIG_PORT_BAG };
   // with six hexes of a kind the big island allows a few more touching pairs of the same terrain
   const BIG_CLUMPS = { each: 2, total: 5 };
+
+  /* The 7–8 player box (this project's own design, no such box is in print): 44 hexes, 42 number
+   * discs, 13 ports. The bags are the classic core's (CL.HUGE), copied here because this page does
+   * not load the classic core: nine forests and pastures, eight of each other terrain, two deserts;
+   * three 2s and 12s, four each of 3, 6, 8 and 11, five each of 4, 5, 9 and 10; six 3:1 ports, two
+   * wool, two wheat and one each of the rest. */
+  const HUGE_TILE_BAG = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+    'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+    'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+    'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills',
+    'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+    'desert', 'desert',
+  ];
+  const HUGE_NUMBER_BAG = [2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 11, 11, 11, 11, 12, 12, 12];
+  const HUGE_PORT_BAG = ['any', 'any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wool', 'wheat', 'wheat', 'ore'];
+  BH.HUGE_BOX = { tiles: HUGE_TILE_BAG, numbers: HUGE_NUMBER_BAG, ports: HUGE_PORT_BAG };
+  // nine hexes of a kind: a few more touching pairs again (the classic core's CL.HUGE_CLUMPS)
+  const HUGE_CLUMPS = { each: 3, total: 9 };
 
   function tilesFair(topo, tiles, limit) {
     // no terrain may form a clump: at most one touching pair per terrain, two pairs island-wide
@@ -1656,25 +1686,25 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     return last;
   }
 
-  // ---- the big island
-  function drawBigTiles(topo, box, fair) {
+  // ---- the big island (and the huge one: `set` is the box whose bags are drawn)
+  function drawBigTiles(topo, box, fair, set) {
     let last = null;
     for (let n = 0; n < 5000; n++) {
-      const tiles = BH.shuffle(box, BIG_TILE_BAG.slice());
+      const tiles = BH.shuffle(box, set.tiles.slice());
       last = tiles;
-      if (!fair || tilesFair(topo, tiles, BIG_CLUMPS)) return tiles;
+      if (!fair || tilesFair(topo, tiles, set.clumps)) return tiles;
     }
     return last;
   }
 
-  /* With 28 discs a plain shuffle almost never passes every fair rule at once, so this starts from a
-   * shuffle and swaps pairs of discs, keeping a swap whenever it adds no fault, until none are left. */
-  function drawBigNumbers(topo, box, tiles, fair) {
+  /* With 28 discs (or 42) a plain shuffle almost never passes every fair rule at once, so this starts
+   * from a shuffle and swaps pairs of discs, keeping a swap whenever it adds no fault, until none are left. */
+  function drawBigNumbers(topo, box, tiles, fair, set) {
     const spots = [];
     tiles.forEach((t, i) => { if (t !== 'desert') spots.push(i); });
     let last = null;
     for (let round = 0; round < 40; round++) {
-      const bag = BH.shuffle(box, BIG_NUMBER_BAG.slice());
+      const bag = BH.shuffle(box, set.numbers.slice());
       const nums = tiles.map(() => 0);
       for (const h of spots) nums[h] = bag.pop();
       last = nums;
@@ -1693,23 +1723,28 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     return last;
   }
 
-  function generateBig(box, opts) {
-    const topo = BH.topo(true);
+  const BIG_SET = { tiles: BIG_TILE_BAG, numbers: BIG_NUMBER_BAG, ports: BIG_PORT_BAG, clumps: BIG_CLUMPS };
+  const HUGE_SET = { tiles: HUGE_TILE_BAG, numbers: HUGE_NUMBER_BAG, ports: HUGE_PORT_BAG, clumps: HUGE_CLUMPS };
+
+  function generateBig(box, opts, huge) {
+    const topo = BH.topo(huge ? 'huge' : true);
+    const set = huge ? HUGE_SET : BIG_SET;
     const fair = opts.fair !== false;
-    const tiles = drawBigTiles(topo, opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true);
-    const nums = drawBigNumbers(topo, opts.shuffleNumbers ? box : { rng: 0x0badcafe }, tiles, opts.shuffleNumbers ? fair : true);
-    const bag = BH.shuffle(opts.shufflePorts ? box : { rng: 0x00c0ffee }, BIG_PORT_BAG.slice());
+    const tiles = drawBigTiles(topo, opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true, set);
+    const nums = drawBigNumbers(topo, opts.shuffleNumbers ? box : { rng: 0x0badcafe }, tiles, opts.shuffleNumbers ? fair : true, set);
+    const bag = BH.shuffle(opts.shufflePorts ? box : { rng: 0x00c0ffee }, set.ports.slice());
     const hexes = tiles.map((t, i) => ({ terrain: t, num: nums[i] }));
     const ports = topo.portSlots.map((edge, i) => ({ edge, type: bag[i] }));
-    return { hexes, ports, big: true };
+    return huge ? { hexes, ports, big: true, huge: true } : { hexes, ports, big: true };
   }
 
-  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair, big } — anything not shuffled comes from
-   * the house chart (a fixed seed run through the same fair generator). `big` builds the 30-hex
-   * island of the 5–6 player box. */
+  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair, big, huge } — anything not shuffled comes
+   * from the house chart (a fixed seed run through the same fair generator). `big` builds the 30-hex
+   * island of the 5–6 player box, `huge` the 44-hex island of the 7–8 player box. */
   BH.generateBoard = function (box, opts) {
     opts = opts || {};
-    if (opts.big) return generateBig(box, opts);
+    if (opts.huge) return generateBig(box, opts, true);
+    if (opts.big) return generateBig(box, opts, false);
     const topo = BH.topo();
     const fair = opts.fair !== false;
     const house = { rng: 0x5eed1234 };
@@ -1723,13 +1758,14 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     return { hexes, ports };
   };
 
-  // `board` is a generated board or a game state; the big island is told apart by its 30 hexes
+  // `board` is a generated board or a game state; the big and huge islands are told apart by their 30 and 44 hexes
   BH.boardFairnessReport = function (board) {
+    const huge = board.hexes.length === HUGE_TILE_BAG.length;
     const big = board.hexes.length === BIG_TILE_BAG.length;
-    const topo = BH.topo(big);
+    const topo = BH.topo(huge ? 'huge' : big);
     const tiles = board.hexes.map((h) => h.terrain);
     const nums = board.hexes.map((h) => h.num);
-    return { tiles: tilesFair(topo, tiles, big ? BIG_CLUMPS : undefined), numbers: numbersFair(topo, tiles, nums) };
+    return { tiles: tilesFair(topo, tiles, huge ? HUGE_CLUMPS : big ? BIG_CLUMPS : undefined), numbers: numbersFair(topo, tiles, nums) };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -1995,6 +2031,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     // the fifth and sixth colours, for games of five or six
     violet: { fill: '#8f5bd8', dark: '#4d2a8c', line: '#1c0f38', text: '#ffffff', name: 'Violet' },
     amber: { fill: '#f08c1e', dark: '#9a4f08', line: '#3a1d02', text: '#2b1a05', name: 'Amber' },
+    // the seventh and eighth, for games of seven or eight
+    teal: { fill: '#14a39a', dark: '#0a5c57', line: '#032624', text: '#ffffff', name: 'Teal' },
+    rose: { fill: '#f27fb0', dark: '#a8366a', line: '#3d0c22', text: '#2b0716', name: 'Rose' },
   };
 
   Art.settlement = function (c) {
@@ -2644,20 +2683,46 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     SUPPLY_START: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },
     DEV_N: { knight: 20, victory_point: 5, road_building: 3, invention: 3, monopoly: 3 },
   };
-  CL.MAX_PLAYERS = 6;
-  // five or six players use the big box
+  /* The 7–8 player box (this project's own design: no 7–8 box is in print for this edition). With
+   * seven or eight at the table the island grows again, to 44 hexes in rows of 4-5-6-7-7-6-5-4 with
+   * two deserts, ringed by sea (CL.GRID_HUGE). 42 discs lettered A to Y, then Za to Zq: three 2s and
+   * three 12s, four each of 3, 6, 8 and 11, five each of 4, 5, 9 and 10, so the rarest and the red
+   * numbers keep the same share as in the 5–6 box. 13 ports (six 3:1, two wool, two wheat, one each
+   * of the rest), 30 of each resource, and a 43-card development deck. Everything that is true of
+   * the big box (the paired players turn above all) is true of this one too: `big` is set as well. */
+  CL.HUGE = {
+    TILE_BAG: [
+      'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+      'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+      'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+      'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+      'desert', 'desert',
+    ],
+    NUMBER_BAG: [2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 11, 11, 11, 11, 12, 12, 12],
+    // laid from any corner with the deserts in the middle, no reds, twins, 2 beside 12 or corner over 12 pips touch
+    SPIRAL: [2, 10, 3, 12, 6, 3, 6, 10, 5, 10, 4, 8, 3, 8, 4, 5, 8, 5, 9, 6, 5, 11, 4, 9, 4, 9, 12, 9, 11, 12, 10, 2, 11, 2, 3, 8, 11, 6, 4, 9, 5, 10],
+    PORT_BAG: ['any', 'any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wool', 'wheat', 'wheat', 'ore'],
+    SUPPLY_START: { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30 },
+    DEV_N: { knight: 26, victory_point: 5, road_building: 4, invention: 4, monopoly: 4 },
+  };
+  CL.MAX_PLAYERS = 8;
+  // five or more players use the big box (and its paired players turn); seven or eight the huge island
   CL.isBig = (nPlayers) => nPlayers >= 5;
+  CL.isHuge = (nPlayers) => nPlayers >= 7;
   // the letter on the k-th disc of a spiral: A..R for the base box, A..Y then Za, Zb, Zc for the big one
+  // (Za to Zq for the huge one)
   CL.discLetter = (k) => (k < 25 ? String.fromCharCode(65 + k) : 'Z' + String.fromCharCode(97 + k - 25));
-  /* What is in the box for this many players: { big, tiles, numbers, spiral, ports, supply, dev } with
+  /* What is in the box for this many players: { big, huge, tiles, numbers, spiral, ports, supply, dev } with
    * `dev` the number of each development card. */
   CL.boxFor = function (nPlayers) {
-    const big = CL.isBig(nPlayers);
+    const big = CL.isBig(nPlayers), huge = CL.isHuge(nPlayers);
+    const set = huge ? CL.HUGE : big ? CL.BIG : null;
     const dev = {};
-    for (const id of CL.DEV_IDS) dev[id] = big ? CL.BIG.DEV_N[id] : CL.DEV[id].n;
-    return big
-      ? { big, tiles: CL.BIG.TILE_BAG, numbers: CL.BIG.NUMBER_BAG, spiral: CL.BIG.SPIRAL, ports: CL.BIG.PORT_BAG, supply: CL.BIG.SUPPLY_START, dev }
-      : { big, tiles: CL.TILE_BAG, numbers: CL.NUMBER_BAG, spiral: CL.SPIRAL, ports: CL.PORT_BAG, supply: CL.SUPPLY_START, dev };
+    for (const id of CL.DEV_IDS) dev[id] = set ? set.DEV_N[id] : CL.DEV[id].n;
+    return set
+      ? { big, huge, tiles: set.TILE_BAG, numbers: set.NUMBER_BAG, spiral: set.SPIRAL, ports: set.PORT_BAG, supply: set.SUPPLY_START, dev }
+      : { big, huge, tiles: CL.TILE_BAG, numbers: CL.NUMBER_BAG, spiral: CL.SPIRAL, ports: CL.PORT_BAG, supply: CL.SUPPLY_START, dev };
   };
 
   CL.TARGET = 10;    // victory points to win, on your own turn
@@ -2680,7 +2745,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   };
   CL.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
 
-  // the development deck for this many players (25 cards, or 34 with five or six)
+  // the development deck for this many players (25 cards, 34 with five or six, 43 with seven or eight)
   CL.devDeckList = function (nPlayers) {
     const n = CL.boxFor(nPlayers || 4).dev;
     const out = [];
@@ -2693,7 +2758,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 /* Oakhaven — the island and its fair generation.
  * The island is the 19-hex radius-2 board ringed by 18 sea hexes (the frame). With five or six
  * players it is the bigger island of the 5–6 player box: 30 hexes in rows of 3-4-5-6-5-4-3, ringed by
- * 22 sea hexes (CL.GRID_BIG). Terrain, number discs and ports are each either shuffled from the game's
+ * 22 sea hexes (CL.GRID_BIG); with seven or eight, the huge island of this project's 7–8 box: 44 hexes in
+ * rows of 4-5-6-7-7-6-5-4 in its frame of sea (CL.GRID_HUGE). Terrain, number discs and ports are each either shuffled from the game's
  * seed or taken from a fixed "house" island. Number discs go down either in the rulebook spiral (the
  * lettered discs, laid counterclockwise from a corner towards the centre, skipping the deserts) or in
  * a random order that keeps the red 6s and 8s apart. With `fair` on, terrain may not clump and random
@@ -2726,9 +2792,20 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     }
   }
   CL.GRID_BIG = GRID_BIG;
+  // the huge island of the 7–8 player box: rows of 4-5-6-7-7-6-5-4 (top to bottom), and every sea hex that touches it
+  const hugeLand = (q, r) => q >= -3 && q <= 3 && r >= -4 && r <= 3 && q + r >= -4 && q + r <= 3;
+  const GRID_HUGE = [];
+  for (let r = -5; r <= 4; r++) {
+    for (let q = -4; q <= 4; q++) {
+      if (hugeLand(q, r) || NEIGHBOURS.some(([dq, dr]) => hugeLand(q + dq, r + dr))) GRID_HUGE.push({ q, r });
+    }
+  }
+  CL.GRID_HUGE = GRID_HUGE;
+  CL.hugeLand = hugeLand;
+  CL.bigLand = bigLand;
   // the island for this many players
-  CL.gridFor = (nPlayers) => (CL.isBig(nPlayers) ? GRID_BIG : GRID);
-  const landTest = (grid) => (grid === GRID_BIG ? (g) => bigLand(g.q, g.r) : (g) => ring(g.q, g.r) <= 2);
+  CL.gridFor = (nPlayers) => (CL.isHuge(nPlayers) ? GRID_HUGE : CL.isBig(nPlayers) ? GRID_BIG : GRID);
+  const landTest = (grid) => (grid === GRID_HUGE ? (g) => hugeLand(g.q, g.r) : grid === GRID_BIG ? (g) => bigLand(g.q, g.r) : (g) => ring(g.q, g.r) <= 2);
 
   const ang = (x, y) => { let a = Math.atan2(x, -y); if (a < 0) a += Math.PI * 2; return a; }; // 0 at top, clockwise
 
@@ -2742,7 +2819,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     grid = grid || GRID;
     let info = infos.get(grid);
     if (info) return info;
-    const big = grid === GRID_BIG;
+    const huge = grid === GRID_HUGE;
+    const big = grid === GRID_BIG || huge; // the huge island is a big one too
     const topo = CL.topo(grid);
     const test = landTest(grid);
     const isLand = grid.map(test);
@@ -2768,11 +2846,11 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       .sort((a, b) => from(topo.edges[a]) - from(topo.edges[b]));
     const portSlots = [];
     let k = 1;
-    const gaps = big ? [3, 4] : [3, 3, 4];
-    for (let n = 0; n < (big ? 11 : 9); n++) { portSlots.push(coast[k % coast.length]); k += gaps[n % gaps.length]; }
+    const gaps = huge ? [4, 3] : big ? [3, 4] : [3, 3, 4];
+    for (let n = 0; n < (huge ? 13 : big ? 11 : 9); n++) { portSlots.push(coast[k % coast.length]); k += gaps[n % gaps.length]; }
     // the corners of the island: coastal land hexes with three sea neighbours
     const corners = land.filter((h) => layer[h] === 1 && topo.hexes[h].adj.filter((y) => !isLand[y]).length === 3);
-    info = { grid, big, topo, land, sea, isLand, layer, depth, centre, coast, portSlots, corners };
+    info = { grid, big, huge, topo, land, sea, isLand, layer, depth, centre, coast, portSlots, corners };
     infos.set(grid, info);
     return info;
   };
@@ -2828,8 +2906,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     return true;
   }
   CL.BIG_CLUMPS = { each: 2, total: 5 };
+  CL.HUGE_CLUMPS = { each: 3, total: 9 };
   // the clump limit for an island of this grid (undefined for the 19-hex one: the strict default)
-  CL.clumpLimit = (grid) => (grid === GRID_BIG ? CL.BIG_CLUMPS : undefined);
+  CL.clumpLimit = (grid) => (grid === GRID_HUGE ? CL.HUGE_CLUMPS : grid === GRID_BIG ? CL.BIG_CLUMPS : undefined);
   const redsApart = (topo, nums) => topo.edges.every((e) => e.hexes.length < 2 || !(hot(nums[e.hexes[0]]) && hot(nums[e.hexes[1]])));
   function numbersFair(topo, tiles, nums) {
     for (const e of topo.edges) {
@@ -2976,14 +3055,15 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   }
 
   /* opts: { players, shuffleTiles, shuffleNumbers, numberMode: 'spiral' | 'random', shufflePorts, fair }.
-   * `players` (a count) picks the island: five or six get the big one, anything else the 19-hex one.
+   * `players` (a count) picks the island: five or six get the big one, seven or eight the huge one,
+   * anything else the 19-hex one.
    * Returns { grid, hexes: [{terrain, num, letter}], ports: [{edge, type}], robber, numberMode, big }. */
   CL.generateBoard = function (box, opts) {
     opts = opts || {};
     const fair = opts.fair !== false;
     const mode = opts.numberMode === 'random' ? 'random' : 'spiral';
     const set = CL.boxFor(opts.players || 4);
-    const grid = set.big ? GRID_BIG : GRID;
+    const grid = set.huge ? GRID_HUGE : set.big ? GRID_BIG : GRID;
     const info = CL.boardInfo(grid);
     const tiles = drawTiles(opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true, info, set.tiles);
     const nb = opts.shuffleNumbers ? box : { rng: 0x0badcafe };
@@ -2997,7 +3077,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     });
     const ports = info.portSlots.map((edge, i) => ({ edge, type: bag[i] }));
     const robber = tiles.indexOf('desert'); // with two deserts, the first
-    return { grid, hexes, ports, robber, numberMode: mode, spiralStart: n.corner, big: set.big };
+    return { grid, hexes, ports, robber, numberMode: mode, spiralStart: n.corner, big: set.big, huge: set.huge };
   };
 
   CL.boardFairnessReport = function (state) {
@@ -3318,8 +3398,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   // ------------------------------------------------------------------ five and six players
   /* What the 5–6 player boxes add (CATAN 5–6 and Traders & Barbarians 5–6). A game with 5 or 6 players uses
    * these automatically; 3–4 player games and Catan for Two never read them. */
-  TB.MAX_PLAYERS = 6;
-  // the scenarios that can be played with 5 or 6 players (TB.supportsBig(id) in engine.js)
+  TB.MAX_PLAYERS = 8; // 7 and 8: this project's own 7–8 box, below
+  // the scenarios that can be played with 5 to 8 players (TB.supportsBig(id) in engine.js)
   TB.BIG_READY = ['base', 'fishing', 'rivers', 'caravans', 'barbarians', 'traders'];
   TB.BIG = {
     supply: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },
@@ -3360,6 +3440,58 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   TB.stackListBig = function (hex) {
     const out = [];
     const s = TB.STACKS_BIG[hex];
+    for (const k in s) for (let i = 0; i < s[k]; i++) out.push(k);
+    return out;
+  };
+
+  // ------------------------------------------------------------------ seven and eight players
+  /* The 7–8 player box is this project's own design: no 7–8 extension is in print for this game. It grows
+   * everything again by about as much as the 5–6 box grew the base game, and keeps every 5–6 rule (the paired
+   * turn above all; a 7–8 game is `paired` and `huge`). Every scenario is laid on the 44-hex island of the
+   * shared 7–8 box (CL.GRID_HUGE, its tiles, 42 discs and 13 ports); Traders & Barbarians on a 52-hex island of
+   * its own (TB.GRID_TBH). Player 2 of a paired turn is the fourth seat to the left of player 1. */
+  TB.HUGE = {
+    supply: { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30 },
+    pairOffset: 4,
+  };
+  // the classic deck grows to 43 (as the shared 7–8 box); the Traders & Barbarians deck to 46; Barbarian
+  // Attack keeps its 26 (it is shuffled again from the discards, so it never runs out)
+  TB.DEV_DECKS.base_huge = { knight: 26, victory_point: 5, road_building: 4, invention: 4, monopoly: 4 };
+  TB.DEV_DECKS.traders_huge = { knight: 27, road_building: 8, swift_journey: 8, victory_point: 3 };
+  TB.DEV_TEXT.traders_huge = TB.DEV_TEXT.traders;
+  TB.FISH_TOKENS_HUGE = { 1: 19, 2: 20, 3: 18, boot: 1 };          // + 4 one-fish, 5 two-fish, 5 three-fish again
+  TB.FISH_GROUND_NUMS_HUGE = [4, 4, 5, 5, 6, 8, 9, 9, 10, 10];    // + two grounds showing 4 and 10
+  TB.LAKE_NUMS_HUGE = TB.LAKE_NUMS_BIG;                           // still the two deserts' worth of lakes
+  // Rivers 7–8: four rivers (14 hexes, the same 2 swamps); the island besides them
+  TB.RIVER_TILES_HUGE = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+    'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+    'hills', 'hills', 'hills', 'hills', 'hills', 'mountains', 'mountains', 'mountains', 'mountains',
+  ];
+  TB.CARAVAN_WAGONS_HUGE = 44;      // three watering holes, nine trains: + 11 wagons again
+  // Barbarian Attack 7–8: three castles and one desert on the coast, 16 coastal and 24 inner hexes, 60 barbarians
+  TB.BARB_HUGE = {
+    barbarians: 60,
+    coastalTiles: ['hills', 'hills', 'hills', 'hills', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture',
+      'fields', 'fields', 'fields', 'mountains', 'mountains'],
+    innerTiles: ['hills', 'hills', 'hills', 'hills', 'forest', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture',
+      'pasture', 'pasture', 'fields', 'fields', 'fields', 'fields', 'fields', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains'],
+    // the printed discs (boardgen.js places them): one 2 and one 12 on the coast, as with 3–6 players
+    coastalNums: [2, 3, 3, 4, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11, 11, 12],
+    innerNums: [2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 12],
+  };
+  // Traders & Barbarians 7–8: + 18 commodity tokens again (4 a stack of each kind) and a fourth barbarian
+  TB.STACKS_HUGE = { quarry: { sand: 12, marble: 12 }, glassworks: { glass: 12, tools: 12 }, ccastle: { tools: 12, sand: 12 } };
+  TB.TRADERS_BARBARIANS_HUGE = 4;
+  TB.fishTokenListHuge = function () {
+    const out = [];
+    for (const k of [1, 2, 3]) for (let i = 0; i < TB.FISH_TOKENS_HUGE[k]; i++) out.push(k);
+    out.push('boot');
+    return out;
+  };
+  TB.stackListHuge = function (hex) {
+    const out = [];
+    const s = TB.STACKS_HUGE[hex];
     for (const k in s) for (let i = 0; i < s[k]; i++) out.push(k);
     return out;
   };
@@ -3783,27 +3915,56 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   /* Static facts about a big island, in the shape of CL.boardInfo: {grid, topo, land, sea, isLand, layer,
    * depth, coast, corners}. The 30-hex island is CL.boardInfo(CL.GRID_BIG); the traders island is worked out
    * here the same way. */
-  const tbInfo = { v: null };
+  /* The traders island of the 7–8 box (this project's own design): 52 hexes in rows of 5-6-7-8-8-7-6-5, the
+   * 44-hex island one hex wider in every row (q in [-3, 4], r in [-4, 3], q + r in [-4, 4]), ringed by sea. It
+   * turns into itself about the middle of the side between (0, 0) and (1, -1): (q, r) -> (1 - q, -1 - r). */
+  const tbhLand = (q, r) => q >= -3 && q <= 4 && r >= -4 && r <= 3 && q + r >= -4 && q + r <= 4;
+  const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+  const GRID_TBH = [];
+  for (let r = -5; r <= 4; r++) for (let q = -4; q <= 5; q++) if (tbhLand(q, r) || NB.some(([dq, dr]) => tbhLand(q + dq, r + dr))) GRID_TBH.push({ q, r });
+  TB.GRID_TBH = GRID_TBH;
+  TB.GRID_HUGE = CL.GRID_HUGE;
+
+  /* Static facts about a big island, in the shape of CL.boardInfo: {grid, topo, land, sea, isLand, layer,
+   * depth, coast, corners}. The 30- and 44-hex islands are CL.boardInfo's; the two traders islands are worked
+   * out here the same way. */
+  const tbInfos = new Map();
   TB.boardInfo = function (grid) {
-    if (grid !== GRID_TB) return CL.boardInfo(grid);
-    if (tbInfo.v) return tbInfo.v;
-    const topo = TB.topo(GRID_TB);
-    const isLand = GRID_TB.map((g) => ring(g.q, g.r) <= 3);
+    if (grid !== GRID_TB && grid !== GRID_TBH) return CL.boardInfo(grid);
+    if (tbInfos.has(grid)) return tbInfos.get(grid);
+    const huge = grid === GRID_TBH;
+    const topo = TB.topo(grid);
+    const isLand = grid.map((g) => (huge ? tbhLand(g.q, g.r) : ring(g.q, g.r) <= 3));
     const land = [], sea = [];
-    GRID_TB.forEach((g, i) => (isLand[i] ? land : sea).push(i));
-    const layer = GRID_TB.map((g, i) => (isLand[i] ? 4 - ring(g.q, g.r) : 0));
-    const ang = (x, y) => { let a = Math.atan2(x, -y); if (a < 0) a += Math.PI * 2; return a; };
+    grid.forEach((g, i) => (isLand[i] ? land : sea).push(i));
+    // layer: 1 on the coast, one more for each hex further in
+    const layer = grid.map(() => 0);
+    let front = land.filter((h) => topo.hexes[h].adj.some((y) => !isLand[y]) || topo.hexes[h].adj.length < 6);
+    for (let d = 1; front.length; d++) {
+      for (const h of front) layer[h] = d;
+      front = [...new Set([].concat(...front.map((h) => topo.hexes[h].adj)))].filter((y) => isLand[y] && !layer[y]);
+    }
+    const depth = Math.max.apply(null, layer);
+    let cx = 0, cy = 0;
+    for (const h of land) { cx += topo.hexes[h].x; cy += topo.hexes[h].y; }
+    const centre = { x: Math.round((cx / land.length) * 1e6) / 1e6 || 0, y: Math.round((cy / land.length) * 1e6) / 1e6 || 0 };
+    const ang = (x, y) => { let a = Math.atan2(x - centre.x, -(y - centre.y)); if (a < 0) a += Math.PI * 2; return a; };
     const coast = topo.edges
       .filter((e) => e.hexes.length === 2 && isLand[e.hexes[0]] !== isLand[e.hexes[1]])
       .map((e) => e.id)
       .sort((a, b) => ang(topo.edges[a].x, topo.edges[a].y) - ang(topo.edges[b].x, topo.edges[b].y));
     const corners = land.filter((h) => layer[h] === 1 && topo.hexes[h].adj.filter((y) => !isLand[y]).length === 3);
-    tbInfo.v = { grid: GRID_TB, big: true, topo, land, sea, isLand, layer, depth: 4, centre: { x: 0, y: 0 }, coast, portSlots: [], corners };
-    return tbInfo.v;
+    const info = { grid, big: true, huge, topo, land, sea, isLand, layer, depth, centre, coast, portSlots: [], corners };
+    tbInfos.set(grid, info);
+    return info;
   };
-  /* The island a scenario uses with this many players (n >= 5: a big one). */
-  TB.gridFor = (scenario, n) => (n >= 5 ? (scenario === 'traders' ? GRID_TB : GRID_BIG) : GRID);
+  /* The island a scenario uses with this many players (n >= 5: a big one; n >= 7: a huge one). */
+  TB.gridFor = (scenario, n) => (n >= 7 ? (scenario === 'traders' ? GRID_TBH : CL.GRID_HUGE)
+    : n >= 5 ? (scenario === 'traders' ? GRID_TB : GRID_BIG) : GRID);
   TB.isBig = (n) => n >= 5;
+  TB.isHuge = (n) => n >= 7;
+  // the clump limit for the fair terrain check on a big island
+  const clumpsFor = (grid) => (grid === CL.GRID_HUGE || grid === GRID_TBH ? CL.HUGE_CLUMPS : CL.BIG_CLUMPS);
 
   const bigTopo = (grid) => TB.topo(grid);
   const HB = (grid, q, r) => bigTopo(grid).hexAt(q, r);
@@ -3817,7 +3978,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       const tiles = base.slice();
       slots.forEach((h, i) => { tiles[h] = b[i]; });
       last = tiles;
-      if (!fair || CL.tilesFair(topo, tiles, CL.BIG_CLUMPS)) return tiles;
+      if (!fair || CL.tilesFair(topo, tiles, clumpsFor(grid))) return tiles;
     }
     return last;
   }
@@ -3882,18 +4043,20 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
   /* The 28 lettered discs of the 5–6 box laid in the rulebook spiral from a corner of the 30-hex island,
    * skipping hexes where skip(h) is true. */
-  function spiralBig(box, fair, skip) {
-    const info = CL.boardInfo(GRID_BIG);
-    const topo = bigTopo(GRID_BIG);
+  function spiralBig(box, fair, skip, grid, set) {
+    grid = grid || GRID_BIG;
+    set = set || CL.BIG;
+    const info = CL.boardInfo(grid);
+    const topo = bigTopo(grid);
     const order = BH.shuffle(box, info.corners.slice());
     let first = null;
     for (const c of order) {
-      const nums = GRID_BIG.map(() => 0);
-      const letters = GRID_BIG.map(() => '');
+      const nums = grid.map(() => 0);
+      const letters = grid.map(() => '');
       let k = 0;
-      for (const h of CL.spiralOrder(c, GRID_BIG)) {
-        if (skip(h) || k >= CL.BIG.SPIRAL.length) continue;
-        nums[h] = CL.BIG.SPIRAL[k];
+      for (const h of CL.spiralOrder(c, grid)) {
+        if (skip(h) || k >= set.SPIRAL.length) continue;
+        nums[h] = set.SPIRAL[k];
         letters[h] = CL.discLetter(k);
         k++;
       }
@@ -3903,27 +4066,86 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     }
     return first;
   }
-  function numbersBig(box, opts, tiles, skip) {
+  /* (grid, set: the 7–8 island and CL.HUGE; `omit`: discs left in the box, in random mode; in spiral mode the
+   * spiral simply runs out of hexes before its last discs) */
+  function numbersBig(box, opts, tiles, skip, grid, set, omit) {
+    grid = grid || GRID_BIG;
+    set = set || CL.BIG;
     const mode = opts.numberMode === 'random' ? 'random' : 'spiral';
     const nb = opts.shuffleNumbers ? box : fresh(fixedNums);
     const nf = opts.shuffleNumbers ? opts.fair !== false : true;
-    if (mode === 'spiral') return spiralBig(nb, nf, skip);
-    const slots = CL.boardInfo(GRID_BIG).land.filter((h) => !skip(h));
-    return { nums: settleNumbers(nb, nf, GRID_BIG, tiles, slots, CL.BIG.NUMBER_BAG), letters: null, corner: -1 };
+    if (mode === 'spiral') return spiralBig(nb, nf, skip, grid, set);
+    const slots = CL.boardInfo(grid).land.filter((h) => !skip(h));
+    return { nums: settleNumbers(nb, nf, grid, tiles, slots, bagWithout(set.NUMBER_BAG, omit)), letters: null, corner: -1 };
   }
   /* The eleven harbours of the 5–6 frame as every scenario diagram of the Traders & Barbarians 5–6 rulebook
    * shows them: [q, r, side k] of the land hex each one faces (the fishing grounds sit on the frame pieces in
    * between). The base scenario keeps the Oakhaven island's own slots. */
   const BIG_PORTS = [[1, -3, 4], [2, -3, 5], [2, -2, 0], [1, 1, 0], [-1, 3, 0], [-2, 3, 1], [-3, 3, 2], [-3, 2, 3], [-3, 0, 3], [-1, -2, 3], [0, -3, 3]];
   const bigPortSlots = () => BIG_PORTS.map(([q, r, k]) => bigTopo(GRID_BIG).hexes[HB(GRID_BIG, q, r)].e[k]);
-  function portsBig(box, opts, slots) {
-    const bag = BH.shuffle(opts.shufflePorts ? box : fresh(fixedPorts), CL.BIG.PORT_BAG.slice());
+  function portsBig(box, opts, slots, portBag) {
+    const bag = BH.shuffle(opts.shufflePorts ? box : fresh(fixedPorts), (portBag || CL.BIG.PORT_BAG).slice());
     return (slots || bigPortSlots()).map((edge, i) => ({ edge, type: bag[i] }));
   }
-  const bigTiles = (omit) => bagWithout(CL.BIG.TILE_BAG, omit);
   const mode = (opts) => (opts.numberMode === 'random' ? 'random' : 'spiral');
   /* the river / train / notch helpers: which side k of hex a faces hex b (-1 when they do not touch) */
   const sideTo = (grid, a, b) => { const topo = bigTopo(grid); const e = topo.sharedEdge(a, b); return e < 0 ? -1 : topo.hexes[a].e.indexOf(e); };
+
+  /* What tells one big island from another: the 5–6 kit below; the 7–8 kit (HUGE_KIT) further down. */
+  const BIG_KIT = {
+    grid: GRID_BIG,
+    set: CL.BIG,
+    portSlots: () => bigPortSlots(),
+    fishing: {
+      lakeNums: TB.LAKE_NUMS_BIG,
+      groundNums: TB.FISH_GROUND_NUMS_BIG,
+      notches: [[[1, -3], [2, -3]], [[2, -3], [2, -2]], [[2, -1], [2, 0]], [[1, 1], [0, 2]],
+        [[-3, 3], [-2, 3]], [[-3, 2], [-3, 3]], [[-3, 0], [-3, 1]], [[-2, -1], [-3, 0]]],
+    },
+    rivers: {
+      defs: [
+        { hexes: [[-2, 0, 'mountains'], [-2, 1, 'hills'], [-2, 2, 'pasture'], [-2, 3, 'swamp']], mouth: [-2, 4] },
+        { hexes: [[-1, -1, 'mountains'], [0, -2, 'hills'], [1, -3, 'swamp']], mouth: [1, -4] },
+        { hexes: [[0, 0, 'mountains'], [1, 0, 'pasture'], [2, 0, 'pasture']], mouth: [3, 0] },
+      ],
+      tiles: TB.RIVER_TILES_BIG,
+    },
+    caravans: { holes: [[-1, -1], [0, 1]], tilesOut: ['desert', 'desert'], discsOut: [] },
+    barbarians: {
+      box: TB.BARB_BIG,
+      spots: [
+        [0, -3, 'C', 12], [1, -3, 'C', 9], [2, -3, 'C', 3],
+        [-1, -2, 'C', 4], [0, -2, 'I', 5], [1, -2, 'I', 10], [2, -2, 'C', 8],
+        [-2, -1, 'C', 5], [-1, -1, 'I', 11], [0, -1, 'I', 6], [1, -1, 'I', 3], [2, -1, 'desert', 0],
+        [-3, 0, 'castle', 0], [-2, 0, 'I', 8], [-1, 0, 'I', 10], [0, 0, 'I', 4], [1, 0, 'I', 6], [2, 0, 'castle', 0],
+        [-3, 1, 'desert', 0], [-2, 1, 'I', 3], [-1, 1, 'I', 8], [0, 1, 'I', 11], [1, 1, 'C', 9],
+        [-3, 2, 'C', 6], [-2, 2, 'I', 4], [-1, 2, 'I', 9], [0, 2, 'C', 10],
+        [-3, 3, 'C', 2], [-2, 3, 'C', 5], [-1, 3, 'C', 11],
+      ],
+      expelFrom: [-2, -1],
+    },
+    traders: {
+      grid: GRID_TB,
+      commodities: [
+        { at: [0, -3], key: 'quarry', old: true }, { at: [3, -3], key: 'glassworks', old: false },
+        { at: [-3, 0], key: 'glassworks', old: false }, { at: [0, 0], key: 'ccastle', old: false },
+        { at: [3, 0], key: 'quarry', old: false }, { at: [-3, 3], key: 'quarry', old: false },
+        { at: [0, 3], key: 'glassworks', old: true },
+      ],
+      printed: [
+        [1, -3, 6], [2, -3, 10],
+        [-1, -2, 4], [1, -2, 3], [2, -2, 12], [3, -2, 8],
+        [-2, -1, 3], [-1, -1, 5], [0, -1, 10], [1, -1, 5], [2, -1, 9], [3, -1, 11],
+        [-2, 0, 8], [-1, 0, 12], [1, 0, 2], [2, 0, 6],
+        [-3, 1, 11], [-2, 1, 9], [-1, 1, 4], [0, 1, 9], [1, 1, 5], [2, 1, 3],
+        [-3, 2, 6], [-2, 2, 2], [-1, 2, 11], [1, 2, 4],
+        [-2, 3, 10], [-1, 3, 8],
+      ],
+      deserts: [[0, -2], [0, 2]],
+      ports: [[1, -3, 4], [0, -3, 3], [-1, -2, 3], [-3, 0, 3], [-3, 2, 3], [-3, 3, 2], [-1, 3, 1], [0, 3, 0], [2, 1, 0], [3, -2, 0], [3, -3, 5]],
+      barbarians: [[[2, -3], [2, -2]], [[-2, 0], [-3, 1]], [[0, 2], [1, 2]]],
+    },
+  };
 
   const LB = {};
 
@@ -3934,37 +4156,38 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
   /* Fishing: the two deserts become the two lakes (the second lake fishes on 4 and 10), placed at random in the
    * inner 14 hexes; 28 discs on the other hexes; eight fishing grounds at the frame's notches without a port. */
-  LB.fishing = function (box, opts) {
+  LB.fishing = function (box, opts, kit) {
+    const K = kit || BIG_KIT;
+    const G = K.grid;
     const fair = opts.fair !== false;
-    const info = CL.boardInfo(GRID_BIG);
-    const topo = bigTopo(GRID_BIG);
+    const info = CL.boardInfo(G);
+    const topo = bigTopo(G);
     const inner = info.land.filter((h) => info.layer[h] >= 2);
     const tb = opts.shuffleTiles ? box : fresh(fixedTiles);
     const tf = opts.shuffleTiles ? fair : true;
-    const bag = bigTiles(['desert', 'desert']);
+    const bag = bagWithout(K.set.TILE_BAG, ['desert', 'desert']);
     let tiles = null, lakes = null;
     for (let t = 0; t < 5000; t++) {
       const a = inner[BH.randInt(tb, inner.length)];
       let b = a;
       while (b === a) b = inner[BH.randInt(tb, inner.length)];
       const sh = BH.shuffle(tb, bag.slice());
-      const tl = GRID_BIG.map(() => 'sea');
+      const tl = G.map(() => 'sea');
       tl[a] = 'lake'; tl[b] = 'lake';
       let i = 0;
       for (const h of info.land) if (h !== a && h !== b) tl[h] = sh[i++];
       tiles = tl; lakes = [a, b];
-      if (!tf || CL.tilesFair(topo, tl, CL.BIG_CLUMPS)) break;
+      if (!tf || CL.tilesFair(topo, tl, clumpsFor(G))) break;
     }
-    const n = numbersBig(box, opts, tiles, (h) => lakes.includes(h));
+    const n = numbersBig(box, opts, tiles, (h) => lakes.includes(h), G, K.set);
     const hexes = mkHexes(tiles, n);
-    lakes.forEach((h, i) => { hexes[h].num = 0; hexes[h].nums = TB.LAKE_NUMS_BIG[i].slice(); delete hexes[h].letter; });
-    const p = portsBig(box, opts);
+    lakes.forEach((h, i) => { hexes[h].num = 0; hexes[h].nums = K.fishing.lakeNums[i].slice(); delete hexes[h].letter; });
+    const p = portsBig(box, opts, K.portSlots(), K.set.PORT_BAG);
     const nb = opts.shuffleNumbers ? box : fresh(fixedNums);
-    const gnums = BH.shuffle(nb, TB.FISH_GROUND_NUMS_BIG.slice());
-    const notches = [[[1, -3], [2, -3]], [[2, -3], [2, -2]], [[2, -1], [2, 0]], [[1, 1], [0, 2]],
-      [[-3, 3], [-2, 3]], [[-3, 2], [-3, 3]], [[-3, 0], [-3, 1]], [[-2, -1], [-3, 0]]];
+    const gnums = BH.shuffle(nb, K.fishing.groundNums.slice());
+    const notches = K.fishing.notches;
     const fishGrounds = notches.map((pr, id) => {
-      const e = topo.edges[topo.sharedEdge(HB(GRID_BIG, pr[0][0], pr[0][1]), HB(GRID_BIG, pr[1][0], pr[1][1]))];
+      const e = topo.edges[topo.sharedEdge(HB(G, pr[0][0], pr[0][1]), HB(G, pr[1][0], pr[1][1]))];
       const isSeaV = (v) => topo.verts[v].hexes.some((h) => !info.isLand[h]) || topo.verts[v].hexes.length < 3;
       const notch = isSeaV(e.a) ? e.a : e.b;
       const nv = topo.verts[notch];
@@ -3972,7 +4195,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       const sea = nv.hexes.find((h) => !info.isLand[h]);
       return { id, num: gnums[id], hex: sea, notch, verts: [others[0], notch, others[1]] };
     });
-    return { grid: GRID_BIG, hexes, ports: p, robber: -1, numberMode: mode(opts), spiralStart: n.corner,
+    return { grid: G, hexes, ports: p, robber: -1, numberMode: mode(opts), spiralStart: n.corner,
       extras: { plazas: [] }, layout: { lake: lakes[0], lakes, fishGrounds } };
   };
 
@@ -3980,51 +4203,51 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
    * the 3-hex river (mountains, hills, swamp) up to the top coast, and the new river of the 5–6 box (mountains,
    * pasture, pasture) east to the right-hand coast, with no swamp. 28 discs skip the two swamps; the 2 is not
    * moved onto the 12's hex. Bridge sites: every side between two hexes of one river and each river's mouth. */
-  LB.rivers = function (box, opts) {
+  LB.rivers = function (box, opts, kit) {
+    const K = kit || BIG_KIT;
+    const G = K.grid;
     const fair = opts.fair !== false;
-    const info = CL.boardInfo(GRID_BIG);
-    const topo = bigTopo(GRID_BIG);
-    const defs = [
-      { hexes: [[-2, 0, 'mountains'], [-2, 1, 'hills'], [-2, 2, 'pasture'], [-2, 3, 'swamp']], mouth: [-2, 4] },
-      { hexes: [[-1, -1, 'mountains'], [0, -2, 'hills'], [1, -3, 'swamp']], mouth: [1, -4] },
-      { hexes: [[0, 0, 'mountains'], [1, 0, 'pasture'], [2, 0, 'pasture']], mouth: [3, 0] },
-    ];
-    const base = GRID_BIG.map(() => 'sea');
-    const rivers = defs.map((d) => d.hexes.map(([q, r, t]) => { const h = HB(GRID_BIG, q, r); base[h] = t; return h; }));
+    const info = CL.boardInfo(G);
+    const topo = bigTopo(G);
+    const defs = K.rivers.defs;
+    const base = G.map(() => 'sea');
+    const rivers = defs.map((d) => d.hexes.map(([q, r, t]) => { const h = HB(G, q, r); base[h] = t; return h; }));
     const riverHexes = [].concat(...rivers);
     const slots = info.land.filter((h) => !riverHexes.includes(h));
-    // the river tiles are their own pieces; the rest of the island is the 20 terrain hexes left in the boxes
-    const tiles = dealBig(opts.shuffleTiles ? box : fresh(fixedTiles), opts.shuffleTiles ? fair : true, GRID_BIG, base, slots, TB.RIVER_TILES_BIG.slice());
+    // the river tiles are their own pieces; the rest of the island is the terrain hexes left in the boxes
+    const tiles = dealBig(opts.shuffleTiles ? box : fresh(fixedTiles), opts.shuffleTiles ? fair : true, G, base, slots, K.rivers.tiles.slice());
     const swamps = rivers.map((r) => r[r.length - 1]).filter((h) => tiles[h] === 'swamp');
-    const n = numbersBig(box, opts, tiles, (h) => swamps.includes(h));
+    const n = numbersBig(box, opts, tiles, (h) => swamps.includes(h), G, K.set);
     const hexes = mkHexes(tiles, n);
     const bridgeSites = [];
     const riverFlow = {};
     rivers.forEach((r, ri) => {
-      const mouth = HB(GRID_BIG, defs[ri].mouth[0], defs[ri].mouth[1]);
+      const mouth = HB(G, defs[ri].mouth[0], defs[ri].mouth[1]);
       r.forEach((h, i) => {
         const next = i === r.length - 1 ? mouth : r[i + 1];
-        const out = sideTo(GRID_BIG, h, next);
-        riverFlow[h] = { in: i === 0 ? -1 : sideTo(GRID_BIG, h, r[i - 1]), out };
+        const out = sideTo(G, h, next);
+        riverFlow[h] = { in: i === 0 ? -1 : sideTo(G, h, r[i - 1]), out };
         bridgeSites.push(topo.hexes[h].e[out]);
       });
     });
-    return { grid: GRID_BIG, hexes, ports: portsBig(box, opts), robber: swamps[0], numberMode: mode(opts), spiralStart: n.corner,
+    return { grid: G, hexes, ports: portsBig(box, opts, K.portSlots(), K.set.PORT_BAG), robber: swamps[0], numberMode: mode(opts), spiralStart: n.corner,
       extras: { plazas: [] }, layout: { rivers, riverHexes, swamps, bridgeSites, riverFlow, twelve: -1 } };
   };
 
   /* Merchant Trains: two watering holes (second hex of the second row from the top and fourth hex of the
    * second row from the bottom); the deserts are out; 28 discs on the other 28 hexes; three train starts at
    * each watering hole (outward sides from its corners k0, k2, k4). */
-  LB.caravans = function (box, opts) {
+  LB.caravans = function (box, opts, kit) {
+    const K = kit || BIG_KIT;
+    const G = K.grid;
     const fair = opts.fair !== false;
-    const info = CL.boardInfo(GRID_BIG);
-    const topo = bigTopo(GRID_BIG);
-    const holes = [HB(GRID_BIG, -1, -1), HB(GRID_BIG, 0, 1)];
-    const base = GRID_BIG.map(() => 'sea');
+    const info = CL.boardInfo(G);
+    const topo = bigTopo(G);
+    const holes = K.caravans.holes.map(([q, r]) => HB(G, q, r));
+    const base = G.map(() => 'sea');
     for (const h of holes) base[h] = 'watering';
-    const tiles = dealBig(opts.shuffleTiles ? box : fresh(fixedTiles), opts.shuffleTiles ? fair : true, GRID_BIG, base, info.land.filter((h) => !holes.includes(h)), bigTiles(['desert', 'desert']));
-    const n = numbersBig(box, opts, tiles, (h) => holes.includes(h));
+    const tiles = dealBig(opts.shuffleTiles ? box : fresh(fixedTiles), opts.shuffleTiles ? fair : true, G, base, info.land.filter((h) => !holes.includes(h)), bagWithout(K.set.TILE_BAG, K.caravans.tilesOut));
+    const n = numbersBig(box, opts, tiles, (h) => holes.includes(h), G, K.set, K.caravans.discsOut);
     const hexes = mkHexes(tiles, n);
     const trainStarts = [];
     holes.forEach((hole, hi) => {
@@ -4035,7 +4258,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         trainStarts.push({ k, v, e, hole, holeIndex: hi });
       }
     });
-    return { grid: GRID_BIG, hexes, ports: portsBig(box, opts), robber: -1, numberMode: mode(opts), spiralStart: n.corner,
+    return { grid: G, hexes, ports: portsBig(box, opts, K.portSlots(), K.set.PORT_BAG), robber: -1, numberMode: mode(opts), spiralStart: n.corner,
       extras: { plazas: [] }, layout: { wateringHole: holes[0], wateringHoles: holes, trainStarts } };
   };
 
@@ -4043,23 +4266,18 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
    * turned the same way) and two deserts; 12 coastal hexes (C) and 14 inner hexes (I) with printed numbers (one
    * 2 and one 12 are out). Coastal terrain: 3 hills, 3 forest, 2 pasture, 2 fields, 2 mountains; inner: 2 hills,
    * 2 forest, 3 pasture, 4 fields, 3 mountains. Two coastal hexes show 5 and two show 9. */
-  LB.barbarians = function (box, opts) {
+  LB.barbarians = function (box, opts, kit) {
+    const K = kit || BIG_KIT;
+    const G = K.grid;
+    const BB = K.barbarians.box;
     const fair = opts.fair !== false;
-    const topo = bigTopo(GRID_BIG);
-    const spots = [
-      [0, -3, 'C', 12], [1, -3, 'C', 9], [2, -3, 'C', 3],
-      [-1, -2, 'C', 4], [0, -2, 'I', 5], [1, -2, 'I', 10], [2, -2, 'C', 8],
-      [-2, -1, 'C', 5], [-1, -1, 'I', 11], [0, -1, 'I', 6], [1, -1, 'I', 3], [2, -1, 'desert', 0],
-      [-3, 0, 'castle', 0], [-2, 0, 'I', 8], [-1, 0, 'I', 10], [0, 0, 'I', 4], [1, 0, 'I', 6], [2, 0, 'castle', 0],
-      [-3, 1, 'desert', 0], [-2, 1, 'I', 3], [-1, 1, 'I', 8], [0, 1, 'I', 11], [1, 1, 'C', 9],
-      [-3, 2, 'C', 6], [-2, 2, 'I', 4], [-1, 2, 'I', 9], [0, 2, 'C', 10],
-      [-3, 3, 'C', 2], [-2, 3, 'C', 5], [-1, 3, 'C', 11],
-    ];
-    const base = GRID_BIG.map(() => 'sea');
-    const printed = GRID_BIG.map(() => 0);
+    const topo = bigTopo(G);
+    const spots = K.barbarians.spots;
+    const base = G.map(() => 'sea');
+    const printed = G.map(() => 0);
     const coastal = [], inner = [], castles = [], deserts = [];
     for (const [q, r, k, num] of spots) {
-      const h = HB(GRID_BIG, q, r);
+      const h = HB(G, q, r);
       printed[h] = num;
       if (k === 'C') coastal.push(h);
       else if (k === 'I') inner.push(h);
@@ -4067,7 +4285,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     }
     const tb = opts.shuffleTiles ? box : fresh(fixedTiles);
     const tf = opts.shuffleTiles ? fair : true;
-    const cBag = TB.BARB_BIG.coastalTiles, iBag = TB.BARB_BIG.innerTiles;
+    const cBag = BB.coastalTiles, iBag = BB.innerTiles;
     let tiles = null;
     for (let t = 0; t < 5000; t++) {
       const cb = BH.shuffle(tb, cBag.slice()), ib = BH.shuffle(tb, iBag.slice());
@@ -4075,26 +4293,27 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       coastal.forEach((h, i) => { tl[h] = cb[i]; });
       inner.forEach((h, i) => { tl[h] = ib[i]; });
       tiles = tl;
-      if (!tf || CL.tilesFair(topo, tl, CL.BIG_CLUMPS)) break;
+      if (!tf || CL.tilesFair(topo, tl, clumpsFor(G))) break;
     }
     let nums = printed;
     if (opts.shuffleNumbers) {
       // coastal and inner numbers are dealt separately, each settled until the rules hold
-      const cn = settleNumbers(box, fair, GRID_BIG, tiles, coastal, TB.BARB_BIG.coastalNums);
-      nums = settleNumbersOn(box, fair, GRID_BIG, tiles, inner, TB.BARB_BIG.innerNums, cn);
+      const cn = settleNumbers(box, fair, G, tiles, coastal, BB.coastalNums);
+      nums = settleNumbersOn(box, fair, G, tiles, inner, BB.innerNums, cn);
     }
     const hexes = tiles.map((t, i) => ({ terrain: t, num: nums[i] || 0 }));
     const barbarianStart = [12, 2].map((num) => coastal.find((h) => nums[h] === num)).filter((h) => h != null);
     for (const h of barbarianStart) hexes[h].barbarians = 1;
     // expelling: from the coastal hex beside the left castle at its upper left (the 5), clockwise round the coast
-    const ring1 = CL.boardInfo(GRID_BIG).land.filter((h) => coastal.includes(h));
-    const ang = (h) => { let a = Math.atan2(topo.hexes[h].x, -topo.hexes[h].y); if (a < 0) a += Math.PI * 2; return a; };
-    const startH = HB(GRID_BIG, -2, -1);
+    const ring1 = CL.boardInfo(G).land.filter((h) => coastal.includes(h));
+    const c0 = K.barbarians.centre || { x: 0, y: 0 };
+    const ang = (h) => { let a = Math.atan2(topo.hexes[h].x - c0.x, -(topo.hexes[h].y - c0.y)); if (a < 0) a += Math.PI * 2; return a; };
+    const startH = HB(G, K.barbarians.expelFrom[0], K.barbarians.expelFrom[1]);
     const a0 = ang(startH);
     const order = ring1.slice().sort((x, y) => ((ang(x) - a0 + 4 * Math.PI) % (2 * Math.PI)) - ((ang(y) - a0 + 4 * Math.PI) % (2 * Math.PI)));
     const castleEdges = TB.CASTLE_COLOURS.map((c) => ({ dice: c.dice.slice(), colour: c.colour, k: c.k.slice(), orient: c.orient,
       edges: [].concat(...castles.map((ch) => c.k.map((k) => topo.hexes[ch].e[k]))) }));
-    return { grid: GRID_BIG, hexes, ports: portsBig(box, opts), robber: -1, numberMode: 'fixed', spiralStart: -1,
+    return { grid: G, hexes, ports: portsBig(box, opts, K.portSlots(), K.set.PORT_BAG), robber: -1, numberMode: 'fixed', spiralStart: -1,
       extras: { plazas: [] }, layout: { castle: castles[0], castles, desert: deserts[0], deserts, coastal, inner, coastOrder: order, castleEdges, barbarianStart } };
   };
   /* settleNumbers for one group of hexes while other hexes already hold numbers (`base`). */
@@ -4128,35 +4347,24 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
    * sides; the other four are the new hexes: six interior paths and coast sides that take roads) and the new
    * castle in the centre (six paths). Two deserts. The 28 terrain hexes of the two boxes fill the rest at
    * random; the 28 discs of the 5–6 box lie as printed (or shuffled with "shuffle numbers"). 3 barbarians. */
-  LB.traders = function (box, opts) {
+  LB.traders = function (box, opts, kit) {
+    const K = kit || BIG_KIT;
+    const G = K.traders.grid;
     const fair = opts.fair !== false;
-    const info = TB.boardInfo(GRID_TB);
-    const topo = bigTopo(GRID_TB);
-    const H3 = (q, r) => HB(GRID_TB, q, r);
-    const cdefs = [
-      { at: [0, -3], key: 'quarry', old: true }, { at: [3, -3], key: 'glassworks', old: false },
-      { at: [-3, 0], key: 'glassworks', old: false }, { at: [0, 0], key: 'ccastle', old: false },
-      { at: [3, 0], key: 'quarry', old: false }, { at: [-3, 3], key: 'quarry', old: false },
-      { at: [0, 3], key: 'glassworks', old: true },
-    ];
-    const printed = [
-      [1, -3, 6], [2, -3, 10],
-      [-1, -2, 4], [1, -2, 3], [2, -2, 12], [3, -2, 8],
-      [-2, -1, 3], [-1, -1, 5], [0, -1, 10], [1, -1, 5], [2, -1, 9], [3, -1, 11],
-      [-2, 0, 8], [-1, 0, 12], [1, 0, 2], [2, 0, 6],
-      [-3, 1, 11], [-2, 1, 9], [-1, 1, 4], [0, 1, 9], [1, 1, 5], [2, 1, 3],
-      [-3, 2, 6], [-2, 2, 2], [-1, 2, 11], [1, 2, 4],
-      [-2, 3, 10], [-1, 3, 8],
-    ];
-    const base = GRID_TB.map(() => 'sea');
+    const info = TB.boardInfo(G);
+    const topo = bigTopo(G);
+    const H3 = (q, r) => HB(G, q, r);
+    const cdefs = K.traders.commodities;
+    const printed = K.traders.printed;
+    const base = G.map(() => 'sea');
     const commodityList = cdefs.map((c) => { const h = H3(c.at[0], c.at[1]); base[h] = c.key; return { hex: h, key: c.key, old: c.old }; });
-    const deserts = [H3(0, -2), H3(0, 2)];
+    const deserts = K.traders.deserts.map(([q, r]) => H3(q, r));
     for (const h of deserts) base[h] = 'desert';
     const slots = printed.map(([q, r]) => H3(q, r));
-    const tiles = dealBig(opts.shuffleTiles ? box : fresh(fixedTiles), opts.shuffleTiles ? fair : true, GRID_TB, base, slots, bigTiles(['desert', 'desert']));
-    let nums = GRID_TB.map(() => 0);
+    const tiles = dealBig(opts.shuffleTiles ? box : fresh(fixedTiles), opts.shuffleTiles ? fair : true, G, base, slots, bagWithout(K.set.TILE_BAG, ['desert', 'desert']));
+    let nums = G.map(() => 0);
     printed.forEach(([q, r, n]) => { nums[H3(q, r)] = n; });
-    if (opts.shuffleNumbers) nums = settleNumbers(box, fair, GRID_TB, tiles, slots, printed.map((x) => x[2]));
+    if (opts.shuffleNumbers) nums = settleNumbers(box, fair, G, tiles, slots, printed.map((x) => x[2]));
     const hexes = tiles.map((t, i) => ({ terrain: t, num: nums[i] || 0 }));
     const plazaDefs = [], xEdges = [];
     for (const c of commodityList) {
@@ -4167,29 +4375,119 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       if (c.old) for (const e of hx.e) if (topo.edges[e].hexes.some((y) => !info.isLand[y])) xEdges.push(e);
     }
     const extras = { plazas: plazaDefs };
-    const t2 = TB.topo(GRID_TB, extras);
+    const t2 = TB.topo(G, extras);
     const plazas = plazaDefs.map((p) => ({ hex: p.hex, v: t2.hexes[p.hex].plaza, corners: p.corners.slice(), paths: t2.hexes[p.hex].paths.slice() }));
     const commodity = {};
     for (const c of commodityList) if (commodity[c.key] == null) commodity[c.key] = c.hex;
-    // the ports as printed: [hex q, r, side k] for the eleven harbours round the frame
-    const portAt = [[1, -3, 4], [0, -3, 3], [-1, -2, 3], [-3, 0, 3], [-3, 2, 3], [-3, 3, 2], [-1, 3, 1], [0, 3, 0], [2, 1, 0], [3, -2, 0], [3, -3, 5]];
-    const slotsP = portAt.map(([q, r, k]) => topo.hexes[H3(q, r)].e[k]);
-    const barbarianStarts = [[[2, -3], [2, -2]], [[-2, 0], [-3, 1]], [[0, 2], [1, 2]]].map(([a, b]) => topo.sharedEdge(H3(a[0], a[1]), H3(b[0], b[1])));
-    return { grid: GRID_TB, hexes, ports: portsBig(box, opts, slotsP), robber: -1, numberMode: 'fixed', spiralStart: -1,
+    // the ports as printed: [hex q, r, side k] for the harbours round the frame
+    const slotsP = K.traders.ports.map(([q, r, k]) => topo.hexes[H3(q, r)].e[k]);
+    const barbarianStarts = K.traders.barbarians.map(([a, b]) => topo.sharedEdge(H3(a[0], a[1]), H3(b[0], b[1])));
+    return { grid: G, hexes, ports: portsBig(box, opts, slotsP, K.set.PORT_BAG), robber: -1, numberMode: 'fixed', spiralStart: -1,
       extras, layout: { commodity, commodityList, plazas, xEdges, barbarianStarts, deserts } };
   };
 
   TB.LAYOUTS_BIG = LB;
 
-  /* The board for a scenario (unknown ids get the base island). opts.players (a count) of 5 or more lays the
-   * scenario's 5–6 player island. */
+  // ================================================================== the 7–8 player islands
+  /* With seven or eight players (this project's own 7–8 box: there is no printed one) every scenario but Traders
+   * & Barbarians is laid on the 44-hex island of the shared 7–8 box (CL.GRID_HUGE: rows of 4-5-6-7-7-6-5-4, r in
+   * [-4, 3], q in [-3, 3], q + r in [-4, 3]; two deserts, 42 lettered discs, 13 ports in the slots
+   * CL.boardInfo(CL.GRID_HUGE).portSlots). Traders & Barbarians gets the 52-hex TB.GRID_TBH. The 5–6 layouts
+   * above do the work; this kit says where each scenario's own pieces go, placed by hand in the spirit of the
+   * 5–6 diagrams (see DESIGN.md "Seven and eight players"). */
+  const GRID_HUGE = CL.GRID_HUGE;
+  const HUGE_KIT = {
+    grid: GRID_HUGE,
+    set: CL.HUGE,
+    portSlots: () => CL.boardInfo(GRID_HUGE).portSlots,
+    // two lakes from the two deserts; ten fishing grounds, one at every notch of the frame without a port
+    fishing: {
+      lakeNums: TB.LAKE_NUMS_HUGE,
+      groundNums: TB.FISH_GROUND_NUMS_HUGE,
+      notches: [[[1, -4], [2, -4]], [[3, -3], [3, -2]], [[3, -1], [3, 0]], [[3, 0], [2, 1]], [[1, 2], [0, 3]],
+        [[-1, 3], [0, 3]], [[-3, 3], [-2, 3]], [[-3, 2], [-3, 3]], [[-3, 0], [-3, 1]], [[-1, -3], [-2, -2]]],
+    },
+    // four rivers: the three of the 5–6 island moved onto this one (down the left to the bottom coast, up to the
+    // top coast, east to the right-hand coast) and a fourth down the middle to the bottom coast, without a swamp
+    rivers: {
+      defs: [
+        { hexes: [[-2, 0, 'mountains'], [-2, 1, 'hills'], [-2, 2, 'pasture'], [-2, 3, 'swamp']], mouth: [-2, 4] },
+        { hexes: [[-1, -2, 'mountains'], [0, -3, 'hills'], [1, -4, 'swamp']], mouth: [2, -5] },
+        { hexes: [[1, -2, 'mountains'], [2, -2, 'pasture'], [3, -2, 'pasture']], mouth: [4, -3] },
+        { hexes: [[0, 0, 'mountains'], [0, 1, 'hills'], [0, 2, 'fields'], [0, 3, 'pasture']], mouth: [-1, 4] },
+      ],
+      tiles: TB.RIVER_TILES_HUGE,
+    },
+    // three watering holes in a triangle round the middle, nine trains; the deserts and one forest stay in the
+    // box, and so does the last disc of the spiral (Zq, a 10)
+    caravans: { holes: [[-1, -2], [2, -2], [-1, 1]], tilesOut: ['desert', 'desert', 'forest'], discsOut: [10] },
+    // three castles (right, bottom, left) and a desert (top) on the coast, all turned the same way; 16 coastal
+    // and 24 inner hexes with printed discs; barbarians start on the coastal 2 (top left) and 12 (bottom right)
+    barbarians: {
+      box: TB.BARB_HUGE,
+      spots: [
+        [0, -4, 'C', 6], [1, -4, 'desert', 0], [2, -4, 'C', 3], [3, -4, 'C', 9],
+        [-1, -3, 'C', 2], [0, -3, 'I', 3], [1, -3, 'I', 9], [2, -3, 'I', 5], [3, -3, 'C', 4],
+        [-2, -2, 'C', 11], [-1, -2, 'I', 5], [0, -2, 'I', 6], [1, -2, 'I', 2], [2, -2, 'I', 9], [3, -2, 'C', 10],
+        [-3, -1, 'C', 5], [-2, -1, 'I', 8], [-1, -1, 'I', 12], [0, -1, 'I', 11], [1, -1, 'I', 4], [2, -1, 'I', 5], [3, -1, 'castle', 0],
+        [-3, 0, 'castle', 0], [-2, 0, 'I', 10], [-1, 0, 'I', 4], [0, 0, 'I', 6], [1, 0, 'I', 10], [2, 0, 'I', 4], [3, 0, 'C', 9],
+        [-3, 1, 'C', 3], [-2, 1, 'I', 6], [-1, 1, 'I', 10], [0, 1, 'I', 3], [1, 1, 'I', 8], [2, 1, 'C', 12],
+        [-3, 2, 'C', 4], [-2, 2, 'I', 11], [-1, 2, 'I', 8], [0, 2, 'I', 9], [1, 2, 'C', 11],
+        [-3, 3, 'C', 8], [-2, 3, 'C', 5], [-1, 3, 'castle', 0], [0, 3, 'C', 10],
+      ],
+      // expelling starts beside the left castle at its upper left, as on the 5–6 island
+      expelFrom: [-3, -1],
+      centre: null, // filled below: the middle of the island, for the clockwise order
+    },
+    // the 52-hex island: quarries and glassworks take the six corners as on the 37-hex island (the top-left
+    // quarry and the bottom-right glassworks are the 3–4 player hexes), two castles stand left and right of the
+    // middle; two deserts; 42 printed discs (the 7–8 box's bag); 13 ports; four barbarians
+    traders: {
+      grid: GRID_TBH,
+      commodities: [
+        { at: [0, -4], key: 'quarry', old: true }, { at: [4, -4], key: 'glassworks', old: false },
+        { at: [-3, -1], key: 'glassworks', old: false }, { at: [-1, 0], key: 'ccastle', old: false },
+        { at: [2, -1], key: 'ccastle', old: false }, { at: [4, 0], key: 'quarry', old: false },
+        { at: [-3, 3], key: 'quarry', old: false }, { at: [1, 3], key: 'glassworks', old: true },
+      ],
+      printed: [
+        [1, -4, 8], [2, -4, 5], [3, -4, 12],
+        [-1, -3, 6], [0, -3, 4], [2, -3, 3], [3, -3, 6], [4, -3, 2],
+        [-2, -2, 9], [-1, -2, 3], [0, -2, 5], [1, -2, 6], [2, -2, 11], [3, -2, 4], [4, -2, 8],
+        [-2, -1, 5], [-1, -1, 10], [0, -1, 2], [1, -1, 4], [3, -1, 12], [4, -1, 9],
+        [-3, 0, 9], [-2, 0, 11], [0, 0, 11], [1, 0, 10], [2, 0, 6], [3, 0, 10],
+        [-3, 1, 5], [-2, 1, 10], [-1, 1, 12], [0, 1, 8], [1, 1, 3], [2, 1, 11], [3, 1, 5],
+        [-3, 2, 9], [-2, 2, 3], [-1, 2, 9], [1, 2, 8], [2, 2, 4],
+        [-2, 3, 10], [-1, 3, 4], [0, 3, 2],
+      ],
+      deserts: [[1, -3], [0, 2]],
+      ports: [[1, -4, 4], [2, -4, 5], [3, -4, 5], [4, -3, 5], [4, -2, 0], [3, 1, 0], [2, 2, 1], [0, 3, 1], [-1, 3, 2],
+        [-3, 2, 2], [-3, 1, 3], [-2, -2, 3], [-1, -3, 4]],
+      barbarians: [[[2, -3], [2, -2]], [[2, 0], [2, 1]], [[-1, 2], [-1, 1]], [[-1, -2], [-1, -1]]],
+    },
+  };
+  HUGE_KIT.barbarians.centre = CL.boardInfo(GRID_HUGE).centre;
+
+  const LH = {};
+  LH.base = function (box, opts) {
+    const c = CL.generateBoard(box, Object.assign({}, opts, { players: 7 }));
+    return { grid: GRID_HUGE, hexes: c.hexes, ports: c.ports, robber: c.robber, numberMode: c.numberMode, spiralStart: c.spiralStart, extras: { plazas: [] }, layout: {} };
+  };
+  for (const id of ['fishing', 'rivers', 'caravans', 'barbarians', 'traders']) LH[id] = (box, opts) => LB[id](box, opts, HUGE_KIT);
+  TB.LAYOUTS_HUGE = LH;
+
+  /* The board for a scenario (unknown ids get the base island). opts.players (a count) of 5 or 6 lays the
+   * scenario's 5–6 player island, 7 or 8 its 7–8 player island. */
   TB.generateBoard = function (box, scenario, opts) {
     opts = opts || {};
     if (TB.isBig(opts.players || 0)) {
-      const id = LB[scenario] ? scenario : 'base';
-      const b = LB[id](box, opts);
+      const huge = TB.isHuge(opts.players);
+      const set = huge ? LH : LB;
+      const id = set[scenario] ? scenario : 'base';
+      const b = set[id](box, opts);
       b.scenario = id;
       b.big = true;
+      b.huge = huge;
       b.layout.neutralSpots = [];
       b.layout.coast = TB.boardInfo(b.grid).coast.slice();
       return b;
@@ -4207,7 +4505,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const topo = state.grid && state.grid !== GRID ? TB.topo(state.grid) : topo0();
     const tiles = state.hexes.map((h) => h.terrain);
     const nums = state.hexes.map((h) => h.num);
-    const limit = state.grid && state.grid !== GRID ? CL.BIG_CLUMPS : undefined;
+    const limit = state.grid && state.grid !== GRID ? clumpsFor(state.grid) : undefined;
     return { tiles: CL.tilesFair(topo, tiles, limit), numbers: CL.numbersFair(topo, tiles, nums), redsApart: CL.redsApart(topo, nums) };
   };
   TB.ring = ring;
@@ -4238,15 +4536,16 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  *   Cards:     playOptions(state, p, card), canPlay(state, p, card), playableCards(state, p), +devDef(state, id)
  *   Trade:     canTrade(state, p), tradeOk(state, from, to, give, get)   (gold may appear in give/get)
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p), +K (helpers for modules)
- *   5-6:       +second(state) (player 2's seat, -1 unless paired), +actor(state) (whose turn-part it is),
+ *   5-8:       +second(state) (player 2's seat, -1 unless paired), +actor(state) (whose turn-part it is),
  *              +canOfferTrade(state, p) (never for player 2), TB.supportsBig(scenario)
  *
- * Five and six players (state.paired): every turn has two parts. Player 1 (state.cur) plays a normal turn; then
- * player 2 (state.p2 = (cur + 3) % n while their part is under way) gets an action phase and the scenario's end
- * of turn: E.decision is {type: 'main', player: p2, paired: true}; no roll, no trades with players (offer_trade
- * is refused), supply trades, building, one development card, scenario actions. A log entry {kind: 'pair', p}
- * marks the start of their part; module hook pairStart(state, p2). The seat whose part it is wins on reaching the
- * target. The island, supply and decks are the 5-6 box's (DESIGN.md section 9).
+ * Five to eight players (state.paired): every turn has two parts. Player 1 (state.cur) plays a normal turn; then
+ * player 2 (state.p2 = (cur + 3) % n while their part is under way; (cur + 4) % n with seven or eight) gets an
+ * action phase and the scenario's end of turn: E.decision is {type: 'main', player: p2, paired: true}; no roll, no
+ * trades with players (offer_trade is refused), supply trades, building, one development card, scenario actions.
+ * A log entry {kind: 'pair', p} marks the start of their part; module hook pairStart(state, p2). The seat whose
+ * part it is wins on reaching the target. The island, supply and decks are the 5-6 box's (DESIGN.md section 9);
+ * with seven or eight (state.huge, also paired) those of this project's own 7-8 box (DESIGN.md section 10).
  *
  * newGame(opts): { seed, players: [{name, color, bot}], first, target, strictPhases,
  *   scenario: 'base'|'fishing'|'rivers'|'caravans'|'barbarians'|'traders' (or any id registered in TB.SC),
@@ -4404,7 +4703,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   function devDeckList(state) {
     const d = mod(state).devDeck;
     if (typeof d === 'function') return d(state);
-    // five or six players: the scenario's 5–6 deck (TB.DEV_DECKS[id + '_big']) when there is one
+    // seven or eight players: the scenario's 7–8 deck (TB.DEV_DECKS[id + '_huge']) when there is one; five or six
+    // (or a scenario without a 7–8 deck): its 5–6 deck (TB.DEV_DECKS[id + '_big'])
+    if (state.huge && TB.DEV_DECKS[(d || 'base') + '_huge']) return TB.devDeckList((d || 'base') + '_huge');
     if (state.paired && TB.DEV_DECKS[(d || 'base') + '_big']) return TB.devDeckList((d || 'base') + '_big');
     return TB.devDeckList(d || 'base');
   }
@@ -4437,9 +4738,11 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     if (variants.two && defs.length >= 5) throw new Error('Catan for Two is a two-player game: it cannot be played with ' + defs.length + ' players.');
     if (variants.two && defs.length !== 2) throw new Error('Catan for Two is played by exactly 2 players.');
     if (defs.length > TB.MAX_PLAYERS) throw new Error('At most ' + TB.MAX_PLAYERS + ' players can play.');
-    // five or six players: the bigger island, supply and decks, and the paired turn
+    // five or six players: the bigger island, supply and decks, and the paired turn; seven or eight: all of that
+    // again from the 7–8 box (a bigger island still), player 2 one seat further on
     const paired = TB.isBig(defs.length);
-    if (paired && !TB.supportsBig(scenario)) throw new Error((TB.SCENARIO_NAMES[scenario] || scenario) + ' cannot be played with 5 or 6 players yet.');
+    const huge = TB.isHuge(defs.length);
+    if (paired && !TB.supportsBig(scenario)) throw new Error((TB.SCENARIO_NAMES[scenario] || scenario) + ' cannot be played with ' + defs.length + ' players yet.');
     const state = {
       version: 1, game: 'traders', scenario, variants, seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
@@ -4452,9 +4755,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       dice: null, diceTurn: [], rolls: new Array(13).fill(0), flags: freshFlags(),
       pending: [], steps: [], trade: null, tradeSeq: 0, winner: null, lastTrade: null, log: [], seq: 0,
       eventDeck: [], event: null, damaged: {}, tokenSupply: 0,
-      paired, p2: null,
+      paired, p2: null, huge,
     };
-    if (paired) state.supply = Object.assign({}, TB.BIG.supply);
+    if (paired) state.supply = Object.assign({}, huge ? TB.HUGE.supply : TB.BIG.supply);
     const boardOpts = paired ? Object.assign({}, opts.board || {}, { players: defs.length }) : opts.board || {};
     const board = typeof m.layout === 'function' ? m.layout(state, boardOpts) : TB.generateBoard(state, scenario, boardOpts);
     state.grid = board.grid;
@@ -4480,7 +4783,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     state.devDeck = BH.shuffle(state, devDeckList(state));
     if (variants.events) state.eventDeck = buildEventDeck(state);
     log(state, 'The island is laid out. First to ' + state.target + ' victory points on their own turn wins.', { kind: 'info' });
-    if (paired) log(state, 'With ' + defs.length + ' players every turn is shared: after each player\'s turn, the player three seats to their left takes a second part of the turn (building and trading with the supply only).', { kind: 'info' });
+    if (paired) log(state, 'With ' + defs.length + ' players every turn is shared: after each player\'s turn, the player ' + (huge ? 'four' : 'three') + ' seats to their left takes a second part of the turn (building and trading with the supply only).', { kind: 'info' });
     if (variants.two) {
       const tw = TB.TWO;
       state.tokenSupply = tw.tokenSupply;
@@ -5281,8 +5584,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   // whose turn-part it is: player 2 during their part of a paired turn, else the player whose turn it is
   const actor = (state) => (state.p2 != null ? state.p2 : state.cur);
   E.actor = actor;
-  /* The seat that is (or will be) player 2 this turn: three seats to the left of player 1; -1 unless paired. */
-  E.second = (state) => (state.paired ? (state.cur + TB.BIG.pairOffset) % state.players.length : -1);
+  /* The seat that is (or will be) player 2 this turn: three seats to the left of player 1 (four with seven or
+   * eight players); -1 unless paired. */
+  E.second = (state) => (state.paired ? (state.cur + (state.huge ? TB.HUGE.pairOffset : TB.BIG.pairOffset)) % state.players.length : -1);
 
   function checkWin(state) {
     if (state.phase === 'setup' || state.phase === 'over') return;
@@ -6231,6 +6535,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     let dirty = false;
     // saved before five and six players: never paired
     if (state.players && !Object.prototype.hasOwnProperty.call(state, 'paired')) { state.paired = false; state.p2 = null; dirty = true; }
+    // saved before seven and eight players: never huge
+    if (state.players && !Object.prototype.hasOwnProperty.call(state, 'huge')) { state.huge = false; dirty = true; }
     if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
     if (Object.prototype.hasOwnProperty.call(state, 'longestRoad')) {
       if (!Object.prototype.hasOwnProperty.call(state, 'longestRoute')) state.longestRoute = state.longestRoad;
@@ -6430,7 +6736,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         if (sum !== 7 && !rolled.includes(sum)) break;
       }
       rolled.push(sum);
-      // with 5-6 players two coastal hexes show 5 and two show 9: a barbarian lands on each
+      // with 5-6 players two coastal hexes show 5 and two show 9 (with 7-8 most numbers are on two): a barbarian
+      // lands on each
       for (const h of coastal(s).filter((x) => s.hexes[x].num === sum)) {
         if (barbs(s, h) < CONQ) {
           if (s.barbSupply <= 0) { K.log(s, 'There are no barbarians left in the supply.', { kind: 'info' }); break; }
@@ -6672,7 +6979,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     init(s) {
       let out = 0;
       s.hexes.forEach((hx) => { if (hx.terrain !== 'sea') { hx.barbarians = hx.barbarians || 0; hx.conquered = hx.barbarians >= CONQ; out += hx.barbarians; } });
-      s.barbSupply = (s.paired ? TB.BARB_BIG.barbarians : TB.BARBARIANS.barbarians) - out;
+      s.barbSupply = (s.huge ? TB.BARB_HUGE.barbarians : s.paired ? TB.BARB_BIG.barbarians : TB.BARBARIANS.barbarians) - out;
       s.knights = {};
       s.neutralKnight = false;
       s.neutralPrisoners = 0;
@@ -6865,7 +7172,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     init(state) {
       state.trains = state.layout.trainStarts.map((s) => ({ start: s.k, origin: s.v, edges: [], head: s.v, ended: false }));
       state.wagons = {};
-      state.wagonsLeft = state.paired ? TB.CARAVAN_WAGONS_BIG : TB.CARAVAN_WAGONS;
+      state.wagonsLeft = state.huge ? TB.CARAVAN_WAGONS_HUGE : state.paired ? TB.CARAVAN_WAGONS_BIG : TB.CARAVAN_WAGONS;
       state.vote = null;
     },
 
@@ -7178,7 +7485,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   }
 
   const groundsAt = (state, v) => state.layout.fishGrounds.filter((g) => g.verts.includes(v));
-  // the lakes: one with 3-4 players, two with 5-6 (layout.lakes; layout.lake is the first)
+  // the lakes: one with 3-4 players, two with 5-8 (layout.lakes; layout.lake is the first)
   const lakesOf = (state) => state.layout.lakes || (state.layout.lake >= 0 ? [state.layout.lake] : []);
   const lakeAt = (state, v) => E.topo(state).verts[v].hexes.some((h) => lakesOf(state).includes(h));
 
@@ -7269,7 +7576,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     fishCost, bestPay, fishTotal, lakesOf,
 
     init(state) {
-      state.fishSupply = BH.shuffle(state, state.paired ? TB.fishTokenListBig() : TB.fishTokenList());
+      state.fishSupply = BH.shuffle(state, state.huge ? TB.fishTokenListHuge() : state.paired ? TB.fishTokenListBig() : TB.fishTokenList());
       state.fishDiscard = [];
       for (const pl of state.players) { pl.fish = []; pl.boot = false; }
       if (state.variants.two) {
@@ -7515,7 +7822,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
  * wagon move 1 wheat = +2 MP), drive off barbarians (one die, range per level), and on entering a plaza deliver
  * (1 VP + gold per level) and draw a commodity. Target 13.
  *
- * State: state.barbarians = [edge, edge, edge] (index = barbarian identity), state.stacks {quarry, glassworks,
+ * State: state.barbarians = [edge, edge, edge] (four with 7-8 players; index = barbarian identity), state.stacks {quarry, glassworks,
  * ccastle} (top first; hidden by viewFor), state.commoditySpent (tokens spent in Catan for Two),
  * players[p].wagon = {v, level 1..5, cargo: null|'sand'|'marble'|'glass'|'tools'} (public), players[p].delivered
  * (count, public; 1 VP each). Per turn: flags.sc.swift (Swift Journey played),
@@ -7568,7 +7875,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   const isX = (s, e) => s.layout.xEdges.includes(e);
   const barbAt = (s, e) => s.barbarians.indexOf(e);
   // the commodity hexes: one of each kind with 3-4 players; with 5-6 three quarries, three glassworks and the
-  // castle (layout.commodityList [{hex, key, old}]); every hex of a kind draws from that kind's one stack
+  // castle, with 7-8 two castles (layout.commodityList [{hex, key, old}]); every hex of a kind draws from that
+  // kind's one stack
   const commodityList = (s) => s.layout.commodityList || KEYS.map((k) => ({ hex: s.layout.commodity[k], key: k }));
   const keyOfHex = (s, h) => { const c = commodityList(s).find((x) => x.hex === h); return c ? c.key : null; };
   const plazaKey = (s, v) => { const h = T(s).verts[v].plaza; if (h == null) return null; return keyOfHex(s, h); };
@@ -7820,7 +8128,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     init(s) {
       s.barbarians = s.layout.barbarianStarts.slice();
       s.stacks = {};
-      for (const k of KEYS) s.stacks[k] = BH.shuffle(s, s.paired ? TB.stackListBig(k) : TB.stackList(k));
+      for (const k of KEYS) s.stacks[k] = BH.shuffle(s, s.huge ? TB.stackListHuge(k) : s.paired ? TB.stackListBig(k) : TB.stackList(k));
       s.commoditySpent = 0;
       for (const pl of s.players) { pl.wagon = { v: -1, level: 1, cargo: null }; pl.delivered = 0; }
     },
@@ -7832,7 +8140,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     onBuild(s, p, piece, where, how, info) {
       if (how === 'setup' && piece === 'city' && p < s.players.length) s.players[p].wagon.v = where;
     },
-    // 2 and 12 are rolled again (with 5-6 players those discs are on the island and produce as normal)
+    // 2 and 12 are rolled again (with 5-8 players those discs are on the island and produce as normal)
     reroll: (s, sum) => !s.paired && (sum === 2 || sum === 12),
     seven(s, p) { s.pending.push({ type: 'move_barbarian', player: p, reason: 'seven' }); return true; },
     eventEffect(s, card) {
@@ -8129,7 +8437,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     c.two = !!(state.variants && state.variants.two);
     c.rolls = c.two ? 2 : 1;
     c.box = { rng: (seedOf(state) ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    // my turn-part: as player 1, or as player 2 of a paired turn (5-6 players), who may not trade with players
+    // my turn-part: as player 1, or as player 2 of a paired turn (5-8 players), who may not trade with players
     c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
     c.canTrade = c.myTurn && !(state.strictPhases && state.flags.built);
     c.canOffer = c.canTrade && state.p2 == null;
@@ -11093,7 +11401,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   const sum = (a) => a.reduce((s, x) => s + x, 0);
   const pname = (st, q) => (st.players[q] ? st.players[q].name : 'a neutral player');
 
-  // one lake with 3-4 players, two with 5-6
+  // one lake with 3-4 players, two with 5-8
   const lakesOf = (st) => (st.layout.lakes || (st.layout.lake != null && st.layout.lake >= 0 ? [st.layout.lake] : []));
   const myFish = (c) => (c.pl.fish || []).filter((x) => typeof x === 'number');
 
@@ -11741,7 +12049,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
   const lvl = (c) => c.L.id;
   const mpOf = (level) => W.mp[Math.max(0, Math.min(W.mp.length, level) - 1)];
-  // the plazas of each kind of commodity hex (one each with 3-4 players; 5-6: three quarries, three glassworks)
+  // the plazas of each kind of commodity hex (one each with 3-4 players; 5-6: three quarries, three glassworks;
+  // 7-8: three quarries, three glassworks, two castles)
   const plazasOf = (st, k) => {
     const list = st.layout.commodityList;
     const hexes = list ? list.filter((x) => x.key === k).map((x) => x.hex) : [st.layout.commodity[k]];
@@ -13972,7 +14281,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       const pulse = !!(view.pulseNum && ns.includes(view.pulseNum) && !blocked);
       if (ns.length > 1) s += at(h.id, `<g class="tb-discs${blocked ? ' blocked' : ''}${pulse ? ' pulse' : ''}">${Art.discPair(ns[0], ns[1])}</g>`);
       else {
-        // the 5–6 island's discs run past Y to Za, Zb, Zc: CL.Art.disc draws a two-letter tab as a wider pill
+        // the 5–6 island's discs run past Y to Za, Zb, Zc (the 7–8 islands' to Zq): CL.Art.disc draws a two-letter tab as a wider pill
         s += at(h.id, CL.Art.disc(ns[0], { blocked, pulse, letter: view.letters ? hs.letter : null }));
       }
     }
@@ -14179,8 +14488,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
 // ---- src/tb/ui/rules.js
 /* Traders & Barbarians — the in-game rulebook, in our own words: a recap of the base game, the three
- * variants, the two-player game, five or six players (the bigger islands and the paired turn), the five
- * scenarios, every card list with its counts, a strategy primer per scenario and the dice odds. */
+ * variants, the two-player game, five or six players (the bigger islands and the paired turn), seven or eight
+ * (this project's own 7–8 box), the five scenarios, every card list with its counts, a strategy primer per
+ * scenario and the dice odds. */
 (function (root) {
   'use strict';
   const BH = root.BH, TB = root.TB;
@@ -14201,6 +14511,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     { id: 'variants', name: 'Variants' },
     { id: 'two', name: 'Two players' },
     { id: 'big', name: 'Five or six' },
+    { id: 'huge', name: 'Seven or eight' },
     { id: 'fishing', name: 'Fishing' },
     { id: 'rivers', name: 'Rivers' },
     { id: 'caravans', name: 'Merchant Trains' },
@@ -14216,6 +14527,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     if (st.scenario && st.scenario !== 'base' && R.TABS.some((t) => t.id === st.scenario)) return st.scenario;
     const v = st.variants || {};
     if (v.two) return 'two';
+    if (st.huge || (st.players && st.players.length > 6)) return 'huge';
     if (st.paired || (st.players && st.players.length > 4)) return 'big';
     if (v.friendlyRobber || v.ports || v.events) return 'variants';
     return 'basics';
@@ -14230,10 +14542,10 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     basics: () => `
       <p class="lede"><b>Traders &amp; Barbarians</b> adds five scenarios and four ways to vary the classic island game. Every one of them is built on the same base rules, recapped here. Pick a scenario in <i>New game</i>; the tabs above explain each.</p>
       <h3>The island</h3>
-      <p>Nineteen land hexes sit inside a frame of 18 sea hexes with 9 ports. There are 4 forest (${icon('wood', 'sm')} wood), 3 hills (${icon('brick', 'sm')} brick), 4 pasture (${icon('wool', 'sm')} wool), 4 fields (${icon('wheat', 'sm')} wheat), 3 mountains (${icon('ore', 'sm')} ore) and 1 desert. Each producing hex carries a number disc from 2 to 12 (no 7). The scenarios swap some of these hexes for new ones. With five or six players the island is bigger: see <i>Five or six</i>.</p>
+      <p>Nineteen land hexes sit inside a frame of 18 sea hexes with 9 ports. There are 4 forest (${icon('wood', 'sm')} wood), 3 hills (${icon('brick', 'sm')} brick), 4 pasture (${icon('wool', 'sm')} wool), 4 fields (${icon('wheat', 'sm')} wheat), 3 mountains (${icon('ore', 'sm')} ore) and 1 desert. Each producing hex carries a number disc from 2 to 12 (no 7). The scenarios swap some of these hexes for new ones. With five or six players the island is bigger (see <i>Five or six</i>), and bigger again with seven or eight (see <i>Seven or eight</i>).</p>
       <h3>Setting up</h3>
       <ol class="rsteps">
-        <li>Everyone rolls; the highest roll places first (with five or six, that player is player 1 of the first turn).</li>
+        <li>Everyone rolls; the highest roll places first (with five to eight, that player is player 1 of the first turn).</li>
         <li>Round one goes round the table: each player places a settlement on a free corner and a road touching it.</li>
         <li>Round two goes back the other way: a second building and road. The second building pays 1 card for each producing hex around it.</li>
         <li>The <b>distance rule</b> always applies: no building may stand on a corner next to another building.</li>
@@ -14253,7 +14565,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <h3>A 7, the robber and knights</h3>
       <p>On a 7 nobody produces. Anyone holding more than ${TB.HAND_LIMIT} cards gives back half (rounded down). Then the roller moves the robber to another land hex and takes a random card from a player with a building beside it. A Knight card does the same without the discards and counts toward the <b>Largest Army</b> (3 knights or more, and more than anyone: 2 points). The <b>Longest Route</b> (5 or more in one line, the longest on the island) is also worth 2 points.</p>
       <h3>Winning</h3>
-      <p>Reach the target on your own turn (or, with five or six players, in your part as player 2): ${T.base} points in the base game. Each scenario sets its own target (shown in <i>New game</i>), and the ports variant adds 1.</p>
+      <p>Reach the target on your own turn (or, with five to eight players, in your part as player 2): ${T.base} points in the base game. Each scenario sets its own target (shown in <i>New game</i>), and the ports variant adds 1.</p>
       <table class="rt"><thead><tr><th>Scenario</th><th class="num">Points to win</th><th>No longer used</th></tr></thead><tbody>
         <tr><td>${name('base')}</td><td class="num">${T.base}</td><td>–</td></tr>
         <tr><td>${name('fishing')}</td><td class="num">${T.fishing}</td><td>the desert (replaced by the lake); the holder of the old boot needs 1 more</td></tr>
@@ -14344,6 +14656,35 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       </tbody></table>
       <p class="muted">The exact spots of a few pieces on the bigger islands (the eight fishing grounds, the river mouths, the Traders &amp; Barbarians harbours and barbarians) follow the rulebook's diagrams as closely as they can be read.</p>`;
     },
+
+    huge: () => {
+      const H = TB.HUGE || { supply: { wood: 30 } };
+      const deck = (id) => (TB.DEV_DECKS[id] ? TB.devDeckList(id).length : 0);
+      const fish = TB.FISH_TOKENS_HUGE || { 1: 19, 2: 20, 3: 18 };
+      const fishN = fish[1] + fish[2] + fish[3] + 1;
+      const barb = (TB.BARB_HUGE && TB.BARB_HUGE.barbarians) || 60;
+      const stacks = TB.STACKS_HUGE ? Object.keys(TB.STACKS_HUGE).map((h) => Object.keys(TB.STACKS_HUGE[h]).reduce((n, k) => n + TB.STACKS_HUGE[h][k], 0)) : [24, 24, 24];
+      const pm = (n) => `<span class="tb-pm ${n === 1 ? 'one' : 'two'}">${n}</span>`;
+      return `
+      <p class="lede"><b>Seven or eight</b> can play any scenario too. There is no 7–8 extension in print for this game: this is <b>this game's own design</b>, made in the spirit of the 5–6 extension. It keeps every rule of <i>Five or six</i> (the paired turn above all) and grows the island and the pieces again by about as much as the 5–6 extension grew the base game. Catan for Two does not mix with it.</p>
+      <h3>The paired turn with seven or eight</h3>
+      <ol class="rsteps">
+        <li>${pm(1)} <b>Player 1</b> takes a whole ordinary turn, as with five or six.</li>
+        <li>${pm(2)} <b>Player 2</b> is the player <b>four seats to the left</b> of player 1 (with eight, the one opposite), and takes their part with the same limits: no roll, no trading with other players, one development card, and the scenario's end-of-turn step. Everything in <i>Five or six</i> about player 2 holds, scenario by scenario.</li>
+        <li>Then the turn moves one seat on, and player 2 is again four seats on.</li>
+      </ol>
+      <h3>The 7–8 islands</h3>
+      <p>Every island except Traders &amp; Barbarians grows to <b>44 land hexes</b> (rows of 4, 5, 6, 7, 7, 6, 5 and 4) in a sea frame of its own. The supply holds <b>${H.supply.wood}</b> of each resource. Targets stay as they are, and the variants work unchanged.</p>
+      <table class="rt"><thead><tr><th>Scenario</th><th>On the 7–8 island</th></tr></thead><tbody>
+        <tr><td>${name('base')}</td><td>Two deserts, 42 number discs (laid in a spiral A to Y, then Za to Zq, or at random) and 13 ports. Development deck of <b>${deck('base_huge')}</b> cards.</td></tr>
+        <tr><td>${name('fishing')}</td><td>Both deserts become <b>lakes</b> in the inner part of the island, numbered as with five or six. <b>Ten</b> fishing grounds (4, 4, 5, 5, 6, 8, 9, 9, 10, 10), one at every notch of the frame without a harbour; <b>${fishN}</b> fish tokens (the old boot included). Development deck of ${deck('base_huge')}.</td></tr>
+        <tr><td>${name('rivers')}</td><td><b>Four</b> rivers: the three of the 5–6 island and a fourth down the middle of the island (mountains, hills, fields, pasture) to the bottom coast. <b>Fourteen</b> bridge sites. Still 3 bridges each, and the 2 stays where it falls. Development deck of ${deck('base_huge')}.</td></tr>
+        <tr><td>${name('caravans')}</td><td><b>Three</b> watering holes in a triangle round the middle, three train starts at each: nine merchant trains. <b>${TB.CARAVAN_WAGONS_HUGE || 44}</b> wagons. Development deck of ${deck('base_huge')}.</td></tr>
+        <tr><td>${name('barbarians')}</td><td><b>Three</b> castles on the coast (left, right and bottom), turned the same way, and one desert at the top; 16 coastal and 24 inner hexes with printed numbers. Every coastal number but the 2, 6, 8 and 12 is on two coastal hexes, so an attack can land on up to six. Expelling starts beside the left castle and goes clockwise. <b>${barb}</b> barbarians, still 6 knights each and the same ${deck('barbarians')}-card deck.</td></tr>
+        <tr><td>${name('traders')}</td><td>An island of <b>52 hexes</b> in its own frame: <b>three quarries</b> and <b>three glassworks</b> on its six corners (the top-left quarry and the bottom-right glassworks are the 3–4 game's hexes with four paths), and <b>two castles</b> left and right of the middle; two deserts, 42 printed number discs (2 and 12 rolled normally) and 13 harbours. Every hex of a kind draws from one stack (${stacks.join(', ')} tokens), <b>${TB.TRADERS_BARBARIANS_HUGE || 4}</b> barbarians, 5 gold each and a development deck of <b>${deck('traders_huge')}</b>.</td></tr>
+      </tbody></table>
+      <p class="muted">Every number on these islands (how many hexes, discs, pieces and cards, and where the scenario hexes sit) is this game's own choice, tried out over many bot games with seven and eight players.</p>`;
+    },
     fishing: () => `
       <div class="scen-head">${sa(Art.fishToken(2), 17, 48)}<p class="lede">${name('fishing')}: a lake in the middle of the island and six fishing grounds off its coast. Fish are a currency of their own. First to <b>${T.fishing}</b> points.</p></div>
       <h3>The island</h3>
@@ -14398,7 +14739,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <h3>The island</h3>
       <ul>
         <li>The <b>watering hole</b> sits in the centre instead of the desert: no number, no production. The robber starts off the board.</li>
-        <li>Three trains start from it, on the outward path from every second corner of the watering hole. With five or six players there are two watering holes and six trains.</li>
+        <li>Three trains start from it, on the outward path from every second corner of the watering hole. With five or six players there are two watering holes and six trains; with seven or eight, three and nine.</li>
       </ul>
       <h3>Placing wagons</h3>
       <ul>
@@ -14416,7 +14757,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <div class="scen-head">${sa(Art.barbarian(), 18, 48)}<p class="lede">${name('barbarians')}: raiders land on the coast and take whole hexes. Knights from the castle drive them out and take prisoners. First to <b>${T.barbarians}</b> points.</p></div>
       <h3>The island</h3>
       <ul>
-        <li>The <b>castle</b> stands in the bottom-left corner and the desert in the top-right (with five or six players: two castles and two deserts, see <i>Five or six</i>); the other hexes are split into <b>coastal</b> and <b>inner</b> ones with fixed numbers (the board options can shuffle them). One forest and one 11 are left out.</li>
+        <li>The <b>castle</b> stands in the bottom-left corner and the desert in the top-right (with five or six players: two castles and two deserts, see <i>Five or six</i>; with seven or eight, three castles, see <i>Seven or eight</i>); the other hexes are split into <b>coastal</b> and <b>inner</b> ones with fixed numbers (the board options can shuffle them). One forest and one 11 are left out.</li>
         <li>No robber, no base development cards and no Largest Army. A barbarian starts on the coastal 12 hex and another on the coastal 2.</li>
         <li>Your <b>second</b> setup building is a <b>city</b>; it pays 1 card per hex around it.</li>
       </ul>
@@ -14443,7 +14784,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <div class="scen-head">${sa(Art.wagon(Art.COLORS.crimson), 20, 48)}<p class="lede">${name('traders')}: drive your wagon between the quarry, the glassworks and the castle, carrying goods for gold and points while barbarians lurk on the roads. First to <b>${T.traders}</b> points.</p></div>
       <h3>The island</h3>
       <ul>
-        <li>Three <b>commodity hexes</b> take corners of the island (seven on the 5–6 island, see <i>Five or six</i>): the <b>quarry</b> (top right), the <b>castle</b> (left) and the <b>glassworks</b> (bottom). Each has paths from four of its corners to a <b>plaza</b> in its centre, and red X markers on its coast where no road may go. Nobody may settle on a plaza.</li>
+        <li>Three <b>commodity hexes</b> take corners of the island (seven on the 5–6 island, see <i>Five or six</i>; eight on the 7–8 island, see <i>Seven or eight</i>): the <b>quarry</b> (top right), the <b>castle</b> (left) and the <b>glassworks</b> (bottom). Each has paths from four of its corners to a <b>plaza</b> in its centre, and red X markers on its coast where no road may go. Nobody may settle on a plaza.</li>
         <li>No robber and no Longest Route; 2s and 12s are re-rolled, and the 2 and 12 discs are out. Three <b>barbarians</b> stand on paths in the middle of the island.</li>
         <li>Everyone starts with <b>5 gold</b>. Your <b>second</b> setup building is a <b>city</b>, and your wagon starts on its corner.</li>
       </ul>
@@ -14494,13 +14835,13 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <table class="rt cardlist"><tbody>${devRow('barbarians')}</tbody></table>
       <p><b>Traders &amp; Barbarians</b> (25 cards):</p>
       <table class="rt cardlist"><tbody>${devRow('traders')}</tbody></table>
-      <p><b>With five or six players</b> the extension adds cards: the base deck (Fishing, Rivers and Merchant Trains too) has ${TB.devDeckList('base_big').length}, the Traders &amp; Barbarians deck ${TB.devDeckList('traders_big').length}; Barbarian Attack keeps its 26.</p>
-      <table class="rt"><thead><tr><th>5–6 deck</th>${Object.keys(TB.DEV_DECKS.traders_big).concat(Object.keys(TB.DEV_DECKS.base_big)).filter((x, i, a) => a.indexOf(x) === i).map((id) => `<th class="num">${TB.DEV[id].name}</th>`).join('')}</tr></thead><tbody>
-        ${['base_big', 'traders_big'].map((d) => `<tr><td>${d === 'base_big' ? 'Base' : 'Traders &amp; Barbarians'}</td>${Object.keys(TB.DEV_DECKS.traders_big).concat(Object.keys(TB.DEV_DECKS.base_big)).filter((x, i, a) => a.indexOf(x) === i).map((id) => `<td class="num">${TB.DEV_DECKS[d][id] || '–'}</td>`).join('')}</tr>`).join('')}
+      <p><b>With five or six players</b> the extension adds cards: the base deck (Fishing, Rivers and Merchant Trains too) has ${TB.devDeckList('base_big').length}, the Traders &amp; Barbarians deck ${TB.devDeckList('traders_big').length}; Barbarian Attack keeps its 26. <b>With seven or eight</b> (this game's own box) the base deck has ${TB.devDeckList('base_huge').length} and the Traders &amp; Barbarians deck ${TB.devDeckList('traders_huge').length}.</p>
+      <table class="rt"><thead><tr><th>Bigger decks</th>${Object.keys(TB.DEV_DECKS.traders_big).concat(Object.keys(TB.DEV_DECKS.base_big)).filter((x, i, a) => a.indexOf(x) === i).map((id) => `<th class="num">${TB.DEV[id].name}</th>`).join('')}</tr></thead><tbody>
+        ${['base_big', 'traders_big', 'base_huge', 'traders_huge'].map((d) => `<tr><td>${/^base/.test(d) ? 'Base' : 'Traders &amp; Barbarians'}, ${/_huge$/.test(d) ? '7–8' : '5–6'}</td>${Object.keys(TB.DEV_DECKS.traders_big).concat(Object.keys(TB.DEV_DECKS.base_big)).filter((x, i, a) => a.indexOf(x) === i).map((id) => `<td class="num">${TB.DEV_DECKS[d][id] || '–'}</td>`).join('')}</tr>`).join('')}
       </tbody></table>
-      <h3>Fish tokens (30; ${(TB.FISH_TOKENS_BIG ? TB.FISH_TOKENS_BIG[1] + TB.FISH_TOKENS_BIG[2] + TB.FISH_TOKENS_BIG[3] + 1 : 44)} with five or six)</h3>
+      <h3>Fish tokens (30; ${(TB.FISH_TOKENS_BIG ? TB.FISH_TOKENS_BIG[1] + TB.FISH_TOKENS_BIG[2] + TB.FISH_TOKENS_BIG[3] + 1 : 44)} with five or six, ${TB.fishTokenListHuge().length} with seven or eight)</h3>
       <table class="rt"><tbody><tr><td>1 fish</td><td class="num">${TB.FISH_TOKENS[1]}</td></tr><tr><td>2 fish</td><td class="num">${TB.FISH_TOKENS[2]}</td></tr><tr><td>3 fish</td><td class="num">${TB.FISH_TOKENS[3]}</td></tr><tr><td>Old boot</td><td class="num">1</td></tr></tbody></table>
-      <h3>Commodity tokens (36; 54 with five or six, 18 a stack)</h3>
+      <h3>Commodity tokens (36; 54 with five or six, 18 a stack; 72 with seven or eight, 24 a stack)</h3>
       <table class="rt"><tbody>${Object.keys(TB.STACKS).map((h) => `<tr><td>${h === 'ccastle' ? 'Castle' : h.charAt(0).toUpperCase() + h.slice(1)}</td><td>${Object.keys(TB.STACKS[h]).map((k) => TB.STACKS[h][k] + ' ' + k).join(', ')}</td><td>wants ${TB.WANTS[h].join(' and ')}</td></tr>`).join('')}</tbody></table>
       <h3>Wagon board</h3>
       <table class="rt"><thead><tr><th>Level</th><th class="num">Moves</th><th>Drive-off on</th><th class="num">Delivery gold</th></tr></thead><tbody>
@@ -14510,8 +14851,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       <table class="rt"><tbody>
         <tr><td>Gold</td><td>100 in coins (15 fives, 25 ones); in practice it never runs out.</td></tr>
         <tr><td>Bridges</td><td>3 per player (Rivers)</td></tr>
-        <tr><td>Merchant train wagons</td><td>${TB.CARAVAN_WAGONS} (${TB.CARAVAN_WAGONS_BIG || 33} with five or six players)</td></tr>
-        <tr><td>Barbarians</td><td>${TB.BARBARIANS.barbarians} (Barbarian Attack; ${(TB.BARB_BIG && TB.BARB_BIG.barbarians) || 48} with five or six), ${TB.BARBARIANS.traders} (Traders &amp; Barbarians)</td></tr>
+        <tr><td>Merchant train wagons</td><td>${TB.CARAVAN_WAGONS} (${TB.CARAVAN_WAGONS_BIG || 33} with five or six players, ${TB.CARAVAN_WAGONS_HUGE || 44} with seven or eight)</td></tr>
+        <tr><td>Barbarians</td><td>${TB.BARBARIANS.barbarians} (Barbarian Attack; ${(TB.BARB_BIG && TB.BARB_BIG.barbarians) || 48} with five or six, ${(TB.BARB_HUGE && TB.BARB_HUGE.barbarians) || 60} with seven or eight), ${TB.BARBARIANS.traders} (Traders &amp; Barbarians; ${TB.TRADERS_BARBARIANS_HUGE || 4} with seven or eight)</td></tr>
         <tr><td>Knights</td><td>6 per player (Barbarian Attack)</td></tr>
         <tr><td>Trade tokens</td><td>20: 5 each and 10 in the supply (two players)</td></tr>
       </tbody></table>`;
@@ -14622,15 +14963,15 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   const decision = () => (net.on && !(net.view && net.view.state) ? { type: 'wait', player: -1 } : E().decision(U.state));
   U.decision = decision;
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'],
+    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'],
     scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false },
     shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 0, strictPhases: false,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  // the rivals, seat by seat; the fifth and sixth seats take the names the room server gives them online
-  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Quill', 'Rosa'];
-  U.PLAYER_COUNTS = [4, 5, 6];
-  U.MAX_RIVALS = 5;
+  // the rivals, seat by seat; the fifth to eighth seats take the names the room server gives them online
+  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Quill', 'Rosa', 'Silas', 'Thea'];
+  U.PLAYER_COUNTS = [4, 5, 6, 7, 8];
+  U.MAX_RIVALS = 7;
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   U.LEVEL_LABEL = LEVEL_LABEL;
   U.SCENARIO_NOTES = {
@@ -14650,21 +14991,35 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     barbarians: 'two castles and two deserts on a 30-hex island; a barbarian roll of 5 or 9 lands on two coasts',
     traders: 'a 37-hex island: three quarries, three glassworks and the castle in the middle',
   };
+  // and what this project's own 7-8 box changes (the 44-hex island; 52 hexes for Traders & Barbarians)
+  U.HUGE_NOTES = {
+    base: 'a 44-hex island with two deserts, 42 number discs and 13 ports',
+    fishing: 'two lakes and ten fishing grounds on a 44-hex island',
+    rivers: 'four rivers with fourteen bridge sites on a 44-hex island',
+    caravans: 'three watering holes and nine merchant trains on a 44-hex island',
+    barbarians: 'three castles and a desert on a 44-hex island; a barbarian roll of 3, 4, 5, 9, 10 or 11 lands on two coasts',
+    traders: 'a 52-hex island: three quarries, three glassworks and two castles in the middle',
+  };
+  // the line for a table of `n` (5 to 8) in the New game dialog and the lobby
+  U.tableNote = (scen, n) => (n >= 7 ? U.HUGE_NOTES[scen] : U.BIG_NOTES[scen]) || 'the bigger island';
+  // how far on player 2 sits: three seats, four with seven or eight
+  U.pairOffset = (st) => (st && st.huge ? 4 : 3);
+  U.seatsOn = (st) => (st && st.huge ? 'four' : 'three') + ' seats on';
   U.plug = () => (U.state && U.scenarios[U.state.scenario]) || {};
   const plug = U.plug;
   const mcfg = (k, dflt) => { const m = TB.SC && U.state && TB.SC[U.state.scenario]; return m && m[k] !== undefined ? m[k] : dflt; };
   U.mcfg = mcfg;
   U.awardOn = (k) => Board.cfgOn(U.state, k);
 
-  // ------------------------------------------------------------ the paired turn (5–6 players)
-  /* With five or six players every turn has two parts: player 1 (state.cur) plays a whole turn, then player 2
-   * (state.p2, three seats on) takes an action phase of building and supply trades. These read the engine
-   * fields and stand in for the engine helpers in saves from before they existed. */
+  // ------------------------------------------------------------ the paired turn (5–8 players)
+  /* With five to eight players every turn has two parts: player 1 (state.cur) plays a whole turn, then player 2
+   * (state.p2, three seats on; four with seven or eight) takes an action phase of building and supply trades.
+   * These read the engine fields and stand in for the engine helpers in saves from before they existed. */
   const actorOf = (st) => (st && st.p2 != null ? st.p2 : st ? st.cur : -1);
   U.actor = actorOf;
   U.secondOf = (st) => (st && st.paired ? safeSecond(st) : -1);
   function safeSecond(st) {
-    try { return TB.E.second ? TB.E.second(st) : (st.cur + 3) % st.players.length; } catch (err) { return -1; }
+    try { return TB.E.second ? TB.E.second(st) : (st.cur + U.pairOffset(st)) % st.players.length; } catch (err) { return -1; }
   }
   // is the human player 2 right now, taking their part of someone else's turn?
   U.asSecond = (st, d) => !!(st && st.p2 != null && d && d.player === st.p2 && d.player === U.me && st.phase !== 'over');
@@ -14870,7 +15225,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     if (s.target) o.target = s.target;
     return o;
   };
-  // how many play (Catan for Two aside): 4, 5 or 6
+  // how many play (Catan for Two aside): 4 to 8
   U.playerCount = () => (U.PLAYER_COUNTS.includes(U.settings.players) ? U.settings.players : 4);
   U.defaultTarget = function (scenario, variants) {
     const m = TB.SC && TB.SC[scenario];
@@ -14911,9 +15266,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const sv = U.settings.variants;
     if (sv && sv.harbors != null) { if (sv.ports == null) sv.ports = !!sv.harbors; delete sv.harbors; } // the variant's name before it was `ports`
     U.settings.variants = Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, U.settings.variants || {});
-    // settings from before five and six players had three levels and no player count
+    // settings from before five to eight players had fewer levels and no player count
     const lv = Array.isArray(U.settings.levels) ? U.settings.levels.filter((l) => LEVEL_LABEL[l]) : [];
-    U.settings.levels = lv.concat(['medium', 'medium', 'medium', 'medium', 'medium']).slice(0, U.MAX_RIVALS);
+    U.settings.levels = lv.concat(new Array(U.MAX_RIVALS).fill('medium')).slice(0, U.MAX_RIVALS);
     if (!U.PLAYER_COUNTS.includes(U.settings.players)) U.settings.players = 4;
     if (!TB.SCENARIOS.includes(U.settings.scenario)) U.settings.scenario = 'base';
     if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
@@ -15461,7 +15816,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const p1 = st.cur, p2 = U.secondOf(st);
     if (p2 < 0) return '';
     const who = (p, n, on) => `<span class="tb-pl${on ? ' on' : ''}" style="--pc:${U.colorOf(p).fill}">${U.pairMark(st, p)}${p === U.me ? 'you' : esc(U.nameOf(p))}</span>`;
-    return `<span class="tb-pairline" title="Five or six players: player 1 takes a whole turn, then player 2 (three seats on) builds and trades with the supply">This turn: ${who(p1, 1, st.p2 == null)} then ${who(p2, 2, st.p2 != null)}</span>`;
+    return `<span class="tb-pairline" title="${st.huge ? 'Seven or eight' : 'Five or six'} players: player 1 takes a whole turn, then player 2 (${U.seatsOn(st)}) builds and trades with the supply">This turn: ${who(p1, 1, st.p2 == null)} then ${who(p2, 2, st.p2 != null)}</span>`;
   }
   U.pairLine = pairLine;
   const dialogShown = () => (document.querySelector('#modal-root .dialog') ? 'dialog' : document.querySelector('#modal-root .peek-pill') ? 'peek' : '');
@@ -15589,7 +15944,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
         `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Total">${d ? a + b : ''}</span></div>`;
     }
     const devTotal = devDeckTotal(st);
-    const full = st.paired && TB.BIG && TB.BIG.supply ? TB.BIG.supply : null;
+    const full = st.huge && TB.HUGE && TB.HUGE.supply ? TB.HUGE.supply : st.paired && TB.BIG && TB.BIG.supply ? TB.BIG.supply : null;
     const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]} of ${full ? full[k] : 19}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
       `<span class="bk" title="Development cards left in the deck: ${(st.devDeck || []).length} of ${devTotal}">${icon('devcard', 'sm')}${(st.devDeck || []).length}</span>`;
     const rolls = st.rolls || [];
@@ -15623,6 +15978,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     // the size of this scenario's deck as printed (counting cards in play double-counts a revealed victory point card)
     const sc = TB.SC && TB.SC[st.scenario];
     const id = sc && typeof sc.devDeck === 'string' ? sc.devDeck : !sc || sc.devDeck == null ? 'base' : null;
+    if (id && st.huge && TB.DEV_DECKS[id + '_huge']) return TB.devDeckList(id + '_huge').length; // the 7–8 deck
     if (id && st.paired && TB.DEV_DECKS[id + '_big']) return TB.devDeckList(id + '_big').length; // the 5–6 deck
     if (id && TB.DEV_DECKS[id]) return TB.devDeckList(id).length;
     let n = (st.devDeck || []).length + (st.devDiscard || []).length + (st.devAside || []).length;
@@ -15708,8 +16064,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       void pc;
     }
     const sub = TB.SCENARIO_NAMES[st.scenario] || st.scenario;
-    const pairNote = st.paired ? `<p class="muted small tb-pairnote"><span class="tb-pm one">1</span> takes the turn, then <span class="tb-pm two">2</span> (three seats on) builds and trades with the supply.</p>` : '';
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${esc(sub)} · first to ${st.target} on their own ${st.paired ? 'turn or part' : 'turn'}</span></div>` + awardsHTML() + `<ul class="prows${st.players.length > 4 ? ' many' : ''}">${rows}</ul>` + pairNote;
+    const pairNote = st.paired ? `<p class="muted small tb-pairnote"><span class="tb-pm one">1</span> takes the turn, then <span class="tb-pm two">2</span> (${U.seatsOn(st)}) builds and trades with the supply.</p>` : '';
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${esc(sub)} · first to ${st.target} on their own ${st.paired ? 'turn or part' : 'turn'}</span></div>` + awardsHTML() + `<ul class="prows${st.players.length > 4 ? ' many' : ''}${st.players.length > 6 ? ' crowd' : ''}">${rows}</ul>` + pairNote;
   }
 
   function logHTML() {
@@ -16686,21 +17042,22 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     const mode = o.numberMode === 'random' ? 'random' : 'spiral';
     const nm = (id, name, note) => `<button class="choice nmode${mode === id && !fixed.numberMode ? ' on' : ''}" data-act="tbn-nums" data-m="${id}" aria-pressed="${mode === id}"${fixed.numberMode || !host ? ' disabled' : ''}><strong>${name}</strong><span class="muted">${note}</span></button>`;
     const dflt = U.defaultTarget(scen, vars);
-    // how many play: 4, 5 or 6 seats (Catan for Two has two, whatever this says)
-    const count = [4, 5, 6].includes(o.players) ? o.players : 4;
+    // how many play: 4 to 8 seats (Catan for Two has two, whatever this says)
+    const count = U.PLAYER_COUNTS.includes(o.players) ? o.players : 4;
     const pc = (n) => `<button class="choice pcount${!vars.two && count === n ? ' on' : ''}" data-act="tbn-players" data-n="${n}" aria-pressed="${!vars.two && count === n}"${lock}><strong>${n}</strong><span class="muted">${n === 4 ? 'the classic table' : n + ' seats'}</span></button>`;
-    const pnote = vars.two ? 'Two players (Catan for Two) is ticked below: the room has two seats. Picking 4, 5 or 6 switches it off.'
-      : count > 4 ? 'Five or six: ' + esc((U.BIG_NOTES && U.BIG_NOTES[scen]) || 'the bigger island') + '; each turn a second player, three seats on, builds and trades with the supply. Not with two players.'
-        : 'Pick 5 or 6 for the bigger island and the paired turn of the 5–6 extension.';
+    const pnote = vars.two ? 'Two players (Catan for Two) is ticked below: the room has two seats. Picking 4 to 8 switches it off.'
+      : count > 6 ? 'Seven or eight, this game\'s own 7–8 box (not an official extension): ' + esc(U.tableNote(scen, count)) + '; each turn a second player, four seats on, builds and trades with the supply. Not with two players.'
+        : count > 4 ? 'Five or six: ' + esc(U.tableNote(scen, count)) + '; each turn a second player, three seats on, builds and trades with the supply. Not with two players.'
+          : 'Pick 5 or 6 for the bigger island and the paired turn of the 5–6 extension, or 7 or 8 for this game\'s own 7–8 box.';
     return (
-      `<div class="field f-players"><span>Players</span><div class="choices pcounts" role="group" aria-label="Number of players">${[4, 5, 6].map(pc).join('')}</div><p class="muted small" id="ro-pnote">${pnote}</p></div>` +
+      `<div class="field f-players"><span>Players</span><div class="choices pcounts" role="group" aria-label="Number of players">${U.PLAYER_COUNTS.map(pc).join('')}</div><p class="muted small" id="ro-pnote">${pnote}</p></div>` +
       `<div class="field f-scen"><span>Scenario</span><div class="choices scens">${host ? ids.map(card).join('') : card(scen)}</div></div>` +
       `<div class="field f-var"><span>Variants</span>` +
       VARIANTS.map(([k, label, note]) => check('data-tbv', k, vars[k], label, note, '')).join('') + `</div>` +
       `<div class="field f-island"><span>The island</span>` +
       check('data-ropt', 'shuffleTiles', o.shuffleTiles, 'Shuffle the hexes', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
       check('data-ropt', 'shuffleNumbers', o.shuffleNumbers, 'Shuffle the numbers', 'Off: the number discs always go down the same way.') +
-      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (!vars.two && count > 4 ? 'A–Zc' : 'A–R') + ')', 'Laid round from a corner towards the centre.')}` +
+      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (vars.two || count < 5 ? 'A–R' : count > 6 ? 'A–Zq' : 'A–Zc') + ')', 'Laid round from a corner towards the centre.')}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       (fixed.numberMode ? `<p class="muted small">${esc(fixed.numberMode)}</p>` : '') +
       check('data-ropt', 'shufflePorts', o.shufflePorts, 'Shuffle the ports', '') +
@@ -16763,7 +17120,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Play one island with up to five friends: a table of 4, 5 or 6 (or two, in the two-player variant). Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Play one island with up to seven friends: a table of 4 to 8 (or two, in the two-player variant). Bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -17283,17 +17640,19 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     barbarians: { numberMode: 'Barbarian Attack prints its numbers on the island; tick Shuffle the numbers to deal them at random instead (red numbers never touch).' },
   };
   U.FIXED = FIXED;
-  const RIVAL_WORD = { 3: 'three', 4: 'four', 5: 'five' };
-  /* How many play: 4, 5 or 6, beside the two-player variant (Catan for Two), which is a game for exactly two:
+  const RIVAL_WORD = { 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven' };
+  /* How many play: 4 to 8, beside the two-player variant (Catan for Two), which is a game for exactly two:
    * picking a count switches it off, and ticking it leaves the count aside until it is switched off again. */
   function playersField(v, count) {
     const b = (n) => `<button class="choice pcount${!v.two && count === n ? ' on' : ''}" data-act="ng-players" data-n="${n}" aria-pressed="${!v.two && count === n}"><strong>${n}</strong><span class="muted">${n === 4 ? 'the classic table' : n + ' players'}</span></button>`;
     const note = v.two
-      ? 'Two players (Catan for Two) is ticked above: you play one rival. Picking 4, 5 or 6 switches it off.'
-      : count > 4
-        ? 'Five or six: a bigger island (30 hexes, 37 in Traders &amp; Barbarians, with the extension\'s extra pieces), and each turn a second player, three seats on, gets a part to build and trade with the supply. Two players cannot be combined with it.'
-        : 'Pick 5 or 6 for the bigger island and the paired turn of the 5–6 extension.';
-    return `<div class="field f-players"><span>Players</span><div class="choices pcounts" role="group" aria-label="Number of players">${[4, 5, 6].map(b).join('')}</div><p class="muted small" id="ng-pnote">${note}</p></div>`;
+      ? 'Two players (Catan for Two) is ticked above: you play one rival. Picking 4 to 8 switches it off.'
+      : count > 6
+        ? 'Seven or eight: this game\'s own 7–8 box, not an official extension. A bigger island still (44 hexes, 52 in Traders &amp; Barbarians, with more of each scenario\'s pieces), and each turn a second player, four seats on, gets a part to build and trade with the supply. Two players cannot be combined with it.'
+        : count > 4
+          ? 'Five or six: a bigger island (30 hexes, 37 in Traders &amp; Barbarians, with the extension\'s extra pieces), and each turn a second player, three seats on, gets a part to build and trade with the supply. Two players cannot be combined with it.'
+          : 'Pick 5 or 6 for the bigger island and the paired turn of the 5–6 extension, or 7 or 8 for this game\'s own 7–8 box.';
+    return `<div class="field f-players"><span>Players</span><div class="choices pcounts" role="group" aria-label="Number of players">${U.PLAYER_COUNTS.map(b).join('')}</div><p class="muted small" id="ng-pnote">${note}</p></div>`;
   }
   function newModal(m) {
     const s = U.settings;
@@ -17340,7 +17699,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       `<div class="field f-island"><span>The island</span>` +
       check('shuffleTiles', 'Shuffle the hexes', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
       check('shuffleNumbers', 'Shuffle the numbers', 'Off: the number discs always go down the same way.') +
-      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (!v.two && count > 4 ? 'A–Zc' : 'A–R') + ')', 'Laid round from a corner towards the centre, skipping hexes without a disc.')}` +
+      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (v.two || count < 5 ? 'A–R' : count > 6 ? 'A–Zq' : 'A–Zc') + ')', 'Laid round from a corner towards the centre, skipping hexes without a disc.')}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       (fixed.numberMode ? `<p class="muted small">${esc(fixed.numberMode)}</p>` : '') +
       check('shufflePorts', 'Shuffle the ports', '') +
@@ -17351,7 +17710,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       targets.map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}</option>`).join('') + `</select></label>` +
       check('strictPhases', 'Strict turn order', 'Trade first, then build: once you build or buy, no more trading that turn.') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
-      `<p class="scen-now"><b>${esc(TB.SCENARIO_NAMES[scen])}</b>: ${esc(U.SCENARIO_NOTES[scen])} First to ${s.target || dflt} points.${!v.two && count > 4 ? ` <span class="tb-56">${count} players: ${esc(U.BIG_NOTES[scen] || 'the bigger island')}.</span>` : ''}</p>` +
+      `<p class="scen-now"><b>${esc(TB.SCENARIO_NAMES[scen])}</b>: ${esc(U.SCENARIO_NOTES[scen])} First to ${s.target || dflt} points.${!v.two && count > 4 ? ` <span class="tb-56">${count} players: ${esc(U.tableNote(scen, count))}.</span>` : ''}</p>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Five scenarios and four variants for the classic island game. Pick one, gather wood, brick, wool, wheat and ore, and race your rivals to victory. New to it? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
     return {
@@ -18290,9 +18649,9 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
   const SC = () => TB.SC.caravans;
   const ui = U.ui, esc = U.esc, icon = Art.icon, btn = U.btn, plural = U.plural, low = U.low;
   const VR = TB.VOTE_RES || ['wool', 'wheat'];
-  // wagons in the box: 22, or 33 with the 5–6 extension (six trains from two watering holes)
-  const total = (st) => (st && st.paired && TB.CARAVAN_WAGONS_BIG) || TB.CARAVAN_WAGONS || 22;
-  const TCOL = ['#e0b23a', '#4fa3d6', '#d9719a', '#7bc96f', '#b08ee0', '#f08a5d'];
+  // wagons in the box: 22, or 33 with the 5–6 extension (six trains from two watering holes), 44 with 7–8 (nine)
+  const total = (st) => (st && st.huge && TB.CARAVAN_WAGONS_HUGE) || (st && st.paired && TB.CARAVAN_WAGONS_BIG) || TB.CARAVAN_WAGONS || 22;
+  const TCOL = ['#e0b23a', '#4fa3d6', '#d9719a', '#7bc96f', '#b08ee0', '#f08a5d', '#5cc2b5', '#c9a070', '#8f9fc4'];
   const D = 180 / Math.PI;
 
   U.toastHTML = U.toastHTML || function (html, kind) {
@@ -18825,7 +19184,7 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
       out.marks += `<g class="tbf-glow" transform="translate(${ctx.f(x)},${ctx.f(y)})"><title>Fishing ground ${g.num} is fishing</title><g class="tbf-glow-in"><circle r="30" class="tbf-glow-ring"/><circle r="22" class="tbf-glow-ring two"/></g></g>`;
       for (const v of g.verts) out.top += catchAt(v);
     }
-    // the lake (two of them on the 5–6 island), each with its own numbers
+    // the lake (two of them on the 5–6 and 7–8 islands), each with its own numbers
     for (const lake of lakesOf(st)) {
       if (!(lake >= 0 && st.hexes[lake] && E().hexNums(st.hexes[lake]).includes(pulse) && st.robber !== lake)) continue;
       out.marks += `<g class="tbf-glow" transform="translate(${ctx.hx(lake)},${ctx.hy(lake)})"><title>The lake is fishing</title><g class="tbf-glow-in"><polygon points="${Art.hexPoints(ctx.S - 4)}" class="tbf-glow-hex"/></g></g>`;
@@ -19273,8 +19632,8 @@ body:has(.peek-pill) #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0p
     let marks = '', edges = '', pieces = '', top = '';
     const d = E().decision(st);
     const mine = d.player === U.me && st.phase !== 'over';
-    // commodity stacks: beside their hex on the 19-hex island; on the 5–6 island every hex of a kind draws
-    // from one stack, so the three stacks sit in the corners of the frame, named, and each hex gets a small tag
+    // commodity stacks: beside their hex on the 19-hex island; on the 5–6 and 7–8 islands every hex of a kind
+    // draws from one stack, so the three stacks sit in the corners of the frame, named, and each hex gets a small tag
     const big = (st.layout.commodityList || []).length > KEYS.length;
     const corner = { quarry: [0.1, 0.1], glassworks: [0.9, 0.1], ccastle: [0.1, 0.88] };
     for (const k of KEYS) {

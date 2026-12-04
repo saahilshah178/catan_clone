@@ -1,9 +1,10 @@
 # Oakhaven, Cities & Knights, Saltwind Isles, Corsair Reach and Traders & Barbarians
 
 Five hex-island strategy games for the browser, each against computer rivals or, online,
-with friends. Every game seats up to six: choosing five or six players brings in that game's
+with friends. Every game seats up to eight: choosing five or six players brings in that game's
 5–6 player extension, with its bigger board and the paired players turn (see
-[Five and six players](#five-and-six-players)).
+[Five and six players](#five-and-six-players)), and seven or eight bring in this project's own 7–8
+box, a bigger board still (see [Seven and eight players](#seven-and-eight-players)).
 
 - **Oakhaven**, the classic island game: the base game's rules, complete and exact (the 2020 fifth
   edition), on an original island with original art. Settle, trade and build to 10 points. Made for
@@ -22,7 +23,7 @@ with friends. Every game seats up to six: choosing five or six players brings in
   Four variants that mix freely with everything (Friendly Robber, Harbors with the Strongest Ports
   tile, the 37-card event deck in place of the dice, and Catan for Two with neutral players and trade
   tokens) and five scenarios: Fishing on Catan, Rivers of Catan, Merchant Trains, Barbarian Attack and
-  Traders & Barbarians itself. Play against three to five bots (one with two players).
+  Traders & Barbarians itself. Play against three to seven bots (one with two players).
 
 The artwork is original. None of the games is affiliated with, endorsed by, or a reproduction of any
 published game.
@@ -39,7 +40,7 @@ Oakhaven invites `&game=classic`, Corsair Reach invites `&game=explorers`, Trade
 
 Oakhaven:
 
-- **New game**: your name and colour, the number of players (4, 5 or 6), each rival Easy, Medium or Hard, and the island:
+- **New game**: your name and colour, the number of players (4 to 8), each rival Easy, Medium or Hard, and the island:
   shuffle the terrain, lay the number discs in the rulebook spiral (A to R) or at random (red numbers
   never touching), shuffle the harbors, keep the shuffle fair, points to win (10 by default) and an
   optional strict turn order (trade, then build). A live preview shows the island; everyone rolls for
@@ -58,7 +59,7 @@ Oakhaven:
 
 Cities & Knights:
 
-- **New game** lets you pick 4, 5 or 6 players, set each other player to Easy, Medium or Hard, shuffle hexes, number discs
+- **New game** lets you pick 4 to 8 players, set each other player to Easy, Medium or Hard, shuffle hexes, number discs
   and ports (with an optional fairness check), and preview the island before you start.
 - **How to play** is the full rulebook plus a strategy primer and the list of all 54 progress cards.
 - **Hint** shows what the strongest bot would do in your position and why.
@@ -70,7 +71,7 @@ Cities & Knights:
 Saltwind Isles:
 
 - **New game** picks the scenario (The Outer Isles, Scattered Isles, Sea of Mist, Random
-  Archipelago) and the number of players (4, 5 or 6) with a live preview of the chart, each rival's
+  Archipelago) and the number of players (4 to 8) with a live preview of the chart, each rival's
   difficulty, shuffles and the points to win.
 - Build roads and ships from the cost card, move one ship a turn, buy and play development cards,
   trade with the bank, harbors or a chosen rival. Small **+2** flags mark islands that still pay you
@@ -102,7 +103,7 @@ Traders & Barbarians:
 
 - **New game**: the scenario (Base game, Fishing on Catan, Rivers of Catan, Merchant Trains,
   Barbarian Attack, Traders & Barbarians), any mix of the variants (Friendly Robber, Harbors, Event
-  cards, Two players), the number of players (4, 5 or 6), each rival Easy, Medium or Hard, the island (shuffle terrain, number discs in
+  cards, Two players), the number of players (4 to 8), each rival Easy, Medium or Hard, the island (shuffle terrain, number discs in
   the spiral or at random, harbors, keep it fair; whatever a scenario fixes in place stays fixed),
   points to win (the scenario's own target by default, +1 with Harbors) and a live preview.
 - The table has everything the box has: the event card with its picture and the deck count, fish
@@ -145,6 +146,34 @@ numbers apart on every island); exact port positions on the bigger frames (space
 coast, or read off the small set-up diagrams); and one 12 dropped from Random Archipelago's disc
 table, which lists one disc more than it has numbered hexes. Island shapes in Saltwind Isles are this
 project's own, built to the rulebook's counts.
+
+## Seven and eight players
+
+No 7–8 player extension is in print for these games, so the 7–8 box in each is this project's own
+design, and each rulebook says so. Pick 7 or 8 players in **New game** (or in the lobby) and the game
+lays out a bigger board again and adds to the box; everything the 5–6 rules say still holds.
+
+**The paired players turn** works as with five or six, except that player 2 is the **fourth** player
+to player 1's left (directly across the table with eight).
+
+The shared 7–8 island has 44 hexes in rows of 4-5-6-7-7-6-5-4 (9 forest, 9 pasture, 8 fields, 8 hills,
+8 mountains, 2 deserts) in a frame of 26 sea hexes; 42 number discs lettered A to Y then Za to Zq
+(three 2s and 12s, four each of 3, 6, 8 and 11, five each of 4, 5, 9 and 10), laid in a spiral that
+keeps the red numbers apart; and 13 ports (six 3:1, two wool, two wheat, one each of the rest) spaced
+round its 46 coast edges.
+
+| Game | The 7–8 board | Added to the box | Player 2 may also |
+|---|---|---|---|
+| Oakhaven | the 44-hex island | 30 of each resource; 43 development cards (26 Knights, 5 Victory Points, 4 each of Road Building, Invention and Monopoly) | |
+| Cities & Knights | the 44-hex island | 30 of each resource, 24 of each commodity, 10 Defender of Catan tokens; the 54 progress cards are unchanged | as with 5–6 |
+| Saltwind Isles | a 7–8 chart for every scenario: The Outer Isles has the 44-hex island and 14 outer hexes (two 4-hex isles, three 2-hex isles, 4 gold); Eight Islands has eight islands of 5–6 hexes (44 land hexes, one red number and equal pips per island); Sea of Mist has a 34-hex home island, 35 spaces of mist and two lone gold fields; Random Archipelago has 58 land hexes on a 91-hex frame. 13 ports (11 on Sea of Mist) | 30 of each resource, 43 development cards | build ships and move one ship |
+| Traders & Barbarians | the 44-hex island for the base game and four scenarios; a 52-hex island for Traders & Barbarians itself | 30 of each resource; 43 development cards (46 in Traders & Barbarians). Fishing: 2 lakes, 10 grounds, 58 fish tokens. Rivers: 4 rivers, 14 bridge sites. Merchant Trains: 3 watering holes, 9 trains, 44 wagons. Barbarian Attack: 3 castles, 60 barbarians. Traders & Barbarians: 3 quarries, 3 glassworks, 2 castles, stacks of 24, 4 barbarians | as with 5–6 |
+
+Every 7–8 count and placement was chosen for this project and tuned by bot play; land grows by about
+the same step from 5–6 to 7–8 as from 4 to 5–6. In Saltwind Isles a terrain may hold three red
+numbers when it has more than eight numbered hexes, or the 58-hex random chart could never deal
+fairly; no smaller chart has that many. Teal and rose join the colours for the seventh and eighth
+players.
 
 ## What is in the box (Traders & Barbarians)
 
@@ -203,8 +232,9 @@ Neighbors and Helpful Neighbor could not be confirmed from a source and are a be
 All five games have online rooms. On the hosted site, **Play online** creates a room with a
 five-character code. Friends open the invite link, or the game on their own devices and enter the
 code, and take a seat. The host fills the remaining seats with bots (easy, medium or hard) or leaves
-them open, so any mix of people and bots up to six works, and picks the options: the number of
-players (4, 5 or 6: the lobby adds or removes seats, and five or six play the 5–6 rules above); in Saltwind Isles
+them open, so any mix of people and bots up to eight works, and picks the options: the number of
+players (4 to 8: the lobby adds or removes seats, five or six play the 5–6 rules above, seven or
+eight the 7–8 rules); in Saltwind Isles
 the scenario too, with the real chart shown in the lobby; in Oakhaven the island (terrain and
 harbor shuffles, spiral or random discs, fairness), the points to win and strict turn order, with
 the real island shown in the lobby; in Corsair Reach the points to win and the starting island's

@@ -836,6 +836,11 @@ select:disabled { opacity: 0.75; }
   .board-wrap:has(#board.big) { overflow-x: auto; justify-items: start; -webkit-overflow-scrolling: touch; }
   #board.big { width: 135%; max-width: none; flex: none; }
 }
+/* seven and eight players (Cities & Knights only, hence the ck- prefix: the other games load this file too):
+   the huge island is nearly square, and wider still on a phone */
+#board.ck-huge { aspect-ratio: 903.4 / 942; width: min(100%, max(430px, calc((100vh - 200px) * 0.959))); }
+.preview-board.ck-huge { aspect-ratio: 903.4 / 942; }
+@media (max-width: 640px) { #board.ck-huge { width: 165%; max-width: none; flex: none; } }
 
 /* ================= room chat (src/ui/chat.js) =================
    The people in an online room talk here; bots do not. One element, in one of two places: a slot
@@ -1188,7 +1193,8 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
 <script>
 // ---- src/core/boardgen.js
 /* Catan — seeded RNG and fair island generation.
- * BH.generateBoard builds the 19-hex island, or with `big` the 30-hex island of the 5–6 player box. */
+ * BH.generateBoard builds the 19-hex island, or with `big` the 30-hex island of the 5–6 player box,
+ * or with `huge` the 44-hex island of this project's own 7–8 player box. */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
@@ -1237,6 +1243,25 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
   BH.BIG_BOX = { tiles: BIG_TILE_BAG, numbers: BIG_NUMBER_BAG, ports: BIG_PORT_BAG };
   // with six hexes of a kind the big island allows a few more touching pairs of the same terrain
   const BIG_CLUMPS = { each: 2, total: 5 };
+
+  /* The 7–8 player box (this project's own design, no such box is in print): 44 hexes, 42 number
+   * discs, 13 ports. The bags are the classic core's (CL.HUGE), copied here because this page does
+   * not load the classic core: nine forests and pastures, eight of each other terrain, two deserts;
+   * three 2s and 12s, four each of 3, 6, 8 and 11, five each of 4, 5, 9 and 10; six 3:1 ports, two
+   * wool, two wheat and one each of the rest. */
+  const HUGE_TILE_BAG = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+    'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+    'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+    'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills',
+    'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+    'desert', 'desert',
+  ];
+  const HUGE_NUMBER_BAG = [2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 11, 11, 11, 11, 12, 12, 12];
+  const HUGE_PORT_BAG = ['any', 'any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wool', 'wheat', 'wheat', 'ore'];
+  BH.HUGE_BOX = { tiles: HUGE_TILE_BAG, numbers: HUGE_NUMBER_BAG, ports: HUGE_PORT_BAG };
+  // nine hexes of a kind: a few more touching pairs again (the classic core's CL.HUGE_CLUMPS)
+  const HUGE_CLUMPS = { each: 3, total: 9 };
 
   function tilesFair(topo, tiles, limit) {
     // no terrain may form a clump: at most one touching pair per terrain, two pairs island-wide
@@ -1338,25 +1363,25 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     return last;
   }
 
-  // ---- the big island
-  function drawBigTiles(topo, box, fair) {
+  // ---- the big island (and the huge one: `set` is the box whose bags are drawn)
+  function drawBigTiles(topo, box, fair, set) {
     let last = null;
     for (let n = 0; n < 5000; n++) {
-      const tiles = BH.shuffle(box, BIG_TILE_BAG.slice());
+      const tiles = BH.shuffle(box, set.tiles.slice());
       last = tiles;
-      if (!fair || tilesFair(topo, tiles, BIG_CLUMPS)) return tiles;
+      if (!fair || tilesFair(topo, tiles, set.clumps)) return tiles;
     }
     return last;
   }
 
-  /* With 28 discs a plain shuffle almost never passes every fair rule at once, so this starts from a
-   * shuffle and swaps pairs of discs, keeping a swap whenever it adds no fault, until none are left. */
-  function drawBigNumbers(topo, box, tiles, fair) {
+  /* With 28 discs (or 42) a plain shuffle almost never passes every fair rule at once, so this starts
+   * from a shuffle and swaps pairs of discs, keeping a swap whenever it adds no fault, until none are left. */
+  function drawBigNumbers(topo, box, tiles, fair, set) {
     const spots = [];
     tiles.forEach((t, i) => { if (t !== 'desert') spots.push(i); });
     let last = null;
     for (let round = 0; round < 40; round++) {
-      const bag = BH.shuffle(box, BIG_NUMBER_BAG.slice());
+      const bag = BH.shuffle(box, set.numbers.slice());
       const nums = tiles.map(() => 0);
       for (const h of spots) nums[h] = bag.pop();
       last = nums;
@@ -1375,23 +1400,28 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     return last;
   }
 
-  function generateBig(box, opts) {
-    const topo = BH.topo(true);
+  const BIG_SET = { tiles: BIG_TILE_BAG, numbers: BIG_NUMBER_BAG, ports: BIG_PORT_BAG, clumps: BIG_CLUMPS };
+  const HUGE_SET = { tiles: HUGE_TILE_BAG, numbers: HUGE_NUMBER_BAG, ports: HUGE_PORT_BAG, clumps: HUGE_CLUMPS };
+
+  function generateBig(box, opts, huge) {
+    const topo = BH.topo(huge ? 'huge' : true);
+    const set = huge ? HUGE_SET : BIG_SET;
     const fair = opts.fair !== false;
-    const tiles = drawBigTiles(topo, opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true);
-    const nums = drawBigNumbers(topo, opts.shuffleNumbers ? box : { rng: 0x0badcafe }, tiles, opts.shuffleNumbers ? fair : true);
-    const bag = BH.shuffle(opts.shufflePorts ? box : { rng: 0x00c0ffee }, BIG_PORT_BAG.slice());
+    const tiles = drawBigTiles(topo, opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true, set);
+    const nums = drawBigNumbers(topo, opts.shuffleNumbers ? box : { rng: 0x0badcafe }, tiles, opts.shuffleNumbers ? fair : true, set);
+    const bag = BH.shuffle(opts.shufflePorts ? box : { rng: 0x00c0ffee }, set.ports.slice());
     const hexes = tiles.map((t, i) => ({ terrain: t, num: nums[i] }));
     const ports = topo.portSlots.map((edge, i) => ({ edge, type: bag[i] }));
-    return { hexes, ports, big: true };
+    return huge ? { hexes, ports, big: true, huge: true } : { hexes, ports, big: true };
   }
 
-  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair, big } — anything not shuffled comes from
-   * the house chart (a fixed seed run through the same fair generator). `big` builds the 30-hex
-   * island of the 5–6 player box. */
+  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair, big, huge } — anything not shuffled comes
+   * from the house chart (a fixed seed run through the same fair generator). `big` builds the 30-hex
+   * island of the 5–6 player box, `huge` the 44-hex island of the 7–8 player box. */
   BH.generateBoard = function (box, opts) {
     opts = opts || {};
-    if (opts.big) return generateBig(box, opts);
+    if (opts.huge) return generateBig(box, opts, true);
+    if (opts.big) return generateBig(box, opts, false);
     const topo = BH.topo();
     const fair = opts.fair !== false;
     const house = { rng: 0x5eed1234 };
@@ -1405,13 +1435,14 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     return { hexes, ports };
   };
 
-  // `board` is a generated board or a game state; the big island is told apart by its 30 hexes
+  // `board` is a generated board or a game state; the big and huge islands are told apart by their 30 and 44 hexes
   BH.boardFairnessReport = function (board) {
+    const huge = board.hexes.length === HUGE_TILE_BAG.length;
     const big = board.hexes.length === BIG_TILE_BAG.length;
-    const topo = BH.topo(big);
+    const topo = BH.topo(huge ? 'huge' : big);
     const tiles = board.hexes.map((h) => h.terrain);
     const nums = board.hexes.map((h) => h.num);
-    return { tiles: tilesFair(topo, tiles, big ? BIG_CLUMPS : undefined), numbers: numbersFair(topo, tiles, nums) };
+    return { tiles: tilesFair(topo, tiles, huge ? HUGE_CLUMPS : big ? BIG_CLUMPS : undefined), numbers: numbersFair(topo, tiles, nums) };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -1677,6 +1708,9 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     // the fifth and sixth colours, for games of five or six
     violet: { fill: '#8f5bd8', dark: '#4d2a8c', line: '#1c0f38', text: '#ffffff', name: 'Violet' },
     amber: { fill: '#f08c1e', dark: '#9a4f08', line: '#3a1d02', text: '#2b1a05', name: 'Amber' },
+    // the seventh and eighth, for games of seven or eight
+    teal: { fill: '#14a39a', dark: '#0a5c57', line: '#032624', text: '#ffffff', name: 'Teal' },
+    rose: { fill: '#f27fb0', dark: '#a8366a', line: '#3d0c22', text: '#2b0716', name: 'Rose' },
   };
 
   Art.settlement = function (c) {
@@ -2326,20 +2360,46 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     SUPPLY_START: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },
     DEV_N: { knight: 20, victory_point: 5, road_building: 3, invention: 3, monopoly: 3 },
   };
-  CL.MAX_PLAYERS = 6;
-  // five or six players use the big box
+  /* The 7–8 player box (this project's own design: no 7–8 box is in print for this edition). With
+   * seven or eight at the table the island grows again, to 44 hexes in rows of 4-5-6-7-7-6-5-4 with
+   * two deserts, ringed by sea (CL.GRID_HUGE). 42 discs lettered A to Y, then Za to Zq: three 2s and
+   * three 12s, four each of 3, 6, 8 and 11, five each of 4, 5, 9 and 10, so the rarest and the red
+   * numbers keep the same share as in the 5–6 box. 13 ports (six 3:1, two wool, two wheat, one each
+   * of the rest), 30 of each resource, and a 43-card development deck. Everything that is true of
+   * the big box (the paired players turn above all) is true of this one too: `big` is set as well. */
+  CL.HUGE = {
+    TILE_BAG: [
+      'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+      'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+      'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+      'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+      'desert', 'desert',
+    ],
+    NUMBER_BAG: [2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 11, 11, 11, 11, 12, 12, 12],
+    // laid from any corner with the deserts in the middle, no reds, twins, 2 beside 12 or corner over 12 pips touch
+    SPIRAL: [2, 10, 3, 12, 6, 3, 6, 10, 5, 10, 4, 8, 3, 8, 4, 5, 8, 5, 9, 6, 5, 11, 4, 9, 4, 9, 12, 9, 11, 12, 10, 2, 11, 2, 3, 8, 11, 6, 4, 9, 5, 10],
+    PORT_BAG: ['any', 'any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wool', 'wheat', 'wheat', 'ore'],
+    SUPPLY_START: { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30 },
+    DEV_N: { knight: 26, victory_point: 5, road_building: 4, invention: 4, monopoly: 4 },
+  };
+  CL.MAX_PLAYERS = 8;
+  // five or more players use the big box (and its paired players turn); seven or eight the huge island
   CL.isBig = (nPlayers) => nPlayers >= 5;
+  CL.isHuge = (nPlayers) => nPlayers >= 7;
   // the letter on the k-th disc of a spiral: A..R for the base box, A..Y then Za, Zb, Zc for the big one
+  // (Za to Zq for the huge one)
   CL.discLetter = (k) => (k < 25 ? String.fromCharCode(65 + k) : 'Z' + String.fromCharCode(97 + k - 25));
-  /* What is in the box for this many players: { big, tiles, numbers, spiral, ports, supply, dev } with
+  /* What is in the box for this many players: { big, huge, tiles, numbers, spiral, ports, supply, dev } with
    * `dev` the number of each development card. */
   CL.boxFor = function (nPlayers) {
-    const big = CL.isBig(nPlayers);
+    const big = CL.isBig(nPlayers), huge = CL.isHuge(nPlayers);
+    const set = huge ? CL.HUGE : big ? CL.BIG : null;
     const dev = {};
-    for (const id of CL.DEV_IDS) dev[id] = big ? CL.BIG.DEV_N[id] : CL.DEV[id].n;
-    return big
-      ? { big, tiles: CL.BIG.TILE_BAG, numbers: CL.BIG.NUMBER_BAG, spiral: CL.BIG.SPIRAL, ports: CL.BIG.PORT_BAG, supply: CL.BIG.SUPPLY_START, dev }
-      : { big, tiles: CL.TILE_BAG, numbers: CL.NUMBER_BAG, spiral: CL.SPIRAL, ports: CL.PORT_BAG, supply: CL.SUPPLY_START, dev };
+    for (const id of CL.DEV_IDS) dev[id] = set ? set.DEV_N[id] : CL.DEV[id].n;
+    return set
+      ? { big, huge, tiles: set.TILE_BAG, numbers: set.NUMBER_BAG, spiral: set.SPIRAL, ports: set.PORT_BAG, supply: set.SUPPLY_START, dev }
+      : { big, huge, tiles: CL.TILE_BAG, numbers: CL.NUMBER_BAG, spiral: CL.SPIRAL, ports: CL.PORT_BAG, supply: CL.SUPPLY_START, dev };
   };
 
   CL.TARGET = 10;    // victory points to win, on your own turn
@@ -2362,7 +2422,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
   };
   CL.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
 
-  // the development deck for this many players (25 cards, or 34 with five or six)
+  // the development deck for this many players (25 cards, 34 with five or six, 43 with seven or eight)
   CL.devDeckList = function (nPlayers) {
     const n = CL.boxFor(nPlayers || 4).dev;
     const out = [];
@@ -2375,7 +2435,8 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
 /* Oakhaven — the island and its fair generation.
  * The island is the 19-hex radius-2 board ringed by 18 sea hexes (the frame). With five or six
  * players it is the bigger island of the 5–6 player box: 30 hexes in rows of 3-4-5-6-5-4-3, ringed by
- * 22 sea hexes (CL.GRID_BIG). Terrain, number discs and ports are each either shuffled from the game's
+ * 22 sea hexes (CL.GRID_BIG); with seven or eight, the huge island of this project's 7–8 box: 44 hexes in
+ * rows of 4-5-6-7-7-6-5-4 in its frame of sea (CL.GRID_HUGE). Terrain, number discs and ports are each either shuffled from the game's
  * seed or taken from a fixed "house" island. Number discs go down either in the rulebook spiral (the
  * lettered discs, laid counterclockwise from a corner towards the centre, skipping the deserts) or in
  * a random order that keeps the red 6s and 8s apart. With `fair` on, terrain may not clump and random
@@ -2408,9 +2469,20 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     }
   }
   CL.GRID_BIG = GRID_BIG;
+  // the huge island of the 7–8 player box: rows of 4-5-6-7-7-6-5-4 (top to bottom), and every sea hex that touches it
+  const hugeLand = (q, r) => q >= -3 && q <= 3 && r >= -4 && r <= 3 && q + r >= -4 && q + r <= 3;
+  const GRID_HUGE = [];
+  for (let r = -5; r <= 4; r++) {
+    for (let q = -4; q <= 4; q++) {
+      if (hugeLand(q, r) || NEIGHBOURS.some(([dq, dr]) => hugeLand(q + dq, r + dr))) GRID_HUGE.push({ q, r });
+    }
+  }
+  CL.GRID_HUGE = GRID_HUGE;
+  CL.hugeLand = hugeLand;
+  CL.bigLand = bigLand;
   // the island for this many players
-  CL.gridFor = (nPlayers) => (CL.isBig(nPlayers) ? GRID_BIG : GRID);
-  const landTest = (grid) => (grid === GRID_BIG ? (g) => bigLand(g.q, g.r) : (g) => ring(g.q, g.r) <= 2);
+  CL.gridFor = (nPlayers) => (CL.isHuge(nPlayers) ? GRID_HUGE : CL.isBig(nPlayers) ? GRID_BIG : GRID);
+  const landTest = (grid) => (grid === GRID_HUGE ? (g) => hugeLand(g.q, g.r) : grid === GRID_BIG ? (g) => bigLand(g.q, g.r) : (g) => ring(g.q, g.r) <= 2);
 
   const ang = (x, y) => { let a = Math.atan2(x, -y); if (a < 0) a += Math.PI * 2; return a; }; // 0 at top, clockwise
 
@@ -2424,7 +2496,8 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     grid = grid || GRID;
     let info = infos.get(grid);
     if (info) return info;
-    const big = grid === GRID_BIG;
+    const huge = grid === GRID_HUGE;
+    const big = grid === GRID_BIG || huge; // the huge island is a big one too
     const topo = CL.topo(grid);
     const test = landTest(grid);
     const isLand = grid.map(test);
@@ -2450,11 +2523,11 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       .sort((a, b) => from(topo.edges[a]) - from(topo.edges[b]));
     const portSlots = [];
     let k = 1;
-    const gaps = big ? [3, 4] : [3, 3, 4];
-    for (let n = 0; n < (big ? 11 : 9); n++) { portSlots.push(coast[k % coast.length]); k += gaps[n % gaps.length]; }
+    const gaps = huge ? [4, 3] : big ? [3, 4] : [3, 3, 4];
+    for (let n = 0; n < (huge ? 13 : big ? 11 : 9); n++) { portSlots.push(coast[k % coast.length]); k += gaps[n % gaps.length]; }
     // the corners of the island: coastal land hexes with three sea neighbours
     const corners = land.filter((h) => layer[h] === 1 && topo.hexes[h].adj.filter((y) => !isLand[y]).length === 3);
-    info = { grid, big, topo, land, sea, isLand, layer, depth, centre, coast, portSlots, corners };
+    info = { grid, big, huge, topo, land, sea, isLand, layer, depth, centre, coast, portSlots, corners };
     infos.set(grid, info);
     return info;
   };
@@ -2510,8 +2583,9 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     return true;
   }
   CL.BIG_CLUMPS = { each: 2, total: 5 };
+  CL.HUGE_CLUMPS = { each: 3, total: 9 };
   // the clump limit for an island of this grid (undefined for the 19-hex one: the strict default)
-  CL.clumpLimit = (grid) => (grid === GRID_BIG ? CL.BIG_CLUMPS : undefined);
+  CL.clumpLimit = (grid) => (grid === GRID_HUGE ? CL.HUGE_CLUMPS : grid === GRID_BIG ? CL.BIG_CLUMPS : undefined);
   const redsApart = (topo, nums) => topo.edges.every((e) => e.hexes.length < 2 || !(hot(nums[e.hexes[0]]) && hot(nums[e.hexes[1]])));
   function numbersFair(topo, tiles, nums) {
     for (const e of topo.edges) {
@@ -2658,14 +2732,15 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
   }
 
   /* opts: { players, shuffleTiles, shuffleNumbers, numberMode: 'spiral' | 'random', shufflePorts, fair }.
-   * `players` (a count) picks the island: five or six get the big one, anything else the 19-hex one.
+   * `players` (a count) picks the island: five or six get the big one, seven or eight the huge one,
+   * anything else the 19-hex one.
    * Returns { grid, hexes: [{terrain, num, letter}], ports: [{edge, type}], robber, numberMode, big }. */
   CL.generateBoard = function (box, opts) {
     opts = opts || {};
     const fair = opts.fair !== false;
     const mode = opts.numberMode === 'random' ? 'random' : 'spiral';
     const set = CL.boxFor(opts.players || 4);
-    const grid = set.big ? GRID_BIG : GRID;
+    const grid = set.huge ? GRID_HUGE : set.big ? GRID_BIG : GRID;
     const info = CL.boardInfo(grid);
     const tiles = drawTiles(opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true, info, set.tiles);
     const nb = opts.shuffleNumbers ? box : { rng: 0x0badcafe };
@@ -2679,7 +2754,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     });
     const ports = info.portSlots.map((edge, i) => ({ edge, type: bag[i] }));
     const robber = tiles.indexOf('desert'); // with two deserts, the first
-    return { grid, hexes, ports, robber, numberMode: mode, spiralStart: n.corner, big: set.big };
+    return { grid, hexes, ports, robber, numberMode: mode, spiralStart: n.corner, big: set.big, huge: set.huge };
   };
 
   CL.boardFairnessReport = function (state) {
@@ -2713,12 +2788,16 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p)
  *
  * Five or six players (the 5-6 player extension, "paired players"): every turn has two parts. Player 1 (state.cur)
- *   takes a normal turn. When they end it, the player three seats to their left (E.second) is player 2 and takes
- *   an action phase of their own (state.p2 holds their seat while it lasts, E.actor(state) is whoever is acting):
+ *   takes a normal turn. When they end it, the player three seats to their left (E.second; four with seven or
+ *   eight) is player 2 and takes an action phase of their own (state.p2 holds their seat while it lasts,
+ *   E.actor(state) is whoever is acting):
  *   no roll, supply and port trades but no trades with players, building, one development card (never one bought
  *   in the same part). They can win. Then the turn passes to the next seat. With strictPhases, player 2 follows
  *   the same order as player 1: supply trades first, then building.
  *   Paired-turn helpers: second(state), actor(state), canOffer(state, p).
+ * Seven or eight players: this project's own 7-8 box (no 7-8 extension is in print for this edition). Every 5-6
+ *   rule carries over (state.paired); state.huge adds the 44-hex island, 30 of each resource and the 43-card deck,
+ *   and player 2 is the fourth player to player 1's left, so the pairs still spread round the longer table.
  *
  * Decisions (E.decision): setup_building {kind, round}, setup_road {v, round}, preroll, main,
  *   discard {count}, move_robber {reason}, steal {options}, free_road {count},
@@ -2784,7 +2863,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       { name: 'Osric', color: 'ivory', bot: 'medium' },
       { name: 'Maud', color: 'violet', bot: 'medium' },
     ];
-    const box = CL.boxFor(defs.length); // five or six players use the 5-6 player box
+    const box = CL.boxFor(defs.length); // five or six players use the 5-6 player box, seven or eight the 7-8 one
     const state = {
       version: 1, game: 'classic', seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
@@ -2792,7 +2871,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       grid: null, hexes: null, ports: null, numberMode: 'spiral',
       buildings: null, roads: null, robber: -1, devDeck: [], players: [],
       largestArmy: null, longestRoute: null, roadLen: [],
-      supply: Object.assign({}, box.supply), paired: box.big, p2: null,
+      supply: Object.assign({}, box.supply), paired: box.big, huge: box.huge, p2: null,
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0, startRolls: [],
       dice: null, rolls: new Array(13).fill(0), flags: { devPlayed: false, offers: 0, built: false },
       pending: [], trade: null, tradeSeq: 0, winner: null, lastTrade: null, log: [], seq: 0,
@@ -2839,9 +2918,9 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     return state;
   };
 
-  /* Paired players: the seat that is (or will be) player 2 this turn, three to the left of player 1 (-1 when
-   * the game is not paired), and the seat whose part of the turn it is. */
-  E.second = (state) => (state.paired ? (state.cur + 3) % state.players.length : -1);
+  /* Paired players: the seat that is (or will be) player 2 this turn, three to the left of player 1 (four with
+   * seven or eight; -1 when the game is not paired), and the seat whose part of the turn it is. */
+  E.second = (state) => (state.paired ? (state.cur + (state.huge ? 4 : 3)) % state.players.length : -1);
   E.actor = (state) => (state.p2 != null ? state.p2 : state.cur);
 
   E.clone = function (state, keepLog) {
@@ -3651,7 +3730,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
           pl.devNew = [];
           state.flags = { devPlayed: false, offers: 0, built: false };
           if (state.paired && state.p2 == null) {
-            // player 1 is done: the player three seats on takes their own action phase (no roll)
+            // player 1 is done: the player three seats on (four with seven or eight) takes their own action phase (no roll)
             state.p2 = E.second(state);
             state.dice = null;
             log(state, name(state, state.p2) + ' takes the second part of this turn: trade with the supply, build, play a card.', { kind: 'pair', p: state.p2 });
@@ -3792,6 +3871,8 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     let dirty = false;
     if (state.paired === undefined) { state.paired = (state.players || []).length >= 5; dirty = true; }
     if (state.p2 === undefined) { state.p2 = null; dirty = true; }
+    // saved before seven and eight players: never the huge island
+    if (state.huge === undefined) { state.huge = false; dirty = true; }
     if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
     if (Object.prototype.hasOwnProperty.call(state, 'longestRoad')) {
       if (!Object.prototype.hasOwnProperty.call(state, 'longestRoute')) state.longestRoute = state.longestRoad;
@@ -4007,7 +4088,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     const P = state.players.length;
     const c = { state, p, L, mem, T, P, pl: state.players[p], hand: state.players[p].hand };
     c.box = { rng: (seedOf(state) ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    // myTurn: it is my part of the turn (player 1's, or player 2's in a five or six player game)
+    // myTurn: it is my part of the turn (player 1's, or player 2's in a game of five to eight)
     c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
     c.canTrade = c.myTurn && !(state.strictPhases && state.flags.built); // supply trades
     c.canOffer = c.canTrade && state.p2 == null; // offers to players: never in player 2's part
@@ -5400,6 +5481,9 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
   // the big island (five or six players) is drawn on a canvas a third larger, so every piece and number grows a little to stay readable
   const BIG_K = 1.18;
   Board.isBig = (state) => topoOf(state).hexes.length > 40;
+  // the huge island (seven or eight players, 70 hexes with its sea) is wider still: a little larger again
+  const HUGE_K = 1.26;
+  Board.isHuge = (state) => topoOf(state).hexes.length > 60;
   const label = (k) => (CL.LABEL && CL.LABEL[k]) || k.charAt(0).toUpperCase() + k.slice(1);
 
   // ------------------------------------------------------------ geometry helpers
@@ -5467,8 +5551,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     const colors = state.players.map((p) => Art.COLORS[p.color]);
     const mine = colors[view.me || 0];
     const box = Board.viewBox(state);
-    const big = Board.isBig(state);
-    const K = big ? BIG_K : 1;
+    const K = Board.isHuge(state) ? HUGE_K : Board.isBig(state) ? BIG_K : 1;
     const PK = Board.PK * K;
     const seed0 = state.artSeed != null ? state.artSeed : (state.seed || 0) % 9973;
     const hx = (id) => f(T.hexes[id].x * S), hy = (id) => f(T.hexes[id].y * S);
@@ -5594,6 +5677,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     { id: 'cards', name: 'Development cards' },
     { id: 'end', name: 'Winning' },
     { id: 'fivesix', name: 'Five or six players' },
+    { id: 'seveneight', name: 'Seven or eight players' },
     { id: 'almanac', name: 'Almanac' },
     { id: 'strategy', name: 'Strategy' },
     { id: 'odds', name: 'Dice odds' },
@@ -5601,9 +5685,9 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
 
   const PAGES = {
     basics: () => `
-      <p class="lede">Oakhaven is an island of forests, hills, pastures, fields and mountains, ringed by the sea. You and your rivals (three at a standard table, up to five with the extension on the <i>Five or six players</i> page) settle it: you gather resources, build roads, settlements and cities, trade with one another and with the ports, and race to <b>${CL.TARGET} victory points</b>.</p>
+      <p class="lede">Oakhaven is an island of forests, hills, pastures, fields and mountains, ringed by the sea. You and your rivals (three at a standard table, up to five with the extension on the <i>Five or six players</i> page, up to seven with this game's own box on the <i>Seven or eight players</i> page) settle it: you gather resources, build roads, settlements and cities, trade with one another and with the ports, and race to <b>${CL.TARGET} victory points</b>.</p>
       <h3>What is in the box</h3>
-      <p>This is the standard box for three or four players. The <i>Five or six players</i> page lists what the extension adds.</p>
+      <p>This is the standard box for three or four players. The <i>Five or six players</i> page lists what the extension adds, and the <i>Seven or eight players</i> page what Oakhaven's own 7–8 box adds on top.</p>
       <table class="rt"><tbody>
         <tr><td>Terrain hexes</td><td>19: 4 forest, 4 pasture, 4 fields, 3 hills, 3 mountains and 1 desert</td></tr>
         <tr><td>Sea frame</td><td>18 sea hexes around the island, with 9 ports on its coast: 4 general ports (3:1) and one 2:1 port for each resource</td></tr>
@@ -5641,7 +5725,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
 
     setup: () => `
       <h3>Laying out the island</h3>
-      <p>Oakhaven always uses the <b>variable set-up</b>: a fresh island each game. The New game dialog lets you choose how it is laid. (This page describes the standard island for three or four players; five or six play on a bigger one, described on the <i>Five or six players</i> page.)</p>
+      <p>Oakhaven always uses the <b>variable set-up</b>: a fresh island each game. The New game dialog lets you choose how it is laid. (This page describes the standard island for three or four players; five or six play on a bigger one, described on the <i>Five or six players</i> page, and seven or eight on a bigger one still, on the <i>Seven or eight players</i> page.)</p>
       <ol class="rsteps">
         <li><b>Frame.</b> The 18 sea hexes form a ring around the island.</li>
         <li><b>Terrain.</b> The 19 terrain hexes are shuffled face down and laid in the middle: rows of 3, 4, 5, 4 and 3. (Untick <i>Shuffle the hexes</i> to always play on the same Oakhaven house island.)</li>
@@ -5679,9 +5763,9 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
         <tr><td>${icon('road', 'sm')} Road</td><td>${cost(C.road)}</td><td>On a free path joined to one of your roads, settlements or cities. ${L.roads} per player.</td></tr>
         <tr><td>${icon('settlement', 'sm')} Settlement</td><td>${cost(C.settlement)}</td><td>1 point. On a free intersection reached by one of your roads, obeying the distance rule. ${L.settlements} per player.</td></tr>
         <tr><td>${icon('city', 'sm')} City</td><td>${cost(C.city)}</td><td>2 points. Replaces one of your settlements, which goes back to your supply. Produces double. ${L.cities} per player.</td></tr>
-        <tr><td>${icon('devcard', 'sm')} Development card</td><td>${cost(C.dev)}</td><td>Draw the top card of the deck and keep it hidden. Once the deck is gone (25 cards, or 34 with five or six players), no more can be bought.</td></tr>
+        <tr><td>${icon('devcard', 'sm')} Development card</td><td>${cost(C.dev)}</td><td>Draw the top card of the deck and keep it hidden. Once the deck is gone (25 cards, 34 with five or six players, 43 with seven or eight), no more can be bought.</td></tr>
       </tbody></table>
-      <p>Build as much as you can pay for and have pieces for. Then end your turn; play passes to the left. (With five or six players a second player takes a part of the turn first: see <i>Five or six players</i>.)</p>`,
+      <p>Build as much as you can pay for and have pieces for. Then end your turn; play passes to the left. (With five to eight players a second player takes a part of the turn first: see <i>Five or six players</i>.)</p>`,
 
     robber: () => `
       <h3>Rolling a 7</h3>
@@ -5697,7 +5781,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       <p>The board lights up every hex the robber may go to; the label on each says whom you could rob there. If only one player can be robbed the card is taken at once; otherwise a dialog asks you to choose.</p>`,
 
     cards: () => `
-      <p>A development card costs ${cost(C.dev)}. You draw blind from a shuffled deck (25 cards, or 34 with five or six players) and keep the card hidden until you play it.</p>
+      <p>A development card costs ${cost(C.dev)}. You draw blind from a shuffled deck (25 cards, 34 with five or six players, 43 with seven or eight) and keep the card hidden until you play it.</p>
       <h3>The three kinds</h3>
       <table class="rt"><thead><tr><th>Card</th><th>In the deck</th><th>What it does</th></tr></thead><tbody>
         <tr><td>${icon('army', 'sm')} Knight</td><td>${D.knight.n}</td><td>${D.knight.text}</td></tr>
@@ -5708,7 +5792,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       </tbody></table>
       <h3>When you may play them</h3>
       <ul>
-        <li><b>One per turn</b>: a single Knight or progress card, at any moment of your own turn, even before you roll. With five or six players you may also play one in your part as the second player (a card bought in the one part can be played in the other).</li>
+        <li><b>One per turn</b>: a single Knight or progress card, at any moment of your own turn, even before you roll. With five to eight players you may also play one in your part as the second player (a card bought in the one part can be played in the other).</li>
         <li><b>Not on the turn you bought it.</b> A card bought this turn waits until your next turn. (Oakhaven marks such cards <i>new</i>.)</li>
         <li><b>Victory Point cards are never "played".</b> They count for you from the moment you draw them, even on the turn you buy one, so a lucky draw can win the game on the spot. Keep them hidden: the others see only how many development cards you hold.</li>
         <li>Played Knights stay face up in front of you and count toward the Largest Army. Progress cards leave the game once played.</li>
@@ -5716,7 +5800,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
 
     end: () => `
       <h3>Ending the game</h3>
-      <p>The game ends the moment a player has <b>${CL.TARGET} or more victory points during their own turn</b>. That player wins. (With five or six players, the second player's part of the turn counts as their own: they can win in it too.) If you reach ${CL.TARGET} on someone else's turn (say, by being handed the Longest Route when a rival breaks theirs) you must wait until your own turn comes round, and still have the points then.</p>
+      <p>The game ends the moment a player has <b>${CL.TARGET} or more victory points during their own turn</b>. That player wins. (With five to eight players, the second player's part of the turn counts as their own: they can win in it too.) If you reach ${CL.TARGET} on someone else's turn (say, by being handed the Longest Route when a rival breaks theirs) you must wait until your own turn comes round, and still have the points then.</p>
       <p>Hidden Victory Point cards count toward the ${CL.TARGET}: reveal them when you claim the win. Oakhaven declares the win for you and turns every hidden card face up on the final score sheet.</p>
       <h3>Longest Route</h3>
       <p>The first player to build an unbroken road of at least <b>5</b> segments takes the Longest Route card, worth 2 points. Branches do not count: only the longest single line. If someone else builds a strictly longer road, they take the card at once (a swing of 4 points). The fine print on ties and broken roads is in the Almanac.</p>
@@ -5729,7 +5813,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       const b5 = CL.boxFor(5), dv = b5.dev;
       const nDev = CL.DEV_IDS.reduce((n, id) => n + dv[id], 0);
       return `
-      <p class="lede">With <b>five or six players</b> Oakhaven switches to a bigger island and a new turn shape. Everything else works as on the other pages. The New game dialog and the room lobby let you choose 4, 5 or 6 players.</p>
+      <p class="lede">With <b>five or six players</b> Oakhaven switches to a bigger island and a new turn shape. Everything else works as on the other pages. The New game dialog and the room lobby let you choose 4 to 8 players (seven or eight: see the next page).</p>
       <h3>The bigger island</h3>
       <p>The island grows from 19 to <b>30 terrain hexes</b>, laid in rows of 3, 4, 5, 6, 5, 4 and 3, inside a wider ring of <b>22 sea hexes</b>. The coast carries <b>11 ports</b> instead of 9.</p>
       <table class="rt"><tbody>
@@ -5742,11 +5826,11 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       </tbody></table>
       <p>The discs are laid the same way as on the standard island: counterclockwise from a corner hex in towards the middle (or at random with the red 6s and 8s kept apart). Oakhaven deals the island for you; the preview in the New game dialog shows exactly the one you will play on.</p>
       <h3>The paired players turn</h3>
-      <p>Every turn now has <b>two players</b>. The marker <b>1</b> in the standings is <b>player 1</b>, whose turn it is; the marker <b>2</b> is <b>player 2</b>, the third player to player 1's left (at a table of five or six, that is always three seats along).</p>
+      <p>Every turn now has <b>two players</b>. The marker <b>1</b> in the standings is <b>player 1</b>, whose turn it is; the marker <b>2</b> is <b>player 2</b>, the third player to player 1's left (the fourth with seven or eight, see the next page).</p>
       <ol class="rsteps">
         <li><b>Player 1 takes a normal turn:</b> roll, collect, deal with a 7, trade with anyone, build, play a development card. If player 1 reaches ${CL.TARGET} points the game ends there and then, before player 2 acts.</li>
         <li><b>Then player 2 takes an action phase.</b> The banner and the log say when it starts. There is no roll and nothing happens that depends on a roll.</li>
-        <li><b>Then the turn moves on:</b> the next seat becomes player 1, and the new player 2 is again three seats to their left.</li>
+        <li><b>Then the turn moves on:</b> the next seat becomes player 1, and the new player 2 is again three seats to their left (four with seven or eight).</li>
       </ol>
       <h3>What player 2 may do</h3>
       <ul>
@@ -5757,6 +5841,29 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
         <li><b>Win.</b> If player 2 reaches ${CL.TARGET} points in their part, the game ends at once and they win.</li>
       </ul>
       <p>When you are player 2, the end button reads <b>End my part</b>, the Trade button opens the supply side only, and Hint and the keyboard shortcuts work as usual. A 7 is never rolled in this part, so nobody discards and the robber stays put unless you play a Knight.</p>`;
+    },
+
+    // No 7-8 extension is in print for this edition: this box is Oakhaven's own design (CL.HUGE).
+    seveneight: () => {
+      const b = CL.boxFor(7), dv = b.dev;
+      const nDev = CL.DEV_IDS.reduce((n, id) => n + dv[id], 0);
+      const count = (bag, k) => bag.filter((x) => x === k).length;
+      const t = (k) => count(b.tiles, k), nm = (k) => count(b.numbers, k), pt = (k) => count(b.ports, k);
+      return `
+      <p class="lede">With <b>seven or eight players</b> Oakhaven plays on a huge island. There is no seven-and-eight extension in print for this edition, so this box is <b>Oakhaven's own design</b>, made in the spirit of the five-and-six one. Every rule of the <i>Five or six players</i> page still applies, the paired players turn above all; only the island, the supply, the deck and who is player 2 change. The New game dialog and the room lobby let you choose 7 or 8 players.</p>
+      <h3>The huge island</h3>
+      <p>The island grows to <b>${b.tiles.length} terrain hexes</b>, laid in rows of 4, 5, 6, 7, 7, 6, 5 and 4, inside a ring of <b>26 sea hexes</b>. The coast carries <b>${b.ports.length} ports</b>.</p>
+      <table class="rt"><tbody>
+        <tr><td>Terrain hexes</td><td>${b.tiles.length}: ${t('forest')} forest, ${t('pasture')} pasture, ${t('fields')} fields, ${t('hills')} hills, ${t('mountains')} mountains and <b>${t('desert')} deserts</b>. The robber starts on one of them.</td></tr>
+        <tr><td>Number discs</td><td>${b.numbers.length}, lettered A to Y and then Za to Zq: ${nm(2)} 2s and ${nm(12)} 12s, ${nm(3)} each of 3, 6, 8 and 11, and ${nm(4)} each of 4, 5, 9 and 10, so the red numbers and the rare ones keep about the share they have in the smaller boxes.</td></tr>
+        <tr><td>Ports</td><td>${b.ports.length}: ${pt('any')} general ports (3:1) and ${b.ports.length - pt('any')} 2:1 ports (two for wool, two for wheat, one for each other resource)</td></tr>
+        <tr><td>Resource cards</td><td>${b.supply.wood} of each kind in the supply (6 more of each than with five or six)</td></tr>
+        <tr><td>Development cards</td><td>${nDev}: ${dv.knight} Knights, ${dv.victory_point} Victory Points, ${dv.road_building} Road Building, ${dv.invention} Invention and ${dv.monopoly} Monopoly</td></tr>
+        <tr><td>Pieces</td><td>Unchanged for each player: ${L.settlements} settlements, ${L.cities} cities and ${L.roads} roads. Two more colours join, teal and rose. Points to win stay at ${CL.TARGET}.</td></tr>
+      </tbody></table>
+      <p>The discs are laid as on the other islands: counterclockwise from a corner hex in towards the middle, skipping the deserts (or at random with the red 6s and 8s kept apart). The order of the letters was worked out for this box to keep the red 6s and 8s, equal numbers, and a 2 and a 12 apart when the deserts lie near the middle; with <i>Keep the shuffle fair</i> Oakhaven also picks a starting corner that keeps the reds apart on the island it deals.</p>
+      <h3>Who is player 2</h3>
+      <p>The turn has the same two parts as with five or six. With seven or eight at the table, <b>player 2 is the fourth player to player 1's left</b> (four seats along) rather than the third, so the second parts still spread round the longer table and nobody waits too long between turns.</p>`;
     },
 
     almanac: () => `
@@ -5775,9 +5882,9 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
         <dt>Monopoly</dt><dd>The others must hand over every card of the named resource. A player with none gives nothing.</dd>
         <dt>Number discs</dt><dd>The dots under a number are its pips: how many of the 36 combinations of two dice make it. 6 and 8 (5 pips, printed red) come up most; 2 and 12 (1 pip) least.</dd>
         <dt>Robber</dt><dd>Moves only on a 7 or a Knight, and must move to a different hex. Settlements and cities on its hex produce nothing from that hex while it stands there. You may ask how many cards someone holds; Oakhaven shows hand sizes in the standings.</dd>
-        <dt>Trade</dt><dd>Only on your own turn, after rolling, and only with the player whose turn it is: rivals never trade with each other. If you do not trade on your turn, nobody trades. No gifts, no development cards, no like for like. With five or six players, the second player trades with the supply only, and nobody offers them a trade.</dd>
+        <dt>Trade</dt><dd>Only on your own turn, after rolling, and only with the player whose turn it is: rivals never trade with each other. If you do not trade on your turn, nobody trades. No gifts, no development cards, no like for like. With five to eight players, the second player trades with the supply only, and nobody offers them a trade.</dd>
         <dt>Victory point cards</dt><dd>Keep them hidden until someone wins. Several unplayed cards sitting in front of a player for a long time are a clue.</dd>
-        <dt>Winning</dt><dd>Only on your own turn (or, with five or six players, your own part as the second player), at ${CL.TARGET} or more points, counting hidden Victory Point cards.</dd>
+        <dt>Winning</dt><dd>Only on your own turn (or, with five to eight players, your own part as the second player), at ${CL.TARGET} or more points, counting hidden Victory Point cards.</dd>
       </dl>`,
 
     strategy: () => `
@@ -5829,7 +5936,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       <h3>Reading the board with pips</h3>
       <ul>
         <li>A settlement collects on average its intersection's pips divided by 36 cards per roll: a 12-pip corner earns about one card every three rolls, a city there twice that.</li>
-        <li>With four players, one round is four rolls (six with six players). Across a whole game of 60 to 80 rolls, a 6 shows up about 10 times, a 2 about twice.</li>
+        <li>With four players, one round is four rolls (six with six players, eight with eight). Across a whole game of 60 to 80 rolls, a 6 shows up about 10 times, a 2 about twice.</li>
         <li>The 7 is the single most common total (1 roll in 6), which is why holding more than 7 cards is risky.</li>
         <li>Luck evens out slowly: the dice tray's histogram shows how this game's rolls compare with the odds.</li>
       </ul>`;
@@ -5876,14 +5983,14 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
   const decision = () => (backdrop() ? { type: 'wait', player: -1 } : E().decision(U.state));
   U.decision = decision;
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'],
+    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'],
     shuffleTiles: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 10, strictPhases: false,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
   // the rivals' names follow the seats of an online room (Alder is seat 0, the host's chair)
-  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Tilda', 'Fenn'];
-  U.PLAYER_COUNTS = [4, 5, 6];
-  // how many players the table is set for (4, 5 or 6), from the settings
+  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Tilda', 'Fenn', 'Gisela', 'Hob'];
+  U.PLAYER_COUNTS = [4, 5, 6, 7, 8];
+  // how many players the table is set for (4 to 8), from the settings
   U.playerCount = () => { const n = parseInt(U.settings.players, 10); return U.PLAYER_COUNTS.includes(n) ? n : 4; };
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   U.LEVEL_LABEL = LEVEL_LABEL;
@@ -5955,12 +6062,12 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
   U.pipsAt = pipsAt;
   const safe = (fn, dflt) => { try { const r = fn(); return r == null ? dflt : r; } catch (err) { return dflt; } };
   U.safe = safe;
-  // Five or six players (paired players): player 1 is st.cur for the whole turn; player 2, three seats to their
-  // left, takes a second part of their own (st.p2 is their seat while it lasts). These say who is who.
+  // Five to eight players (paired players): player 1 is st.cur for the whole turn; player 2, three seats to their
+  // left (four with seven or eight), takes a second part of their own (st.p2 is their seat while it lasts). These say who is who.
   U.second = () => { const st = U.state; return st && st.paired ? safe(() => E().second(st), -1) : -1; };
   U.inPart2 = () => !!(U.state && U.state.p2 != null);
   U.iAmSecond = () => U.inPart2() && U.state.p2 === U.me;
-  // the total of each resource in the box, and of the development deck, for this table (19 and 25, or 24 and 34)
+  // the total of each resource in the box, and of the development deck, for this table (19 and 25, 24 and 34, or 30 and 43)
   U.boxOf = (st) => {
     const b = CL.boxFor((st || U.state).players.length);
     return { res: b.supply.wood, dev: CL.DEV_IDS.reduce((n, id) => n + (b.dev[id] || 0), 0) };
@@ -6001,12 +6108,12 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
   U.boot = function () {
     const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
-    // settings saved before five and six players hold three levels and no player count
+    // settings saved before five and six players hold three levels and no player count (before seven and eight, five levels)
     if (!Array.isArray(U.settings.levels)) U.settings.levels = [];
-    U.settings.levels = U.settings.levels.slice(0, 5).map((l) => (LEVEL_LABEL[l] ? l : 'medium'));
-    while (U.settings.levels.length < 5) U.settings.levels.push('medium');
+    U.settings.levels = U.settings.levels.slice(0, 7).map((l) => (LEVEL_LABEL[l] ? l : 'medium'));
+    while (U.settings.levels.length < 7) U.settings.levels.push('medium');
     U.settings.players = U.playerCount();
-    if ([1, 1.6, 2.2, 3].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
+    if ([1, 1.6, 2.2, 3, 3.8].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!CL.E || !CL.E.newGame) {
       $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Oakhaven has no engine.</span></div></div>`;
       return;
@@ -6343,7 +6450,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       `<div class="banner-actions">${btns}</div></div>${hint}`;
   }
 
-  // "Player 2 this turn: Name." at a table of five or six, until player 2's part starts
+  // "Player 2 this turn: Name." at a table of five to eight, until player 2's part starts
   function pairLine() {
     const st = U.state;
     const q = U.second();
@@ -6636,8 +6743,8 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     return m;
   }
 
-  // the big island (five or six players) can be zoomed one step further
-  const zoomSteps = () => (U.state && Board.isBig(U.state) ? [1, 1.6, 2.2, 3] : [1, 1.6, 2.2]);
+  // the big island (five or six players) can be zoomed one step further, the huge one (seven or eight) two
+  const zoomSteps = () => (U.state && Board.isHuge(U.state) ? [1, 1.6, 2.2, 3, 3.8] : U.state && Board.isBig(U.state) ? [1, 1.6, 2.2, 3] : [1, 1.6, 2.2]);
   // ------------------------------------------------------------ render
   U.render = function () {
     const st = U.state;
@@ -7241,13 +7348,15 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     const n = v.seats.length;
     return (
       `<div class="field"><span>Players</span><label class="field inline"><span>Seats at the table</span><select id="ro-players" data-ropt="players"${lock}>` +
-      [4, 5, 6].map((c) => `<option value="${c}"${c === n ? ' selected' : ''}>${c} players</option>`).join('') + `</select></label>` +
-      `<p class="muted pnote">${n > 4 ? 'Five or six play on the bigger island, and each turn a second player takes a build-and-supply-trade part.' : 'Choose five or six for the bigger island and the second player each turn.'}</p></div>` +
+      U.PLAYER_COUNTS.map((c) => `<option value="${c}"${c === n ? ' selected' : ''}>${c} players</option>`).join('') + `</select></label>` +
+      `<p class="muted pnote">${n > 6
+        ? 'Seven or eight play on the huge island (this game\'s own 7–8 box), and each turn a second player, the fourth to the left, takes a build-and-supply-trade part.'
+        : n > 4 ? 'Five or six play on the bigger island, and each turn a second player takes a build-and-supply-trade part.' : 'Choose five or six for the bigger island and the second player each turn, seven or eight for the huge island.'}</p></div>` +
       chartHTML(v) +
       `<div class="field"><span>The island</span>` +
       check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same Oakhaven house island.') +
       `<label class="field inline"><span>Number discs</span><select id="ro-numberMode" data-ropt="numberMode"${lock}>` +
-      `<option value="spiral"${o.numberMode !== 'random' ? ' selected' : ''}>In a spiral (${n > 4 ? 'A–Zc' : 'A–R'})</option>` +
+      `<option value="spiral"${o.numberMode !== 'random' ? ' selected' : ''}>In a spiral (${n > 6 ? 'A–Zq' : n > 4 ? 'A–Zc' : 'A–R'})</option>` +
       `<option value="random"${o.numberMode === 'random' ? ' selected' : ''}>At random</option></select></label>` +
       check('shufflePorts', 'Shuffle the ports') +
       check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and corners over 12 pips.') + `</div>` +
@@ -7306,7 +7415,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Settle one island with friends, four to six players at a table. Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Settle one island with friends, four to eight players at a table. Bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -7747,9 +7856,13 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     for (let i = 0; i < n - 1; i++) rivals.push(sel(i));
     const counts = `<div class="seg" role="group" aria-label="Number of players">` + U.PLAYER_COUNTS.map((c) =>
       `<button class="segbtn${n === c ? ' on' : ''}" data-act="ng-players" data-n="${c}" aria-pressed="${n === c}">${c}<small>players</small></button>`).join('') + `</div>`;
-    const bigNote = n > 4
-      ? `Five or six players play on a bigger island (30 land hexes), and each turn a second player gets a part of their own: they build and trade with the supply, but cannot roll or trade with players.`
-      : `Playing with five or six adds a bigger island and a second player each turn, who builds and trades with the supply (no roll, no trading with players).`;
+    const bigNote = n > 6
+      ? `Seven or eight players play on a huge island (44 land hexes, this game's own 7–8 box), and each turn a second player, the fourth to the left, gets a part of their own: they build and trade with the supply, but cannot roll or trade with players.`
+      : n > 4
+        ? `Five or six players play on a bigger island (30 land hexes), and each turn a second player gets a part of their own: they build and trade with the supply, but cannot roll or trade with players.`
+        : `Playing with five or more adds a bigger island and a second player each turn, who builds and trades with the supply (no roll, no trading with players).`;
+    const RIVALS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+    const discs = n > 6 ? ['A–Zq', 'A to Y, then Za to Zq,'] : n > 4 ? ['A–Zc', 'A to Y, then Za, Zb and Zc,'] : ['A–R', 'A to R'];
     const mode = s.numberMode === 'random' ? 'random' : 'spiral';
     const nm = (id, name, note) => `<button class="choice nmode${mode === id ? ' on' : ''}" data-act="ng-nums" data-m="${id}" aria-pressed="${mode === id}"><strong>${name}</strong><span class="muted">${note}</span></button>`;
     const targets = [8, 9, 10, 11, 12, 13, 14, 15];
@@ -7759,11 +7872,11 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
       `<div class="field f-players"><span>Players</span>${counts}<p class="muted pnote">${bigNote}</p></div>` +
-      `<div class="field"><span>Your ${['', 'one', 'two', 'three', 'four', 'five'][n - 1] + ' rivals'}</span><div class="rivals">${rivals.join('')}</div>` +
+      `<div class="field"><span>Your ${RIVALS[n - 1] + ' rivals'}</span><div class="rivals">${rivals.join('')}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field f-island"><span>The island</span>` +
-      check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same Oakhaven house island' + (n > 4 ? ' for five and six.' : '.')) +
-      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (n > 4 ? 'A–Zc' : 'A–R') + ')', 'The rulebook order: discs lettered ' + (n > 4 ? 'A to Y, then Za, Zb and Zc,' : 'A to R') + ' laid round from a corner towards the centre, skipping the ' + (n > 4 ? 'deserts.' : 'desert.'))}` +
+      check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same Oakhaven house island' + (n > 6 ? ' for seven and eight.' : n > 4 ? ' for five and six.' : '.')) +
+      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + discs[0] + ')', 'The rulebook order: discs lettered ' + discs[1] + ' laid round from a corner towards the centre, skipping the ' + (n > 4 ? 'deserts.' : 'desert.'))}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and corners over 12 pips.') + `</div>` +
@@ -7771,10 +7884,10 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       `<label class="field inline"><span>Points to win</span><select id="ng-target" data-bind="target">` +
       targets.map((n) => `<option value="${n}" ${(s.target || 10) === n ? 'selected' : ''}>${n}${n === 10 ? ' (standard)' : ''}</option>`).join('') + `</select></label>` +
       check('strictPhases', 'Strict turn order', 'Trade first, then build: once you build or buy, no more trading that turn. (The usual rule lets you mix them.)') + `</div>` +
-      `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview${n > 4 ? ' big' : ''}" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
+      `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview${n > 6 ? ' big huge' : n > 4 ? ' big' : ''}" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
       `<p class="scen-now">${mode === 'spiral' ? 'The letters show the order the discs were laid in.' : 'Discs dealt at random.'} The player who rolls highest places first.</p>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
-    const intro = m.first ? `<p class="intro">Settle the island, gather wood, brick, wool, wheat and ore, and trade your way to ${s.target || 10} victory points before your ${['', 'one', 'two', 'three', 'four', 'five'][n - 1] + ' rivals'}. New to the game? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
+    const intro = m.first ? `<p class="intro">Settle the island, gather wood, brick, wool, wheat and ore, and trade your way to ${s.target || 10} victory points before your ${RIVALS[n - 1] + ' rivals'}. New to the game? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return {
       title: m.first ? 'Welcome to Oakhaven' : 'New game', body: intro + body, cls: 'wide',
@@ -7968,7 +8081,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     },
 
     'ng-color'(ds) { readName(); U.settings.color = ds.c; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l, ds.l, ds.l]; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = U.settings.levels.map(() => ds.l); U.render(); },
     'ng-players'(ds) { readName(); U.settings.players = parseInt(ds.n, 10); ui.keepScroll = true; U.render(); },
     'ng-nums'(ds) { readName(); U.settings.numberMode = ds.m; ui.keepScroll = true; U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); ui.keepScroll = true; U.render(); },
