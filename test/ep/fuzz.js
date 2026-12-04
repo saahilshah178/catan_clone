@@ -1,11 +1,14 @@
-// Corsair Reach random-play fuzz test: whole games of random legal actions (3, 4, 5 and 6 players; 5-6
-// with the extension's chart and box and the paired-players turn), checking invariants after every action. Usage: node test/ep/fuzz.js [games] [maxTurns]
+// Corsair Reach random-play fuzz test: whole games of random legal actions (3 to 8 players; 5-6 with the
+// extension's chart and box and the paired-players turn, 7-8 with this project's own bigger chart and box and
+// player 2 four seats to the left), checking invariants after every action.
+// Usage: node test/ep/fuzz.js [games] [maxTurns] [player counts, default 3,4,5,6,7,8: game g has the (g mod k)-th]
 const EP = require('./load.js');
 const BH = globalThis.BH;
 const E = EP.E;
 
 const games = parseInt(process.argv[2] || '100', 10);
 const maxTurns = parseInt(process.argv[3] || '600', 10);
+const COUNTS = (process.argv[4] || '3,4,5,6,7,8').split(',').map(Number);
 const PIECES = ['roads', 'settlements', 'harbors', 'ships', 'settlers', 'crews'];
 
 function check(state, where, deep) {
@@ -13,7 +16,7 @@ function check(state, where, deep) {
   const topo = E.topo(state);
   const n = state.players.length;
   const kit = EP.boxFor(n);
-  // resources: bank + hands = 19 of each, 95 in all (24 and 120 with 5-6 players)
+  // resources: bank + hands = 19 of each, 95 in all (24 and 120 with 5-6 players, 30 and 150 with 7-8)
   let total = 0;
   for (const r of EP.RES) {
     let c = state.supply[r];
@@ -121,8 +124,10 @@ function check(state, where, deep) {
     if (E.onFrame(state, state.pirate.hex)) bad('pirate on the frame');
   }
   if (state.phase === 'over' && E.vp(state, state.winner) < state.target) bad('winner below target');
-  // the paired-players turn: player 2 only with 5-6 players, always three seats left of player 1
+  // the paired-players turn: player 2 only with 5 or more players, three seats left of player 1 (four with 7-8)
   if (state.paired !== (n >= 5)) bad('paired flag');
+  if (state.huge !== (n >= 7)) bad('huge flag');
+  if (state.paired && E.second(state) !== (state.cur + (n >= 7 ? 4 : 3)) % n) bad('second() seat');
   if (state.p2 != null) {
     if (!state.paired) bad('player 2 in a 3-4 player game');
     if (state.p2 !== E.second(state) || state.p2 === state.cur) bad('player 2 in the wrong seat');
@@ -153,12 +158,13 @@ function check(state, where, deep) {
 }
 
 let finished = 0, totalActions = 0, totalTurns = 0, explored = 0, lairs = 0;
-const wins = { 3: [0, 0], 4: [0, 0], 5: [0, 0], 6: [0, 0] };
+const wins = {};
+for (const n of COUNTS) wins[n] = [0, 0];
 let p2parts = 0;
 const types = {};
 const t0 = Date.now();
 for (let g = 0; g < games; g++) {
-  const n = [3, 4, 5, 6][g % 4];
+  const n = COUNTS[g % COUNTS.length];
   const players = [];
   for (let i = 0; i < n; i++) players.push({ name: 'P' + i, color: 'c' + i, bot: 'random' });
   const shuffle = g % 4 !== 0;
@@ -207,8 +213,7 @@ for (let g = 0; g < games; g++) {
   wins[n][1]++;
   if (state.phase === 'over') { finished++; wins[n][0]++; }
 }
-console.log(`${games} games, ${totalActions} actions, ${finished} finished with a winner (3p ${wins[3][0]}/${wins[3][1]}, 4p ${wins[4][0]}/${wins[4][1]}, `
-  + `5p ${wins[5][0]}/${wins[5][1]}, 6p ${wins[6][0]}/${wins[6][1]}; ${p2parts} player-2 action decisions), `
+console.log(`${games} games, ${totalActions} actions, ${finished} finished with a winner (${COUNTS.map((n) => n + 'p ' + wins[n][0] + '/' + wins[n][1]).join(', ')}; ${p2parts} player-2 action decisions), `
   + `avg ${(totalTurns / games).toFixed(0)} turns, avg ${(explored / games).toFixed(1)} hexes explored, ${(lairs / games).toFixed(1)} lairs captured, ${Date.now() - t0} ms`);
 console.log(Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join('  '));
 if (finished < games) { console.error('some games did not finish within ' + maxTurns + ' turns'); process.exit(1); }

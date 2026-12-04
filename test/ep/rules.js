@@ -62,7 +62,7 @@ function places(st) {
 
 // ================================================================== setup
 console.log('setup');
-test('new game: 2 gold each, random first player unless given, 3 or 4 players only', () => {
+test('new game: 2 gold each, random first player unless given, 3 to 8 players only', () => {
   const st = E.newGame({ seed: 5, players: FOUR });
   ok(st.players.every((p) => p.gold === 2 && E.handSize(st, p.id) === 0), 'two gold, no cards');
   eq(st.phase, 'setup');
@@ -73,8 +73,8 @@ test('new game: 2 gold each, random first player unless given, 3 or 4 players on
   eq(E.decision(st3).type, 'setup_harbor');
   eq(E.decision(st3).p, 2);
   let threw = false;
-  try { E.newGame({ players: THREE.concat(FOUR) }); } catch (e) { threw = true; }
-  ok(threw, 'six players refused');
+  try { E.newGame({ players: THREE.concat(FOUR, THREE.slice(0, 2)) }); } catch (e) { threw = true; }
+  ok(threw, 'nine players refused');
   eq(st.cargo, { fish: 6, spice: 24 });
   eq(Object.values(st.supply), [19, 19, 19, 19, 19]);
   eq(st.target, 17);
@@ -1986,6 +1986,299 @@ test('random play: whole 5- and 6-player games finish with a winner', () => {
     while (st.phase !== 'over' && k < 80000) {
       const d = E.decision(st);
       if (d.paired) parts++;
+      const a = E.randomAction(st, box);
+      if (d.paired) ok(a.type !== 'offer_trade', 'no offers for player 2');
+      E.apply(st, a);
+      k++;
+    }
+    eq(st.phase, 'over');
+    ok(E.vp(st, st.winner) >= 17);
+    ok(parts > 0, 'player 2 took parts');
+  }
+});
+
+console.log('seven and eight players');
+const EIGHT = SIX.concat([{ name: 'Gil', color: 'teal' }, { name: 'Hal', color: 'rose' }]);
+const SEVEN = EIGHT.slice(0, 7);
+const seatsOf78 = (n) => (n === 7 ? SEVEN : n === 8 ? EIGHT : seatsOf(n));
+// blank(n) for seven or eight: player 0 in the action phase, nothing on the board, no cards, no gold
+function blank78(n, seed) {
+  const st = E.newGame({ seed: seed || 11, first: 0, players: seatsOf78(n) });
+  st.phase = 'play'; st.step = 'action'; st.turn = 10; st.cur = 0; st.dice = { a: 1, b: 2 };
+  st.setup.i = st.setup.order.length;
+  for (const pl of st.players) pl.gold = 0;
+  return st;
+}
+const pipsOf = (discs) => discs.reduce((s, d) => s + BH.PIPS[d], 0);
+
+test('7-8 chart: 28 shuffled land hexes + the frame pasture, numbers as printed, 41 sea + 1 frame, 26 + 26 face down', () => {
+  for (const n of [7, 8]) {
+    const st = E.newGame({ seed: 4, players: seatsOf78(n) });
+    eq([st.paired, st.huge, st.p2], [true, true, null], n + ' players: paired and huge');
+    eq(st.hexes.length, 124, '124 cells');
+    eq(st.grid.reduce((m, g) => Math.max(m, g.r), 0), 11, 'eleven rows');
+    const start = st.hexes.filter((x) => x.region === 'start');
+    eq(start.length, 29);
+    const frame = start.filter((x) => x.fixed);
+    eq(frame.length, 1, 'one pasture on the frame');
+    eq([frame[0].terrain, frame[0].num], ['pasture', 6]);
+    ok(st.hexes[HX(st, 6, 0)].fixed, 'the frame pasture at the western tip of row 6');
+    eqCounts(tally(start.filter((x) => !x.fixed).map((x) => x.terrain)), { hills: 4, forest: 7, pasture: 6, fields: 4, mountains: 7 }, 'the face-up land');
+    eq(start.map((x) => x.num).sort((a, b) => a - b), EP.HUGE.START_DISCS, 'the 29 discs printed on the chart');
+    for (const [r, dc, num] of EP.CHART_HUGE.START) eq(st.hexes[HX(st, r, dc)].num, num, 'disc at ' + r + ',' + dc);
+    eq(st.hexes.filter((x) => x.terrain === 'sea' && x.region == null && !x.frame).length, 41, '41 face-up sea hexes');
+    eq(st.hexes.filter((x) => x.frame).length, 1, 'plus the one printed on the frame');
+    ok(st.hexes[HX(st, 6, 26)].frame && E.onFrame(st, HX(st, 6, 26)) && !E.pirateHexes(st).includes(HX(st, 6, 26)), 'eastern tip on the frame');
+    eq(st.council, HX(st, 6, 10), 'the Council Isle off the cape');
+    eq(st.hexes.filter((x) => x.terrain === 'council').length, 1);
+    // the Council Isle touches the island at one hex only, and sea everywhere else
+    const adj = topo(st).hexes[st.council].adj;
+    eq(adj.filter((h) => st.hexes[h].region === 'start').length, 1, 'one island neighbour');
+    ok(adj.filter((h) => st.hexes[h].region !== 'start').every((h) => E.isSea(st, h)), 'open sea round the rest');
+    eq(st.hexes.filter((x) => x.region === 'parrot' && x.hidden).length, 26);
+    eq(st.hexes.filter((x) => x.region === 'goose' && x.hidden).length, 26);
+    eqCounts(tally(st.bags.parrot.tiles.map((t) => t.terrain)), { hills: 2, forest: 3, pasture: 2, fields: 3, mountains: 3, sea: 1, gold: 5, fish: 4, spice: 3 }, 'parrot stack');
+    eqCounts(tally(st.bags.goose.tiles.map((t) => t.terrain)), { hills: 3, forest: 2, pasture: 3, fields: 3, mountains: 2, sea: 1, gold: 5, fish: 4, spice: 3 }, 'goose stack');
+    eq(st.bags.parrot.discs.slice().sort((a, b) => a - b), [2, 3, 3, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11], 'parrot discs');
+    eq(st.bags.goose.discs.slice().sort((a, b) => a - b), [3, 3, 4, 4, 5, 6, 8, 9, 9, 10, 10, 11, 12], 'goose discs');
+    for (const id of ['parrot', 'goose']) {
+      const land = st.bags[id].tiles.filter((t) => EP.TERRAIN_RES[t.terrain]).length;
+      eq(land, st.bags[id].discs.length, 'a disc for every land hex in ' + id);
+      eq(st.bags[id].tiles.filter((t) => t.terrain === 'spice').map((t) => t.spice).sort(), ['fastgold', 'pirate', 'swift']);
+    }
+    eq(st.bags.parrot.tiles.filter((t) => t.terrain === 'fish').map((t) => t.shoal).sort(), [1, 2, 3, 4]);
+    eq(st.bags.goose.tiles.filter((t) => t.terrain === 'fish').map((t) => t.shoal).sort(), [3, 4, 5, 6]);
+    eq(st.bags.lairs.length, 10, 'ten pirate lair tokens');
+    eq(st.bags.lairs.slice().sort((a, b) => a - b), [3, 4, 4, 5, 5, 9, 9, 10, 10, 11], 'lairs never 6, 7 or 8');
+    eq(st.cargo, { fish: 10, spice: 48 }, '10 fish hauls, 48 spice sacks');
+    eq(Object.values(st.supply), [30, 30, 30, 30, 30], '30 of each resource');
+    eq(st.target, 17);
+    ok(st.players.every((p) => p.gold === 2), 'two gold each');
+    eq(E.pieces(st, n - 1), { roads: 15, settlements: 5, harbors: 4, ships: 3, settlers: 2, crews: 9 }, 'pieces per player as with 3-4');
+    eq(st.players.map((p) => p.color), seatsOf78(n).map((p) => p.color), 'seat colours as given');
+    eq(MISSION_LEN(st), n, 'a marker on every track for every player');
+    eq(E.harborSpots(st).length, 26, '26 starting harbor spots');
+    eq(E.noPirateHexes(st).length, 12);
+    const [top, bot] = E.anchors(st);
+    ok(topo(st).hexes[st.council].v.includes(top) && topo(st).hexes[st.council].v.includes(bot) && top !== bot);
+    ok(EP.boardFairnessReport(st).tiles && EP.boardFairnessReport(st).numbers, 'a fair island, and the printed discs pass every number check');
+    ok(/fourth player to the left/.test(st.log[0].text), 'the opening log names the fourth player to the left');
+  }
+  // 3 to 6 players keep their charts and boxes, and are not huge
+  for (const [n, cells, fish, spice, wood, lairs] of [[3, 72, 6, 24, 19, 6], [4, 72, 6, 24, 19, 6], [5, 97, 8, 36, 24, 8], [6, 97, 8, 36, 24, 8]]) {
+    const st = E.newGame({ seed: 4, players: seatsOf78(n) });
+    eq([st.hexes.length, st.cargo.fish, st.cargo.spice, st.supply.wood, st.bags.lairs.length, st.huge], [cells, fish, spice, wood, lairs, false], n + ' players');
+  }
+  eq([EP.boxFor(6).huge, EP.boxFor(7).huge, EP.boxFor(7).big, EP.boxFor(8).big, EP.chartFor(8) === EP.CHART_HUGE, EP.chartFor(6) === EP.CHART_BIG], [false, true, true, true, true, true]);
+});
+
+test('7-8 chart: the regions mirror each other, and every harbor spot reaches the Council Isle by open sea', () => {
+  const st = blank78(8);
+  // the Goose hexes are the Parrot hexes reflected across row 6
+  const cells = (id) => st.grid.filter((g, h) => st.hexes[h].region === id).map((g) => [g.r, 2 * g.q + g.r]);
+  const goose = new Set(cells('goose').map(([r, dc]) => r + ',' + dc));
+  ok(cells('parrot').every(([r, dc]) => goose.has((12 - r) + ',' + dc)), 'mirror images');
+  ok(Math.abs(pipsOf(EP.HUGE.REGIONS.parrot.discs) - pipsOf(EP.HUGE.REGIONS.goose.discs)) <= 1, 'the two disc stacks are worth the same within a pip');
+  // sailing without exploring: edges a ship may use whose ends touch no unexplored hex
+  const T = topo(st);
+  const free = (e) => E.shipEdgeOk(st, e) && !E.explores(st, e);
+  const anchorEdges = new Set();
+  for (const v of E.anchors(st)) for (const e of T.verts[v].edges) if (free(e)) anchorEdges.add(e);
+  ok(anchorEdges.size >= 4, 'both anchors lie on open water');
+  for (const v of E.harborSpots(st)) {
+    const seen = new Set(T.verts[v].edges.filter(free));
+    ok(seen.size > 0, 'a ship can be built at harbor spot ' + v);
+    const q = Array.from(seen);
+    let found = false;
+    while (q.length && !found) {
+      const e = q.shift();
+      if (anchorEdges.has(e)) found = true;
+      for (const u of [T.edges[e].a, T.edges[e].b]) for (const x of T.verts[u].edges) if (!seen.has(x) && free(x)) { seen.add(x); q.push(x); }
+    }
+    ok(found, 'harbor spot ' + v + ' reaches an anchor');
+  }
+  // the strait: an exploring edge of each region is as far from the Council Isle as the other's
+  const dist = (region) => {
+    const D = new Map();
+    const q = [];
+    for (const e of anchorEdges) { D.set(e, 0); q.push(e); }
+    while (q.length) {
+      const e = q.shift();
+      if (T.edges[e].hexes.concat([].concat(...[T.edges[e].a, T.edges[e].b].map((u) => T.verts[u].hexes))).some((h) => st.hexes[h].region === region && st.hexes[h].hidden)) return D.get(e);
+      for (const u of [T.edges[e].a, T.edges[e].b]) for (const x of T.verts[u].edges) if (!D.has(x) && E.shipEdgeOk(st, x)) { D.set(x, D.get(e) + 1); q.push(x); }
+    }
+    return -1;
+  };
+  ok(dist('parrot') > 0 && dist('parrot') === dist('goose'), 'both regions ' + dist('parrot') + ' and ' + dist('goose') + ' steps from an anchor');
+});
+
+test('7-8 chart: shuffled numbers and other seeds stay fair; a spice farm gets a sack per player', () => {
+  for (const n of [7, 8]) {
+    for (let s = 0; s < 16; s++) {
+      const st = E.newGame({ seed: 100 + s, players: seatsOf78(n), board: { shuffleNumbers: s % 2 === 0 } });
+      const r = EP.boardFairnessReport(st);
+      ok(r.tiles && r.numbers, 'fair deal for seed ' + s);
+      eq(st.hexes.filter((x) => x.region === 'start').map((x) => x.num).sort((a, b) => a - b), EP.HUGE.START_DISCS);
+    }
+    // the same seed deals the same chart
+    const a = E.newGame({ seed: 9, players: seatsOf78(n), board: { shuffleNumbers: true } });
+    const b = E.newGame({ seed: 9, players: seatsOf78(n), board: { shuffleNumbers: true } });
+    eq(a.hexes.map((x) => x.terrain + x.num), b.hexes.map((x) => x.terrain + x.num), 'a seed is a chart');
+    const st = blank78(n);
+    st.bags.parrot.tiles = Array.from({ length: 25 }, () => ({ terrain: 'sea' })).concat([{ terrain: 'spice', spice: 'swift' }]);
+    const e = edgeBetween(st, HX(st, 3, 9), HX(st, 4, 10));
+    const s = S(st, 0, e);
+    toMovement(st);
+    const t = E.shipMoveTargets(st, s.id).find((x) => x.explores);
+    ok(t, 'an exploring edge at the parrot hexes');
+    A(st, { type: 'move_ship', ship: s.id, e: t.e });
+    const farm = st.hexes.find((x) => x.terrain === 'spice');
+    ok(farm, 'a farm was found');
+    eq(farm.sacks, n, 'one sack per player');
+    eq(st.cargo.spice, 48 - n);
+  }
+});
+
+test('7-8 fish roll: two shoals with the same number both fill, while the supply lasts; never under the pirate', () => {
+  const st = blank78(8);
+  openAll(st);
+  const a = HX(st, 3, 15), b = HX(st, 9, 15), c = HX(st, 4, 20);
+  setHex(st, a, 'fish', { shoal: 3, fish: false });
+  setHex(st, b, 'fish', { shoal: 3, fish: false });
+  setHex(st, c, 'fish', { shoal: 4, fish: false });
+  toMovement(st);
+  A(st, { type: 'fish_roll', fixed: 3 });
+  eq([st.hexes[a].fish, st.hexes[b].fish, st.hexes[c].fish, st.cargo.fish], [true, true, false, 8], 'both 3s');
+  eq(st.log.filter((l) => l.kind === 'fish').length, 2, 'a line for each haul');
+  // one haul left in the supply: the first shoal on the chart gets it
+  const s2 = blank78(7);
+  openAll(s2);
+  setHex(s2, a, 'fish', { shoal: 4, fish: false });
+  setHex(s2, b, 'fish', { shoal: 4, fish: false });
+  s2.cargo.fish = 1;
+  toMovement(s2);
+  A(s2, { type: 'fish_roll', fixed: 4 });
+  eq([s2.hexes[a].fish, s2.hexes[b].fish, s2.cargo.fish], [true, false, 0]);
+  // the pirate on one of them, a haul already on the other: nothing gathers
+  const s3 = blank78(8);
+  openAll(s3);
+  setHex(s3, a, 'fish', { shoal: 3, fish: false });
+  setHex(s3, b, 'fish', { shoal: 3, fish: true });
+  s3.pirate = { p: 2, hex: a };
+  toMovement(s3);
+  A(s3, { type: 'fish_roll', fixed: 3 });
+  eq([s3.hexes[a].fish, s3.cargo.fish], [false, 10]);
+  ok(/nothing gathers/.test(s3.log[s3.log.length - 1].text));
+});
+
+test('7-8 paired players: player 2 is four seats to the left; the turn goes round in pairs', () => {
+  for (const n of [7, 8]) {
+    const st = blank78(n);
+    for (let c = 0; c < n; c++) { st.cur = c; eq(E.second(st), (c + 4) % n, n + ' players, player 1 in seat ' + c); }
+  }
+  const s7 = blank78(7);
+  s7.cur = 6; eq(E.second(s7), 3, 'seven players: seat 6 pairs with seat 3');
+  const s8 = blank78(8);
+  s8.cur = 5; eq(E.second(s8), 1, 'eight players: seat 5 pairs with seat 1');
+  // 5-6 are unchanged: three to the left
+  const s6 = blankN(6);
+  s6.cur = 5; eq(E.second(s6), 2);
+  // a whole round with eight: player 1, then player 2 four seats on, then the next seat
+  const st = blank78(8);
+  st.step = 'roll';
+  A(st, { type: 'roll', fixed: [2, 3] });
+  eq(E.decision(st), { type: 'action', p: 0, player: 0 });
+  endPart(st);
+  eq([st.cur, st.p2, st.step, E.actor(st)], [0, 4, 'action', 4]);
+  eq(E.decision(st), { type: 'action', p: 4, player: 4, paired: true });
+  ok(/is player 2/.test(st.log.filter((l) => l.kind === 'pair').slice(-1)[0].text));
+  throws(() => A(st, { type: 'offer_trade', to: 1, give: {}, get: {} }), 'player 2 makes no offers');
+  ok(!E.actions(st).some((a) => a.type === 'offer_trade'), 'and none are listed');
+  throws(() => A(st, { type: 'roll', fixed: [3, 4] }), 'no roll for player 2');
+  endPart(st);
+  eq([st.cur, st.p2, st.step, st.turn, E.second(st)], [1, null, 'roll', 11, 5]);
+  const seen = [];
+  for (let k = 0; k < 8; k++) {
+    A(st, { type: 'roll', fixed: [2, 3] });
+    endPart(st);
+    seen.push(st.cur + '>' + st.p2);
+    endPart(st);
+  }
+  eq(seen, ['1>5', '2>6', '3>7', '4>0', '5>1', '6>2', '7>3', '0>4'], 'every seat is player 1 once and player 2 once');
+});
+
+test('7-8 player 2: supply trades, building and sailing in their own part; their lair falls at their end', () => {
+  const st = blank78(7);
+  openAll(st);
+  endPart(st);
+  const q = st.p2;
+  eq(q, 4);
+  give(st, q, { wood: 4, gold: 2, wool: 1 });
+  A(st, { type: 'supply_trade', give: 'wood', get: 'ore' });
+  A(st, { type: 'gold_buy', get: 'wheat' });
+  eq([st.players[q].hand.ore, st.players[q].hand.wheat, st.players[q].gold], [1, 1, 0]);
+  // a harbor for player 2 and a ship from it
+  const T = topo(st);
+  const hv = E.harborSpots(st)[3];
+  B(st, hv, q, 'harbor');
+  const opts = E.shipBuildOptions(st, q);
+  ok(opts.length > 0, 'a ship can be built at their harbor');
+  A(st, Object.assign({ type: 'build_ship' }, opts[0]));
+  eq(st.ships.filter((s) => s.p === q).length, 1);
+  toMovement(st);
+  const s = st.ships.find((x) => x.p === q);
+  const t = E.shipMoveTargets(st, s.id)[0];
+  ok(t, 'their ship may sail');
+  A(st, { type: 'move_ship', ship: s.id, e: t.e });
+  ok(s.moved && T.edges[s.e], 'and it sailed');
+  // a lair filled in player 2's part falls when they end it
+  const L = HX(st, 4, 16);
+  lairHex(st, L, [q, 1, q]);
+  st.captured.push(L);
+  A(st, { type: 'end_turn', fixed: [6, 1] });
+  ok(st.hexes[L].lair.captured, 'the lair fell');
+  eq(st.missions.lairs[q], 2, 'player 2 is the hero');
+  eq([st.cur, st.p2], [1, null]);
+});
+
+test('7-8 privacy: every seat sees only its own hand; bags and lairs are counts; paired, huge and p2 pass through', () => {
+  for (const n of [7, 8]) {
+    const st = blank78(n);
+    for (let q = 0; q < n; q++) give(st, q, { wood: q + 1 });
+    endPart(st);
+    for (let q = -1; q < n; q++) {
+      const v = E.viewFor(st, q);
+      eq([v.paired, v.huge, v.p2], [true, true, 4]);
+      v.players.forEach((pl, i) => {
+        if (i === q) eq(pl.hand.wood, i + 1, 'own hand');
+        else eq([pl.hand.wood, pl.hand.hidden], [0, i + 1], 'seat ' + q + ' sees only the size of seat ' + i);
+      });
+      eq(v.bags, { parrot: { tiles: 26, discs: 13 }, goose: { tiles: 26, discs: 13 }, lairs: 10 });
+      ok(!('rng' in v) && !('seed' in v));
+      eq(E.decision(v), { type: 'action', p: 4, player: 4, paired: true });
+      eq(E.second(v), 4, 'the view pairs as the game does');
+    }
+  }
+});
+
+test('saves from before 7-8 players load as not huge: player 2 stays three to the left', () => {
+  const st = blankN(6);
+  delete st.huge;
+  st.cur = 2;
+  eq(E.second(st), 5);
+  eq(E.migrate(st), false, 'nothing to migrate');
+  endPart(st);
+  eq(st.p2, 5);
+});
+
+test('random play: whole 7- and 8-player games finish with a winner', () => {
+  for (const n of [7, 8]) {
+    const st = E.newGame({ seed: 70 + n, players: seatsOf78(n) });
+    const box = { rng: 5 + n };
+    let k = 0, parts = 0;
+    while (st.phase !== 'over' && k < 120000) {
+      const d = E.decision(st);
+      if (d.paired) { parts++; eq(d.p, (st.cur + 4) % n); }
       const a = E.randomAction(st, box);
       if (d.paired) ok(a.type !== 'offer_trade', 'no offers for player 2');
       E.apply(st, a);
