@@ -255,7 +255,7 @@ test('building for the neutrals does not collect a wagon by itself; viewFor hide
 });
 
 console.log('Merchant Trains with 5 and 6 players');
-const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
+const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
 const big = (n, opts) => blank(Object.assign({ players: seatsOf(n) }, opts || {}));
 const freeSpot = (st, p) => {
   // a settlement spot for p with the road to it laid
@@ -334,6 +334,35 @@ test('trains of both watering holes merge when they meet', () => {
   }
   ok(st.trains[0].ended, 'train 0 ended on meeting another train');
   void holes;
+});
+
+console.log('Merchant Trains with 7 and 8 players');
+test('set-up 7-8: nine unstarted trains (three at each of three watering holes), 44 wagons, robber off the board, 43 cards', () => {
+  for (const n of [7, 8]) {
+    const st = E.newGame({ seed: 2, scenario: 'caravans', players: seatsOf(n) });
+    eq([st.trains.length, st.trains.every((t) => !t.edges.length && !t.ended), st.wagonsLeft, st.robber, st.target, st.devDeck.length], [9, true, 44, -1, 12, 43]);
+    eq(C.wagonSpots(st).map((s) => s.e), starts(st));
+    eq(st.layout.trainStarts.map((s) => s.hole), [0, 0, 0, 1, 1, 1, 2, 2, 2].map((i) => st.layout.wateringHoles[i]));
+  }
+});
+test('7-8: player 2 (four seats on) holds their own voting round and may start a train at the third watering hole', () => {
+  for (const n of [7, 8]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    eq(p2, 4);
+    const v2 = freeSpot(st, p2);
+    setHand(st, p2, { wood: 1, brick: 1, wool: 2, wheat: 1 });
+    E.apply(st, { t: 'end_turn' });
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    E.apply(st, { t: 'build_settlement', v: v2 });
+    E.apply(st, { t: 'end_turn' });
+    eq([E.decision(st).type, E.decision(st).player], ['train_bid', p2]);
+    E.apply(st, { t: 'bid', wool: 1 });
+    eq(E.decision(st).player, p2);
+    ok(E.actions(st).some((a) => a.train === 8), 'any of the nine trains');
+    E.apply(st, { t: 'place_wagon', train: 8, e: starts(st)[8] });
+    eq([st.phase, st.cur, st.p2, st.wagonsLeft], ['preroll', 1, null, 43]);
+  }
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

@@ -22,15 +22,16 @@
  *   Cards:     playOptions(state, p, card), canPlay(state, p, card), playableCards(state, p), +devDef(state, id)
  *   Trade:     canTrade(state, p), tradeOk(state, from, to, give, get)   (gold may appear in give/get)
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p), +K (helpers for modules)
- *   5-6:       +second(state) (player 2's seat, -1 unless paired), +actor(state) (whose turn-part it is),
+ *   5-8:       +second(state) (player 2's seat, -1 unless paired), +actor(state) (whose turn-part it is),
  *              +canOfferTrade(state, p) (never for player 2), TB.supportsBig(scenario)
  *
- * Five and six players (state.paired): every turn has two parts. Player 1 (state.cur) plays a normal turn; then
- * player 2 (state.p2 = (cur + 3) % n while their part is under way) gets an action phase and the scenario's end
- * of turn: E.decision is {type: 'main', player: p2, paired: true}; no roll, no trades with players (offer_trade
- * is refused), supply trades, building, one development card, scenario actions. A log entry {kind: 'pair', p}
- * marks the start of their part; module hook pairStart(state, p2). The seat whose part it is wins on reaching the
- * target. The island, supply and decks are the 5-6 box's (DESIGN.md section 9).
+ * Five to eight players (state.paired): every turn has two parts. Player 1 (state.cur) plays a normal turn; then
+ * player 2 (state.p2 = (cur + 3) % n while their part is under way; (cur + 4) % n with seven or eight) gets an
+ * action phase and the scenario's end of turn: E.decision is {type: 'main', player: p2, paired: true}; no roll, no
+ * trades with players (offer_trade is refused), supply trades, building, one development card, scenario actions.
+ * A log entry {kind: 'pair', p} marks the start of their part; module hook pairStart(state, p2). The seat whose
+ * part it is wins on reaching the target. The island, supply and decks are the 5-6 box's (DESIGN.md section 9);
+ * with seven or eight (state.huge, also paired) those of this project's own 7-8 box (DESIGN.md section 10).
  *
  * newGame(opts): { seed, players: [{name, color, bot}], first, target, strictPhases,
  *   scenario: 'base'|'fishing'|'rivers'|'caravans'|'barbarians'|'traders' (or any id registered in TB.SC),
@@ -188,7 +189,9 @@
   function devDeckList(state) {
     const d = mod(state).devDeck;
     if (typeof d === 'function') return d(state);
-    // five or six players: the scenario's 5–6 deck (TB.DEV_DECKS[id + '_big']) when there is one
+    // seven or eight players: the scenario's 7–8 deck (TB.DEV_DECKS[id + '_huge']) when there is one; five or six
+    // (or a scenario without a 7–8 deck): its 5–6 deck (TB.DEV_DECKS[id + '_big'])
+    if (state.huge && TB.DEV_DECKS[(d || 'base') + '_huge']) return TB.devDeckList((d || 'base') + '_huge');
     if (state.paired && TB.DEV_DECKS[(d || 'base') + '_big']) return TB.devDeckList((d || 'base') + '_big');
     return TB.devDeckList(d || 'base');
   }
@@ -221,9 +224,11 @@
     if (variants.two && defs.length >= 5) throw new Error('Catan for Two is a two-player game: it cannot be played with ' + defs.length + ' players.');
     if (variants.two && defs.length !== 2) throw new Error('Catan for Two is played by exactly 2 players.');
     if (defs.length > TB.MAX_PLAYERS) throw new Error('At most ' + TB.MAX_PLAYERS + ' players can play.');
-    // five or six players: the bigger island, supply and decks, and the paired turn
+    // five or six players: the bigger island, supply and decks, and the paired turn; seven or eight: all of that
+    // again from the 7–8 box (a bigger island still), player 2 one seat further on
     const paired = TB.isBig(defs.length);
-    if (paired && !TB.supportsBig(scenario)) throw new Error((TB.SCENARIO_NAMES[scenario] || scenario) + ' cannot be played with 5 or 6 players yet.');
+    const huge = TB.isHuge(defs.length);
+    if (paired && !TB.supportsBig(scenario)) throw new Error((TB.SCENARIO_NAMES[scenario] || scenario) + ' cannot be played with ' + defs.length + ' players yet.');
     const state = {
       version: 1, game: 'traders', scenario, variants, seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
@@ -236,9 +241,9 @@
       dice: null, diceTurn: [], rolls: new Array(13).fill(0), flags: freshFlags(),
       pending: [], steps: [], trade: null, tradeSeq: 0, winner: null, lastTrade: null, log: [], seq: 0,
       eventDeck: [], event: null, damaged: {}, tokenSupply: 0,
-      paired, p2: null,
+      paired, p2: null, huge,
     };
-    if (paired) state.supply = Object.assign({}, TB.BIG.supply);
+    if (paired) state.supply = Object.assign({}, huge ? TB.HUGE.supply : TB.BIG.supply);
     const boardOpts = paired ? Object.assign({}, opts.board || {}, { players: defs.length }) : opts.board || {};
     const board = typeof m.layout === 'function' ? m.layout(state, boardOpts) : TB.generateBoard(state, scenario, boardOpts);
     state.grid = board.grid;
@@ -264,7 +269,7 @@
     state.devDeck = BH.shuffle(state, devDeckList(state));
     if (variants.events) state.eventDeck = buildEventDeck(state);
     log(state, 'The island is laid out. First to ' + state.target + ' victory points on their own turn wins.', { kind: 'info' });
-    if (paired) log(state, 'With ' + defs.length + ' players every turn is shared: after each player\'s turn, the player three seats to their left takes a second part of the turn (building and trading with the supply only).', { kind: 'info' });
+    if (paired) log(state, 'With ' + defs.length + ' players every turn is shared: after each player\'s turn, the player ' + (huge ? 'four' : 'three') + ' seats to their left takes a second part of the turn (building and trading with the supply only).', { kind: 'info' });
     if (variants.two) {
       const tw = TB.TWO;
       state.tokenSupply = tw.tokenSupply;
@@ -1065,8 +1070,9 @@
   // whose turn-part it is: player 2 during their part of a paired turn, else the player whose turn it is
   const actor = (state) => (state.p2 != null ? state.p2 : state.cur);
   E.actor = actor;
-  /* The seat that is (or will be) player 2 this turn: three seats to the left of player 1; -1 unless paired. */
-  E.second = (state) => (state.paired ? (state.cur + TB.BIG.pairOffset) % state.players.length : -1);
+  /* The seat that is (or will be) player 2 this turn: three seats to the left of player 1 (four with seven or
+   * eight players); -1 unless paired. */
+  E.second = (state) => (state.paired ? (state.cur + (state.huge ? TB.HUGE.pairOffset : TB.BIG.pairOffset)) % state.players.length : -1);
 
   function checkWin(state) {
     if (state.phase === 'setup' || state.phase === 'over') return;
@@ -2015,6 +2021,8 @@
     let dirty = false;
     // saved before five and six players: never paired
     if (state.players && !Object.prototype.hasOwnProperty.call(state, 'paired')) { state.paired = false; state.p2 = null; dirty = true; }
+    // saved before seven and eight players: never huge
+    if (state.players && !Object.prototype.hasOwnProperty.call(state, 'huge')) { state.huge = false; dirty = true; }
     if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
     if (Object.prototype.hasOwnProperty.call(state, 'longestRoad')) {
       if (!Object.prototype.hasOwnProperty.call(state, 'longestRoute')) state.longestRoute = state.longestRoad;

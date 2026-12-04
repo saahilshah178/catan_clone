@@ -126,7 +126,7 @@
     init(state) {
       state.trains = state.layout.trainStarts.map((s) => ({ start: s.k, origin: s.v, edges: [], head: s.v, ended: false }));
       state.wagons = {};
-      state.wagonsLeft = state.paired ? TB.CARAVAN_WAGONS_BIG : TB.CARAVAN_WAGONS;
+      state.wagonsLeft = state.huge ? TB.CARAVAN_WAGONS_HUGE : state.paired ? TB.CARAVAN_WAGONS_BIG : TB.CARAVAN_WAGONS;
       state.vote = null;
     },
 

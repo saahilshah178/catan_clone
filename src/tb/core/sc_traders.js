@@ -10,7 +10,7 @@
  * wagon move 1 wheat = +2 MP), drive off barbarians (one die, range per level), and on entering a plaza deliver
  * (1 VP + gold per level) and draw a commodity. Target 13.
  *
- * State: state.barbarians = [edge, edge, edge] (index = barbarian identity), state.stacks {quarry, glassworks,
+ * State: state.barbarians = [edge, edge, edge] (four with 7-8 players; index = barbarian identity), state.stacks {quarry, glassworks,
  * ccastle} (top first; hidden by viewFor), state.commoditySpent (tokens spent in Catan for Two),
  * players[p].wagon = {v, level 1..5, cargo: null|'sand'|'marble'|'glass'|'tools'} (public), players[p].delivered
  * (count, public; 1 VP each). Per turn: flags.sc.swift (Swift Journey played),
@@ -63,7 +63,8 @@
   const isX = (s, e) => s.layout.xEdges.includes(e);
   const barbAt = (s, e) => s.barbarians.indexOf(e);
   // the commodity hexes: one of each kind with 3-4 players; with 5-6 three quarries, three glassworks and the
-  // castle (layout.commodityList [{hex, key, old}]); every hex of a kind draws from that kind's one stack
+  // castle, with 7-8 two castles (layout.commodityList [{hex, key, old}]); every hex of a kind draws from that
+  // kind's one stack
   const commodityList = (s) => s.layout.commodityList || KEYS.map((k) => ({ hex: s.layout.commodity[k], key: k }));
   const keyOfHex = (s, h) => { const c = commodityList(s).find((x) => x.hex === h); return c ? c.key : null; };
   const plazaKey = (s, v) => { const h = T(s).verts[v].plaza; if (h == null) return null; return keyOfHex(s, h); };
@@ -315,7 +316,7 @@
     init(s) {
       s.barbarians = s.layout.barbarianStarts.slice();
       s.stacks = {};
-      for (const k of KEYS) s.stacks[k] = BH.shuffle(s, s.paired ? TB.stackListBig(k) : TB.stackList(k));
+      for (const k of KEYS) s.stacks[k] = BH.shuffle(s, s.huge ? TB.stackListHuge(k) : s.paired ? TB.stackListBig(k) : TB.stackList(k));
       s.commoditySpent = 0;
       for (const pl of s.players) { pl.wagon = { v: -1, level: 1, cargo: null }; pl.delivered = 0; }
     },
@@ -327,7 +328,7 @@
     onBuild(s, p, piece, where, how, info) {
       if (how === 'setup' && piece === 'city' && p < s.players.length) s.players[p].wagon.v = where;
     },
-    // 2 and 12 are rolled again (with 5-6 players those discs are on the island and produce as normal)
+    // 2 and 12 are rolled again (with 5-8 players those discs are on the island and produce as normal)
     reroll: (s, sum) => !s.paired && (sum === 2 || sum === 12),
     seven(s, p) { s.pending.push({ type: 'move_barbarian', player: p, reason: 'seven' }); return true; },
     eventEffect(s, card) {

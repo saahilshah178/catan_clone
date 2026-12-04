@@ -5,6 +5,7 @@
 //        node test/tb/sim.js 40 hard,easy base two          (Catan for Two: exactly 2 levels)
 //        node test/tb/sim.js 20 hard,medium,medium,easy traders all
 //        node test/tb/sim.js 8 hard,hard,medium,medium,easy,easy barbarians   (5-6 levels: the 5-6 player game)
+//        node test/tb/sim.js 4 hard,hard,medium,medium,medium,easy,easy,easy traders   (7-8 levels: the 7-8 player game)
 //   scenario: base | fishing | rivers | caravans | barbarians | traders (default base)
 //   variants: none | all (friendly robber, ports, events) | a CSV of friendlyRobber,ports,events,two
 //             (short forms: friendly, ports, events, two)
@@ -45,8 +46,8 @@ if (varArg !== 'none' && varArg !== '') {
   }
 }
 if (!TB.SCENARIOS.includes(scenario)) { console.error('scenario must be one of ' + TB.SCENARIOS.join(', ')); process.exit(2); }
-if (levels.length < 2 || levels.length > 6 || levels.some((l) => l !== 'human' && !TB.Bots.PROFILE[l])) {
-  console.error('levels must be 2-6 of: human, ' + Object.keys(TB.Bots.PROFILE).join(', '));
+if (levels.length < 2 || levels.length > 8 || levels.some((l) => l !== 'human' && !TB.Bots.PROFILE[l])) {
+  console.error('levels must be 2-8 of: human, ' + Object.keys(TB.Bots.PROFILE).join(', '));
   process.exit(2);
 }
 if (variants.two && levels.length !== 2) { console.error('Catan for Two needs exactly 2 levels'); process.exit(2); }
@@ -80,7 +81,9 @@ function check(state, where, start) {
   }
   if (state.phase === 'over' && E.vp(state, state.winner) < E.target(state, state.winner)) bad('winner below target');
   if (state.paired !== (state.players.length >= 5)) bad('paired turn not set for ' + state.players.length + ' players');
-  if (state.p2 != null && state.p2 !== E.second(state)) bad('player 2 is not three seats left of player 1');
+  if (!!state.huge !== (state.players.length >= 7)) bad('huge box not set for ' + state.players.length + ' players');
+  if (state.p2 != null && state.p2 !== E.second(state)) bad('player 2 is not three (7-8: four) seats left of player 1');
+  if (state.p2 != null && (state.p2 - state.cur + state.players.length) % state.players.length !== (state.huge ? 4 : 3)) bad('player 2 at the wrong offset');
   if (state.phase === 'over' && state.winner !== (state.p2 != null ? state.p2 : state.cur)) bad('the winner won outside their own turn-part');
 }
 
@@ -98,7 +101,7 @@ const decTypes = {};
 const box = { rng: 12345 };
 const t0 = Date.now();
 const slow = [];
-const COLORS = ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'];
+const COLORS = ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber', 'teal', 'rose'];
 
 for (let g = 0; g < games; g++) {
   const seat = levels.map((_, s) => levels[(s + g) % N]);
@@ -112,7 +115,7 @@ for (let g = 0; g < games; g++) {
   });
   let dev = state.devDeck.length + state.devDiscard.length;
   for (const p of state.players) dev += p.dev.length + p.devNew.length + p.vpCards + p.played.length;
-  const start = { dev, supply: Object.assign({}, state.paired ? TB.BIG.supply : TB.SUPPLY_START) };
+  const start = { dev, supply: Object.assign({}, state.huge ? TB.HUGE.supply : state.paired ? TB.BIG.supply : TB.SUPPLY_START) };
   let n = 0, failed = false;
   while (state.phase !== 'over' && state.turn <= CAP && n < ACTION_CAP) {
     const d = E.decision(state);

@@ -381,7 +381,7 @@ test('viewFor hides the stack order, keeps cargo, delivered counts and barbarian
 });
 
 console.log('Traders & Barbarians with 5 and 6 players');
-const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
+const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
 const big = (n, o) => blank(Object.assign({ players: seatsOf(n) }, o || {}));
 const plazasOfKind = (st, k) => st.layout.commodityList.filter((c) => c.key === k).map((c) => st.layout.plazas.find((p) => p.hex === c.hex));
 test('config 5-6: the 37-hex island, 18-token stacks shared by every hex of a kind, the 37-card deck, 3 barbarians, 5 gold each', () => {
@@ -466,6 +466,64 @@ test('player 2 upgrades and moves their wagon at the end of their part; Swift Jo
     eq(st.players[p2].delivered, 1);
     eq(E.decision(st).type, 'wagon', 'the Swift Journey move');
     E.apply(st, { t: 'wagon_stop' });
+    eq([st.cur, st.p2, st.phase], [1, null, 'preroll']);
+  }
+});
+
+console.log('Traders & Barbarians with 7 and 8 players');
+test('config 7-8: the 52-hex island, 24-token stacks shared by every hex of a kind, the 46-card deck, 4 barbarians, 5 gold each', () => {
+  for (const n of [7, 8]) {
+    const st = game({ players: seatsOf(n) });
+    eq([st.target, st.coins, st.robber, st.devDeck.length, st.barbarians.length], [13, true, -1, 46, 4]);
+    eq(st.players.map((p) => p.gold), new Array(n).fill(5));
+    for (const k of ['quarry', 'glassworks', 'ccastle']) {
+      eq(st.stacks[k].length, 24);
+      eq(st.stacks[k].slice().sort(), TB.stackListHuge(k).sort());
+    }
+    eq([plazasOfKind(st, 'quarry').length, plazasOfKind(st, 'glassworks').length, plazasOfKind(st, 'ccastle').length], [3, 3, 2]);
+    eq(new Set(st.barbarians).size, 4);
+  }
+});
+test('7-8: 2 and 12 are not rolled again; a wagon delivers marble at either castle', () => {
+  const st = preroll(big(7));
+  E.apply(st, { t: 'roll', fixed: [[6, 6], [2, 3]] });
+  eq([st.rolls[12], st.rolls[5]], [1, 0]);
+  for (const c of plazasOfKind(big(7), 'ccastle')) {
+    const s2 = big(7);
+    const corner = otherEnd(s2, c.paths[2], c.v);
+    s2.stacks.ccastle = ['tools', 'sand'];
+    wagonAt(s2, 0, corner, { cargo: 'marble', level: 3 });
+    E.apply(s2, { t: 'wagon_step', e: c.paths[2] });
+    eq(E.decision(s2), { type: 'deliver', player: 0, hex: c.hex, key: 'ccastle' });
+    E.apply(s2, { t: 'deliver', yes: true });
+    eq([s2.players[0].delivered, s2.players[0].wagon.cargo, s2.stacks.ccastle], [1, 'tools', ['sand']]);
+  }
+});
+test('7-8: a knight moves any of the four barbarians', () => {
+  const st = big(8);
+  st.players[0].dev = ['knight'];
+  E.apply(st, { t: 'play', card: 'knight' });
+  const froms = new Set(E.actions(st).filter((a) => a.t === 'move_barbarian').map((a) => a.from));
+  eq(froms.size, 4);
+});
+test('player 2 (four seats on) upgrades and moves their wagon at the end of their part with 7 and 8', () => {
+  for (const n of [7, 8]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    eq(p2, 4);
+    const g = plazasOfKind(st, 'glassworks')[2];
+    const corner = otherEnd(st, g.paths[0], g.v);
+    st.players[p2].wagon.v = corner;
+    st.players[p2].wagon.cargo = 'sand';
+    setHand(st, p2, { wood: 1, wool: 1, ore: 1 });
+    E.apply(st, { t: 'end_turn' });
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    E.apply(st, { t: 'upgrade_wagon' });
+    E.apply(st, { t: 'end_turn' });
+    eq([E.decision(st).type, E.decision(st).player, E.decision(st).mp], ['wagon', p2, 5]);
+    E.apply(st, { t: 'wagon_step', e: g.paths[0] });
+    E.apply(st, { t: 'deliver', yes: true });
+    eq(st.players[p2].delivered, 1);
     eq([st.cur, st.p2, st.phase], [1, null, 'preroll']);
   }
 });

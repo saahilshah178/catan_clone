@@ -149,7 +149,7 @@
   }
 
   const groundsAt = (state, v) => state.layout.fishGrounds.filter((g) => g.verts.includes(v));
-  // the lakes: one with 3-4 players, two with 5-6 (layout.lakes; layout.lake is the first)
+  // the lakes: one with 3-4 players, two with 5-8 (layout.lakes; layout.lake is the first)
   const lakesOf = (state) => state.layout.lakes || (state.layout.lake >= 0 ? [state.layout.lake] : []);
   const lakeAt = (state, v) => E.topo(state).verts[v].hexes.some((h) => lakesOf(state).includes(h));
 
@@ -240,7 +240,7 @@
     fishCost, bestPay, fishTotal, lakesOf,
 
     init(state) {
-      state.fishSupply = BH.shuffle(state, state.paired ? TB.fishTokenListBig() : TB.fishTokenList());
+      state.fishSupply = BH.shuffle(state, state.huge ? TB.fishTokenListHuge() : state.paired ? TB.fishTokenListBig() : TB.fishTokenList());
       state.fishDiscard = [];
       for (const pl of state.players) { pl.fish = []; pl.boot = false; }
       if (state.variants.two) {
