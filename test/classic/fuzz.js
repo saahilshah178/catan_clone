@@ -1,6 +1,7 @@
 // Oakhaven (classic island game) random-play fuzz test: random legal actions over many seeds, in both
-// number modes, with and without strict phases and for three to six players (five and six are paired: every turn has a
-// second part for player 2, and they play on the 30-hex island with the bigger supply and development deck), checking the rules'
+// number modes, with and without strict phases and for three to eight players (five and six are paired: every turn has a
+// second part for player 2, and they play on the 30-hex island with the bigger supply and development deck; seven and eight
+// play this game's own 7-8 box, the 44-hex island, with player 2 four seats on), checking the rules'
 // invariants after every single action. Loads only the rules engine, never the bots.
 // Usage: node test/classic/fuzz.js [games] [maxActions]
 const CL = require('./load-engine.js');
@@ -99,16 +100,18 @@ function check(state, where) {
     if (vp !== E.vp(state, pl.id)) bad('vp mismatch for ' + pl.id);
     if (E.publicVp(state, pl.id) !== vp - pl.vpCards) bad('public vp');
   }
-  // paired players: only five or six players have a player 2, three seats on from player 1
+  // paired players: only five to eight players have a player 2, three seats on from player 1 (four with seven or eight)
   if (state.paired !== (n >= 5)) bad('paired flag');
-  if (state.p2 != null && (!state.paired || state.p2 !== (state.cur + 3) % n || state.phase !== 'main')) bad('player 2 out of place: ' + state.p2);
-  if (E.second(state) !== (n >= 5 ? (state.cur + 3) % n : -1)) bad('E.second');
+  if (state.huge !== (n >= 7)) bad('huge flag');
+  const off = n >= 7 ? 4 : 3;
+  if (state.p2 != null && (!state.paired || state.p2 !== (state.cur + off) % n || state.phase !== 'main')) bad('player 2 out of place: ' + state.p2);
+  if (E.second(state) !== (n >= 5 ? (state.cur + off) % n : -1)) bad('E.second');
   if (E.actor(state) !== (state.p2 != null ? state.p2 : state.cur)) bad('E.actor');
-  if (state.grid.length !== (n >= 5 ? 52 : 37)) bad('island size does not match the player count');
+  if (state.grid.length !== (n >= 7 ? 70 : n >= 5 ? 52 : 37)) bad('island size does not match the player count');
   for (const x of state.hexes) if (x.terrain === 'sea' && x.num) bad('number on the sea');
   const lands = state.hexes.filter((x) => x.terrain !== 'sea');
-  if (lands.length !== (n >= 5 ? 30 : 19)) bad('land hexes: ' + lands.length);
-  if (state.ports.length !== (n >= 5 ? 11 : 9)) bad('ports: ' + state.ports.length);
+  if (lands.length !== (n >= 7 ? 44 : n >= 5 ? 30 : 19)) bad('land hexes: ' + lands.length);
+  if (state.ports.length !== (n >= 7 ? 13 : n >= 5 ? 11 : 9)) bad('ports: ' + state.ports.length);
   // the winner, and only the winner, reaches the target on their own turn (player 1, or player 2 in their part)
   if (state.phase === 'over') {
     if (state.winner !== state.cur && state.winner !== E.second(state)) bad('winner is neither player 1 nor player 2');
@@ -203,15 +206,15 @@ const junk = [
   { t: 'skip' }, { t: 'roll', fixed: [9, 9] }, { t: 'roll', fixed: 'ab' },
 ];
 
-let finished = 0, totalActions = 0, turns = 0, sevens = 0, robbed = 0, trades = 0, tradeOffers = 0, probes = 0, p2Probes = 0, p2Actions = 0, pairedGames = 0;
+let finished = 0, totalActions = 0, turns = 0, sevens = 0, robbed = 0, trades = 0, tradeOffers = 0, probes = 0, p2Probes = 0, p2Actions = 0, pairedGames = 0, hugeGames = 0;
 const types = {}, byMode = {}, awards = { army: 0, road: 0 };
 const t0 = Date.now();
 for (let g = 0; g < games; g++) {
   const mode = g % 2 ? 'random' : 'spiral';
   const shuffle = g % 3 !== 0;
   const strict = g % 5 === 4;
-  const nPlayers = g % 8 === 5 ? 5 : g % 8 === 7 ? 6 : g % 4 === 3 ? 3 : 4;
-  const defs = ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Fay'].slice(0, nPlayers).map((nm, i) => ({ name: nm, color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'][i] }));
+  const nPlayers = g % 8 === 5 ? 5 : g % 8 === 7 ? 6 : g % 16 === 1 ? 7 : g % 16 === 9 ? 8 : g % 4 === 3 ? 3 : 4;
+  const defs = ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Fay', 'Gil', 'Hal'].slice(0, nPlayers).map((nm, i) => ({ name: nm, color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber', 'teal', 'rose'][i] }));
   const state = E.newGame({
     seed: 9000 + g, players: defs, strictPhases: strict, target: g % 17 === 16 ? 6 : 10,
     board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle, numberMode: mode, fair: g % 7 !== 6 },
@@ -220,6 +223,13 @@ for (let g = 0; g < games; g++) {
   let n = 0, last = null;
   try {
     check(state, 'start');
+    // the island is made of exactly the box's tiles, discs and ports (the 7-8 box: 44 tiles, 42 discs, 13 ports)
+    const set = CL.boxFor(nPlayers), sorted = (xs) => JSON.stringify(xs.slice().sort());
+    const landHexes = state.hexes.filter((x) => x.terrain !== 'sea');
+    if (sorted(landHexes.map((x) => x.terrain)) !== sorted(set.tiles)) throw new Error('the tiles are not the box\'s');
+    if (sorted(landHexes.filter((x) => x.num).map((x) => x.num)) !== sorted(set.numbers)) throw new Error('the discs are not the box\'s');
+    if (sorted(state.ports.map((p) => p.type)) !== sorted(set.ports)) throw new Error('the ports are not the box\'s');
+    if (nPlayers >= 7) hugeGames++;
     for (; n < maxActions && state.phase !== 'over'; n++) {
       const d = E.decision(state);
       let a = choose(state, box);
@@ -290,7 +300,7 @@ for (let g = 0; g < games; g++) {
   m.games++;
   if (state.phase === 'over') { finished++; m.finished++; }
 }
-console.log(`${games} games, ${totalActions} actions, ${finished} finished, avg ${(turns / games).toFixed(0)} turns, ${sevens} sevens, ${robbed} robber moves, ${trades} player trades (${tradeOffers} offers), ${probes} refused probes, ${pairedGames} paired games (${p2Actions} player-2 actions, ${p2Probes} player-2 refusals), ${Date.now() - t0} ms`);
+console.log(`${games} games, ${totalActions} actions, ${finished} finished, avg ${(turns / games).toFixed(0)} turns, ${sevens} sevens, ${robbed} robber moves, ${trades} player trades (${tradeOffers} offers), ${probes} refused probes, ${pairedGames} paired games (${hugeGames} of seven or eight; ${p2Actions} player-2 actions, ${p2Probes} player-2 refusals), ${Date.now() - t0} ms`);
 console.log('  ' + Object.keys(byMode).map((k) => k + ': ' + byMode[k].finished + '/' + byMode[k].games + ' finished').join(', ') + `; games ending with Largest Army ${awards.army}, Longest Route ${awards.road}`);
 console.log(Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join('  '));
 if (finished < games) {

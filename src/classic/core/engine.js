@@ -20,12 +20,16 @@
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p)
  *
  * Five or six players (the 5-6 player extension, "paired players"): every turn has two parts. Player 1 (state.cur)
- *   takes a normal turn. When they end it, the player three seats to their left (E.second) is player 2 and takes
- *   an action phase of their own (state.p2 holds their seat while it lasts, E.actor(state) is whoever is acting):
+ *   takes a normal turn. When they end it, the player three seats to their left (E.second; four with seven or
+ *   eight) is player 2 and takes an action phase of their own (state.p2 holds their seat while it lasts,
+ *   E.actor(state) is whoever is acting):
  *   no roll, supply and port trades but no trades with players, building, one development card (never one bought
  *   in the same part). They can win. Then the turn passes to the next seat. With strictPhases, player 2 follows
  *   the same order as player 1: supply trades first, then building.
  *   Paired-turn helpers: second(state), actor(state), canOffer(state, p).
+ * Seven or eight players: this project's own 7-8 box (no 7-8 extension is in print for this edition). Every 5-6
+ *   rule carries over (state.paired); state.huge adds the 44-hex island, 30 of each resource and the 43-card deck,
+ *   and player 2 is the fourth player to player 1's left, so the pairs still spread round the longer table.
  *
  * Decisions (E.decision): setup_building {kind, round}, setup_road {v, round}, preroll, main,
  *   discard {count}, move_robber {reason}, steal {options}, free_road {count},
@@ -91,7 +95,7 @@
       { name: 'Osric', color: 'ivory', bot: 'medium' },
       { name: 'Maud', color: 'violet', bot: 'medium' },
     ];
-    const box = CL.boxFor(defs.length); // five or six players use the 5-6 player box
+    const box = CL.boxFor(defs.length); // five or six players use the 5-6 player box, seven or eight the 7-8 one
     const state = {
       version: 1, game: 'classic', seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
@@ -99,7 +103,7 @@
       grid: null, hexes: null, ports: null, numberMode: 'spiral',
       buildings: null, roads: null, robber: -1, devDeck: [], players: [],
       largestArmy: null, longestRoute: null, roadLen: [],
-      supply: Object.assign({}, box.supply), paired: box.big, p2: null,
+      supply: Object.assign({}, box.supply), paired: box.big, huge: box.huge, p2: null,
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0, startRolls: [],
       dice: null, rolls: new Array(13).fill(0), flags: { devPlayed: false, offers: 0, built: false },
       pending: [], trade: null, tradeSeq: 0, winner: null, lastTrade: null, log: [], seq: 0,
@@ -146,9 +150,9 @@
     return state;
   };
 
-  /* Paired players: the seat that is (or will be) player 2 this turn, three to the left of player 1 (-1 when
-   * the game is not paired), and the seat whose part of the turn it is. */
-  E.second = (state) => (state.paired ? (state.cur + 3) % state.players.length : -1);
+  /* Paired players: the seat that is (or will be) player 2 this turn, three to the left of player 1 (four with
+   * seven or eight; -1 when the game is not paired), and the seat whose part of the turn it is. */
+  E.second = (state) => (state.paired ? (state.cur + (state.huge ? 4 : 3)) % state.players.length : -1);
   E.actor = (state) => (state.p2 != null ? state.p2 : state.cur);
 
   E.clone = function (state, keepLog) {
@@ -958,7 +962,7 @@
           pl.devNew = [];
           state.flags = { devPlayed: false, offers: 0, built: false };
           if (state.paired && state.p2 == null) {
-            // player 1 is done: the player three seats on takes their own action phase (no roll)
+            // player 1 is done: the player three seats on (four with seven or eight) takes their own action phase (no roll)
             state.p2 = E.second(state);
             state.dice = null;
             log(state, name(state, state.p2) + ' takes the second part of this turn: trade with the supply, build, play a card.', { kind: 'pair', p: state.p2 });
@@ -1099,6 +1103,8 @@
     let dirty = false;
     if (state.paired === undefined) { state.paired = (state.players || []).length >= 5; dirty = true; }
     if (state.p2 === undefined) { state.p2 = null; dirty = true; }
+    // saved before seven and eight players: never the huge island
+    if (state.huge === undefined) { state.huge = false; dirty = true; }
     if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
     if (Object.prototype.hasOwnProperty.call(state, 'longestRoad')) {
       if (!Object.prototype.hasOwnProperty.call(state, 'longestRoute')) state.longestRoute = state.longestRoad;

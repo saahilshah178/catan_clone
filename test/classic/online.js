@@ -5,6 +5,7 @@
 // the hint, a reload, a lost connection, leaving and rejoining, the end of the game and the rematch.
 // Then a room of six (the host picks 6 players in the lobby; the friend joins on a phone): six seats, the big
 // island, and the paired players turn through Hint and "Do it" until each person has been player 2.
+// Then a room of eight (this game's own 7-8 box): eight seats, the huge island, player 2 four seats on, the end.
 // Then the routes between the three games: invites through the main menu, and codes typed into the
 // wrong game's page, every way round. Each page is its own browser context, with its own storage.
 // Usage: node test/classic/online.js        (SHOT_DIR=some/dir also saves screenshots along the way)
@@ -21,6 +22,7 @@ const { handle, seating } = require('../../server/rooms.js');
 // find its new seat, play from it and come back to it after a reload.
 const asJoined = (n) => Array.from({ length: n }, (_, i) => i);
 const MOVED6 = [2, 3, 1, 5, 0, 4]; // MOVED6[i] is the lobby seat that takes seat i: nobody stays put
+const MOVED8 = [3, 6, 0, 7, 1, 2, 5, 4]; // the same for the room of eight
 seating.order = asJoined;
 
 const SHOTS = process.env.SHOT_DIR || '';
@@ -479,8 +481,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ctl: Array.from(document.querySelectorAll('.seat')).filter((li) => li.querySelector('select') || li.querySelector('.swatch')).length,
   }));
   await shot(H6, 'online-lobby-six-host-desktop');
-  note('the host picks 6 players in the lobby: six seats, the 30-hex island with 11 ports and 28 discs (A to Zc), six colours, a line on what 5-6 changes',
-    lob4.sel === '4' && lob4.seats === 4 && lob4.ports === 9 && /of 4/.test(lob4.count) && six && lob6.seats === 6 && lob6.land === 30 && lob6.letters === 28 && lob6.discs === 28 && lob6.colors === 6 && lob6.swatches === 6 && /of 6/.test(lob6.count) && /second player/.test(lob6.note) && lob6.ctl === 6,
+  note('the host picks 6 players in the lobby: six seats, the 30-hex island with 11 ports and 28 discs (A to Zc), six colours (eight to pick from), a line on what 5-6 changes',
+    lob4.sel === '4' && lob4.seats === 4 && lob4.ports === 9 && /of 4/.test(lob4.count) && six && lob6.seats === 6 && lob6.land === 30 && lob6.letters === 28 && lob6.discs === 28 && lob6.colors === 6 && lob6.swatches === 8 && /of 6/.test(lob6.count) && /second player/.test(lob6.note) && lob6.ctl === 6,
     JSON.stringify([lob4, lob6]));
   // the friend joins on a phone by typing the code; the invite text no longer promises three friends
   await openOnline(G6, 'Bram');
@@ -492,8 +494,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const hSees = await until(H6, () => /Bram/.test(document.querySelector('.seats').textContent));
   const gOpts = await G6.page.evaluate(() => ({ players: document.querySelector('#ro-players').value, locked: document.querySelector('#ro-players').disabled }));
   await shot(G6, 'online-lobby-six-guest-phone-dark');
-  note('a friend joins a room of six on a phone: six seats, the host\'s count read-only, no sideways overflow, invite text for four to six',
-    gSix && hSees && gOpts.players === '6' && gOpts.locked && (await overflow(G6)) === 0 && !/three friends/.test(invite) && /four to six/.test(invite), JSON.stringify([gOpts, await overflow(G6), invite.slice(0, 90)]));
+  note('a friend joins a room of six on a phone: six seats, the host\'s count read-only, no sideways overflow, invite text for four to eight',
+    gSix && hSees && gOpts.players === '6' && gOpts.locked && (await overflow(G6)) === 0 && !/three friends/.test(invite) && /four to eight/.test(invite), JSON.stringify([gOpts, await overflow(G6), invite.slice(0, 90)]));
   await H6.page.selectOption('#seat-sel-3', 'bot:hard');
   await until(G6, () => CL.UI.net.view.seats[3].kind === 'bot' && CL.UI.net.view.seats[3].level === 'hard');
   await H6.page.selectOption('#ro-players', '5'); // down to five: the last seat goes, the preview is dealt again
@@ -602,6 +604,90 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('"Back to lobby" keeps six seats, the island for six and the host\'s count', lobby6b);
   await H6.ctx.close();
   await G6.ctx.close();
+
+  // ============================================================ eight seats: the huge island, player 2 four seats on
+  // Two people (the host on a desktop, a friend on a phone) and six bots. The host picks 8 players in the lobby
+  // (the options offer 4 to 8); the game is played through Hint and "Do it" until each person has been player 2.
+  const H8 = await sit('host8', DESK);
+  const G8 = await sit('guest8', PHONE);
+  await openOnline(H8, 'Hana');
+  await click(H8, '[data-act="on-create"]');
+  await H8.page.waitForSelector('#room-code');
+  const code8 = (await text(H8, '#room-code')).trim();
+  const opts8 = await H8.page.evaluate(() => Array.from(document.querySelectorAll('#ro-players option')).map((o) => o.value).join());
+  await H8.page.selectOption('#ro-players', '8');
+  const eight = await until(H8, () => CL.UI.net.view.seats.length === 8 && CL.UI.net.view.opts.players === 8 && document.querySelectorAll('.seat').length === 8 && document.querySelectorAll('#lobby-chart .port').length === 13);
+  const lob8 = await H8.page.evaluate(() => ({
+    seats: document.querySelectorAll('.seat').length, swatches: document.querySelectorAll('.seat.own .swatch').length, letters: document.querySelectorAll('#lobby-chart .cl-letter').length, discs: document.querySelectorAll('#lobby-chart .cl-disc').length,
+    land: CL.UI.net.view.preview.hexes.filter((h) => h.terrain !== 'sea').length, count: document.querySelector('.lobby-col .dlg-label').textContent, colors: new Set(CL.UI.net.view.seats.map((s) => s.color)).size, note: (document.querySelector('.pnote') || {}).textContent || '',
+    spiral: (document.querySelector('#ro-numberMode option[value="spiral"]') || {}).textContent || '',
+  }));
+  await shot(H8, 'online-lobby-eight-host-desktop');
+  note('the host picks 8 players in the lobby (4 to 8 offered): eight seats, the 44-hex island with 13 ports and 42 discs (A to Zq), eight colours, a line on what 7-8 changes',
+    opts8 === '4,5,6,7,8' && eight && lob8.seats === 8 && lob8.land === 44 && lob8.letters === 42 && lob8.discs === 42 && lob8.colors === 8 && lob8.swatches === 8 && /of 8/.test(lob8.count) && /fourth to the left/.test(lob8.note) && /A–Zq/.test(lob8.spiral),
+    JSON.stringify([opts8, lob8]));
+  await openOnline(G8, 'Bram');
+  await G8.page.type('#on-code', code8);
+  await click(G8, '[data-act="on-join"]');
+  await G8.page.waitForSelector('#room-code');
+  const gEight = await until(G8, () => CL.UI.net.view.seats.length === 8 && document.querySelectorAll('.seat').length === 8 && document.querySelectorAll('#lobby-chart .port').length === 13 && /Hana/.test(document.querySelector('.seats').textContent));
+  await shot(G8, 'online-lobby-eight-guest-phone');
+  note('a friend joins a room of eight on a phone: eight seats and the huge island, no sideways overflow', gEight && (await overflow(G8)) === 0, 'overflow ' + (await overflow(G8)));
+  await H8.page.selectOption('#ro-players', '7'); // down to seven: still the huge island
+  const seven = await until(G8, () => CL.UI.net.view.seats.length === 7 && document.querySelectorAll('#lobby-chart .cl-letter').length === 42);
+  await H8.page.selectOption('#ro-players', '8');
+  note('the count can go from 8 to 7 and back; seven keep the huge island', seven && (await until(G8, () => CL.UI.net.view.seats.length === 8)));
+  await H8.page.selectOption('#sel-speed', 'instant');
+  const LOBBY8 = ['Hana', 'Bram', 'Osric', 'Maud', 'Tilda', 'Fenn', 'Gisela', 'Hob'];
+  const TABLE8 = MOVED8.map((i) => LOBBY8[i]).join();
+  const SEAT_H8 = MOVED8.indexOf(0), SEAT_G8 = MOVED8.indexOf(1);
+  seating.order = () => MOVED8.slice();
+  await click(H8, '[data-act="lobby-start"]');
+  const started8 = (await onBoard(H8)) && (await onBoard(G8));
+  seating.order = asJoined;
+  const table8 = await Promise.all([H8, G8].map((who) => who.page.evaluate(() => {
+    const st = CL.UI.state;
+    return { me: CL.UI.me, n: st.players.length, paired: st.paired, huge: st.huge, ports: document.querySelectorAll('#board .port').length, discs: document.querySelectorAll('#board .cl-disc').length, rows: document.querySelectorAll('#standings .prow').length, names: st.players.map((p) => p.name).join(), colors: new Set(st.players.map((p) => p.color)).size, deck: st.devDeck.length, supply: st.supply.wood + st.players.reduce((n, p) => n + (p.hand.wood || 0), 0) };
+  })));
+  both = await settled([H8, G8]);
+  note('the game starts with eight seats on the huge island: eight standings rows, 13 ports, 42 discs, 43 cards, both people in their drawn seats, identical position on both pages',
+    started8 && !!both && table8.every((t) => t.n === 8 && t.paired && t.huge && t.ports === 13 && t.discs === 42 && t.rows === 8 && t.colors === 8 && t.deck === 43 && t.names === TABLE8) && table8[0].me === SEAT_H8 && table8[1].me === SEAT_G8 && (await pub(H8)) === (await pub(G8)), JSON.stringify(table8));
+  await shot(H8, 'online-eight-table-host-desktop');
+  await shot(G8, 'online-eight-table-guest-phone');
+  note('the eight-seat table at 390x844 has no horizontal overflow', (await overflow(G8)) === 0, 'overflow ' + (await overflow(G8)));
+  // play until each person has acted as player 2, four seats on from player 1
+  const part8 = { H8: null, G8: null, off: true };
+  const watch8 = async (who) => {
+    const f = await who.page.evaluate(() => {
+      const st = CL.UI.state, d = CL.E.decision(st), me = CL.UI.me;
+      if (st.p2 == null || st.phase === 'over') return null;
+      return { me, p2: st.p2, cur: st.cur, mine: d.player === me && d.type === 'main', paired: d.paired === true, mark: !!document.querySelector(`#standings .prow[data-p="${st.p2}"] .pmark.p2.now`),
+        title: (document.querySelector('#banner strong') || {}).textContent || '', end: (document.querySelector('#banner [data-act="end"]') || {}).textContent || '', roll: !!document.querySelector('#banner [data-act="roll"]') };
+    });
+    if (!f) return false;
+    if (f.p2 !== (f.cur + 4) % 8) part8.off = false;
+    const key = who === H8 ? 'H8' : 'G8';
+    if (f.mine && f.paired && f.mark && !part8[key]) part8[key] = f;
+    return false;
+  };
+  r = await play([H8, G8], (s) => s.turn >= 3 && !!part8.H8 && !!part8.G8, watch8);
+  note('at a table of eight both people take a part as player 2, four seats on from player 1: "Your move as player 2", End my part, no roll button',
+    r.ok && part8.off && [part8.H8, part8.G8].every((f) => f && /as player 2/.test(f.title) && f.end === 'End my part' && !f.roll), r.ok ? JSON.stringify([part8.H8, part8.G8]) : r.why);
+  both = await settled([H8, G8]);
+  note('after the paired turns at eight both pages hold the same version and position, and no page errors', !errors.length && !!both && both[0].v === both[1].v && (await pub(H8)) === (await pub(G8)), both ? 'version ' + both[0].v : 'never settled');
+  // the end: the sheet lists eight players on both pages; the rematch keeps eight seats
+  const room8 = await store.get(code8);
+  room8.state.players[room8.state.p2 != null ? room8.state.p2 : room8.state.cur].vpCards += 20;
+  await store.put(room8, room8.v);
+  r = await play([H8, G8], async () => (await Promise.all([H8, G8].map(snap))).every((x) => x.over));
+  const over8 = await Promise.all([H8, G8].map((who) => who.page.evaluate(() => { const d = document.querySelector('.dialog').getBoundingClientRect(); return { rows: document.querySelectorAll('.score tbody tr').length, fit: d.left >= -1 && d.right <= window.innerWidth + 1 }; })));
+  await shot(G8, 'online-eight-over-guest-phone');
+  note('game over at a table of eight: the sheet lists eight players and fits the phone', !r.why && over8.every((o) => o.rows === 8 && o.fit), r.why || JSON.stringify(over8));
+  await click(H8, '.dialog [data-act="room-rematch"]');
+  const lobby8b = (await Promise.all([H8, G8].map((who) => until(who, () => CL.UI.net.view && CL.UI.net.view.phase === 'lobby' && document.querySelectorAll('.seat').length === 8 && document.querySelectorAll('#lobby-chart .cl-letter').length === 42)))).every(Boolean);
+  note('"Back to lobby" keeps eight seats and the huge island', lobby8b);
+  await H8.ctx.close();
+  await G8.ctx.close();
 
   // ============================================================ no server, no online play
   const artifact = fs.readFileSync(path.join(__dirname, '..', '..', 'dist', 'classic-artifact.html'), 'utf8');

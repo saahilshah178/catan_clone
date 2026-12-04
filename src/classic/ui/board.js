@@ -15,6 +15,9 @@
   // the big island (five or six players) is drawn on a canvas a third larger, so every piece and number grows a little to stay readable
   const BIG_K = 1.18;
   Board.isBig = (state) => topoOf(state).hexes.length > 40;
+  // the huge island (seven or eight players, 70 hexes with its sea) is wider still: a little larger again
+  const HUGE_K = 1.26;
+  Board.isHuge = (state) => topoOf(state).hexes.length > 60;
   const label = (k) => (CL.LABEL && CL.LABEL[k]) || k.charAt(0).toUpperCase() + k.slice(1);
 
   // ------------------------------------------------------------ geometry helpers
@@ -82,8 +85,7 @@
     const colors = state.players.map((p) => Art.COLORS[p.color]);
     const mine = colors[view.me || 0];
     const box = Board.viewBox(state);
-    const big = Board.isBig(state);
-    const K = big ? BIG_K : 1;
+    const K = Board.isHuge(state) ? HUGE_K : Board.isBig(state) ? BIG_K : 1;
     const PK = Board.PK * K;
     const seed0 = state.artSeed != null ? state.artSeed : (state.seed || 0) % 9973;
     const hx = (id) => f(T.hexes[id].x * S), hy = (id) => f(T.hexes[id].y * S);

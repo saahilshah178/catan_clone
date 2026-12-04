@@ -194,7 +194,7 @@
     const P = state.players.length;
     const c = { state, p, L, mem, T, P, pl: state.players[p], hand: state.players[p].hand };
     c.box = { rng: (seedOf(state) ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    // myTurn: it is my part of the turn (player 1's, or player 2's in a five or six player game)
+    // myTurn: it is my part of the turn (player 1's, or player 2's in a game of five to eight)
     c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
     c.canTrade = c.myTurn && !(state.strictPhases && state.flags.built); // supply trades
     c.canOffer = c.canTrade && state.p2 == null; // offers to players: never in player 2's part

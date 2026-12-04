@@ -8,6 +8,9 @@
 // player 2 by clicks and keys (build, supply trade, a development card, Hint, end the part, the disabled
 // rolling and player trades), the big island without clipping at desktop and phone size, six seats in the
 // standings, offers to five rivals, steal and game-over sheets, the rulebook section, old settings and saves.
+// Then seven and eight players (this game's own 7-8 box): the choice in the dialog and its huge preview, a whole
+// eight-player game by clicks, player 2 four seats on, the huge island at desktop and phone size and zoomed, eight
+// seats in the standings, offers to seven rivals, the game-over sheet, the rulebook page, a resumed save.
 // Usage: node test/classic/flows.js [games] [seed] [width] [height]
 const path = require('path');
 const { chromium } = require('playwright');
@@ -463,7 +466,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   await go('[data-act="rules-tab"][data-tab="odds"]');
   const odds = await ev(() => document.querySelectorAll('.rt.odds tbody tr').length);
   await go('.dialog [data-act="close-modal"]');
-  note('the rulebook opens on every tab (ten, with Five or six players), with an 11-row dice table', tabs.length === 10 && tabs.includes('fivesix') && lens.every((n) => n > 500) && odds === 11, tabs.join(',') + ' ' + lens.join(','));
+  note('the rulebook opens on every tab (eleven, with Five or six and Seven or eight players), with an 11-row dice table', tabs.length === 11 && tabs.includes('fivesix') && tabs.includes('seveneight') && lens.every((n) => n > 500) && odds === 11, tabs.join(',') + ' ' + lens.join(','));
 
   // new game dialog: random discs redraw the preview without letters; the options reach the game
   await go('[data-act="open-new"]');
@@ -513,8 +516,8 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   const d6 = await dlgFacts();
   await go('.dialog [data-act="ng-players"][data-n="5"]');
   const d5 = await dlgFacts();
-  note('the New game dialog offers 4, 5 and 6 players (4 by default); the rivals and the island preview follow the count',
-    d4.options === '4,5,6' && d4.selected === '4' && d4.rivals === 3 && d4.ports === 9 && d4.letters === 18 && d4.discs === 18 && d4.head === 'Your three rivals' &&
+  note('the New game dialog offers 4 to 8 players (4 by default); the rivals and the island preview follow the count',
+    d4.options === '4,5,6,7,8' && d4.selected === '4' && d4.rivals === 3 && d4.ports === 9 && d4.letters === 18 && d4.discs === 18 && d4.head === 'Your three rivals' &&
     d6.selected === '6' && d6.rivals === 5 && d6.ports === 11 && d6.letters === 28 && d6.discs === 28 && d6.twoLetter === 'Za,Zb,Zc' && d6.w > d4.w && /second player/.test(d6.line) &&
     d5.selected === '5' && d5.rivals === 4 && d5.ports === 11 && d5.head === 'Your four rivals', JSON.stringify([d4, d6, d5]));
   await go('.dialog [data-act="ng-players"][data-n="6"]');
@@ -720,12 +723,12 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   const old = await ev(() => ({ title: (document.querySelector('#dlg-title') || {}).textContent, sel: Array.from(document.querySelectorAll('[data-act="ng-players"].on')).map((b) => b.dataset.n).join(), levels: Array.from(document.querySelectorAll('.rivals select')).map((s) => s.value).join(), settings: CL.UI.settings.levels.join(), name: document.querySelector('#ng-name').value }));
   await go('.dialog [data-act="ng-start"]');
   const oldGame = await ev(() => { const st = CL.UI.state; return { n: st.players.length, bots: st.players.slice(1).map((p) => p.bot).join(), me: st.players[0].color }; });
-  note('settings saved before five and six players (three levels) load: 4 players, the same levels, no errors', /Welcome/.test(old.title) && old.sel === '4' && old.levels === 'easy,hard,medium' && old.settings === 'easy,hard,medium,medium,medium' && old.name === 'Old' && oldGame.n === 4 && oldGame.bots === 'easy,hard,medium' && oldGame.me === 'azure', JSON.stringify([old, oldGame]));
-  await ev(() => { const st = JSON.parse(localStorage.getItem('oakhaven.save')); delete st.paired; delete st.p2; localStorage.setItem('oakhaven.save', JSON.stringify(st)); });
+  note('settings saved before five and six players (three levels) load: 4 players, the same levels, no errors', /Welcome/.test(old.title) && old.sel === '4' && old.levels === 'easy,hard,medium' && old.settings === 'easy,hard,medium,medium,medium,medium,medium' && old.name === 'Old' && oldGame.n === 4 && oldGame.bots === 'easy,hard,medium' && oldGame.me === 'azure', JSON.stringify([old, oldGame]));
+  await ev(() => { const st = JSON.parse(localStorage.getItem('oakhaven.save')); delete st.paired; delete st.p2; delete st.huge; localStorage.setItem('oakhaven.save', JSON.stringify(st)); });
   await page.reload();
   await page.waitForFunction(() => window.CL && CL.UI && CL.UI.state);
-  const oldSave = await ev(() => ({ n: CL.UI.state.players.length, paired: CL.UI.state.paired, p2: CL.UI.state.p2, dialog: !!document.querySelector('.dialog') }));
-  note('an older save without the paired fields resumes as a four-player game', oldSave.n === 4 && oldSave.paired === false && oldSave.p2 === null, JSON.stringify(oldSave));
+  const oldSave = await ev(() => ({ n: CL.UI.state.players.length, paired: CL.UI.state.paired, huge: CL.UI.state.huge, p2: CL.UI.state.p2, dialog: !!document.querySelector('.dialog') }));
+  note('an older save without the paired and huge fields resumes as a four-player game', oldSave.n === 4 && oldSave.paired === false && oldSave.huge === false && oldSave.p2 === null, JSON.stringify(oldSave));
   // a six-player game in player 2's part resumes after a reload
   await toMain({ players: 6, seed: 41, turn: 2, part: 2, hand: 3 });
   const sv0 = await ev(() => { CL.UI.save(); const st = CL.UI.state; return { seed: st.seed, seq: st.seq, p2: st.p2, cur: st.cur }; });
@@ -733,6 +736,144 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'classic.html');
   await page.waitForFunction(() => window.CL && CL.UI && CL.UI.state);
   const sv1 = await ev(() => { const st = CL.UI.state; return { seed: st.seed, seq: st.seq, p2: st.p2, cur: st.cur, n: st.players.length, banner: document.querySelector('#banner strong').textContent, end: document.querySelector('#banner [data-act="end"]').textContent, dialog: !!document.querySelector('.dialog') }; });
   note('a saved six-player game resumes in the middle of player 2\'s part', sv1.seed === sv0.seed && sv1.seq >= sv0.seq && sv1.p2 === 0 && sv1.n === 6 && /player 2/.test(sv1.banner) && sv1.end === 'End my part' && !sv1.dialog, JSON.stringify([sv0, sv1]));
+  await ev(() => { CL.UI.settings.players = 4; CL.UI.save(); });
+
+  // ============================================================ seven and eight players (this game's own 7-8 box)
+  const LV7 = ['hard', 'medium', 'easy', 'medium', 'hard', 'easy', 'medium'];
+  await ev(() => { CL.UI.ui.modal = null; CL.UI.settings.players = 4; CL.UI.settings.numberMode = 'spiral'; CL.UI.render(); });
+  await go('[data-act="open-new"]');
+  await go('.dialog [data-act="ng-players"][data-n="8"]');
+  const n8 = await dlgFacts();
+  const n8b = await ev(() => ({ cls: document.querySelector('.cl-preview').getAttribute('class'), fits: (() => { const d = document.querySelector('.dialog').getBoundingClientRect(); return d.bottom <= window.innerHeight + 1 && d.right <= window.innerWidth + 1; })(), spiral: document.querySelector('[data-act="ng-nums"][data-m="spiral"] strong').textContent }));
+  await go('.dialog [data-act="ng-players"][data-n="7"]');
+  const n7 = await dlgFacts();
+  const zq = 'Za,Zb,Zc,Zd,Ze,Zf,Zg,Zh,Zi,Zj,Zk,Zl,Zm,Zn,Zo,Zp,Zq';
+  note('the New game dialog with 7 or 8 players: six or seven rivals, the huge island preview (13 ports, 42 discs lettered to Zq), the 7-8 note',
+    n8.selected === '8' && n8.rivals === 7 && n8.ports === 13 && n8.letters === 42 && n8.discs === 42 && n8.twoLetter === zq && n8.w > d6.w && n8.head === 'Your seven rivals' && /fourth to the left/.test(n8.line) && /own 7–8 box/.test(n8.line) &&
+    /huge/.test(n8b.cls) && n8b.fits && /A–Zq/.test(n8b.spiral) && n7.selected === '7' && n7.rivals === 6 && n7.ports === 13 && n7.head === 'Your six rivals', JSON.stringify([n8, n8b, n7]));
+  await go('.dialog [data-act="ng-players"][data-n="8"]');
+  await go('.dialog [data-act="ng-all"][data-l="medium"]');
+  await page.selectOption('#ng-l6', 'hard');
+  await page.selectOption('#ng-l5', 'easy');
+  await page.fill('#ng-name', 'Eighter');
+  await ev(() => { CL.UI.settings.speed = 'relaxed'; });
+  await go('.dialog [data-act="ng-start"]');
+  const g8 = await ev(() => {
+    const st = CL.UI.state;
+    return { n: st.players.length, names: st.players.map((p) => p.name).join(), colors: st.players.map((p) => p.color).join(), bots: st.players.slice(1).map((p) => p.bot).join(), paired: st.paired, huge: st.huge, hexes: st.hexes.length, land: st.hexes.filter((h) => h.terrain !== 'sea').length,
+      ports: st.ports.length, discs: st.hexes.filter((h) => h.num).length, deck: st.devDeck.length, supply: st.supply.wood, rows: document.querySelectorAll('#standings .prow').length, saved: JSON.parse(localStorage.getItem('oakhaven.settings')).players,
+      tray: Array.from(document.querySelectorAll('#tray .bk')).map((b) => b.getAttribute('title')).join(' | ') };
+  });
+  note('starting from the dialog with 8 players (your colour kept from the old settings): eight seats, all eight colours and bot names, the 7-8 island and box',
+    g8.n === 8 && g8.names === 'Eighter,Wren,Osric,Maud,Tilda,Fenn,Gisela,Hob' && g8.colors === 'azure,crimson,ivory,onyx,violet,amber,teal,rose' && g8.bots === 'medium,medium,medium,medium,medium,easy,hard' && g8.paired && g8.huge &&
+    g8.land === 44 && g8.hexes === 70 && g8.ports === 13 && g8.discs === 42 && g8.deck === 43 && g8.supply === 30 && g8.rows === 8 && g8.saved === 8 && /of 30/.test(g8.tray) && /of 43/.test(g8.tray), JSON.stringify(g8));
+
+  // a whole eight-player game and a whole seven-player game through the page
+  const asP2 = used.asPlayer2 || 0;
+  for (const [n, opts] of [[8, { numberMode: 'spiral' }], [7, { numberMode: 'random', strictPhases: true }]]) {
+    try {
+      const r = await playGame(seed0 + 200 + n, Object.assign({ players: n, levels: LV7 }, opts));
+      note(`a whole ${n === 8 ? 'eight' : 'seven'}-player game (${JSON.stringify(opts)}) played through the page, the human by clicks; the final sheet reveals every VP card`,
+        r.over && /wins|You win/.test(r.dialog || '') && r.reveal === r.vpCards && r.vp.length === n, JSON.stringify(r));
+    } catch (err) {
+      note('a whole ' + n + '-player game played through the page', false, err.message);
+    }
+    if (errors.length) break;
+  }
+  note('the human acted as player 2 in those games too', (used.asPlayer2 || 0) > asP2 + 5, JSON.stringify(used));
+
+  // player 1 at a table of eight: player 2 is four seats on, and the human as player 2 ends the part with E
+  await toMain({ players: 8, seed: 43, turn: 2, part: 1, hand: 3 });
+  const pp1 = await ev(() => ({ cur: CL.UI.state.cur, second: CL.E.second(CL.UI.state), text: document.querySelector('#banner .banner-text').textContent, two: Array.from(document.querySelectorAll('#standings .pmark.p2')).map((m) => m.closest('.prow').dataset.p).join() }));
+  note('at a table of eight the banner and the standings name player 2, four seats to player 1\'s left',
+    pp1.cur === 0 && pp1.second === 4 && pp1.two === '4' && /Tilda takes the second part/.test(pp1.text), JSON.stringify(pp1));
+  await toMain({ players: 8, seed: 43, turn: 2, part: 2, hand: 3 });
+  const e2a = await ev(() => { const st = CL.UI.state; return { p2: st.p2, cur: st.cur, end: document.querySelector('#banner [data-act="end"]').textContent, title: document.querySelector('#banner strong').textContent }; });
+  await ev(() => { CL.UI.settings.speed = 'relaxed'; });
+  await page.keyboard.press('e');
+  const e2b = await ev(() => ({ p2: CL.UI.state.p2, cur: CL.UI.state.cur, second: CL.E.second(CL.UI.state) }));
+  await ev(() => { CL.UI.settings.speed = 'instant'; });
+  note('as player 2 at a table of eight (player 1 four seats to the right) E ends the part and the next seat is player 1',
+    e2a.p2 === 0 && e2a.cur === 4 && e2a.end === 'End my part' && /player 2/.test(e2a.title) && e2b.p2 === null && e2b.cur === 5 && e2b.second === 1, JSON.stringify([e2a, e2b]));
+
+  // the huge island: nothing clipped, clear of the panels, at desktop and phone size, zoomed two steps further
+  await toMain({ players: 8, seed: 52, turn: 2, part: 1, hand: 6 });
+  await modeOn('road');
+  const hd = await bigGeo();
+  await shotTo('classic-eight-desktop');
+  note('the huge island at ' + W + 'x' + H + ': 13 ports, 42 discs, pieces and targets inside the board, clear of the side panels, no sideways scroll',
+    hd.ports === 13 && hd.portsOut === 0 && hd.piecesOut === 0 && hd.tgts > 0 && hd.tgtsOut === 0 && hd.discs === 42 && hd.discsOut === 0 && hd.inWrap && !hd.overSide && !hd.overMine && hd.scrollX <= 1 && hd.w > 500, JSON.stringify(hd));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(150);
+  const hp = await bigGeo();
+  await shotTo('classic-eight-phone');
+  note('the huge island at phone size (390x844): inside the screen, 13 ports and 42 discs unclipped, no sideways scroll',
+    hp.board[0] >= 0 && hp.board[2] <= hp.vw && hp.ports === 13 && hp.portsOut === 0 && hp.piecesOut === 0 && hp.tgtsOut === 0 && hp.discsOut === 0 && hp.scrollX <= 1 && hp.w >= 300, JSON.stringify(hp));
+  for (let i = 0; i < 5; i++) await page.click('[data-act="zoom"][data-z="1"]');
+  const hz = await ev(() => { const sc = document.querySelector('.board-scroll'), b = document.querySelector('#board').getBoundingClientRect(); return { z: CL.UI.ui.zoom, scrolls: sc.scrollWidth > sc.clientWidth + 50, w: Math.round(b.width), page: document.documentElement.scrollWidth - window.innerWidth }; });
+  for (let i = 0; i < 5; i++) await page.click('[data-act="zoom"][data-z="-1"]');
+  const hunz = await ev(() => CL.UI.ui.zoom);
+  note('the huge island zooms in two steps further than the small one and pans inside its frame, then back out', hz.z === 3.8 && hz.scrolls && hz.page <= 1 && hunz === 1, JSON.stringify([hz, hunz]));
+  await page.setViewportSize({ width: W, height: H });
+  await ev(() => { CL.UI.ui.mode = null; CL.UI.render(); });
+
+  // eight seats: the standings within the panel, the robber on the huge island, a steal from seven rivals
+  const tbl8 = await ev(() => {
+    const side = document.querySelector('.side').getBoundingClientRect();
+    const rows = Array.from(document.querySelectorAll('#standings .prow'));
+    return { n: rows.length, colors: new Set(rows.map((r) => r.style.getPropertyValue('--pc'))).size, inside: rows.every((r) => { const q = r.getBoundingClientRect(); return q.left >= side.left - 1 && q.right <= side.right + 1; }), names: rows.map((r) => r.querySelector('.pname').textContent).join() };
+  });
+  note('the standings list eight players in eight colours within the panel', tbl8.n === 8 && tbl8.colors === 8 && tbl8.inside, JSON.stringify(tbl8));
+  await ev(() => { const st = CL.UI.state; st.pending.unshift({ type: 'move_robber', player: 0, reason: 'knight' }); CL.UI.ui.modalHTML = ''; CL.UI.render(); });
+  const rb8 = await ev(() => { const st = CL.UI.state; const b = document.querySelector('#board').getBoundingClientRect(); const t = Array.from(document.querySelectorAll('#board .tgt-h.danger')); return { n: t.length, want: CL.E.robberHexes(st).length, inside: t.every((el) => { const q = el.getBoundingClientRect(); return q.left >= b.left - 1 && q.right <= b.right + 1 && q.top >= b.top - 1 && q.bottom <= b.bottom + 1; }) }; });
+  await ev(() => { const st = CL.UI.state; st.pending.shift(); CL.UI.render(); });
+  await ev(() => { const st = CL.UI.state; for (const q of [1, 2, 3, 4, 5, 6, 7]) { st.players[q].hand.wool = Math.max(1, st.players[q].hand.wool); } st.pending.unshift({ type: 'steal', player: 0, options: [1, 2, 3, 4, 5, 6, 7] }); CL.UI.ui.modalHTML = ''; CL.UI.render(); });
+  const stl8 = await ev(() => ({ n: document.querySelectorAll('.dialog [data-act="steal"]').length, fits: (() => { const d = document.querySelector('.dialog').getBoundingClientRect(); return d.bottom <= window.innerHeight + 1 && d.right <= window.innerWidth + 1; })() }));
+  const s80 = await ev(() => CL.UI.handSize(CL.UI.state, 0));
+  await go('.dialog [data-act="steal"][data-p="7"]');
+  const s81 = await ev(() => CL.UI.handSize(CL.UI.state, 0));
+  note('the robber may go to 43 land hexes of the huge island, all clickable; the steal dialog lists seven rivals', rb8.n === 43 && rb8.n === rb8.want && rb8.inside && stl8.n === 7 && stl8.fits && s81 === s80 + 1, JSON.stringify([rb8, stl8, s80, s81]));
+
+  // trade with seven rivals: eight ask buttons, and every answer to an offer to everyone
+  await toMain({ players: 8, seed: 61, turn: 2, part: 1, hand: 4 });
+  await ev(() => { const st = CL.UI.state, me = st.players[0]; me.hand.wool += 4; st.supply.wool -= 4; me.hand.ore = 0; CL.UI.render(); });
+  await go('[data-act="open-trade"]');
+  await go('.dialog [data-act="trade-tab"][data-tab="rivals"]');
+  const asks8 = await ev(() => Array.from(document.querySelectorAll('.dialog [data-act="tr-ask"]')).map((b) => b.dataset.p).join());
+  for (let i = 0; i < 3; i++) await go('.dialog [data-act="tr-give-add"][data-k="wool"]');
+  await go('.dialog [data-act="tr-want-add"][data-k="ore"]');
+  await go('.dialog [data-act="tr-ask"][data-p="all"]');
+  if (/Answers/.test(await title())) await go('.dialog [data-act="choose-trade"][data-i="0"]');
+  const ans8 = await ev(() => Array.from(document.querySelectorAll('.trade-msgs li')).map((li) => li.className));
+  const fit8 = await ev(() => { const d = document.querySelector('.dialog').getBoundingClientRect(); return d.bottom <= window.innerHeight + 1 && d.right <= window.innerWidth + 1; });
+  note('trading at a table of eight: an ask button for each of seven rivals and one for everyone; every rival\'s answer is listed', asks8 === '1,2,3,4,5,6,7,all' && ans8.length >= 7 && fit8, asks8 + ' / ' + ans8.join());
+  await go('.dialog [data-act="close-modal"]');
+
+  // game over with eight: every row, phone width too
+  await ev(() => { const st = CL.UI.state; st.players[7].vpCards = 2; st.phase = 'over'; st.winner = 7; st.pending = []; CL.UI.ui.overSeen = false; CL.UI.ui.modalHTML = ''; CL.UI.render(); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(150);
+  const ov8 = await ev(() => { const d = document.querySelector('.dialog').getBoundingClientRect(); return { t: document.querySelector('#dlg-title').textContent, rows: document.querySelectorAll('.score tbody tr').length, win: document.querySelectorAll('.score tr.win').length, fit: d.left >= -1 && d.right <= window.innerWidth + 1, scrollX: document.documentElement.scrollWidth - window.innerWidth }; });
+  await shotTo('classic-eight-over-phone');
+  await page.setViewportSize({ width: W, height: H });
+  note('the game-over sheet lists eight players and fits a phone', /Hob wins/.test(ov8.t) && ov8.rows === 8 && ov8.win === 1 && ov8.fit && ov8.scrollX <= 1, JSON.stringify(ov8));
+  await go('.dialog [data-act="close-over"]');
+
+  // the rulebook: the seven and eight page says the box is this game's own
+  await go('[data-act="open-rules"]');
+  await go('[data-act="rules-tab"][data-tab="seveneight"]');
+  const rl8 = await ev(() => document.querySelector('.rules').textContent);
+  await go('.dialog [data-act="close-modal"]');
+  note('the rulebook has a Seven or eight players page: Oakhaven\'s own box, 44 hexes, 13 ports, 42 discs, 30 of each, 43 cards, player 2 the fourth to the left',
+    /Oakhaven's own design/.test(rl8) && /44 terrain hexes/.test(rl8) && /13 ports/.test(rl8) && /42, lettered/.test(rl8) && /30 of each/.test(rl8) && /43: 26 Knights/.test(rl8) && /fourth player to player 1's left/.test(rl8) && !/official/i.test(rl8), rl8.length + ' chars');
+
+  // an eight-player game in player 2's part resumes after a reload
+  await toMain({ players: 8, seed: 43, turn: 2, part: 2, hand: 3 });
+  const sv80 = await ev(() => { CL.UI.save(); const st = CL.UI.state; return { seed: st.seed, seq: st.seq, p2: st.p2, cur: st.cur }; });
+  await page.reload();
+  await page.waitForFunction(() => window.CL && CL.UI && CL.UI.state);
+  const sv81 = await ev(() => { const st = CL.UI.state; return { seed: st.seed, seq: st.seq, p2: st.p2, cur: st.cur, n: st.players.length, huge: st.huge, end: document.querySelector('#banner [data-act="end"]').textContent, dialog: !!document.querySelector('.dialog') }; });
+  note('a saved eight-player game resumes in the middle of player 2\'s part', sv81.seed === sv80.seed && sv81.seq >= sv80.seq && sv81.p2 === 0 && sv81.cur === 4 && sv81.n === 8 && sv81.huge === true && sv81.end === 'End my part' && !sv81.dialog, JSON.stringify([sv80, sv81]));
   await ev(() => { CL.UI.settings.players = 4; CL.UI.save(); });
 
 

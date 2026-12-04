@@ -2430,5 +2430,299 @@ test('random play of a six player game replays identically and every part ends i
   eq(run(), run());
 });
 
+console.log('seven and eight players: the huge island (this game\'s own 7-8 box)');
+const NAMES8 = ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Fay', 'Gil', 'Hal'];
+const COLORS8 = ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber', 'teal', 'rose'];
+const defs8 = (n) => NAMES8.slice(0, n).map((nm, i) => ({ name: nm, color: COLORS8[i] }));
+const hugeGame = (n, opts) => E.newGame(Object.assign({ seed: 31, players: defs8(n) }, opts || {}));
+
+test('7-8 board: 44 land hexes in rows of 4-5-6-7-7-6-5-4, 26 sea hexes, right terrain counts, two deserts', () => {
+  for (const n of [7, 8]) {
+    for (const shuffle of [false, true]) {
+      const st = hugeGame(n, { board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle } });
+      eq(st.hexes.length, 70);
+      eq(st.grid, CL.GRID_HUGE);
+      eq(landOf(st).length, 44);
+      eq(st.hexes.filter((h) => h.terrain === 'sea').length, 26);
+      eq(multiset(st.hexes.filter((h) => h.terrain !== 'sea').map((h) => h.terrain)),
+        { forest: 9, pasture: 9, fields: 8, hills: 8, mountains: 8, desert: 2 });
+      const rows = {};
+      for (const h of landOf(st)) rows[st.grid[h].r] = (rows[st.grid[h].r] || 0) + 1;
+      eq(Object.keys(rows).map(Number).sort((a, b) => a - b).map((r) => rows[r]), [4, 5, 6, 7, 7, 6, 5, 4]);
+      for (const h of landOf(st)) ok(CL.hugeLand(st.grid[h].q, st.grid[h].r), 'land inside the huge shape');
+      // every sea hex touches the island: the frame is one ring
+      for (const h of st.hexes.map((x, i) => i).filter((i) => st.hexes[i].terrain === 'sea')) ok(T(st).hexes[h].adj.some((y) => E.isLand(st, y)), 'sea hex ' + h + ' off the coast');
+      eq(st.hexes[st.robber].terrain, 'desert', 'the robber starts on a desert');
+      eq(st.robber, st.hexes.findIndex((h) => h.terrain === 'desert'), 'on the first desert');
+    }
+  }
+});
+test('7-8 board: 42 number discs with the box multiset, none on the sea or a desert', () => {
+  for (const shuffle of [false, true]) {
+    for (const mode of ['spiral', 'random']) {
+      const st = hugeGame(7, { board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle, numberMode: mode } });
+      const nums = st.hexes.filter((h) => h.num).map((h) => h.num);
+      eq(nums.length, 42);
+      eq(multiset(nums), { 2: 3, 3: 4, 4: 5, 5: 5, 6: 4, 8: 4, 9: 5, 10: 5, 11: 4, 12: 3 }, mode + ' discs');
+      for (const h of st.hexes) if (h.terrain === 'sea' || h.terrain === 'desert') eq(h.num, 0, 'no disc on ' + h.terrain);
+    }
+  }
+});
+test('7-8 board: lettered discs run A..Y, then Za..Zq in a spiral from each corner, skipping both deserts', () => {
+  const info = CL.boardInfo(CL.GRID_HUGE);
+  eq([info.big, info.huge], [true, true]);
+  eq(info.corners.length, 6, 'six corners');
+  const seen = new Set();
+  for (let seed = 1; seed < 400 && seen.size < 6; seed++) {
+    const st = hugeGame(8, { seed, board: { shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral' } });
+    eq(st.hexes.filter((h) => h.letter).length, 42);
+    // A sits on a corner of the island, or just past it when a desert lies on that corner
+    const A = st.hexes.findIndex((h) => h.letter === 'A');
+    const corner = info.corners.find((c) => CL.spiralOrder(c, CL.GRID_HUGE).find((h) => st.hexes[h].terrain !== 'desert') === A);
+    ok(corner != null, 'A starts a spiral from a corner');
+    seen.add(corner);
+    const all = CL.spiralOrder(corner, CL.GRID_HUGE);
+    eq(sorted(all), sorted(landOf(st)), 'the spiral visits every land hex once');
+    const order = all.filter((h) => st.hexes[h].terrain !== 'desert');
+    eq(order.length, 42);
+    order.forEach((h, k) => {
+      eq(st.hexes[h].letter, k < 25 ? String.fromCharCode(65 + k) : 'Z' + String.fromCharCode(97 + k - 25), 'letter ' + k);
+      eq(st.hexes[h].num, CL.HUGE.SPIRAL[k], 'disc ' + k);
+    });
+    eq([st.hexes[order[24]].letter, st.hexes[order[25]].letter, st.hexes[order[41]].letter], ['Y', 'Za', 'Zq']);
+    const layers = all.map((h) => info.layer[h]);
+    for (let i = 1; i < layers.length; i++) ok(layers[i] >= layers[i - 1], 'the spiral goes inward');
+  }
+  eq(seen.size, 6, 'every corner gets used');
+});
+test('7-8 board: 13 harbors: 6 generic (3:1), two each for wool and wheat, one each for wood, brick and ore', () => {
+  for (const shuffle of [false, true]) {
+    const st = hugeGame(8, { board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle } });
+    eq(st.ports.length, 13);
+    eq(multiset(st.ports.map((p) => p.type)), { any: 6, wood: 1, brick: 1, wool: 2, wheat: 2, ore: 1 });
+    eq(new Set(st.ports.map((p) => p.edge)).size, 13, 'distinct edges');
+    for (const p of st.ports) {
+      const e = T(st).edges[p.edge];
+      eq(e.hexes.filter((h) => E.isLand(st, h)).length, 1, 'port edge has one land side');
+      eq(e.hexes.filter((h) => !E.isLand(st, h)).length, 1, 'and one sea side');
+    }
+    // no two harbors share a corner
+    const corners = st.ports.flatMap((p) => [T(st).edges[p.edge].a, T(st).edges[p.edge].b]);
+    eq(new Set(corners).size, 26, 'harbors do not touch');
+  }
+});
+test('7-8 box: 30 of each resource in the supply, 43 development cards (26 knights, 5 points, 4 of each progress card)', () => {
+  for (const n of [7, 8]) {
+    const st = hugeGame(n);
+    eq(st.supply, { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30 });
+    eq(st.devDeck.length, 43);
+    eq(multiset(st.devDeck), { knight: 26, victory_point: 5, road_building: 4, invention: 4, monopoly: 4 });
+    eq(st.players.length, n);
+    eq(st.target, 10);
+    eq([st.paired, st.huge, st.p2], [true, true, null]);
+    for (const pl of st.players) eq(E.pieces(st, pl.id), { roads: 15, settlements: 5, cities: 4 });
+    eq(new Set(st.players.map((p) => p.color)).size, n);
+  }
+  const b = CL.boxFor(8);
+  eq([b.big, b.huge, CL.isBig(7), CL.isHuge(7), CL.isHuge(6), CL.MAX_PLAYERS], [true, true, true, true, false, 8]);
+});
+test('3 to 6 players are never huge: the base and big boxes are unchanged', () => {
+  for (const n of [3, 4, 5, 6]) {
+    const st = hugeGame(n);
+    eq(st.huge, false);
+    eq(landOf(st).length, n >= 5 ? 30 : 19);
+    eq(st.supply.wood, n >= 5 ? 24 : 19);
+    eq(st.devDeck.length, n >= 5 ? 34 : 25);
+    eq(CL.boxFor(n).huge, false);
+  }
+});
+test('7-8 board: the fair generator keeps red discs apart on the huge island, and terrain from clumping', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const st = hugeGame(seed % 2 ? 7 : 8, { seed, board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, numberMode: seed % 3 ? 'random' : 'spiral' } });
+    const r = CL.boardFairnessReport(st);
+    ok(r.redsApart, 'red discs touch with seed ' + seed);
+    ok(CL.tilesFair(T(st), st.hexes.map((h) => h.terrain), CL.clumpLimit(st.grid)), 'terrain clumps with seed ' + seed);
+    eq(landOf(st).length, 44);
+  }
+});
+test('7-8 set-up: snake order over seven and eight seats, then the first player rolls (no player 2 yet)', () => {
+  for (const n of [7, 8]) {
+    const st = hugeGame(n, { first: 5 });
+    const who = runSetup(st);
+    const b = who.filter((w) => w.startsWith('setup_building')).map((w) => +w.split(':')[1]);
+    const first = [];
+    for (let i = 0; i < n; i++) first.push((5 + i) % n);
+    eq(b, first.concat(first.slice().reverse()));
+    eq([st.phase, st.cur, st.p2], ['preroll', 5, null]);
+    eq(st.buildings.filter(Boolean).length, 2 * n);
+    eq(st.roads.filter((r) => r != null).length, 2 * n);
+  }
+});
+test('7-8 players: a 7 makes every seat over seven cards discard, the seventh and eighth included', () => {
+  const st = preroll(blank({ players: defs8(8) }));
+  for (const p of [0, 3, 6, 7]) setHand(st, p, { wood: 8 });
+  roll(st, 7);
+  eq(st.pending.filter((x) => x.type === 'discard').map((x) => x.player), [0, 3, 6, 7]);
+});
+
+console.log('seven and eight players: the paired turn, player 2 four seats on');
+const hugeBlank = (n, opts) => blank(Object.assign({ players: defs8(n) }, opts || {}));
+
+test('player 2 is the fourth seat to the left of player 1: seat (cur + 4) % n, for seven and for eight', () => {
+  for (const n of [7, 8]) {
+    for (let cur = 0; cur < n; cur++) {
+      const st = hugeBlank(n);
+      st.cur = cur;
+      eq(E.second(st), (cur + 4) % n, n + ' players, cur ' + cur);
+      eq(E.actor(st), cur);
+    }
+  }
+  const st7 = hugeBlank(7); st7.cur = 5;
+  eq(E.second(st7), 2);
+  const st8 = hugeBlank(8); st8.cur = 6;
+  eq(E.second(st8), 2);
+  // five and six keep the third seat
+  const st6 = pairedBlank(6); st6.cur = 4;
+  eq(E.second(st6), 1);
+});
+test('7-8: player 1 ending their turn starts player 2\'s part four seats on; player 2 ending it passes the turn to the next seat', () => {
+  for (const n of [7, 8]) {
+    const st = hugeBlank(n);
+    st.cur = 2; const turn = st.turn;
+    E.apply(st, { t: 'end_turn' });
+    eq([st.cur, st.turn, st.p2, st.phase], [2, turn, 6, 'main']);
+    eq(E.decision(st), { type: 'main', player: 6, paired: true });
+    const l = st.log[st.log.length - 1];
+    eq([l.kind, l.p], ['pair', 6]);
+    ok(/Gil/.test(l.text), 'the line names player 2: ' + l.text);
+    E.apply(st, { t: 'end_turn' });
+    eq([st.cur, st.p2, st.turn, st.phase], [3, null, turn + 1, 'preroll']);
+    eq(E.second(st), 7 % n);
+  }
+});
+test('7-8: over a full cycle every seat is player 1 once and player 2 once, in order', () => {
+  for (const n of [7, 8]) {
+    const st = hugeBlank(n);
+    const first = [], second = [];
+    for (let i = 0; i < n; i++) {
+      first.push(E.decision(st).player);
+      E.apply(st, { t: 'end_turn' });
+      second.push(E.decision(st).player);
+      E.apply(st, { t: 'end_turn' });
+      roll(st, 2);
+    }
+    eq(first, Array.from({ length: n }, (_, i) => i));
+    eq(second, Array.from({ length: n }, (_, i) => (i + 4) % n));
+  }
+});
+test('7-8: player 2 cannot roll or make offers, but trades with the supply, builds and buys', () => {
+  const st = hugeBlank(8);
+  const mine = outfit(st, 4);
+  setHand(st, 4, { wood: 6, brick: 2, wool: 2, wheat: 4, ore: 4 });
+  setHand(st, 5, { ore: 3 });
+  startP2(st);
+  eq(st.p2, 4);
+  refuses(st, { t: 'roll' });
+  for (const to of [5, 0, 'all', [5, 6]]) refuses(st, { t: 'offer_trade', to, give: { wood: 1 }, get: { ore: 1 } });
+  ok(!E.actions(st).some((a) => a.t === 'offer_trade' || a.t === 'roll'));
+  eq([E.canOffer(st, 4), E.canTrade(st, 4)], [false, true]);
+  const ratio = E.tradeRatio(st, 4, 'wood');
+  E.apply(st, { t: 'supply_trade', give: 'wood', get: 'wool' });
+  eq([hand(st, 4).wood, hand(st, 4).wool, st.supply.wool], [6 - ratio, 3, 30 - 3]);
+  E.apply(st, { t: 'build_road', e: E.roadSpots(st, 4)[0] });
+  E.apply(st, { t: 'build_city', v: mine.v });
+  E.apply(st, { t: 'buy_dev' });
+  eq(st.players[4].devNew.length, 1);
+  eq(st.devDeck.length, 42);
+  eq(E.decision(st), { type: 'main', player: 4, paired: true });
+});
+test('7-8: player 2 can play Monopoly, taking from all seven others', () => {
+  const st = hugeBlank(8);
+  for (const q of [0, 1, 2, 3, 5, 6, 7]) setHand(st, q, { ore: 2 });
+  st.players[4].dev = ['monopoly'];
+  startP2(st);
+  E.apply(st, { t: 'play', card: 'monopoly', res: 'ore' });
+  eq(st.players[4].hand.ore, 14);
+  for (const q of [0, 1, 2, 3, 5, 6, 7]) eq(E.handSize(st, q), 0);
+});
+test('7-8: player 2 can win in their part; player 1 reaching the target first ends the game before them', () => {
+  const st = hugeBlank(7);
+  const vs = spread(st, 6, []);
+  vs.forEach((v, i) => B(st, v, 4, i < 3 ? 'city' : 'settlement')); // 9 points
+  setHand(st, 4, { wheat: 2, ore: 3 });
+  startP2(st);
+  eq(st.phase, 'main');
+  E.apply(st, { t: 'build_city', v: vs[3] });
+  eq([st.phase, st.winner, st.cur, st.p2], ['over', 4, 0, null]);
+  const st2 = hugeBlank(8);
+  makeVp(st2, 0, 9);
+  setHand(st2, 0, { wool: 1, wheat: 1, ore: 1 });
+  toTop(st2, 'victory_point');
+  E.apply(st2, { t: 'buy_dev' });
+  eq([st2.phase, st2.winner, st2.p2], ['over', 0, null]);
+});
+test('the views of an eight player game carry huge, paired and p2 and hide the seventh and eighth seats\' cards', () => {
+  const st = hugeBlank(8);
+  setHand(st, 6, { wood: 2, ore: 1 }); setHand(st, 7, { brick: 3 });
+  st.players[7].dev = ['knight']; st.players[7].vpCards = 1;
+  startP2(st);
+  for (let p = -1; p < 8; p++) {
+    const v = E.viewFor(st, p);
+    eq([v.huge, v.paired, v.p2, v.cur], [true, true, 4, 0]);
+    eq(E.decision(v), { type: 'main', player: 4, paired: true });
+    eq(E.second(v), 4);
+    if (p !== 6) { eq(E.handSize(v, 6), 3); ok(RES.every((r) => !v.players[6].hand[r])); }
+    if (p !== 7) { eq(E.handSize(v, 7), 3); ok(RES.every((r) => !v.players[7].hand[r])); eq(v.players[7].dev, ['?', '?']); eq(v.players[7].vpCards, 0); }
+    ok(!('rng' in v) && !('seed' in v));
+    ok(v.devDeck.every((c) => c === '?'));
+  }
+});
+test('E.migrate: a save from before seven and eight players (no huge) loads as not huge; a current one is left alone', () => {
+  for (const n of [4, 6]) {
+    const st = pairedBlank(n);
+    delete st.huge;
+    eq(E.migrate(st), true);
+    eq(st.huge, false);
+    eq(E.migrate(st), false);
+    st.cur = 1;
+    eq(E.second(st), n >= 5 ? 4 : -1, 'player 2 still three seats on');
+  }
+  const old = pairedBlank(5);
+  delete old.huge; delete old.paired; delete old.p2;
+  eq(E.migrate(old), true);
+  eq([old.paired, old.huge, old.p2], [true, false, null]);
+  const st8 = hugeBlank(8);
+  eq(E.migrate(st8), false, 'a current eight player game needs nothing');
+  eq(st8.huge, true);
+});
+test('an eight player game saved in the middle of player 2\'s part resumes exactly', () => {
+  const st = hugeBlank(8);
+  startP2(st);
+  const copy = JSON.parse(JSON.stringify(st));
+  E.apply(st, { t: 'end_turn' });
+  E.apply(copy, { t: 'end_turn' });
+  eq(snap(st), snap(copy));
+  eq([st.cur, E.second(st)], [1, 5]);
+});
+test('random play of seven and eight player games replays identically and every part ends in the right place', () => {
+  for (const n of [7, 8]) {
+    const run = () => {
+      const st = hugeGame(n, { seed: 78 + n });
+      runSetup(st);
+      const box = { rng: 13 + n };
+      let p2Parts = 0;
+      for (let i = 0; i < 2000 && st.phase !== 'over'; i++) {
+        const was = st.p2;
+        E.apply(st, E.randomAction(st, box));
+        if (was == null && st.p2 != null) p2Parts++;
+        ok(st.p2 == null || st.p2 === (st.cur + 4) % n);
+      }
+      ok(p2Parts > 5, 'player 2 parts happened');
+      return snap(st);
+    };
+    eq(run(), run());
+  }
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

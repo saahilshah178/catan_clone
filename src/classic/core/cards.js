@@ -86,7 +86,7 @@
   // the letter on the k-th disc of a spiral: A..R for the base box, A..Y then Za, Zb, Zc for the big one
   // (Za to Zq for the huge one)
   CL.discLetter = (k) => (k < 25 ? String.fromCharCode(65 + k) : 'Z' + String.fromCharCode(97 + k - 25));
-  /* What is in the box for this many players: { big, tiles, numbers, spiral, ports, supply, dev } with
+  /* What is in the box for this many players: { big, huge, tiles, numbers, spiral, ports, supply, dev } with
    * `dev` the number of each development card. */
   CL.boxFor = function (nPlayers) {
     const big = CL.isBig(nPlayers), huge = CL.isHuge(nPlayers);
@@ -118,7 +118,7 @@
   };
   CL.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
 
-  // the development deck for this many players (25 cards, or 34 with five or six)
+  // the development deck for this many players (25 cards, 34 with five or six, 43 with seven or eight)
   CL.devDeckList = function (nPlayers) {
     const n = CL.boxFor(nPlayers || 4).dev;
     const out = [];
