@@ -140,7 +140,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
     await ev(([sc, seed, players]) => {
       const U = SF.UI;
       U.ui.modal = null;
-      Object.assign(U.settings, { scenario: sc, speed: 'instant', players: players || 4, levels: ['hard', 'medium', 'easy', 'medium', 'hard'] });
+      Object.assign(U.settings, { scenario: sc, speed: 'instant', players: players || 4, levels: ['hard', 'medium', 'easy', 'medium', 'hard', 'medium', 'easy'] });
       window.__box = { rng: seed };
       U.newGame(seed);
     }, [scenario, seed, players]);
@@ -181,6 +181,18 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
       const r = await playGame(sc, seed0 + 50 + g, n);
       const paired = await ev(() => SF.UI.state.paired && SF.UI.state.log.some((e) => e.kind === 'pair'));
       note(`a whole ${n}-player game on ${sc} played through the page, the human by clicks`, r.over && r.vp.length === n && paired && /win/.test(r.dialog || ''), JSON.stringify(r));
+    } catch (err) {
+      note(`a whole ${n}-player game on ${sc} played through the page`, false, err.message);
+    }
+    if (errors.length) break;
+  }
+  // ------------------------------------------------------------ seven and eight players (this site's own 7-8 box)
+  for (let g = 0; g < Math.max(1, Math.min(games, 2)); g++) {
+    const sc = scens[(g + 2) % scens.length], n = 7 + g;
+    try {
+      const r = await playGame(sc, seed0 + 70 + g, n);
+      const st = await ev(() => ({ paired: SF.UI.state.paired, huge: SF.UI.state.huge, pairs: SF.UI.state.log.some((e) => e.kind === 'pair') }));
+      note(`a whole ${n}-player game on ${sc} (the 7-8 chart) played through the page, the human by clicks`, r.over && r.vp.length === n && st.paired && st.huge && st.pairs && /win/.test(r.dialog || ''), JSON.stringify([r, st]));
     } catch (err) {
       note(`a whole ${n}-player game on ${sc} played through the page`, false, err.message);
     }
@@ -456,12 +468,31 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
   await go('#banner [data-act="end"]');
   const hand = await ev(() => ({ p2: SF.UI.state.p2, banner: document.querySelector('#banner').textContent, log: SF.UI.state.log.slice(-3).some((e) => e.kind === 'pair') }));
   note('as player 1, ending the turn names player 2 and the banner/log say their part has begun', /second part/.test(bn) && hand.p2 === 3 && hand.log && /second part/.test(hand.banner), bn.slice(0, 60) + ' / ' + hand.banner.slice(0, 60));
+  // eight players: player 2 is four seats on; the standings hold eight short rows inside their panel
+  const p8 = await toP2(15, 8, 'scattered', []);
+  const ui8 = await ev(() => {
+    const list = document.querySelector('#standings .prows'), side = document.querySelector('.side').getBoundingClientRect();
+    const rows = Array.from(document.querySelectorAll('#standings .prow'));
+    return {
+      rows: rows.length, many: list.classList.contains('many'), end: (document.querySelector('#banner [data-act="end"]') || {}).textContent,
+      marks: Array.from(document.querySelectorAll('#standings .pairno')).map((e) => e.textContent + (e.classList.contains('now') ? '*' : '')).join(','),
+      inside: rows.every((r) => { const b = r.getBoundingClientRect(); return b.left >= side.left - 1 && b.right <= side.right + 1 && r.scrollWidth <= r.clientWidth + 1; }),
+      tall: Math.round(rows.reduce((t, r) => t + r.getBoundingClientRect().height, 0) / rows.length),
+      doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      colors: SF.UI.state.players.map((p) => p.color).slice(-2).join(),
+    };
+  });
+  note('with 8 players player 2 sits four seats on from player 1, and eight short standings rows fit their panel', p8.p2 === 0 && p8.cur === 4 && ui8.rows === 8 && ui8.many && ui8.end === 'End my part' && /^2\*,1$|^1,2\*$/.test(ui8.marks) && ui8.inside && ui8.tall < 70 && ui8.doc <= 0 && ui8.colors === 'teal,rose', JSON.stringify([p8, ui8]));
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => SF.UI.state.p2 == null, null, { timeout: 5000 }).catch(() => {});
+  const aft8 = await ev(() => ({ cur: SF.UI.state.cur, p2: SF.UI.state.p2, second: SF.E.second(SF.UI.state) }));
+  note('with 8 players E ends player 2\'s part; the next player 1 has player 2 four seats on', aft8.p2 == null && aft8.cur === 5 && aft8.second === 1, JSON.stringify(aft8));
 
   // ------------------------------------------------------------ the bigger charts fit, at desktop and phone size
   for (const vp of [{ width: 1360, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(vp);
-    for (const sc of scens) {
-      await ev((sc) => { const U = SF.UI; U.ui.modal = null; Object.assign(U.settings, { scenario: sc, players: 6, speed: 'instant' }); U.newGame(31); clearTimeout(U.ui.timer); }, sc);
+    for (const [sc, np] of scens.map((x) => [x, 6]).concat(scens.map((x) => [x, 8]))) {
+      await ev(([sc, np]) => { const U = SF.UI; U.ui.modal = null; Object.assign(U.settings, { scenario: sc, players: np, speed: 'instant' }); U.newGame(31); clearTimeout(U.ui.timer); }, [sc, np]);
       const m = await ev(() => {
         const svg = document.querySelector('#board').getBoundingClientRect();
         const vb = document.querySelector('#board').viewBox.baseVal;
@@ -474,7 +505,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
         const side = document.querySelector('.side').getBoundingClientRect();
         return { w: Math.round(svg.width), h: Math.round(svg.height), off, n, hexes: SF.UI.state.hexes.length, overlap: vb.width > 0 && svg.right > side.left + 1 && svg.top < side.bottom && svg.bottom > side.top && window.innerWidth > 980, doc: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
-      note(`the ${vp.width}px chart of ${sc} for 6 players is whole, clear of the side panels and does not overflow the page`, m.off === 0 && !m.overlap && m.doc <= 0 && m.hexes > 80 && m.w > 300, JSON.stringify(m));
+      note(`the ${vp.width}px chart of ${sc} for ${np} players is whole, clear of the side panels and does not overflow the page`, m.off === 0 && !m.overlap && m.doc <= 0 && m.hexes > (np === 8 ? 120 : 80) && m.w > 300, JSON.stringify(m));
     }
   }
   await page.setViewportSize({ width: W, height: H });
@@ -488,12 +519,20 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
   await go('.dialog [data-act="ng-start"]');
   const ng6 = await ev(() => { const st = SF.UI.state; return { n: st.players.length, paired: st.paired, bots: st.players.map((p) => p.bot).join(), colors: st.players.map((p) => p.color).join(), names: st.players.map((p) => p.name).join() }; });
   note('the Players choice (4, 5, 6) gives 3 or 5 rival pickers and a bigger preview, and starts the 6-player game with all hard rivals', n4.sel === 3 && n6.sel === 5 && n6.hexes > n4.hexes && n6.vb !== n4.vb && /second player/.test(n6.line) && ng6.n === 6 && ng6.paired && ng6.bots === ',hard,hard,hard,hard,hard' && /violet,amber$/.test(ng6.colors.replace(/crimson,/, '')) && /Pike,Isla$/.test(ng6.names), JSON.stringify([n4, n6, ng6]));
+  await go('[data-act="open-new"]');
+  const counts = await ev(() => Array.from(document.querySelectorAll('.dialog [data-act="ng-count"]')).map((b) => b.dataset.n).join());
+  await go('.dialog [data-act="ng-count"][data-n="8"]');
+  const n8 = await ev(() => ({ sel: document.querySelectorAll('.rival select').length, hexes: document.querySelector('.sf-preview').innerHTML.length, vb: document.querySelector('.sf-preview').getAttribute('viewBox'), line: (document.querySelector('.ng-big') || {}).textContent }));
+  await go('.dialog [data-act="ng-all"][data-l="easy"]');
+  await go('.dialog [data-act="ng-start"]');
+  const ng8 = await ev(() => { const st = SF.UI.state; return { n: st.players.length, paired: st.paired, huge: st.huge, deck: st.devDeck.length, ore: st.supply.ore, bots: st.players.map((p) => p.bot).join(), colors: st.players.map((p) => p.color).join(), names: st.players.map((p) => p.name).join() }; });
+  note('the Players choice offers 4 to 8; 8 gives 7 rival pickers and the 7-8 preview, and starts an 8-player game on the 7-8 box', counts === '4,5,6,7,8' && n8.sel === 7 && n8.hexes > n6.hexes && n8.vb !== n6.vb && /four seats on/.test(n8.line) && /own 7–8 box/.test(n8.line) && ng8.n === 8 && ng8.paired && ng8.huge && ng8.deck >= 40 && ng8.bots === ',easy,easy,easy,easy,easy,easy,easy' && /teal,rose$/.test(ng8.colors) && /Jory,Kestrel$/.test(ng8.names), JSON.stringify([counts, n8, ng8]));
   // a save from before the player count (three levels) still loads
   await ev(() => { localStorage.setItem('saltwind.settings', JSON.stringify({ speed: 'fast', name: 'Old', color: 'azure', levels: ['easy', 'hard', 'easy'], scenario: 'mist' })); localStorage.removeItem('saltwind.save'); });
   await page.reload();
   await page.waitForFunction(() => window.SF && SF.UI && SF.UI.state);
   const old = await ev(() => { const s = SF.UI.settings; return { players: s.players, levels: s.levels.join(), n: SF.UI.state.players.length, sc: SF.UI.state.scenario }; });
-  note('settings saved before the player count load cleanly (4 players, levels padded)', old.players === 4 && old.levels === 'easy,hard,easy,medium,medium' && old.n === 4 && old.sc === 'mist', JSON.stringify(old));
+  note('settings saved before the player count load cleanly (4 players, levels padded)', old.players === 4 && old.levels === 'easy,hard,easy,medium,medium,medium,medium' && old.n === 4 && old.sc === 'mist', JSON.stringify(old));
   // a saved 6-player game resumes
   await ev(() => { const U = SF.UI; U.ui.modal = null; U.settings.players = 6; U.newGame(8); });
   const sv = await ev(() => SF.UI.state.seed);
@@ -501,6 +540,13 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'seafarers.html');
   await page.waitForFunction(() => window.SF && SF.UI && SF.UI.state);
   const rs = await ev(() => ({ seed: SF.UI.state.seed, n: SF.UI.state.players.length, paired: SF.UI.state.paired }));
   note('a saved 6-player game resumes', rs.seed === sv && rs.n === 6 && rs.paired, JSON.stringify(rs));
+  // a saved 8-player game resumes, still huge
+  await ev(() => { const U = SF.UI; U.ui.modal = null; U.settings.players = 8; U.newGame(9); });
+  const sv8 = await ev(() => SF.UI.state.seed);
+  await page.reload();
+  await page.waitForFunction(() => window.SF && SF.UI && SF.UI.state);
+  const rs8 = await ev(() => ({ seed: SF.UI.state.seed, n: SF.UI.state.players.length, paired: SF.UI.state.paired, huge: SF.UI.state.huge }));
+  note('a saved 8-player game resumes', rs8.seed === sv8 && rs8.n === 8 && rs8.paired && rs8.huge, JSON.stringify(rs8));
   await ev(() => { SF.UI.settings.players = 4; SF.UI.save(); });
 
   // autosave: a reload resumes the same game

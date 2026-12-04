@@ -239,7 +239,9 @@
       ['easy', 'medium', 'hard'].map((l) => `<option value="${l}" ${s.levels[i] === l ? 'selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('') + `</select></label>`;
     const counts = `<div class="field"><span>Players</span><div class="seg counts" role="group" aria-label="Number of players">` +
       U.PLAYER_COUNTS.map((c) => btn(c, 'ng-count', 'small' + (c === n ? ' on' : ''), `data-n="${c}" aria-pressed="${c === n}"`)).join('') + `</div>` +
-      `<p class="muted ng-big">${n >= 5 ? 'Five or six players play on a bigger chart, and every turn a second player gets a part of their own: build and trade with the supply, no dice.' : 'Five or six players sail a bigger chart, and each turn a second player gets a build-and-supply-trade part.'}</p></div>`;
+      `<p class="muted ng-big">${n >= 7 ? 'Seven or eight players sail a bigger chart still (this site\'s own 7–8 box), and every turn a second player, four seats on, gets a part of their own: build and trade with the supply, no dice.'
+        : n >= 5 ? 'Five or six players play on a bigger chart, and every turn a second player gets a part of their own: build and trade with the supply, no dice.'
+          : 'Five to eight players sail a bigger chart, and each turn a second player gets a build-and-supply-trade part.'}</p></div>`;
     const scen = SF.SCENARIOS.map((x) =>
       `<button class="choice scen${x.id === s.scenario ? ' on' : ''}" data-act="ng-scen" data-id="${x.id}" aria-pressed="${x.id === s.scenario}">` +
       `<strong>${esc(x.name)}</strong><span class="scen-meta">${x.target} points · ${x.setup === 'home' ? 'start on the home island' : 'start anywhere'} · island bonus +${x.islandBonus}</span>` +
@@ -450,7 +452,7 @@
     },
 
     'ng-color'(ds) { readName(); U.settings.color = ds.c; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l, ds.l, ds.l]; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = U.BOT_NAMES.map(() => ds.l); U.render(); },
     'ng-count'(ds) { readName(); U.settings.players = parseInt(ds.n, 10); ui.keepScroll = true; U.render(); },
     'ng-scen'(ds) { readName(); U.settings.scenario = ds.id; ui.keepScroll = true; U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); ui.keepScroll = true; U.render(); },

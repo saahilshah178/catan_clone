@@ -144,7 +144,7 @@
   };
 
   /* Paired turns (5 to 8 players). state.cur is player 1 for the whole turn; player 2, the third player to
-   * their left (the fourth with seven or eight, so the pairs keep about half the table apart), takes a
+   * their left (the fourth with seven or eight, so the pair still sits about half the table apart), takes a
    * second part after player 1 ends theirs: no roll, trades with the supply only, but building, buying,
    * one development card and one ship move by the usual rules. state.p2 is player 2's seat while that part
    * is under way, otherwise null. */

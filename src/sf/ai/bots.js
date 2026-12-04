@@ -10,9 +10,9 @@
  *
  * The level comes from state.players[p].bot ('easy' | 'medium' | 'hard'; a human seat is advised as hard).
  *
- * With 5 or 6 players a bot that is player 2 of someone's turn plays its part with the same planner as its
- * own turn (building, supply trades, one card, one ship move) but makes no offers to other players; the
- * deck odds count the 34-card deck.
+ * With 5 to 8 players a bot that is player 2 of someone's turn (three seats on, four with 7 or 8) plays its
+ * part with the same planner as its own turn (building, supply trades, one card, one ship move) but makes
+ * no offers to other players; the deck odds count the 34-card deck, or the 43-card one with 7 or 8.
  *
  * The bots read only what a player at the table could know: the board, the pieces, everyone's hand SIZE,
  * how many development cards each rival holds (never which), the cards played, the dice and their own hand.

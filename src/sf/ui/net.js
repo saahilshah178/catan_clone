@@ -452,11 +452,13 @@
     const lock = host ? '' : ' disabled';
     const sc = SF.scenario(o.scenario);
     const check = (k, label) => `<label class="check"><input type="checkbox" id="ro-${k}" data-ropt="${k}"${o[k] ? ' checked' : ''}${lock}><span><strong>${label}</strong></span></label>`;
-    const n = [4, 5, 6].includes(o.players) ? o.players : 4;
+    const counts = U.PLAYER_COUNTS;
+    const n = counts.includes(o.players) ? o.players : 4;
     return (
       `<label class="field"><span>Players</span><select id="ro-players" data-ropt="players"${lock}>` +
-      [4, 5, 6].map((c) => `<option value="${c}"${c === n ? ' selected' : ''}>${c} players${c >= 5 ? ' (bigger chart, paired turns)' : ''}</option>`).join('') + `</select></label>` +
-      (n >= 5 ? `<p class="muted ng-big">With five or six players every turn has a second part: another player builds and trades with the supply, with no dice.</p>` : '') +
+      counts.map((c) => `<option value="${c}"${c === n ? ' selected' : ''}>${c} players${c >= 7 ? ' (bigger chart still, paired turns)' : c >= 5 ? ' (bigger chart, paired turns)' : ''}</option>`).join('') + `</select></label>` +
+      (n >= 7 ? `<p class="muted ng-big">With seven or eight players (this site's own 7–8 box) every turn has a second part: the player four seats on builds and trades with the supply, with no dice.</p>`
+        : n >= 5 ? `<p class="muted ng-big">With five or six players every turn has a second part: another player builds and trades with the supply, with no dice.</p>` : '') +
       `<label class="field"><span>Scenario</span><select id="ro-scenario" data-ropt="scenario"${lock}>` +
       SF.SCENARIOS.map((x) => `<option value="${x.id}"${x.id === sc.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('') + `</select></label>` +
       `<p class="scen-now">${esc(sc.blurb)} <span class="scen-meta">${sc.setup === 'home' ? 'Start on the home island' : 'Start anywhere'} · island bonus +${sc.islandBonus}.</span></p>` +
@@ -518,7 +520,7 @@
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Sail one chart with up to five friends (four to six players). Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Sail one chart with up to seven friends (four to eight players). Bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
