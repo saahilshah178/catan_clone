@@ -33,14 +33,14 @@
   const decision = () => (backdrop() ? { type: 'wait', player: -1 } : E().decision(U.state));
   U.decision = decision;
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'],
+    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'],
     shuffleTiles: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 10, strictPhases: false,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
   // the rivals' names follow the seats of an online room (Alder is seat 0, the host's chair)
-  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Tilda', 'Fenn'];
-  U.PLAYER_COUNTS = [4, 5, 6];
-  // how many players the table is set for (4, 5 or 6), from the settings
+  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Tilda', 'Fenn', 'Gisela', 'Hob'];
+  U.PLAYER_COUNTS = [4, 5, 6, 7, 8];
+  // how many players the table is set for (4 to 8), from the settings
   U.playerCount = () => { const n = parseInt(U.settings.players, 10); return U.PLAYER_COUNTS.includes(n) ? n : 4; };
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   U.LEVEL_LABEL = LEVEL_LABEL;
@@ -112,12 +112,12 @@
   U.pipsAt = pipsAt;
   const safe = (fn, dflt) => { try { const r = fn(); return r == null ? dflt : r; } catch (err) { return dflt; } };
   U.safe = safe;
-  // Five or six players (paired players): player 1 is st.cur for the whole turn; player 2, three seats to their
-  // left, takes a second part of their own (st.p2 is their seat while it lasts). These say who is who.
+  // Five to eight players (paired players): player 1 is st.cur for the whole turn; player 2, three seats to their
+  // left (four with seven or eight), takes a second part of their own (st.p2 is their seat while it lasts). These say who is who.
   U.second = () => { const st = U.state; return st && st.paired ? safe(() => E().second(st), -1) : -1; };
   U.inPart2 = () => !!(U.state && U.state.p2 != null);
   U.iAmSecond = () => U.inPart2() && U.state.p2 === U.me;
-  // the total of each resource in the box, and of the development deck, for this table (19 and 25, or 24 and 34)
+  // the total of each resource in the box, and of the development deck, for this table (19 and 25, 24 and 34, or 30 and 43)
   U.boxOf = (st) => {
     const b = CL.boxFor((st || U.state).players.length);
     return { res: b.supply.wood, dev: CL.DEV_IDS.reduce((n, id) => n + (b.dev[id] || 0), 0) };
@@ -158,12 +158,12 @@
   U.boot = function () {
     const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
-    // settings saved before five and six players hold three levels and no player count
+    // settings saved before five and six players hold three levels and no player count (before seven and eight, five levels)
     if (!Array.isArray(U.settings.levels)) U.settings.levels = [];
-    U.settings.levels = U.settings.levels.slice(0, 5).map((l) => (LEVEL_LABEL[l] ? l : 'medium'));
-    while (U.settings.levels.length < 5) U.settings.levels.push('medium');
+    U.settings.levels = U.settings.levels.slice(0, 7).map((l) => (LEVEL_LABEL[l] ? l : 'medium'));
+    while (U.settings.levels.length < 7) U.settings.levels.push('medium');
     U.settings.players = U.playerCount();
-    if ([1, 1.6, 2.2, 3].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
+    if ([1, 1.6, 2.2, 3, 3.8].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!CL.E || !CL.E.newGame) {
       $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Oakhaven has no engine.</span></div></div>`;
       return;
@@ -500,7 +500,7 @@
       `<div class="banner-actions">${btns}</div></div>${hint}`;
   }
 
-  // "Player 2 this turn: Name." at a table of five or six, until player 2's part starts
+  // "Player 2 this turn: Name." at a table of five to eight, until player 2's part starts
   function pairLine() {
     const st = U.state;
     const q = U.second();
@@ -793,8 +793,8 @@
     return m;
   }
 
-  // the big island (five or six players) can be zoomed one step further
-  const zoomSteps = () => (U.state && Board.isBig(U.state) ? [1, 1.6, 2.2, 3] : [1, 1.6, 2.2]);
+  // the big island (five or six players) can be zoomed one step further, the huge one (seven or eight) two
+  const zoomSteps = () => (U.state && Board.isHuge(U.state) ? [1, 1.6, 2.2, 3, 3.8] : U.state && Board.isBig(U.state) ? [1, 1.6, 2.2, 3] : [1, 1.6, 2.2]);
   // ------------------------------------------------------------ render
   U.render = function () {
     const st = U.state;

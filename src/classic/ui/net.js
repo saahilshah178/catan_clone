@@ -455,13 +455,15 @@
     const n = v.seats.length;
     return (
       `<div class="field"><span>Players</span><label class="field inline"><span>Seats at the table</span><select id="ro-players" data-ropt="players"${lock}>` +
-      [4, 5, 6].map((c) => `<option value="${c}"${c === n ? ' selected' : ''}>${c} players</option>`).join('') + `</select></label>` +
-      `<p class="muted pnote">${n > 4 ? 'Five or six play on the bigger island, and each turn a second player takes a build-and-supply-trade part.' : 'Choose five or six for the bigger island and the second player each turn.'}</p></div>` +
+      U.PLAYER_COUNTS.map((c) => `<option value="${c}"${c === n ? ' selected' : ''}>${c} players</option>`).join('') + `</select></label>` +
+      `<p class="muted pnote">${n > 6
+        ? 'Seven or eight play on the huge island (this game\'s own 7–8 box), and each turn a second player, the fourth to the left, takes a build-and-supply-trade part.'
+        : n > 4 ? 'Five or six play on the bigger island, and each turn a second player takes a build-and-supply-trade part.' : 'Choose five or six for the bigger island and the second player each turn, seven or eight for the huge island.'}</p></div>` +
       chartHTML(v) +
       `<div class="field"><span>The island</span>` +
       check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same Oakhaven house island.') +
       `<label class="field inline"><span>Number discs</span><select id="ro-numberMode" data-ropt="numberMode"${lock}>` +
-      `<option value="spiral"${o.numberMode !== 'random' ? ' selected' : ''}>In a spiral (${n > 4 ? 'A–Zc' : 'A–R'})</option>` +
+      `<option value="spiral"${o.numberMode !== 'random' ? ' selected' : ''}>In a spiral (${n > 6 ? 'A–Zq' : n > 4 ? 'A–Zc' : 'A–R'})</option>` +
       `<option value="random"${o.numberMode === 'random' ? ' selected' : ''}>At random</option></select></label>` +
       check('shufflePorts', 'Shuffle the ports') +
       check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and corners over 12 pips.') + `</div>` +
@@ -520,7 +522,7 @@
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Settle one island with friends, four to six players at a table. Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Settle one island with friends, four to eight players at a table. Bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +

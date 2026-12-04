@@ -267,9 +267,13 @@
     for (let i = 0; i < n - 1; i++) rivals.push(sel(i));
     const counts = `<div class="seg" role="group" aria-label="Number of players">` + U.PLAYER_COUNTS.map((c) =>
       `<button class="segbtn${n === c ? ' on' : ''}" data-act="ng-players" data-n="${c}" aria-pressed="${n === c}">${c}<small>players</small></button>`).join('') + `</div>`;
-    const bigNote = n > 4
-      ? `Five or six players play on a bigger island (30 land hexes), and each turn a second player gets a part of their own: they build and trade with the supply, but cannot roll or trade with players.`
-      : `Playing with five or six adds a bigger island and a second player each turn, who builds and trades with the supply (no roll, no trading with players).`;
+    const bigNote = n > 6
+      ? `Seven or eight players play on a huge island (44 land hexes, this game's own 7–8 box), and each turn a second player, the fourth to the left, gets a part of their own: they build and trade with the supply, but cannot roll or trade with players.`
+      : n > 4
+        ? `Five or six players play on a bigger island (30 land hexes), and each turn a second player gets a part of their own: they build and trade with the supply, but cannot roll or trade with players.`
+        : `Playing with five or more adds a bigger island and a second player each turn, who builds and trades with the supply (no roll, no trading with players).`;
+    const RIVALS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+    const discs = n > 6 ? ['A–Zq', 'A to Y, then Za to Zq,'] : n > 4 ? ['A–Zc', 'A to Y, then Za, Zb and Zc,'] : ['A–R', 'A to R'];
     const mode = s.numberMode === 'random' ? 'random' : 'spiral';
     const nm = (id, name, note) => `<button class="choice nmode${mode === id ? ' on' : ''}" data-act="ng-nums" data-m="${id}" aria-pressed="${mode === id}"><strong>${name}</strong><span class="muted">${note}</span></button>`;
     const targets = [8, 9, 10, 11, 12, 13, 14, 15];
@@ -279,11 +283,11 @@
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
       `<div class="field f-players"><span>Players</span>${counts}<p class="muted pnote">${bigNote}</p></div>` +
-      `<div class="field"><span>Your ${['', 'one', 'two', 'three', 'four', 'five'][n - 1] + ' rivals'}</span><div class="rivals">${rivals.join('')}</div>` +
+      `<div class="field"><span>Your ${RIVALS[n - 1] + ' rivals'}</span><div class="rivals">${rivals.join('')}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field f-island"><span>The island</span>` +
-      check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same Oakhaven house island' + (n > 4 ? ' for five and six.' : '.')) +
-      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (n > 4 ? 'A–Zc' : 'A–R') + ')', 'The rulebook order: discs lettered ' + (n > 4 ? 'A to Y, then Za, Zb and Zc,' : 'A to R') + ' laid round from a corner towards the centre, skipping the ' + (n > 4 ? 'deserts.' : 'desert.'))}` +
+      check('shuffleTiles', 'Shuffle the hexes', 'Off: always the same Oakhaven house island' + (n > 6 ? ' for seven and eight.' : n > 4 ? ' for five and six.' : '.')) +
+      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + discs[0] + ')', 'The rulebook order: discs lettered ' + discs[1] + ' laid round from a corner towards the centre, skipping the ' + (n > 4 ? 'deserts.' : 'desert.'))}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and corners over 12 pips.') + `</div>` +
@@ -291,10 +295,10 @@
       `<label class="field inline"><span>Points to win</span><select id="ng-target" data-bind="target">` +
       targets.map((n) => `<option value="${n}" ${(s.target || 10) === n ? 'selected' : ''}>${n}${n === 10 ? ' (standard)' : ''}</option>`).join('') + `</select></label>` +
       check('strictPhases', 'Strict turn order', 'Trade first, then build: once you build or buy, no more trading that turn. (The usual rule lets you mix them.)') + `</div>` +
-      `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview${n > 4 ? ' big' : ''}" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
+      `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview${n > 6 ? ' big huge' : n > 4 ? ' big' : ''}" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
       `<p class="scen-now">${mode === 'spiral' ? 'The letters show the order the discs were laid in.' : 'Discs dealt at random.'} The player who rolls highest places first.</p>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
-    const intro = m.first ? `<p class="intro">Settle the island, gather wood, brick, wool, wheat and ore, and trade your way to ${s.target || 10} victory points before your ${['', 'one', 'two', 'three', 'four', 'five'][n - 1] + ' rivals'}. New to the game? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
+    const intro = m.first ? `<p class="intro">Settle the island, gather wood, brick, wool, wheat and ore, and trade your way to ${s.target || 10} victory points before your ${RIVALS[n - 1] + ' rivals'}. New to the game? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return {
       title: m.first ? 'Welcome to Oakhaven' : 'New game', body: intro + body, cls: 'wide',
@@ -488,7 +492,7 @@
     },
 
     'ng-color'(ds) { readName(); U.settings.color = ds.c; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l, ds.l, ds.l]; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = U.settings.levels.map(() => ds.l); U.render(); },
     'ng-players'(ds) { readName(); U.settings.players = parseInt(ds.n, 10); ui.keepScroll = true; U.render(); },
     'ng-nums'(ds) { readName(); U.settings.numberMode = ds.m; ui.keepScroll = true; U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); ui.keepScroll = true; U.render(); },
