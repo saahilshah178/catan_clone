@@ -1185,7 +1185,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 /* while you are choosing a spot, the pieces drawn over the targets (a harbor's flag, a ship's sail) let clicks through */
 .ep #board.targeting .piece { pointer-events: none; }
 
-/* ---------- five and six players: the paired turn, six seats ---------- */
+/* ---------- five to eight players: the paired turn, up to eight seats ---------- */
 /* the "1" and "2" markers by the names of this turn's two players */
 .pmark {
   display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%;
@@ -1201,6 +1201,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 /* six rows in the standings: a little tighter so the log keeps its room */
 .prows.many { gap: 4px; }
 .prows.many .prow { padding: 5px 8px; gap: 2px; }
+/* seven or eight rows: tighter still, the points line in smaller type */
+.prows.lots { gap: 3px; }
+.prows.lots .prow { padding: 4px 8px; }
+.prows.lots .vpline { font-size: 11px; line-height: 1.3; }
 .ng-56 { display: block; margin-top: 5px; font-size: 12px; color: var(--ink-2); line-height: 1.35; }
 .seg { flex-wrap: wrap; }
 .rivals.many { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px 14px; }
@@ -2396,8 +2400,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 /* Corsair Reach (the explorers & pirates game) — constants: terrains, costs, piece limits, the supply,
  * the two unexplored regions' contents, spice farm abilities and the three mission tracks.
  * Everything here follows the explorers & pirates rulebook (final scenario, 3-4 players); the 5-6 player
- * extension's box (bigger regions, more lairs, hauls and sacks, a bigger supply) is EP.BIG, and
- * EP.boxFor(n) picks the right set for n players. */
+ * extension's box (bigger regions, more lairs, hauls and sacks, a bigger supply) is EP.BIG, this project's
+ * own 7-8 player box is EP.HUGE, and EP.boxFor(n) picks the right set for n players. */
 (function (root) {
   'use strict';
   const EP = (root.EP = root.EP || {});
@@ -2534,13 +2538,66 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     START_DISCS: [2, 3, 3, 4, 4, 4, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 10, 10, 10, 11, 11, 12],
   };
 
-  /* The components for a game of n players: { big, supply, fishHauls, spiceSacks, regions, lairNumbers,
-   * startTiles, startDiscs }. 3-4 players get exactly the constants above. */
+  /* The 7-8 player box: this project's own design. No 7-8 extension is in print for this game, so this
+   * box scales the 5-6 one by about the same step again (EP.CHART_HUGE in boardgen.js is its chart).
+   * Everything that is true with 5-6 is true here too (the paired-players turn above all; player 2 is the
+   * fourth player to the left). Pieces per player, starting gold, the ships' movement, the costs, the
+   * mission tracks and the 17 points to win stay as they are. */
+  EP.HUGE = {
+    SUPPLY_START: { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30 },
+    FISH_HAULS: 10,           // two more than there are shoals, as the 5-6 box has 8 for 6
+    SPICE_SACKS: 48,          // one per player on each of the six spice farms, as with 5-6
+    // 26 face-down hexes each: a fifth gold field, a fourth fish shoal and four more land hexes per region
+    // (still one sea hex and one spice farm of each kind, so "both farms" keeps its meaning)
+    REGIONS: {
+      parrot: {
+        name: 'Parrot hexes',
+        tiles: ['hills', 'hills', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'fields', 'fields', 'fields',
+          'mountains', 'mountains', 'mountains', 'sea',
+          'gold', 'gold', 'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
+        // eight shoals share six die faces: a 3 and a 4 in each region, so neither region has the twin
+        shoals: [1, 2, 3, 4],
+        discs: [2, 3, 3, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11],
+        spices: ['swift', 'fastgold', 'pirate'],
+        pirateBonus: 5,
+      },
+      goose: {
+        name: 'Goose hexes',
+        tiles: ['hills', 'hills', 'hills', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'fields', 'fields', 'fields',
+          'mountains', 'mountains', 'sea',
+          'gold', 'gold', 'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
+        shoals: [3, 4, 5, 6],
+        discs: [3, 3, 4, 4, 5, 6, 8, 9, 9, 10, 10, 11, 12],
+        spices: ['swift', 'fastgold', 'pirate'],
+        pirateBonus: 4,
+      },
+    },
+    // ten lair tokens (one per gold field): the eight of the 5-6 box plus a 4 and a 5, still off 6 and 8
+    LAIR_NUMBERS: [3, 4, 4, 5, 5, 9, 9, 10, 10, 11],
+    // the starting island's 28 shuffled land hexes and the 29 discs printed on the chart (the 29th is the
+    // 6 on the frame pasture)
+    START_TILES: ['hills', 'hills', 'hills', 'hills',
+      'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+      'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+      'fields', 'fields', 'fields', 'fields',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains'],
+    START_DISCS: [2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 10, 10, 10, 10, 11, 11, 11, 12],
+  };
+
+  // the three sizes of box: 3-4 players the base game, 5-6 the extension, 7-8 this project's own
+  EP.isBig = (n) => n >= 5;
+  EP.isHuge = (n) => n >= 7;
+  EP.MAX_PLAYERS = 8;
+
+  /* The components for a game of n players: { big, huge, supply, fishHauls, spiceSacks, regions,
+   * lairNumbers, startTiles, startDiscs }. 3-4 players get exactly the constants above; `big` is set
+   * for 7-8 as well, so every 5-6 rule carries over. */
   EP.boxFor = function (n) {
-    const big = n >= 5;
-    const B = big ? EP.BIG : EP;
+    const big = EP.isBig(n), huge = EP.isHuge(n);
+    const B = huge ? EP.HUGE : big ? EP.BIG : EP;
     return {
       big,
+      huge,
       supply: Object.assign({}, B.SUPPLY_START),
       fishHauls: B.FISH_HAULS,
       spiceSacks: B.SPICE_SACKS,
@@ -2567,10 +2624,11 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
  * bag at the moment a ship discovers them (the same odds as shuffling them face down at setup), so a
  * player's view of the state can never leak them. The bags are removed by E.viewFor.
  *
- * With 5 or 6 players (opts.players) the chart is the extension's bigger one, EP.CHART_BIG (see there).
+ * With 5 or 6 players (opts.players) the chart is the extension's bigger one, EP.CHART_BIG (see there);
+ * with 7 or 8 it is this project's own bigger one still, EP.CHART_HUGE.
  *
  * EP.generateBoard(box, opts) -> { grid, hexes, bags, council }
- *   opts.players        number of players (5 or 6: the 5-6 chart and box; default 4)
+ *   opts.players        number of players (5 or 6: the 5-6 chart and box, 7 or 8: the 7-8 ones; default 4)
  *   opts.shuffleTiles   shuffle the 14 starting-island terrain hexes (the rulebook does; default true)
  *   opts.shuffleNumbers shuffle the starting island's number discs too (default false: rulebook spots)
  *   opts.fair           keep the shuffle fair: no clumps of one terrain, no touching 6s/8s or twins,
@@ -2656,7 +2714,52 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     [9, 13], [9, 17], [9, 21],
   ];
   EP.CHART_BIG = { START: BIG_START, COUNCIL: [5, 9], SEA: BIG_SEA, PARROT: BIG_PARROT, GOOSE: BIG_GOOSE, FRAME_PASTURE: '5,1', FRAME_SEA: '5,25' };
-  EP.chartFor = (n) => (n >= 5 ? EP.CHART_BIG : EP.CHART);
+
+  /* The 7-8 player chart: this project's own design (no 7-8 extension exists for this game), the 5-6 chart
+   * grown by about the same step again. 11 rows. The starting island has 28 land hexes plus the pasture on
+   * the frame at the western tip (row 6, always 6): two hexes a row at the ends, three beside the middle,
+   * and in row 6 a cape of five reaching east, with a bay of sea on either side of it. The Council Isle sits
+   * off the cape's tip, ringed by sea. A strait two hexes wide follows the island's east coast; Parrot hexes
+   * fill the north-east (rows 1-5: 3+6+7+7+3 = 26) and Goose hexes the south-east, its mirror image (rows
+   * 7-11), with teeth of sea toward the rim and the channel, and the channel of open sea along row 6 to the
+   * frame at the eastern tip. 41 face-up sea hexes plus the frame's; 124 cells in all. */
+  const HUGE_START = [
+    [1, 5, 10], [1, 7, 9],
+    [2, 4, 6], [2, 6, 4],
+    [3, 3, 4], [3, 5, 11],
+    [4, 2, 3], [4, 4, 5], [4, 6, 8],
+    [5, 1, 10], [5, 3, 6], [5, 5, 10],
+    [6, 0, 6], [6, 2, 11], [6, 4, 12], [6, 6, 3], [6, 8, 8],
+    [7, 1, 9], [7, 3, 6], [7, 5, 5],
+    [8, 2, 11], [8, 4, 3], [8, 6, 8],
+    [9, 3, 10], [9, 5, 4],
+    [10, 4, 5], [10, 6, 9],
+    [11, 5, 2], [11, 7, 8],
+  ];
+  const HUGE_SEA = [
+    [1, 9], [1, 11], [1, 15], [1, 19],
+    [2, 8], [2, 10],
+    [3, 7], [3, 9],
+    [4, 8], [4, 10],
+    [5, 7], [5, 9], [5, 11], [5, 13], [5, 17], [5, 21], [5, 25],
+    [6, 12], [6, 14], [6, 16], [6, 18], [6, 20], [6, 22], [6, 24], [6, 26],
+    [7, 7], [7, 9], [7, 11], [7, 13], [7, 17], [7, 21], [7, 25],
+    [8, 8], [8, 10],
+    [9, 7], [9, 9],
+    [10, 8], [10, 10],
+    [11, 9], [11, 11], [11, 15], [11, 19],
+  ];
+  const HUGE_PARROT = [
+    [1, 13], [1, 17], [1, 21],
+    [2, 12], [2, 14], [2, 16], [2, 18], [2, 20], [2, 22],
+    [3, 11], [3, 13], [3, 15], [3, 17], [3, 19], [3, 21], [3, 23],
+    [4, 12], [4, 14], [4, 16], [4, 18], [4, 20], [4, 22], [4, 24],
+    [5, 15], [5, 19], [5, 23],
+  ];
+  // the mirror image of the Parrot hexes across row 6
+  const HUGE_GOOSE = HUGE_PARROT.map(([r, dc]) => [12 - r, dc]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  EP.CHART_HUGE = { START: HUGE_START, COUNCIL: [6, 10], SEA: HUGE_SEA, PARROT: HUGE_PARROT, GOOSE: HUGE_GOOSE, FRAME_PASTURE: '6,0', FRAME_SEA: '6,26' };
+  EP.chartFor = (n) => (n >= 7 ? EP.CHART_HUGE : n >= 5 ? EP.CHART_BIG : EP.CHART);
 
   const axial = (row, dc) => ({ q: (dc - row) / 2, r: row });
 
@@ -2674,10 +2777,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 
   // ------------------------------------------------------------------ fairness (starting island)
   const hot = (n) => n === 6 || n === 8;
-  function tilesFair(topo, idx, tiles, big) {
+  // size: 0 for the 3-4 island, 1 for the 5-6 one, 2 for the 7-8 one (true and false read as 1 and 0)
+  function tilesFair(topo, idx, tiles, size) {
     // no terrain may form a clump: at most one touching pair per terrain, two pairs island-wide
-    // (the 5-6 island has 21 hexes, five of three terrains: two pairs per terrain, five in all)
-    const perT = big ? 2 : 1, all = big ? 5 : 2;
+    // (the 5-6 island has 21 hexes, five of three terrains: two pairs per terrain, five in all;
+    // the 7-8 island has 28, seven of three terrains: three pairs per terrain, eight in all)
+    const perT = [1, 2, 3][+size], all = [2, 5, 8][+size];
     const pairs = {};
     let total = 0;
     for (const e of topo.edges) {
@@ -2692,7 +2797,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     }
     return true;
   }
-  function numbersFair(topo, tiles, nums, checkNeighbours, big) {
+  function numbersFair(topo, tiles, nums, checkNeighbours, size) {
     if (checkNeighbours) {
       for (const e of topo.edges) {
         if (e.hexes.length < 2) continue;
@@ -2718,9 +2823,50 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     for (const t in tot) {
       const avg = tot[t] / cnt[t];
       if (avg < 2.4 || avg > 4.4) return false;
-      if ((hots[t] || 0) > (big ? 3 : 2)) return false;
+      if ((hots[t] || 0) > (size ? 3 : 2)) return false;
     }
     return true;
+  }
+
+  /* Lay the discs on the island hex by hex (row by row), each one drawn at random from those left that keep
+   * the neighbour checks of numbersFair with the hexes already laid: no touching 6s and 8s, no touching
+   * twins, no corner over 12 pips. A dead end steps back. Returns the numbers per cell, or null if no
+   * deal was found within a few thousand steps (the caller then tries again). */
+  function dealDiscs(rngBox, topo, list, discs) {
+    const at = list.map(() => 0);
+    const order = list.map((c, i) => (c.kind === 'start' ? i : -1)).filter((i) => i >= 0);
+    const left = {};
+    for (const d of discs) left[d] = (left[d] || 0) + 1;
+    let steps = 0;
+    const fits = (h, x) => {
+      for (const a of topo.hexes[h].adj) {
+        const y = at[a];
+        if (y && (y === x || (hot(x) && hot(y)))) return false;
+      }
+      for (const v of topo.hexes[h].v) {
+        let s = BH.PIPS[x];
+        for (const g of topo.verts[v].hexes) if (g !== h) s += BH.PIPS[at[g]] || 0;
+        if (s > 12) return false;
+      }
+      return true;
+    };
+    const place = (k) => {
+      if (k === order.length) return true;
+      if (++steps > 4000) return false;
+      const h = order[k];
+      const choices = BH.shuffle(rngBox, Object.keys(left).filter((d) => left[d] > 0).map(Number));
+      for (const x of choices) {
+        if (!fits(h, x)) continue;
+        at[h] = x;
+        left[x]--;
+        if (place(k + 1)) return true;
+        left[x]++;
+        at[h] = 0;
+        if (steps > 4000) return false;
+      }
+      return false;
+    };
+    return place(0) ? at : null;
   }
 
   EP.generateBoard = function (box, opts) {
@@ -2730,11 +2876,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const fair = opts.fair !== false;
     const kit = EP.boxFor(opts.players || 4);
     const big = kit.big;
-    const chart = big ? EP.CHART_BIG : EP.CHART;
+    const size = kit.huge ? 2 : big ? 1 : 0;
+    const chart = kit.huge ? EP.CHART_HUGE : big ? EP.CHART_BIG : EP.CHART;
     const list = cells(chart);
     const grid = list.map((c) => axial(c.r, c.dc));
     const topo = EP.topo(grid);
-    // index into the shuffled island slots (14, or 21 with 5-6 players; the frame pasture is fixed), -1 elsewhere
+    // index into the shuffled island slots (14, 21 with 5-6 players, 28 with 7-8; the frame pasture is fixed), -1 elsewhere
     const slots = [];
     const idx = list.map((c, i) => {
       if (c.kind !== 'start' || c.r + ',' + c.dc === chart.FRAME_PASTURE) return -1;
@@ -2747,20 +2894,25 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const tileBox = shuffleTiles ? box : { rng: 0x7e5a11ed };
     const numBox = shuffleNumbers ? box : { rng: 0x0dd5eed5 };
     let tiles = null, nums = null;
-    // the 5-6 island is too big to find a fair terrain and number deal in one draw: deal the terrain
-    // until it is fair, then the numbers (a few hundred draws) for that terrain, and start over if none fits
+    // the 5-6 and 7-8 islands are too big to find a fair terrain and number deal in one draw: deal the
+    // terrain until it is fair, then the numbers (a few hundred draws) for that terrain, and start over if none fits
     for (let n = 0; big && n < 400; n++) {
       const bag = BH.shuffle(tileBox, kit.startTiles.slice());
       tiles = list.map((c, i) => (idx[i] >= 0 ? bag[idx[i]] : c.kind === 'start' ? 'pasture' : null));
       nums = fixedNums;
-      if (fair && !tilesFair(topo, idx, tiles, big)) continue;
+      if (fair && !tilesFair(topo, idx, tiles, size)) continue;
       let found = !fair && !shuffleNumbers;
       for (let m = 0; !found && m < 400; m++) {
-        if (shuffleNumbers) {
+        if (shuffleNumbers && size === 2 && fair) {
+          // the 7-8 island: a plain shuffle of 29 discs keeps the reds and twins apart about once in
+          // thirty thousand draws, so they are laid hex by hex instead (see dealDiscs)
+          nums = dealDiscs(numBox, topo, list, kit.startDiscs);
+          if (!nums) continue;
+        } else if (shuffleNumbers) {
           const nb = BH.shuffle(numBox, kit.startDiscs.slice());
           nums = list.map((c) => (c.kind === 'start' ? nb.pop() : 0));
         }
-        found = !fair || numbersFair(topo, tiles, nums, shuffleNumbers, big);
+        found = !fair || numbersFair(topo, tiles, nums, shuffleNumbers, size);
         if (!shuffleNumbers) break;
       }
       if (found) break;
@@ -2775,7 +2927,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       }
       tiles = t; nums = nm;
       if (!fair) break;
-      if (tilesFair(topo, idx, t, big) && numbersFair(topo, t, nm, shuffleNumbers, big)) break;
+      if (tilesFair(topo, idx, t, size) && numbersFair(topo, t, nm, shuffleNumbers, size)) break;
     }
 
     const hexes = list.map((c, i) => {
@@ -2808,8 +2960,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const idx = state.hexes.map((h) => (h.region === 'start' && !h.fixed ? 0 : -1));
     const tiles = state.hexes.map((h) => (h.region === 'start' ? h.terrain : null));
     const nums = state.hexes.map((h) => (h.region === 'start' ? h.num : 0));
-    const big = state.players ? state.players.length >= 5 : state.hexes.length > 80;
-    return { tiles: tilesFair(topo, idx, tiles, big), numbers: numbersFair(topo, tiles, nums, true, big) };
+    const n = state.players && state.players.length ? state.players.length : state.hexes.length > 110 ? 8 : state.hexes.length > 80 ? 6 : 4;
+    const size = EP.isHuge(n) ? 2 : EP.isBig(n) ? 1 : 0;
+    return { tiles: tilesFair(topo, idx, tiles, size), numbers: numbersFair(topo, tiles, nums, true, size) };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -2840,16 +2993,18 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
  *              [{e, cost, tribute, explores}], battleReady(state, p) -> [shipId], loadOptions(state, id) ->
  *              [ready-to-apply actions], cargoUsed(cargo)
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p)
- *   Turns:     second(state) -> seat of this turn's player 2 (-1 unless 5-6 players), actor(state) -> the seat
+ *   Turns:     second(state) -> seat of this turn's player 2 (-1 unless 5 to 8 players), actor(state) -> the seat
  *              whose turn-part it is (player 2 while state.p2 is set, else state.cur)
  *
- * Five and six players (the paired-players turn): state.paired is true and every turn has two players.
+ * Five to eight players (the paired-players turn): state.paired is true and every turn has two players.
  * Player 1 (state.cur) plays a whole turn: production, action, movement. Unless they won, player 2 (the
- * third seat to their left, E.second) then takes an action phase and a movement phase of their own: no
+ * third seat to their left, the fourth with 7-8, E.second) then takes an action phase and a movement phase of their own: no
  * roll, no trades with other players, everything else as usual (supply trades, gold buys, Fast Gold,
  * building, sailing and everything ships do). While they do, state.p2 holds their seat and E.decision
  * names them with `paired: true`. Their end_turn passes the turn to the next seat. Per-turn limits (gold
  * buys, Fast Gold, the fish roll, ship movement and tribute, ships built this turn) count per part.
+ * Seven or eight players play this project's own 7-8 box (EP.HUGE, EP.CHART_HUGE; state.huge is true) with
+ * everything above; a state without `huge` (saved before there was one) is not huge.
  *
  * Decisions (E.decision): setup_harbor, setup_settlement, setup_road {v}, setup_ship {v}, roll,
  *   discard {count}, place_pirate {reason:'seven'|'chase'}, steal {options, hex}, action, movement,
@@ -2904,8 +3059,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   }
   E.orderFrom = orderFrom;
 
-  // the seat that is (or will be) player 2 this turn: three to the left of player 1; -1 with 3-4 players
-  E.second = (state) => (state.paired ? (state.cur + 3) % state.players.length : -1);
+  // the seat that is (or will be) player 2 this turn: three to the left of player 1 (four with 7-8, so the
+  // pairs keep spreading round the table); -1 with 3-4 players
+  E.second = (state) => (state.paired ? (state.cur + (state.huge ? 4 : 3)) % state.players.length : -1);
   // whose turn-part it is: player 2 while their part is under way, else player 1
   const actor = (state) => (state.p2 != null ? state.p2 : state.cur);
   E.actor = actor;
@@ -2928,8 +3084,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       { name: 'Osric', color: 'ivory', bot: 'medium' },
       { name: 'Maud', color: 'violet', bot: 'medium' },
     ];
-    if (defs.length < 3 || defs.length > 6) throw new Error('Corsair Reach is for 3 to 6 players.');
-    // 5-6 players: the extension's chart and components, and the paired-players turn
+    if (defs.length < 3 || defs.length > EP.MAX_PLAYERS) throw new Error('Corsair Reach is for 3 to 8 players.');
+    // 5-6 players: the extension's chart and components, and the paired-players turn; 7-8 players: this
+    // project's own bigger chart and box, with the paired-players turn too
     const kit = EP.boxFor(defs.length);
     const state = {
       version: 1, game: 'explorers', seed, rng: seed,
@@ -2941,7 +3098,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       supply: kit.supply,
       missions: {}, missionAt: {}, arrivals: 0,
       players: [],
-      phase: 'setup', step: null, setup: null, turn: 0, cur: 0, first: 0, paired: kit.big, p2: null,
+      phase: 'setup', step: null, setup: null, turn: 0, cur: 0, first: 0, paired: kit.big, huge: kit.huge, p2: null,
       dice: null, rolls: new Array(13).fill(0), flags: freshFlags(), captured: [],
       pending: [], winner: null, lastTrade: null, log: [], seq: 0,
     };
@@ -2969,7 +3126,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     state.setup = { order: order.concat(order.slice().reverse(), order), i: 0, stage: 'harbor', harbor: {}, settlement: {} };
     log(state, 'A new chart of the Reach is unrolled. First to ' + state.target + ' victory points on their own turn wins. '
       + 'Everyone starts with ' + EP.START_GOLD + ' gold. ' + name(state, state.first) + ' goes first.'
-      + (state.paired ? ' With ' + defs.length + ' players every turn is shared: after each turn the third player to the left takes an action phase and a movement phase of their own.' : ''), { kind: 'info' });
+      + (state.paired ? ' With ' + defs.length + ' players every turn is shared: after each turn the ' + (state.huge ? 'fourth' : 'third') + ' player to the left takes an action phase and a movement phase of their own.' : ''), { kind: 'info' });
     return state;
   };
 
@@ -3319,7 +3476,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   E.onFrame = function (state, h) {
     const x = state.hexes[h];
     if (x.frame) return true;
-    if (state.players && state.players.length >= 5) return false;   // the 5-6 chart always marks it
+    if (state.players && state.players.length >= 5) return false;   // the 5-6 and 7-8 charts always mark it
     const at = EP.CHART && EP.CHART.FRAME_SEA && EP.CHART.FRAME_SEA.split(',').map(Number);
     const g = state.grid[h];
     return !!(at && g && x.region == null && x.terrain === 'sea' && g.r === at[0] && g.q === (at[1] - at[0]) / 2);
@@ -4093,15 +4250,17 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           }
           const n = a.fixed != null ? a.fixed : die(state);
           state.flags.fishRolled = true;
-          const h = state.hexes.findIndex((x) => !x.hidden && x.terrain === 'fish' && x.shoal === n);
-          const x = h >= 0 ? state.hexes[h] : null;
-          if (x && !x.fish && !(state.pirate && state.pirate.hex === h) && state.cargo.fish > 0) {
+          // every explored shoal showing n gets a haul if it has none and no pirate, while the supply lasts
+          // (3-6 players: one shoal per number; the 7-8 chart has two 3s and two 4s, one in each region)
+          let got = 0;
+          state.hexes.forEach((x, h) => {
+            if (x.hidden || x.terrain !== 'fish' || x.shoal !== n || x.fish || (state.pirate && state.pirate.hex === h) || state.cargo.fish <= 0) return;
             x.fish = true;
             state.cargo.fish--;
+            got++;
             log(state, name(state, p) + ' rolls ' + n + ' for fish: a fish haul gathers on shoal ' + n + '.', { kind: 'fish', p, die: n, hex: h });
-          } else {
-            log(state, name(state, p) + ' rolls ' + n + ' for fish: nothing gathers.', { kind: 'fish', p, die: n });
-          }
+          });
+          if (!got) log(state, name(state, p) + ' rolls ' + n + ' for fish: nothing gathers.', { kind: 'fish', p, die: n });
           break;
         }
         case 'exchange': {
@@ -4667,7 +4826,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     c.hand = c.pl.hand;
     c.gold = c.pl.gold;
     c.box = { rng: hash(state.artSeed | 0, state.turn | 0, state.seq | 0, p) };
-    // the turn-part is ours: as player 1, or as player 2 in a 5-6 player game
+    // the turn-part is ours: as player 1, or as player 2 in a game of 5 to 8 players
     c.myTurn = state.phase === 'play' && E.actor(state) === p && !state.pending.length;
     c.inMove = c.myTurn && state.step === 'movement';
     c.pieces = E.pieces(state, p);
@@ -5545,7 +5704,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
    * no gold buy or 3:1 trade can supply). An offer made in the last three rounds is not repeated. */
   function makeOffer(c, goal) {
     const st = c.state, L = c.L;
-    if (st.p2 != null) return null;   // player 2 (5-6 players) trades only with the supply
+    if (st.p2 != null) return null;   // player 2 (5 to 8 players) trades only with the supply
     if (!L.offers || st.flags.offers >= L.offers || (c.mem && c.mem.offers.length >= L.offers)) return null;
     if (!c.mem && st.flags.offers) return null;
     if (missingCount(c, goal.cost) !== 1) return null;
@@ -6673,12 +6832,14 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         return (A[a] != null ? A[a] : a) - (A[b] != null ? A[b] : b);
       });
       // up to four markers stand in one stack; with five or six players a crowded space gets two
-      // stacks side by side (the first arrivals on the left), so the space's number stays readable
-      const cols = order.length > 4 ? 2 : 1;
+      // stacks side by side (the first arrivals on the left), with seven or eight three, so the
+      // space's number stays readable
+      const cols = order.length > 6 ? 3 : order.length > 4 ? 2 : 1;
       const rows = Math.ceil(order.length / cols);
       order.forEach((p, k) => {
-        const col = cols === 1 ? 0 : k < rows ? -1 : 1, row = cols === 1 ? k : k % rows;
-        s += `<g transform="translate(${f(sw / 2 + col * 10.5)},${f(sh - 13 - row * 7.5)})${cols > 1 ? ' scale(.95)' : ''}">${Art.missionMarker(colors[p])}</g>`;
+        const c = Math.floor(k / rows), row = k % rows;
+        const dx = cols === 3 ? (c - 1) * 17 : cols === 2 ? (c ? 10.5 : -10.5) : 0;
+        s += `<g transform="translate(${f(sw / 2 + dx)},${f(sh - 13 - row * 7.5)})${cols === 3 ? ' scale(.88)' : cols > 1 ? ' scale(.95)' : ''}">${Art.missionMarker(colors[p])}</g>`;
       });
       s += `</g>`;
       if (i < vp.length - 1) s += `<path d="M${f(x + sw + 0.5)} ${f(y + sh / 2)}h${gap - 1}" class="ep-space-link"/>`;
@@ -7020,11 +7181,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     { id: 'missions', name: 'Missions' },
     { id: 'farms', name: 'Spice farms' },
     { id: 'five', name: 'Five or six' },
+    { id: 'seven', name: 'Seven or eight' },
     { id: 'strategy', name: 'Strategy' },
     { id: 'almanac', name: 'Almanac' },
   ];
-  // the extension's box (5-6 players), with the 3-4 box as a fallback
+  // the extension's box (5-6 players), with the 3-4 box as a fallback; this game's own 7-8 box
   const BIG = () => (EP.boxFor ? EP.boxFor(6) : null);
+  const HUGE = () => (EP.boxFor && EP.HUGE ? EP.boxFor(8) : null);
   const tileList = (tiles) => {
     const n = count(tiles);
     return Object.keys(n).map((t) => n[t] + ' ' + (TNAME[t] ? TNAME[t][n[t] > 1 ? 1 : 0] : t)).join(', ');
@@ -7044,7 +7207,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       </tbody></table>
       <p>Everything is public: there are no hidden cards that score. There are no cities, no development cards and no robber in this game.</p>
       <h3>The chart</h3>
-      <p>With three or four players the chart is seven rows of hexes inside a sea frame (with five or six it grows to nine rows: see <b>Five or six</b>). In the west lies the <b>starting island</b>, 15 land hexes with their number discs (the pasture at its western tip is printed on the frame and always carries a 6). Just east of it is the <b>Council Isle</b>, where fish and spices are delivered at its two anchors, on its top and bottom corners. Beyond a strait of open sea lie two unexplored regions: <b>Parrot hexes</b> in the north-east (green outline) and <b>Goose hexes</b> in the south-east (orange outline), separated by a channel of open sea. Their hexes are face down until a ship discovers them. The channel's last sea hex, at the chart's eastern tip, is printed on the frame: ships sail its edges, but no pirate ship may be placed on the frame.</p>
+      <p>With three or four players the chart is seven rows of hexes inside a sea frame (with five or six it grows to nine rows, with seven or eight to eleven: see <b>Five or six</b> and <b>Seven or eight</b>). In the west lies the <b>starting island</b>, 15 land hexes with their number discs (the pasture at its western tip is printed on the frame and always carries a 6). Just east of it is the <b>Council Isle</b>, where fish and spices are delivered at its two anchors, on its top and bottom corners. Beyond a strait of open sea lie two unexplored regions: <b>Parrot hexes</b> in the north-east (green outline) and <b>Goose hexes</b> in the south-east (orange outline), separated by a channel of open sea. Their hexes are face down until a ship discovers them. The channel's last sea hex, at the chart's eastern tip, is printed on the frame: ships sail its edges, but no pirate ship may be placed on the frame.</p>
       <p>The three mission tracks are printed on the frame, each with its bonus tile beside the last space.</p>
       <table class="rt"><thead><tr><th>Hex</th><th>What it does</th></tr></thead><tbody>
         <tr><td>Forest, hills, pasture, fields, mountains</td><td>${icon('wood', 'sm')}${icon('brick', 'sm')}${icon('wool', 'sm')}${icon('wheat', 'sm')}${icon('ore', 'sm')} 1 card per settlement or harbor settlement beside it when its number is rolled (harbor settlements are not doubled)</td></tr>
@@ -7084,7 +7247,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <p>Roll both dice.</p>
       <ul>
         <li>Every hex with that number produces: 1 resource card for each settlement <i>or</i> harbor settlement beside it. A captured gold field pays 2 gold for each building beside it instead.</li>
-        <li>The supply holds 19 of each resource (24 with five or six players). If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; they take what is left.</li>
+        <li>The supply holds 19 of each resource (24 with five or six players, 30 with seven or eight). If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; they take what is left.</li>
         <li><b>Gold for the unlucky:</b> then every player who received nothing from a producing hex this roll takes 1 gold. A captured gold field is a producing hex: a player who took gold from one gets no extra gold.</li>
       </ul>
       <h3>A roll of 7</h3>
@@ -7117,9 +7280,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <p><b>Holds.</b> A ship has room for <b>1 large piece</b> (a settler or a fish haul) <b>or 2 small pieces</b> (crews, spice sacks). A harbor settlement holds the same: new settlers and crews arrive there, and ships may unload any piece onto it. If there is no room anywhere for a new settler or crew, you may first send one piece in such a place back to your supply (a fish haul or spice sack goes back to the general supply, not to its shoal or farm).</p>
       <p><b>Where you can't build.</b> A road or settlement needs every hex at its edge or corner explored, at least one of them land, and none of them a gold field whose lair is not yet captured or a spice farm without your crew on it. Edges and corners on the border of unexplored waters stay empty until it is explored.</p>
       <h3>3. Movement</h3>
-      <p>Sail your ships, explore, load and unload, chase the pirate and roll for fish: see <b>Ships and the sea</b>. Then end your turn. Lairs captured during your turn are resolved (see <b>Missions</b>), and play passes to the left. With five or six players, the third player to your left first takes their part as player 2 (see <b>Five or six</b>).</p>
+      <p>Sail your ships, explore, load and unload, chase the pirate and roll for fish: see <b>Ships and the sea</b>. Then end your turn. Lairs captured during your turn are resolved (see <b>Missions</b>), and play passes to the left. With five or more players, the third player to your left (the fourth with seven or eight) first takes their part as player 2 (see <b>Five or six</b>).</p>
       <h3>Winning</h3>
-      <p>You win the moment you have ${T()} or more points during your own turn (or, with five or six players, during your part as player 2): this is checked after everything you do, and at the start of your turn or part. Points reached on someone else's turn count once your turn comes round.</p>`,
+      <p>You win the moment you have ${T()} or more points during your own turn (or, with five to eight players, during your part as player 2): this is checked after everything you do, and at the start of your turn or part. Points reached on someone else's turn count once your turn comes round.</p>`,
 
     sea: () => `
       <h3>Movement points</h3>
@@ -7156,7 +7319,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         <li><b>Settle:</b> a ship carrying a settler, with an end on a corner where a settlement could stand (explored land, the distance rule; no road needed), founds a settlement there. The ship and the settler go back to your supply.</li>
       </ul>
       <h3>The fish roll</h3>
-      <p>Once per movement phase, before or after moving a ship (not in the middle of its move: rolling while a ship is under way ends that ship's movement for the turn), you may roll 1 die. If an explored shoal shows that number, has no fish haul and no pirate, and the supply still has a haul, a fish haul is placed there.</p>`,
+      <p>Once per movement phase, before or after moving a ship (not in the middle of its move: rolling while a ship is under way ends that ship's movement for the turn), you may roll 1 die. If an explored shoal shows that number, has no fish haul and no pirate, and the supply still has a haul, a fish haul is placed there (with seven or eight players two shoals can show the same number: each of them gets a haul, while the supply lasts).</p>`,
 
     missions: () => `
       <p>Three tracks run round the frame. Every marker starts on the anchor space before space 1. Moving past the last space keeps you on it. The number by your space is what that track is worth to you; a 1 VP bonus tile sits beside the last space of each.</p>
@@ -7205,7 +7368,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       </tbody></table>
       <p>Each of the six spice farms (three per region, one of each kind) takes one crew from every player, so up to six crews can share a farm. Every mission track simply holds a marker for each player; when a space gets crowded the markers stand in two stacks. There is still only one pirate ship on the chart at a time.</p>
       <h3>The paired turn</h3>
-      <p>Every turn now has two players. <b>Player 1</b> is the player whose turn it is. <b>Player 2</b> is the third player to their left (with five players as with six). The chart's banner and the standings mark them with a small ${'<b>1</b>'} and ${'<b>2</b>'}.</p>
+      <p>Every turn now has two players. <b>Player 1</b> is the player whose turn it is. <b>Player 2</b> is the third player to their left (with five players as with six; the fourth with seven or eight). The chart's banner and the standings mark them with a small ${'<b>1</b>'} and ${'<b>2</b>'}.</p>
       <ol>
         <li><b>Player 1</b> plays a whole turn as usual: production (the roll, and a 7 with its pirate), action phase, movement phase. If they reach ${T()} points, they win at once and player 2 does not play.</li>
         <li>Then <b>player 2</b> takes an <b>action phase</b> and a <b>movement phase</b> of their own:
@@ -7218,9 +7381,34 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
             <li>Pirate lairs captured during player 2's part fall when they end it, going clockwise from player 2.</li>
             <li>Player 2 <b>can win</b>: reaching ${T()} points during their part ends the game at once.</li>
           </ul></li>
-        <li>When player 2 ends their part, the turn passes to the left: the next player becomes player 1 and rolls, and the third player to their left is the new player 2.</li>
+        <li>When player 2 ends their part, the turn passes to the left: the next player becomes player 1 and rolls, and the third player to their left (the fourth with seven or eight) is the new player 2.</li>
       </ol>
       <p class="muted">Playing player 2 here: the banner says "Your part as player 2". The Trade dialog opens on the supply (the other players' tab is closed), and the last button reads "End your part". Hint and the keyboard shortcuts work as in your own turn.</p>`;
+    },
+
+    seven: () => {
+      const B = HUGE();
+      if (!B) return '<p>Seven and eight players need this game\'s 7-8 box, which this build does not have.</p>';
+      const R = B.regions;
+      return `
+      <p>Choose 7 or 8 players in the New game dialog (or in a room's lobby) for an even bigger Reach. <b>No seven-and-eight box has been published for this game</b>: this one is Corsair Reach's own design. It takes the five-and-six extension and grows it again by about the same step, and keeps every rule of <b>Five or six</b>, the paired turn above all. Costs, the pieces each player owns, starting gold, ship movement, the three mission tracks and ${T()} points to win stay the same.</p>
+      <h3>The chart</h3>
+      <p>The chart has <b>eleven rows</b>. The starting island has <b>${B.startTiles.length} land hexes</b> (${esc(tileList(B.startTiles))}) plus the pasture printed on the frame, so ${B.startDiscs.length} number discs; its middle row reaches east as a cape, and the Council Isle lies off the cape's tip with open sea all round it. A strait of open sea two hexes wide follows the island's east coast (41 open sea hexes in all, plus the one printed on the frame at the eastern tip). The <b>Parrot hexes</b> and the <b>Goose hexes</b> hold ${R.parrot.tiles.length} face-down hexes each and mirror each other across the channel, so neither side is closer. There are 26 starting harbor spots.</p>
+      <table class="rt"><thead><tr><th>Region</th><th>Face-down hexes</th><th>Discs</th><th>Shoals</th></tr></thead><tbody>
+        <tr><td>Parrot hexes</td><td>${esc(tileList(R.parrot.tiles))}</td><td>${R.parrot.discs.join(', ')}</td><td>${R.parrot.shoals.join(', ')}</td></tr>
+        <tr><td>Goose hexes</td><td>${esc(tileList(R.goose.tiles))}</td><td>${R.goose.discs.join(', ')}</td><td>${R.goose.shoals.join(', ')}</td></tr>
+      </tbody></table>
+      <h3>What the box holds</h3>
+      <table class="rt"><tbody>
+        <tr><td>Resource cards</td><td>${B.supply.wood} of each resource</td></tr>
+        <tr><td>Pirate lairs</td><td>${B.lairNumbers.length} lair tokens (numbers ${B.lairNumbers.join(', ')}), one for each gold field</td></tr>
+        <tr><td>Fish hauls</td><td>${B.fishHauls}</td></tr>
+        <tr><td>Spice sacks</td><td>${B.spiceSacks}: each spice farm gets one sack per player when it is discovered</td></tr>
+        <tr><td>Two more colours</td><td>teal and rose, each with the full set of pieces and a pirate ship</td></tr>
+      </tbody></table>
+      <p>There are still six spice farms, one of each kind in each region, so "both farms" means the same as before; up to eight crews can share a farm. Each region now has four fish shoals, and eight shoals share the six faces of the die: there is a 3 and a 4 in each region. <b>A fish roll fills every explored shoal that shows the number</b> and has no haul and no pirate on it, as long as the supply has hauls (with fewer players every number is on one shoal only, so nothing changes there).</p>
+      <h3>The paired turn</h3>
+      <p>As with five or six, every turn has a player 1 and a player 2, but <b>player 2 is the fourth player to player 1's left</b>, so with eight at the table the two halves of the table take turns together. Player 2 still takes an action phase and a movement phase of their own, trades with the supply only, and can win in their part.</p>`;
     },
 
     strategy: () => `
@@ -7304,7 +7492,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           <tr><td>Chart</td><td>9 rows: a ${BIG() ? BIG().startTiles.length : 21}-hex starting island plus the frame pasture, 20 face-down hexes in each region</td></tr>
           <tr><td>Supply</td><td>${BIG() ? BIG().supply.wood : 24} of each resource, ${BIG() ? BIG().fishHauls : 8} fish hauls, ${BIG() ? BIG().spiceSacks : 36} spice sacks, ${BIG() ? BIG().lairNumbers.length : 8} lair tokens</td></tr>
           <tr><td>Each turn</td><td>player 1: production, action, movement; then player 2 (third to the left): action and movement, supply trades only</td></tr>
-        </tbody></table>`;
+        </tbody></table>` + (HUGE() ? `
+        <h3>With seven or eight players (this game's own box)</h3><table class="rt"><tbody>
+          <tr><td>Chart</td><td>11 rows: a ${HUGE().startTiles.length}-hex starting island plus the frame pasture, ${HUGE().regions.parrot.tiles.length} face-down hexes in each region</td></tr>
+          <tr><td>Supply</td><td>${HUGE().supply.wood} of each resource, ${HUGE().fishHauls} fish hauls, ${HUGE().spiceSacks} spice sacks, ${HUGE().lairNumbers.length} lair tokens</td></tr>
+          <tr><td>Each turn</td><td>as with five or six, but player 2 is the fourth to the left</td></tr>
+        </tbody></table>` : '');
       return s;
     },
   };
@@ -7367,26 +7560,26 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   const backdrop = () => net.on && !(net.view && net.view.state);
   const decision = () => (backdrop() ? { type: 'wait', p: -1, player: -1 } : E().decision(U.state));
   U.decision = decision;
-  // Five and six players: every turn has a player 1 (state.cur) and a player 2, who takes an action
+  // Five to eight players: every turn has a player 1 (state.cur) and a player 2, who takes an action
   // phase and a movement phase of their own once player 1 is done. actor() is whoever's part it is.
   const actorOf = (st) => (st && st.phase === 'play' && E().actor ? E().actor(st) : st ? st.cur : -1);
   U.actor = () => actorOf(U.state);
-  // the seat of this turn's player 2 (-1 unless 5-6 players are playing)
+  // the seat of this turn's player 2 (-1 unless 5 to 8 players are playing)
   const secondOf = (st) => (st && st.paired && st.phase === 'play' && E().second ? E().second(st) : -1);
   U.second = () => secondOf(U.state);
   // true while player 2's part is under way
   const inPart2 = (st) => !!(st && st.paired && st.p2 != null && st.phase === 'play');
   U.inPart2 = () => inPart2(U.state);
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium', 'medium', 'medium'], players: 4,
+    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'], players: 4,
     shuffleTiles: true, shuffleNumbers: false, fair: true,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  // the fifth and sixth rivals take the room server's fifth and sixth names, so solo and online tables look alike
-  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Emeric', 'Fleur'];
-  U.PLAYER_COUNTS = [3, 4, 5, 6];
-  U.MAX_RIVALS = 5;
-  // a player count from settings (older versions saved none, or only 3 or 4)
+  // the fourth to seventh rivals take the room server's fifth to eighth names, so solo and online tables look alike
+  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Emeric', 'Fleur', 'Gideon', 'Hester'];
+  U.PLAYER_COUNTS = [3, 4, 5, 6, 7, 8];
+  U.MAX_RIVALS = 7;
+  // a player count from settings (older versions saved none, or only 3 to 6)
   U.playerCount = (n) => (U.PLAYER_COUNTS.includes(n) ? n : 4);
   // settings saved by an older version hold three rival levels: the new rivals start at medium
   function fixSettings(s) {
@@ -8051,7 +8244,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     trade_response: 'is weighing an offer',
   };
 
-  // the small "1" / "2" marker by a name: player 1 and player 2 of this turn (5-6 players)
+  // the small "1" / "2" marker by a name: player 1 and player 2 of this turn (5 to 8 players)
   const pairMark = (n, tip) => `<span class="pmark pm${n}" title="${esc(tip || (n === 1 ? 'Player 1 this turn: a whole turn' : 'Player 2 this turn: an action phase and a movement phase after player 1, trading with the supply only'))}">${n}</span>`;
   U.pairMark = pairMark;
   // "1 Anna → 2 Bram": who plays this turn, the part under way lit up
@@ -8413,7 +8606,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         `</li>`;
     }
     const goal = st.paired ? 'first to ' + st.target + ' in their own turn or part' : 'first to ' + st.target + ' on their own turn';
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${goal}</span></div><ul class="prows${st.players.length > 4 ? ' many' : ''}">${rows}</ul>`;
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${goal}</span></div><ul class="prows${st.players.length > 4 ? ' many' : ''}${st.players.length > 6 ? ' lots' : ''}">${rows}</ul>`;
   }
 
   function missionsHTML() {
@@ -8755,7 +8948,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   const PAGES = { cities: 'cities.html', seafarers: 'seafarers.html', classic: 'classic.html', traders: 'traders.html' }; // where a room of another game is played
   const TARGETS = [12, 13, 14, 15, 16, 17, 18, 19, 20];
-  const SEATS = [4, 5, 6];             // players in a room (5 and 6 play the extension)
+  const SEATS = [4, 5, 6, 7, 8];       // players in a room (5 and 6 play the extension, 7 and 8 this game's own 7-8 box)
   const NOT_SET_UP = 'Online play is not set up on this server yet.';
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -9191,18 +9384,20 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const lock = host ? '' : ' disabled';
     const check = (k, label, small) => `<label class="check"><input type="checkbox" id="ro-${k}" data-ropt="${k}"${o[k] ? ' checked' : ''}${lock}><span><strong>${label}</strong>${small ? `<small>${small}</small>` : ''}</span></label>`;
     const n = v.seats.length;
-    const big = n >= 5;
-    // 4, 5 or 6 seats: the server adds or drops the last seats and deals the chart for that many
+    const big = n >= 5, huge = n >= 7;
+    // 4 to 8 seats: the server adds or drops the last seats and deals the chart for that many
     const count = `<div class="field"><span>Players</span><div class="seg" role="group" aria-label="Number of players">` +
-      SEATS.map((k) => btn(k + ' players', 'lobby-players', n === k ? 'on small' : 'small', `data-n="${k}" aria-pressed="${n === k}"` + (host ? '' : ' disabled'))).join('') + `</div>` +
-      `<small class="ng-56">${big
-        ? 'Five or six: the bigger chart, and each turn a second player (three seats to the left) takes an action phase and a movement phase, trading with the supply only.'
-        : 'Five or six players get the bigger chart and a paired turn.'}</small></div>`;
+      SEATS.map((k) => btn(String(k), 'lobby-players', n === k ? 'on small' : 'small', `data-n="${k}" aria-pressed="${n === k}" aria-label="${k} players" title="${k} players"` + (host ? '' : ' disabled'))).join('') + `</div>` +
+      `<small class="ng-56">${huge
+        ? 'Seven or eight: this game\'s own bigger chart still (no 7-8 box is in print), and the paired turn with player 2 four seats to the left.'
+        : big
+          ? 'Five or six: the bigger chart, and each turn a second player (three seats to the left) takes an action phase and a movement phase, trading with the supply only.'
+          : 'Five to eight players get a bigger chart and a paired turn.'}</small></div>`;
     return (
       chartHTML(v) + count +
       `<div class="field"><span>The starting island</span>` +
-      check('shuffleTiles', 'Shuffle the island terrain', 'The rulebook shuffles the ' + (big ? 21 : 14) + ' land hexes of the starting island.') +
-      check('shuffleNumbers', 'Shuffle the island numbers', 'Off: the number discs lie where the rulebook prints them.') +
+      check('shuffleTiles', 'Shuffle the island terrain', huge ? 'Deal the 28 land hexes of the starting island at random, as the rulebook does with fewer players.' : 'The rulebook shuffles the ' + (big ? 21 : 14) + ' land hexes of the starting island.') +
+      check('shuffleNumbers', 'Shuffle the island numbers', huge ? 'Off: the number discs lie where the 7-8 chart prints them.' : 'Off: the number discs lie where the rulebook prints them.') +
       check('fair', 'Keep it fair', 'No clumps of one terrain, no 6 beside an 8, and every resource gets a share of the good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
       TARGETS.map((n) => `<option value="${n}"${o.target === n ? ' selected' : ''}>${n}${n === EP.TARGET ? ' (the rulebook)' : ''}</option>`).join('') + `</select></label>` +
@@ -9257,7 +9452,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with friends: four, five or six at the table, and bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with friends: four to eight at the table, and bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -9514,7 +9709,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const pl = st.players[me];
     const h = pl.hand;
     const myAction = E_.decision(st).type === 'action' && E_.decision(st).p === me;
-    // player 2 (5-6 players) trades with the supply only: the other players' tab says why it is closed
+    // player 2 (5 to 8 players) trades with the supply only: the other players' tab says why it is closed
     const two = U.inPart2() && st.p2 === me;
     const part = two ? 'part' : 'turn';
     if (two) t.tab = 'supply';
@@ -9678,18 +9873,21 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
       `<div class="field"><span>Players</span><div class="seg" role="group" aria-label="Number of players">` +
-      U.PLAYER_COUNTS.map((k) => btn(k + ' players', 'ng-players', n === k ? 'on small' : 'small', 'data-n="' + k + '" aria-pressed="' + (n === k) + '"')).join('') + `</div>` +
-      `<small class="ng-56">${box.big
-        ? 'Five or six: a bigger chart (9 rows, a 21-hex island, 20 hexes in each unknown region) and a paired turn: after each turn a second player takes an action phase and a movement phase, trading with the supply only.'
-        : 'With five or six players the chart grows and each turn a second player gets an action and movement phase of their own.'}</small></div>` +
-      `<div class="field"><span>Your rivals</span><div class="rivals${n > 4 ? ' many' : ''}">${rivals}</div>` +
+      // six counts: the buttons show just the number, so they stay on one line
+      U.PLAYER_COUNTS.map((k) => btn(String(k), 'ng-players', n === k ? 'on small' : 'small', 'data-n="' + k + '" aria-pressed="' + (n === k) + '" aria-label="' + k + ' players" title="' + k + ' players"')).join('') + `</div>` +
+      `<small class="ng-56">${box.huge
+        ? 'Seven or eight: this game\'s own bigger chart still (11 rows, a 28-hex island, 26 hexes in each unknown region) and the paired turn, with player 2 four seats to the left.'
+        : box.big
+          ? 'Five or six: a bigger chart (9 rows, a 21-hex island, 20 hexes in each unknown region) and a paired turn: after each turn a second player takes an action phase and a movement phase, trading with the supply only.'
+          : 'With five to eight players the chart grows and each turn a second player gets an action and movement phase of their own.'}</small></div>` +
+      `<div class="field"><span>Your rivals</span><div class="rivals${n > 4 ? ' many' : ''}${n > 6 ? ' lots' : ''}">${rivals}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field f-late"><span>The starting island</span>` +
-      check('shuffleTiles', 'Shuffle the island terrain', 'The rulebook shuffles the ' + box.startTiles.length + ' land hexes of the starting island.') +
-      check('shuffleNumbers', 'Shuffle the island numbers', 'Off: the number discs lie where the rulebook prints them.') +
+      check('shuffleTiles', 'Shuffle the island terrain', box.huge ? 'Deal the ' + box.startTiles.length + ' land hexes of the starting island at random, as the rulebook does with fewer players.' : 'The rulebook shuffles the ' + box.startTiles.length + ' land hexes of the starting island.') +
+      check('shuffleNumbers', 'Shuffle the island numbers', box.huge ? 'Off: the number discs lie where the 7-8 chart prints them.' : 'Off: the number discs lie where the rulebook prints them.') +
       check('fair', 'Keep it fair', 'No clumps of one terrain, no 6 beside an 8, and every resource gets a share of the good numbers.') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board ep-preview" role="img" aria-label="Preview of the chart">${pv.svg}</svg>` +
-      `<p class="scen-now"><strong>The Reach.</strong> The starting island in the west, the Council Isle off its coast, and two unexplored regions, Parrot hexes and Goose hexes, waiting to be discovered. ${box.big ? 'The five-and-six chart: ' + n + ' players. First to ' + EP.TARGET + ' points in their own turn or part wins.' : 'First to ' + EP.TARGET + ' points on their own turn wins.'}</p>` +
+      `<p class="scen-now"><strong>The Reach.</strong> The starting island in the west, the Council Isle off its coast, and two unexplored regions, Parrot hexes and Goose hexes, waiting to be discovered. ${box.big ? (box.huge ? 'The seven-and-eight chart: ' : 'The five-and-six chart: ') + n + ' players. First to ' + EP.TARGET + ' points in their own turn or part wins.' : 'First to ' + EP.TARGET + ' points on their own turn wins.'}</p>` +
       `<div class="quick">${btn('Deal again', 'ng-reroll', 'small')}<span class="muted">This is the chart you will play on. Who goes first is rolled for when you start.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Sail out from the starting island, explore the unknown waters, land crews on pirate lairs and spice farms, haul fish and spice to the Council, and settle new coasts. Choose your colour and how tough your rivals are.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
