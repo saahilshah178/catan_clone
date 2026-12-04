@@ -324,17 +324,19 @@
     barbarians: { numberMode: 'Barbarian Attack prints its numbers on the island; tick Shuffle the numbers to deal them at random instead (red numbers never touch).' },
   };
   U.FIXED = FIXED;
-  const RIVAL_WORD = { 3: 'three', 4: 'four', 5: 'five' };
-  /* How many play: 4, 5 or 6, beside the two-player variant (Catan for Two), which is a game for exactly two:
+  const RIVAL_WORD = { 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven' };
+  /* How many play: 4 to 8, beside the two-player variant (Catan for Two), which is a game for exactly two:
    * picking a count switches it off, and ticking it leaves the count aside until it is switched off again. */
   function playersField(v, count) {
     const b = (n) => `<button class="choice pcount${!v.two && count === n ? ' on' : ''}" data-act="ng-players" data-n="${n}" aria-pressed="${!v.two && count === n}"><strong>${n}</strong><span class="muted">${n === 4 ? 'the classic table' : n + ' players'}</span></button>`;
     const note = v.two
-      ? 'Two players (Catan for Two) is ticked above: you play one rival. Picking 4, 5 or 6 switches it off.'
-      : count > 4
-        ? 'Five or six: a bigger island (30 hexes, 37 in Traders &amp; Barbarians, with the extension\'s extra pieces), and each turn a second player, three seats on, gets a part to build and trade with the supply. Two players cannot be combined with it.'
-        : 'Pick 5 or 6 for the bigger island and the paired turn of the 5–6 extension.';
-    return `<div class="field f-players"><span>Players</span><div class="choices pcounts" role="group" aria-label="Number of players">${[4, 5, 6].map(b).join('')}</div><p class="muted small" id="ng-pnote">${note}</p></div>`;
+      ? 'Two players (Catan for Two) is ticked above: you play one rival. Picking 4 to 8 switches it off.'
+      : count > 6
+        ? 'Seven or eight: this game\'s own 7–8 box, not an official extension. A bigger island still (44 hexes, 52 in Traders &amp; Barbarians, with more of each scenario\'s pieces), and each turn a second player, four seats on, gets a part to build and trade with the supply. Two players cannot be combined with it.'
+        : count > 4
+          ? 'Five or six: a bigger island (30 hexes, 37 in Traders &amp; Barbarians, with the extension\'s extra pieces), and each turn a second player, three seats on, gets a part to build and trade with the supply. Two players cannot be combined with it.'
+          : 'Pick 5 or 6 for the bigger island and the paired turn of the 5–6 extension, or 7 or 8 for this game\'s own 7–8 box.';
+    return `<div class="field f-players"><span>Players</span><div class="choices pcounts" role="group" aria-label="Number of players">${U.PLAYER_COUNTS.map(b).join('')}</div><p class="muted small" id="ng-pnote">${note}</p></div>`;
   }
   function newModal(m) {
     const s = U.settings;
@@ -381,7 +383,7 @@
       `<div class="field f-island"><span>The island</span>` +
       check('shuffleTiles', 'Shuffle the hexes', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
       check('shuffleNumbers', 'Shuffle the numbers', 'Off: the number discs always go down the same way.') +
-      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (!v.two && count > 4 ? 'A–Zc' : 'A–R') + ')', 'Laid round from a corner towards the centre, skipping hexes without a disc.')}` +
+      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (v.two || count < 5 ? 'A–R' : count > 6 ? 'A–Zq' : 'A–Zc') + ')', 'Laid round from a corner towards the centre, skipping hexes without a disc.')}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       (fixed.numberMode ? `<p class="muted small">${esc(fixed.numberMode)}</p>` : '') +
       check('shufflePorts', 'Shuffle the ports', '') +
@@ -392,7 +394,7 @@
       targets.map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}</option>`).join('') + `</select></label>` +
       check('strictPhases', 'Strict turn order', 'Trade first, then build: once you build or buy, no more trading that turn.') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
-      `<p class="scen-now"><b>${esc(TB.SCENARIO_NAMES[scen])}</b>: ${esc(U.SCENARIO_NOTES[scen])} First to ${s.target || dflt} points.${!v.two && count > 4 ? ` <span class="tb-56">${count} players: ${esc(U.BIG_NOTES[scen] || 'the bigger island')}.</span>` : ''}</p>` +
+      `<p class="scen-now"><b>${esc(TB.SCENARIO_NAMES[scen])}</b>: ${esc(U.SCENARIO_NOTES[scen])} First to ${s.target || dflt} points.${!v.two && count > 4 ? ` <span class="tb-56">${count} players: ${esc(U.tableNote(scen, count))}.</span>` : ''}</p>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Five scenarios and four variants for the classic island game. Pick one, gather wood, brick, wool, wheat and ore, and race your rivals to victory. New to it? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
     return {

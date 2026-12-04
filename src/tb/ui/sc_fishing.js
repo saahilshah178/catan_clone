@@ -221,7 +221,7 @@
       out.marks += `<g class="tbf-glow" transform="translate(${ctx.f(x)},${ctx.f(y)})"><title>Fishing ground ${g.num} is fishing</title><g class="tbf-glow-in"><circle r="30" class="tbf-glow-ring"/><circle r="22" class="tbf-glow-ring two"/></g></g>`;
       for (const v of g.verts) out.top += catchAt(v);
     }
-    // the lake (two of them on the 5–6 island), each with its own numbers
+    // the lake (two of them on the 5–6 and 7–8 islands), each with its own numbers
     for (const lake of lakesOf(st)) {
       if (!(lake >= 0 && st.hexes[lake] && E().hexNums(st.hexes[lake]).includes(pulse) && st.robber !== lake)) continue;
       out.marks += `<g class="tbf-glow" transform="translate(${ctx.hx(lake)},${ctx.hy(lake)})"><title>The lake is fishing</title><g class="tbf-glow-in"><polygon points="${Art.hexPoints(ctx.S - 4)}" class="tbf-glow-hex"/></g></g>`;

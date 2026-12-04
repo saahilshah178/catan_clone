@@ -7,6 +7,8 @@
 // Five and six players: the 5–6 islands (two lakes and eight grounds, three rivers and ten bridge sites, two
 // watering holes and six trains), the human as player 2 of a paired turn (fish and the boot, gold and a bridge,
 // a building that brings a voting round with player 2 as the active player), and a whole 6-player game of each.
+// Seven and eight players (this game's own 7–8 box): the 44-hex islands (two lakes and ten grounds, four rivers
+// and fourteen bridge sites, three watering holes and nine trains), player 2 four seats on, a whole game of each.
 // Usage: node test/tb/flows_sc1.js [seed] [shotsDir]      (run `node build.mjs` first)
 const path = require('path');
 const fs = require('fs');
@@ -540,8 +542,51 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   note('phone (390px): the 5–6 islands fit the width, nothing scrolls sideways', !phone56.length, phone56.join());
   await page.setViewportSize({ width: 1360, height: 900 });
 
+  // ================================================================== SEVEN AND EIGHT PLAYERS
+  // Fishing for eight: two lakes and ten grounds; as player 2 (four seats on) a fish action
+  await toMain({ seed: seed0 + 9, turn: 3, scenario: 'fishing', players: 8, p2: true });
+  const fb8 = await ev(() => {
+    const st = TB.UI.state, L = st.layout;
+    return { lakes: (L.lakes || []).length, grounds: L.fishGrounds.length, lakeTiles: document.querySelectorAll('#board .t-lake').length, rows: document.querySelectorAll('#standings .prow').length, cur: st.cur, tokens: st.fishSupply.length + st.players.reduce((n, p) => n + p.fish.length + (p.boot ? 1 : 0), 0) };
+  });
+  pq = await asP2();
+  await setFish([3, 1]);
+  s0 = await snap();
+  await go('#scp-tbf-fish [data-act="tbf-open"][data-what="take"]');
+  await go('.dialog [data-act="tbf-res"][data-k="ore"]');
+  await go('.dialog [data-act="tbf-go"]');
+  s1 = await snap();
+  note('fishing, 8 players: two lakes, ten fishing grounds, eight standings rows; as player 2 (four seats on) a fish action is paid from the fish card',
+    fb8.lakes === 2 && fb8.lakeTiles === 2 && fb8.grounds === 10 && fb8.rows === 8 && (fb8.cur + 4) % 8 === 0 && pq.paired && pq.mine && /End your part/.test(pq.end) && s1.hand.ore === s0.hand.ore + 1, JSON.stringify({ fb8, pq }));
+  await shot('sc1-78-fishing');
+  // Rivers for seven: four rivers and fourteen bridge sites
+  await toMain({ seed: seed0 + 10, turn: 3, scenario: 'rivers', players: 7, p2: true, hand: 6 });
+  const rb7 = await ev(() => { const st = TB.UI.state, L = st.layout; return { rivers: L.rivers.length, sites: L.bridgeSites.length, drawn: document.querySelectorAll('#board .tb-bsite').length + Object.keys(st.bridges || {}).length, cur: st.cur }; });
+  pq = await asP2();
+  s0 = await snap();
+  await go('#coins [data-act="buy-gold"][data-k="wood"]');
+  s1 = await snap();
+  note('rivers, 7 players: four rivers and fourteen bridge sites drawn; as player 2 (four seats on) gold is bought at your rate',
+    rb7.rivers === 4 && rb7.sites === 14 && rb7.drawn === 14 && (rb7.cur + 4) % 7 === 0 && pq.paired && s1.gold === s0.gold + 1, JSON.stringify({ rb7, pq }));
+  await shot('sc1-78-rivers');
+  // Merchant Trains for eight: three watering holes, nine trains, 44 wagons
+  await toMain({ seed: seed0 + 11, turn: 3, scenario: 'caravans', players: 8 });
+  const cb8 = await ev(() => { const st = TB.UI.state, L = st.layout; return { holes: (L.wateringHoles || []).length, trains: st.trains.length, starts: document.querySelectorAll('#board .tbc-start').length, supply: (document.querySelector('#scp-tbc-trains .tbc-supply') || {}).textContent, list: document.querySelectorAll('#scp-tbc-trains li').length }; });
+  note('merchant trains, 8 players: three watering holes, nine trains with their start marks, 44 wagons', cb8.holes === 3 && cb8.trains === 9 && cb8.starts === 9 && /of 44/.test(cb8.supply), JSON.stringify(cb8));
+  await shot('sc1-78-caravans');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phone78 = [];
+  for (const sc of ['fishing', 'rivers', 'caravans']) {
+    await toMain({ seed: seed0 + 12, turn: 2, scenario: sc, players: 8 });
+    const bb = await ev(() => { const r = document.querySelector('#board').getBoundingClientRect(); return { l: r.left, r: r.right, w: innerWidth, sw: document.documentElement.scrollWidth }; });
+    if (bb.l < 0 || bb.r > bb.w + 0.5 || bb.sw > bb.w + 1) phone78.push(sc + JSON.stringify(bb));
+    await shot('sc1-78-phone-' + sc, true);
+  }
+  note('phone (390px): the 7–8 islands fit the width, nothing scrolls sideways', !phone78.length, phone78.join());
+  await page.setViewportSize({ width: 1360, height: 900 });
+
   // ================================================================== whole games
-  const WHOLE = process.env.QUICK ? [] : [['fishing'], ['rivers'], ['caravans'], ['fishing', 6], ['rivers', 6], ['caravans', 5]];
+  const WHOLE = process.env.QUICK ? [] : [['fishing'], ['rivers'], ['caravans'], ['fishing', 6], ['rivers', 6], ['caravans', 5], ['fishing', 8], ['rivers', 7], ['caravans', 8]];
   for (const [i, [sc, n]] of WHOLE.entries()) {
     const e0 = errors.length;
     const u0 = Object.assign({}, used);

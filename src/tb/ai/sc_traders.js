@@ -49,7 +49,8 @@
 
   const lvl = (c) => c.L.id;
   const mpOf = (level) => W.mp[Math.max(0, Math.min(W.mp.length, level) - 1)];
-  // the plazas of each kind of commodity hex (one each with 3-4 players; 5-6: three quarries, three glassworks)
+  // the plazas of each kind of commodity hex (one each with 3-4 players; 5-6: three quarries, three glassworks;
+  // 7-8: three quarries, three glassworks, two castles)
   const plazasOf = (st, k) => {
     const list = st.layout.commodityList;
     const hexes = list ? list.filter((x) => x.key === k).map((x) => x.hex) : [st.layout.commodity[k]];

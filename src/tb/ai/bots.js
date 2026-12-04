@@ -266,7 +266,7 @@
     c.two = !!(state.variants && state.variants.two);
     c.rolls = c.two ? 2 : 1;
     c.box = { rng: (seedOf(state) ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    // my turn-part: as player 1, or as player 2 of a paired turn (5-6 players), who may not trade with players
+    // my turn-part: as player 1, or as player 2 of a paired turn (5-8 players), who may not trade with players
     c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
     c.canTrade = c.myTurn && !(state.strictPhases && state.flags.built);
     c.canOffer = c.canTrade && state.p2 == null;

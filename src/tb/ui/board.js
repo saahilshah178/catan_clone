@@ -224,7 +224,7 @@
       const pulse = !!(view.pulseNum && ns.includes(view.pulseNum) && !blocked);
       if (ns.length > 1) s += at(h.id, `<g class="tb-discs${blocked ? ' blocked' : ''}${pulse ? ' pulse' : ''}">${Art.discPair(ns[0], ns[1])}</g>`);
       else {
-        // the 5–6 island's discs run past Y to Za, Zb, Zc: CL.Art.disc draws a two-letter tab as a wider pill
+        // the 5–6 island's discs run past Y to Za, Zb, Zc (the 7–8 islands' to Zq): CL.Art.disc draws a two-letter tab as a wider pill
         s += at(h.id, CL.Art.disc(ns[0], { blocked, pulse, letter: view.letters ? hs.letter : null }));
       }
     }

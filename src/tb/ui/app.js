@@ -59,15 +59,15 @@
   const decision = () => (net.on && !(net.view && net.view.state) ? { type: 'wait', player: -1 } : E().decision(U.state));
   U.decision = decision;
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'],
+    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'],
     scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false },
     shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 0, strictPhases: false,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  // the rivals, seat by seat; the fifth and sixth seats take the names the room server gives them online
-  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Quill', 'Rosa'];
-  U.PLAYER_COUNTS = [4, 5, 6];
-  U.MAX_RIVALS = 5;
+  // the rivals, seat by seat; the fifth to eighth seats take the names the room server gives them online
+  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Quill', 'Rosa', 'Silas', 'Thea'];
+  U.PLAYER_COUNTS = [4, 5, 6, 7, 8];
+  U.MAX_RIVALS = 7;
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   U.LEVEL_LABEL = LEVEL_LABEL;
   U.SCENARIO_NOTES = {
@@ -87,21 +87,35 @@
     barbarians: 'two castles and two deserts on a 30-hex island; a barbarian roll of 5 or 9 lands on two coasts',
     traders: 'a 37-hex island: three quarries, three glassworks and the castle in the middle',
   };
+  // and what this project's own 7-8 box changes (the 44-hex island; 52 hexes for Traders & Barbarians)
+  U.HUGE_NOTES = {
+    base: 'a 44-hex island with two deserts, 42 number discs and 13 ports',
+    fishing: 'two lakes and ten fishing grounds on a 44-hex island',
+    rivers: 'four rivers with fourteen bridge sites on a 44-hex island',
+    caravans: 'three watering holes and nine merchant trains on a 44-hex island',
+    barbarians: 'three castles and a desert on a 44-hex island; a barbarian roll of 3, 4, 5, 9, 10 or 11 lands on two coasts',
+    traders: 'a 52-hex island: three quarries, three glassworks and two castles in the middle',
+  };
+  // the line for a table of `n` (5 to 8) in the New game dialog and the lobby
+  U.tableNote = (scen, n) => (n >= 7 ? U.HUGE_NOTES[scen] : U.BIG_NOTES[scen]) || 'the bigger island';
+  // how far on player 2 sits: three seats, four with seven or eight
+  U.pairOffset = (st) => (st && st.huge ? 4 : 3);
+  U.seatsOn = (st) => (st && st.huge ? 'four' : 'three') + ' seats on';
   U.plug = () => (U.state && U.scenarios[U.state.scenario]) || {};
   const plug = U.plug;
   const mcfg = (k, dflt) => { const m = TB.SC && U.state && TB.SC[U.state.scenario]; return m && m[k] !== undefined ? m[k] : dflt; };
   U.mcfg = mcfg;
   U.awardOn = (k) => Board.cfgOn(U.state, k);
 
-  // ------------------------------------------------------------ the paired turn (5–6 players)
-  /* With five or six players every turn has two parts: player 1 (state.cur) plays a whole turn, then player 2
-   * (state.p2, three seats on) takes an action phase of building and supply trades. These read the engine
-   * fields and stand in for the engine helpers in saves from before they existed. */
+  // ------------------------------------------------------------ the paired turn (5–8 players)
+  /* With five to eight players every turn has two parts: player 1 (state.cur) plays a whole turn, then player 2
+   * (state.p2, three seats on; four with seven or eight) takes an action phase of building and supply trades.
+   * These read the engine fields and stand in for the engine helpers in saves from before they existed. */
   const actorOf = (st) => (st && st.p2 != null ? st.p2 : st ? st.cur : -1);
   U.actor = actorOf;
   U.secondOf = (st) => (st && st.paired ? safeSecond(st) : -1);
   function safeSecond(st) {
-    try { return TB.E.second ? TB.E.second(st) : (st.cur + 3) % st.players.length; } catch (err) { return -1; }
+    try { return TB.E.second ? TB.E.second(st) : (st.cur + U.pairOffset(st)) % st.players.length; } catch (err) { return -1; }
   }
   // is the human player 2 right now, taking their part of someone else's turn?
   U.asSecond = (st, d) => !!(st && st.p2 != null && d && d.player === st.p2 && d.player === U.me && st.phase !== 'over');
@@ -307,7 +321,7 @@
     if (s.target) o.target = s.target;
     return o;
   };
-  // how many play (Catan for Two aside): 4, 5 or 6
+  // how many play (Catan for Two aside): 4 to 8
   U.playerCount = () => (U.PLAYER_COUNTS.includes(U.settings.players) ? U.settings.players : 4);
   U.defaultTarget = function (scenario, variants) {
     const m = TB.SC && TB.SC[scenario];
@@ -348,9 +362,9 @@
     const sv = U.settings.variants;
     if (sv && sv.harbors != null) { if (sv.ports == null) sv.ports = !!sv.harbors; delete sv.harbors; } // the variant's name before it was `ports`
     U.settings.variants = Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, U.settings.variants || {});
-    // settings from before five and six players had three levels and no player count
+    // settings from before five to eight players had fewer levels and no player count
     const lv = Array.isArray(U.settings.levels) ? U.settings.levels.filter((l) => LEVEL_LABEL[l]) : [];
-    U.settings.levels = lv.concat(['medium', 'medium', 'medium', 'medium', 'medium']).slice(0, U.MAX_RIVALS);
+    U.settings.levels = lv.concat(new Array(U.MAX_RIVALS).fill('medium')).slice(0, U.MAX_RIVALS);
     if (!U.PLAYER_COUNTS.includes(U.settings.players)) U.settings.players = 4;
     if (!TB.SCENARIOS.includes(U.settings.scenario)) U.settings.scenario = 'base';
     if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
@@ -898,7 +912,7 @@
     const p1 = st.cur, p2 = U.secondOf(st);
     if (p2 < 0) return '';
     const who = (p, n, on) => `<span class="tb-pl${on ? ' on' : ''}" style="--pc:${U.colorOf(p).fill}">${U.pairMark(st, p)}${p === U.me ? 'you' : esc(U.nameOf(p))}</span>`;
-    return `<span class="tb-pairline" title="Five or six players: player 1 takes a whole turn, then player 2 (three seats on) builds and trades with the supply">This turn: ${who(p1, 1, st.p2 == null)} then ${who(p2, 2, st.p2 != null)}</span>`;
+    return `<span class="tb-pairline" title="${st.huge ? 'Seven or eight' : 'Five or six'} players: player 1 takes a whole turn, then player 2 (${U.seatsOn(st)}) builds and trades with the supply">This turn: ${who(p1, 1, st.p2 == null)} then ${who(p2, 2, st.p2 != null)}</span>`;
   }
   U.pairLine = pairLine;
   const dialogShown = () => (document.querySelector('#modal-root .dialog') ? 'dialog' : document.querySelector('#modal-root .peek-pill') ? 'peek' : '');
@@ -1026,7 +1040,7 @@
         `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Total">${d ? a + b : ''}</span></div>`;
     }
     const devTotal = devDeckTotal(st);
-    const full = st.paired && TB.BIG && TB.BIG.supply ? TB.BIG.supply : null;
+    const full = st.huge && TB.HUGE && TB.HUGE.supply ? TB.HUGE.supply : st.paired && TB.BIG && TB.BIG.supply ? TB.BIG.supply : null;
     const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]} of ${full ? full[k] : 19}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
       `<span class="bk" title="Development cards left in the deck: ${(st.devDeck || []).length} of ${devTotal}">${icon('devcard', 'sm')}${(st.devDeck || []).length}</span>`;
     const rolls = st.rolls || [];
@@ -1060,6 +1074,7 @@
     // the size of this scenario's deck as printed (counting cards in play double-counts a revealed victory point card)
     const sc = TB.SC && TB.SC[st.scenario];
     const id = sc && typeof sc.devDeck === 'string' ? sc.devDeck : !sc || sc.devDeck == null ? 'base' : null;
+    if (id && st.huge && TB.DEV_DECKS[id + '_huge']) return TB.devDeckList(id + '_huge').length; // the 7–8 deck
     if (id && st.paired && TB.DEV_DECKS[id + '_big']) return TB.devDeckList(id + '_big').length; // the 5–6 deck
     if (id && TB.DEV_DECKS[id]) return TB.devDeckList(id).length;
     let n = (st.devDeck || []).length + (st.devDiscard || []).length + (st.devAside || []).length;
@@ -1145,8 +1160,8 @@
       void pc;
     }
     const sub = TB.SCENARIO_NAMES[st.scenario] || st.scenario;
-    const pairNote = st.paired ? `<p class="muted small tb-pairnote"><span class="tb-pm one">1</span> takes the turn, then <span class="tb-pm two">2</span> (three seats on) builds and trades with the supply.</p>` : '';
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${esc(sub)} · first to ${st.target} on their own ${st.paired ? 'turn or part' : 'turn'}</span></div>` + awardsHTML() + `<ul class="prows${st.players.length > 4 ? ' many' : ''}">${rows}</ul>` + pairNote;
+    const pairNote = st.paired ? `<p class="muted small tb-pairnote"><span class="tb-pm one">1</span> takes the turn, then <span class="tb-pm two">2</span> (${U.seatsOn(st)}) builds and trades with the supply.</p>` : '';
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${esc(sub)} · first to ${st.target} on their own ${st.paired ? 'turn or part' : 'turn'}</span></div>` + awardsHTML() + `<ul class="prows${st.players.length > 4 ? ' many' : ''}${st.players.length > 6 ? ' crowd' : ''}">${rows}</ul>` + pairNote;
   }
 
   function logHTML() {

@@ -29,7 +29,7 @@
   const sum = (a) => a.reduce((s, x) => s + x, 0);
   const pname = (st, q) => (st.players[q] ? st.players[q].name : 'a neutral player');
 
-  // one lake with 3-4 players, two with 5-6
+  // one lake with 3-4 players, two with 5-8
   const lakesOf = (st) => (st.layout.lakes || (st.layout.lake != null && st.layout.lake >= 0 ? [st.layout.lake] : []));
   const myFish = (c) => (c.pl.fish || []).filter((x) => typeof x === 'number');
 

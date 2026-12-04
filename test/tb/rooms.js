@@ -687,6 +687,82 @@ const defaultTarget = (sc, v) => (TB.SC[sc] && TB.SC[sc].target || TB.TARGETS[sc
     });
   }
 
+  console.log('seven and eight players');
+  await test('every scenario in a room of 7 and of 8: the lobby shows the 7-8 island, the game starts paired four seats on and plays its first moves', async () => {
+    const store = memoryStore();
+    for (const sc of SCENARIOS) {
+      for (const n of [7, 8]) {
+        const a = client(store), b = client(store);
+        ok((await a.create('Ann', { scenario: sc, players: n, variants: { events: n === 8, ports: n === 7 } })).ok);
+        eq([a.view.opts.players, a.view.seats.length], [n, n], sc + ' ' + n);
+        eq(new Set(a.view.seats.map((s) => s.color)).size, n, n + ' different colours');
+        const pv = a.view.preview;
+        eq(pv.hexes.filter((h) => h.terrain !== 'sea').length, sc === 'traders' ? 52 : 44, sc + ': the 7-8 island in the lobby');
+        eq(pv.ports.length, 13);
+        ok((await b.join(a.code, 'Bo')).ok);
+        for (let i = 2; i < n; i++) ok((await a.call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][i % 3] })).ok);
+        ok((await a.call('start')).ok, sc + ' ' + n);
+        const st = a.view.state;
+        eq([st.players.length, st.paired, st.huge, st.p2], [n, true, true, null], sc + ' ' + n);
+        eq(JSON.stringify([st.hexes, st.ports, st.barbarians, st.artSeed]), JSON.stringify([pv.hexes, pv.ports, pv.barbarians, pv.artSeed]), sc + ': the lobby island is the game\'s');
+        await b.poll();
+        for (let i = 0; i < 14 && a.view.phase === 'playing'; i++) {
+          const d = E.decision(a.view.state);
+          const who = [a, b].find((c) => c.seat === d.player);
+          if (who) { if (who === b) await b.poll(); const h = await who.call('hint'); ok((await who.call('act', { action: h.hint.action })).ok); }
+          else ok((await a.call('tick', { since: a.view.v })).ok);
+          await a.poll();
+        }
+      }
+    }
+  });
+  await test('7 and 8 seats in the lobby: growing and shrinking the table; Catan for Two still makes a two-seat room', async () => {
+    const store = memoryStore();
+    const a = client(store);
+    await a.create('Ann', { players: 8 });
+    eq(a.view.seats.length, 8);
+    eq(new Set(a.view.seats.map((s) => s.color)).size, 8, 'eight different colours');
+    eq(a.view.preview.hexes.filter((h) => h.terrain !== 'sea').length, 44);
+    ok((await a.call('opts', { opts: { variants: { two: true } } })).ok);
+    eq([a.view.seats.length, a.view.opts.players, a.view.preview.hexes.filter((h) => h.terrain !== 'sea').length], [2, 8, 19], 'Catan for Two: two seats on the 19-hex island');
+    ok((await a.call('opts', { opts: { variants: { two: false } } })).ok);
+    eq([a.view.seats.length, a.view.preview.hexes.filter((h) => h.terrain !== 'sea').length], [8, 44], 'back to eight seats and the 7-8 island');
+    ok((await a.call('opts', { opts: { players: 7, scenario: 'traders' } })).ok);
+    eq([a.view.seats.length, a.view.preview.hexes.filter((h) => h.terrain !== 'sea').length], [7, 52]);
+    ok((await a.call('opts', { opts: { players: 6 } })).ok);
+    eq([a.view.seats.length, a.view.preview.hexes.filter((h) => h.terrain !== 'sea').length], [6, 37], 'back to the 5-6 Traders & Barbarians island');
+    ok((await a.call('opts', { opts: { players: 8, scenario: 'base' } })).ok);
+    eq([a.view.seats.length, a.view.preview.hexes.filter((h) => h.terrain !== 'sea').length], [8, 44]);
+    ok((await a.call('opts', { opts: { players: 4 } })).ok);
+    eq([a.view.seats.length, a.view.preview.hexes.filter((h) => h.terrain !== 'sea').length], [4, 19]);
+    ok((await a.call('opts', { opts: { players: 7, variants: { two: true } } })).ok);
+    ok((await a.call('start')).ok);
+    eq([a.view.state.players.length, a.view.state.paired, a.view.state.huge, a.view.state.neutrals.length], [2, false, false, 2]);
+  });
+  for (const [n, people, sc, variants] of [[8, 8, 'base', {}], [7, 2, 'base', { ports: true, events: true }], [8, 1, 'traders', {}], [7, 1, 'fishing', { friendlyRobber: true }]]) {
+    await test(sc + ' with ' + n + ' seats (' + people + (people === 1 ? ' person' : ' people') + '): a whole game finishes, every seat\'s view stays private, player 2 plays their part', async () => {
+      realDraw();
+      const store = memoryStore();
+      const humans = [client(store)];
+      await humans[0].create('P0', { scenario: sc, players: n, variants });
+      for (let i = 1; i < people; i++) { const c = client(store); ok((await c.join(humans[0].code, 'P' + i)).ok); humans.push(c); }
+      for (let i = people; i < n; i++) await humans[0].call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][i % 3] });
+      ok((await humans[0].call('start')).ok);
+      const before = checked;
+      const t = await playOut(humans, n * 7 + people, 30000);
+      const v = humans[0].view;
+      eq(v.phase, 'over', 'the game did not finish (turn ' + v.state.turn + ')');
+      ok(v.state.huge, 'the 7-8 box');
+      ok(v.state.log.some((l) => l.kind === 'pair'), 'player 2 took their parts');
+      ok(E.vp(v.state, v.state.winner) >= E.target(v.state, v.state.winner));
+      for (const h of humans) eq([h.view.v, h.view.state.winner], [v.v, v.state.winner], 'players disagree at the end');
+      const seen = new Set(humans.map((h) => h.view.you));
+      eq(seen.size, people);
+      ok(checked > before, 'views were checked');
+      console.log('        ' + v.state.turn + ' turns; people moved ' + JSON.stringify(t));
+    });
+  }
+
   console.log('bots: ' + JSON.stringify(Object.assign({}, TB.Bots.stats, { lastError: TB.Bots.stats.lastError ? String(TB.Bots.stats.lastError) : null })));
   console.log(`\n${passed} passed, ${failed} failed (${checked} views checked for privacy)`);
   process.exit(failed ? 1 : 0);

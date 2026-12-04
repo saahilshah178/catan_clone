@@ -518,13 +518,19 @@ const SHOTS = process.env.SHOTS || '';
   await go('[data-act="rules-tab"][data-tab="cards"]');
   const evRows = await ev(() => document.querySelectorAll('.rules table')[0].querySelectorAll('tbody tr').length);
   await go('.dialog [data-act="close-modal"]');
-  note('the rulebook opens on every tab (base, variants, two players, five or six, five scenarios, card lists, strategy, odds)', tabs.length === 12 && tabs.includes('big') && lens.every((n) => n > 400) && evRows === 11, tabs.join(',') + ' ' + lens.join(','));
+  note('the rulebook opens on every tab (base, variants, two players, five or six, seven or eight, five scenarios, card lists, strategy, odds)', tabs.length === 13 && tabs.includes('big') && tabs.includes('huge') && lens.every((n) => n > 400) && evRows === 11, tabs.join(',') + ' ' + lens.join(','));
   await go('[data-act="open-rules"]');
   await go('[data-act="rules-tab"][data-tab="big"]');
   const bigRules = await ev(() => document.querySelector('.rules').textContent);
   await go('.dialog [data-act="close-modal"]');
   note('the rulebook explains five or six: the paired turn, what player 2 may do in each scenario, the bigger islands and counts',
     /three seats to the left/.test(bigRules) && /may not trade with other players/.test(bigRules) && ['Fishing on Catan', 'Rivers of Catan', 'Merchant Trains', 'Barbarian Attack'].every((n) => bigRules.includes(n)) && /37 hexes/.test(bigRules) && /30 land hexes/.test(bigRules) && /\b34\b/.test(bigRules), bigRules.slice(0, 200));
+  await go('[data-act="open-rules"]');
+  await go('[data-act="rules-tab"][data-tab="huge"]');
+  const hugeRules = await ev(() => document.querySelector('.rules').textContent);
+  await go('.dialog [data-act="close-modal"]');
+  note('the rulebook explains seven or eight: this game\'s own design, player 2 four seats on, the 44- and 52-hex islands and the counts',
+    /own design/.test(hugeRules) && /four seats to the left/.test(hugeRules) && /44 land hexes/.test(hugeRules) && /52 hexes/.test(hugeRules) && /\b30\b/.test(hugeRules) && /\b58\b/.test(hugeRules) && /\b60\b/.test(hugeRules) && /\b43\b/.test(hugeRules) && /\b46\b/.test(hugeRules), hugeRules.slice(0, 200));
 
   // new game dialog: scenario, variants, rivals, options reach the game
   await go('[data-act="open-new"]');
@@ -663,13 +669,81 @@ const SHOTS = process.env.SHOTS || '';
   await ev(() => { TB.UI.settings.speed = 'instant'; });
   note('as player 1: ending your turn hands over to player 2 (three seats on), shown in the banner and the log', hand6.d.paired && hand6.p2 === 3 && hand6.d.player === 3 && /second part of the turn/.test(hand6.title) && /takes the second part/.test(hand6.log), JSON.stringify(hand6));
 
+  // ------------------------------------------------------------ seven and eight players
+  // the Players choice runs to 8: rivals and preview follow it, the note says the box is this game's own
+  await go('[data-act="open-new"]');
+  await go('.dialog [data-act="ng-scen"][data-s="base"]');
+  if (await ev(() => document.querySelector('#ng-v-two').checked)) await page.uncheck('#ng-v-two');
+  const pcN = () => ev(() => ({ rivals: document.querySelectorAll('.dialog [data-bind="level"]').length, land: document.querySelectorAll('.cl-preview .hex').length, on: ((document.querySelector('.dialog .pcount.on') || {}).dataset || {}).n, counts: Array.from(document.querySelectorAll('.dialog .pcount')).map((b) => b.dataset.n).join(','), note: document.querySelector('#ng-pnote').textContent, line: (document.querySelector('.scen-now .tb-56') || {}).textContent || '', letters: Array.from(document.querySelectorAll('.cl-preview .cl-letter text')).map((t) => t.textContent) }));
+  await go('.dialog [data-act="ng-players"][data-n="7"]');
+  const pc7 = await pcN();
+  await go('.dialog [data-act="ng-scen"][data-s="traders"]');
+  const pc7t = await pcN();
+  await go('.dialog [data-act="ng-scen"][data-s="base"]');
+  await go('.dialog [data-act="ng-players"][data-n="8"]');
+  const pc8 = await pcN();
+  const dlgWide = await ev(() => document.querySelector('.dialog').scrollWidth <= document.querySelector('.dialog').clientWidth + 1);
+  note('new game: Players 4 to 8 — with 7 and 8 the rivals follow (6, 7), the preview is the 44-hex island (52 for Traders & Barbarians) with discs to Zq, and the note says the 7–8 box is this game\'s own',
+    pc7.counts === '4,5,6,7,8' && pc7.rivals === 6 && pc7.land === 44 && pc7.on === '7' && /own 7–8 box/.test(pc7.note) && /four seats on/.test(pc7.note) && /44-hex/.test(pc7.line) &&
+    pc7t.land === 52 && /52-hex/.test(pc7t.line) && pc8.rivals === 7 && pc8.land === 44 && pc8.letters.includes('Zq') && dlgWide, JSON.stringify({ pc7, pc7t, pc8, dlgWide }));
+  await go('.dialog [data-act="ng-all"][data-l="easy"]');
+  await page.selectOption('#ng-l6', 'hard');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-newgame-8-${W}.png`) });
+  await go('.dialog [data-act="ng-start"]');
+  const eight = await ev(() => { const st = TB.UI.state; return { n: st.players.length, paired: st.paired, huge: st.huge, names: st.players.map((p) => p.name), colors: st.players.map((p) => p.color), bots: st.players.map((p) => p.bot), land: st.hexes.filter((h) => h.terrain !== 'sea').length, ports: st.ports.length, supply: st.supply.wood, deck: st.devDeck.length, rows: document.querySelectorAll('#standings .prow').length, bank: (document.querySelector('#tray .bk.r-wood') || {}).title }; });
+  note('the dialog starts an 8-player game: eight seats in all eight colours, Silas and Thea join, levels as chosen, the 44-hex island, 30 of each resource, 43 cards',
+    eight.n === 8 && eight.paired && eight.huge && eight.names[6] === 'Silas' && eight.names[7] === 'Thea' && new Set(eight.colors).size === 8 && eight.colors.includes('teal') && eight.colors.includes('rose') &&
+    eight.bots[7] === 'hard' && eight.bots[1] === 'easy' && eight.land === 44 && eight.ports === 13 && eight.supply === 30 && eight.deck === 43 && eight.rows === 8 && /of 30/.test(eight.bank || ''), JSON.stringify(eight));
+  try {
+    await ev(() => { window.__box = { rng: 778 }; TB.UI.settings.speed = 'instant'; TB.UI.schedule(); });
+    const r = await playOn();
+    const parts = await ev(() => TB.UI.state.log.filter((en) => en.kind === 'pair').length);
+    note('a whole 8-player base game, started from the dialog, played through the page with paired turns', r.over && /wins|You win/.test(r.dialog || '') && parts > 10 && r.reveal === r.vpCards, JSON.stringify(Object.assign(r, { parts })));
+  } catch (err) { note('a whole 8-player base game through the page', false, err.message); }
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-over-8-${W}.png`) });
+
+  // every scenario for seven and for eight, with the variants on some
+  for (const [sc, n] of [['base', 7], ['fishing', 8], ['rivers', 7], ['caravans', 8], ['barbarians', 7], ['traders', 8], ['traders', 7]]) {
+    const before = Object.assign({}, used);
+    try {
+      const r = await playGame(seed0 + 70, { scenario: sc, players: n, variants: { friendlyRobber: sc === 'base', ports: sc === 'base' || sc === 'caravans', events: sc === 'base' || sc === 'traders', two: false } }, SMOKE_TURNS);
+      const p2 = await ev(() => TB.UI.state.log.filter((en) => en.kind === 'pair' && en.p === 0).length);
+      const huge = await ev(() => TB.UI.state.huge);
+      const gen = Object.keys(used).filter((k) => k.startsWith('generic:') && used[k] !== before[k]).map((k) => k.slice(8));
+      note(`${sc} for ${n}: ${SMOKE_TURNS} turns through the page, the human acting as player 2 too`, huge && (r.over || r.turn >= SMOKE_TURNS) && p2 > 0 && !errors.length, JSON.stringify({ turn: r.turn, over: r.over, moves: r.moves, refused: r.refused, p2, gen }));
+    } catch (err) { note(sc + ' for ' + n + ': smoke run', false, err.message); }
+  }
+
+  // the human as player 2 of an eight-player turn: four seats on from player 1
+  await toMain({ seed: 85, turn: 3, players: 8, p2: true, hand: 6 });
+  const p2e = await ev(() => {
+    const st = TB.UI.state;
+    return {
+      d: TB.E.decision(st), cur: st.cur, banner: document.querySelector('#banner strong').textContent, end: document.querySelector('#banner [data-act="end"]').textContent,
+      pairTip: (document.querySelector('#banner .tb-pairline') || {}).title || '', note: (document.querySelector('.tb-pairnote') || {}).textContent || '',
+    };
+  });
+  await page.keyboard.press('e');
+  const after8 = await ev(() => { const st = TB.UI.state; return { cur: st.cur, p2: st.p2 }; });
+  note('as player 2 of eight: you are four seats on from player 1, the banner and standings say so, and E ends your part',
+    p2e.d.paired && p2e.d.player === 0 && (p2e.cur + 4) % 8 === 0 && /player 2/.test(p2e.banner) && /End your part/.test(p2e.end) && /four seats on/.test(p2e.pairTip) && /four seats on/.test(p2e.note) &&
+    after8.cur === (p2e.cur + 1) % 8 && after8.p2 == null, JSON.stringify({ p2e, after8 }));
+  await toMain({ seed: 87, turn: 2, players: 7, hand: 0 });
+  await ev(() => { TB.UI.settings.speed = 'relaxed'; });
+  await go('#banner [data-act="end"]');
+  const hand7 = await ev(() => { const st = TB.UI.state, d = TB.E.decision(st); return { d, p2: st.p2, title: document.querySelector('#banner strong').textContent }; });
+  await ev(() => { TB.UI.settings.speed = 'instant'; });
+  note('as player 1 of seven: ending your turn hands over to player 2, four seats on', hand7.d.paired && hand7.p2 === 4 && hand7.d.player === 4 && /second part of the turn/.test(hand7.title), JSON.stringify(hand7));
+
   // settings saved before five and six players load; a 6-player game resumes after a reload
+  await toMain({ seed: 83, turn: 2, players: 6, hand: 0 });
+  await page.waitForTimeout(300);
   await ev(() => { localStorage.setItem('traders.settings', JSON.stringify({ speed: 'instant', name: 'Old', color: 'azure', levels: ['easy', 'hard', 'easy'], scenario: 'rivers', variants: { friendlyRobber: false, harbors: true, events: false, two: false } })); });
   await page.reload();
   await page.waitForFunction(() => window.TB && TB.UI && TB.UI.state);
   const old = await ev(() => ({ levels: TB.UI.settings.levels, players: TB.UI.settings.players, ports: TB.UI.settings.variants.ports, n: TB.UI.state.players.length, paired: TB.UI.state.paired, seq: TB.UI.state.seq }));
-  note('old settings (three levels, no player count) load: five levels, 4 players; the saved 6-player game resumes after the reload',
-    old.levels.length === 5 && old.levels[1] === 'hard' && old.players === 4 && old.ports && old.n === 6 && old.paired, JSON.stringify(old));
+  note('old settings (three levels, no player count) load: seven levels, 4 players; the saved 6-player game resumes after the reload',
+    old.levels.length === 7 && old.levels[1] === 'hard' && old.players === 4 && old.ports && old.n === 6 && old.paired, JSON.stringify(old));
   await ev(() => { localStorage.removeItem('traders.save'); });
   await page.reload();
   await page.waitForFunction(() => window.TB && TB.UI && TB.UI.state);
@@ -703,6 +777,23 @@ const SHOTS = process.env.SHOTS || '';
       });
       if (fit.out || fit.overlap || fit.left < 0 || fit.right > fit.w + 0.5 || fit.land < 30) bad.push(sc + ' for six @' + w + ' ' + JSON.stringify(fit));
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-layout-${sc}-6-${w}.png`), fullPage: w < 600 });
+      // the 7–8 island with eight at the table: the same, and the eight standings rows inside their panel
+      await toMain({ seed: 73, turn: 3, scenario: sc, players: 8 });
+      const b8 = await wideCheck(sc + ' for eight @' + w);
+      if (b8) bad.push(b8);
+      const fit8 = await ev(() => {
+        const svg = document.querySelector('#board'), r = svg.getBoundingClientRect();
+        const hexes = Array.from(svg.querySelectorAll('.hex')).map((g) => g.getBoundingClientRect());
+        const out = hexes.filter((x) => x.left < r.left - 1 || x.right > r.right + 1 || x.top < r.top - 1 || x.bottom > r.bottom + 1).length;
+        const side = ['#build', '#standings', '#hand'].map((s) => document.querySelector(s)).filter(Boolean).map((el) => el.getBoundingClientRect());
+        const overlap = innerWidth > 900 ? side.filter((x) => x.right > r.left + 1 && x.left < r.right - 1 && x.bottom > r.top + 1 && x.top < r.bottom - 1).length : 0;
+        const st = document.querySelector('#standings'), sr = st.getBoundingClientRect();
+        const rows = Array.from(st.querySelectorAll('.prow')).map((x) => x.getBoundingClientRect());
+        const spill = rows.filter((x) => x.left < sr.left - 1 || x.right > sr.right + 1).length + (st.scrollWidth > st.clientWidth + 1 ? 1 : 0);
+        return { out, overlap, spill, rows: rows.length, land: hexes.length, left: r.left, right: r.right, w: innerWidth };
+      });
+      if (fit8.out || fit8.overlap || fit8.spill || fit8.rows !== 8 || fit8.left < 0 || fit8.right > fit8.w + 0.5 || fit8.land < 44) bad.push(sc + ' for eight @' + w + ' ' + JSON.stringify(fit8));
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-layout-${sc}-8-${w}.png`), fullPage: w < 600 });
     }
     await go('[data-act="open-new"]');
     const b = await wideCheck('new game dialog @' + w);
@@ -710,7 +801,7 @@ const SHOTS = process.env.SHOTS || '';
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-newgame-${w}.png`) });
     await go('.dialog [data-act="close-modal"]');
   }
-  note('no horizontal scrolling at ' + W + 'px or 390px, in any scenario (for four and for six, the bigger island inside the board and clear of the panels) or the new-game dialog', !bad.length, bad.join('; '));
+  note('no horizontal scrolling at ' + W + 'px or 390px, in any scenario (for four, six and eight, the bigger islands inside the board and clear of the panels) or the new-game dialog', !bad.length, bad.join('; '));
 
   const failed = results.filter((x) => !x.ok).length;
   console.log(`\n${results.length - failed} passed, ${failed} failed`);
