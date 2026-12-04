@@ -63,10 +63,23 @@
   BH.isBig = (nPlayers) => nPlayers >= 5;
   BH.SUPPLY_BIG = { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24, paper: 18, cloth: 18, coin: 18 };
   BH.DEFENDER_TOKENS_BIG = 8;
+  /* The 7–8 player box is this project's own design: no 7–8 extension is in print for this game.
+   * Seven or eight players play on the huge island (44 hexes, see topology.js) with 30 of each
+   * resource, 24 of each commodity and ten Defender of Catan tokens. Everything true of the 5–6 box
+   * is true of this one too (the paired players turn above all), so `big` stays set; the progress
+   * decks, each player's pieces and the 13 points to win are again the same. */
+  BH.MAX_PLAYERS = 8;
+  BH.isHuge = (nPlayers) => nPlayers >= 7;
+  BH.SUPPLY_HUGE = { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30, paper: 24, cloth: 24, coin: 24 };
+  BH.DEFENDER_TOKENS_HUGE = 10;
   // what comes out of the box for a game with this many players
   BH.boxFor = function (nPlayers) {
-    const big = BH.isBig(nPlayers);
-    return { big, supply: big ? BH.SUPPLY_BIG : BH.SUPPLY_START, tokens: big ? BH.DEFENDER_TOKENS_BIG : BH.DEFENDER_TOKENS };
+    const big = BH.isBig(nPlayers), huge = BH.isHuge(nPlayers);
+    return {
+      big, huge,
+      supply: huge ? BH.SUPPLY_HUGE : big ? BH.SUPPLY_BIG : BH.SUPPLY_START,
+      tokens: huge ? BH.DEFENDER_TOKENS_HUGE : big ? BH.DEFENDER_TOKENS_BIG : BH.DEFENDER_TOKENS,
+    };
   };
 
   // when: 'preroll' cards are played before the dice; 'main' during the action phase; 'vp' reveal at once.

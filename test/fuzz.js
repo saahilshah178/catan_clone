@@ -1,7 +1,8 @@
 // Random-play fuzz test: thousands of random legal actions per game, checking invariants after each.
 // Usage: node test/fuzz.js [games] [maxActions]
 // Plays `games` four-player games, then as many again split between five and six players (the
-// 30-hex island and the paired players turn).
+// 30-hex island and the paired players turn), then as many again split between seven and eight (the
+// 44-hex island, player 2 four seats on).
 const BH = require('./load.js');
 const E = BH.E;
 
@@ -49,16 +50,17 @@ function check(state, where) {
     }
   }
   if (state.fleet < 0 || state.fleet >= BH.FLEET_STEPS) bad('fleet position ' + state.fleet);
-  // the 5-6 player extension
-  const big = state.players.length >= 5;
-  if (state.big !== big || state.paired !== big) bad('island or pairing does not match the player count');
+  // the 5-6 player extension, and the 7-8 box on top of it
+  const big = state.players.length >= 5, huge = state.players.length >= 7;
+  if (state.big !== big || state.paired !== big || state.huge !== huge) bad('island or pairing does not match the player count');
+  if (state.hexes.length !== (huge ? 44 : big ? 30 : 19)) bad('island size');
   if (state.buildings.length !== topo.verts.length || state.roads.length !== topo.edges.length || state.hexes.length !== topo.hexes.length) bad('board arrays do not fit the island');
   let tokens = 0;
   for (const p of state.players) tokens += p.tokens;
   if (tokens > E.defenderTokens(state)) bad('too many defender tokens: ' + tokens);
   if (state.p2 != null) {
     if (!state.paired) bad('player 2 in an unpaired game');
-    if (state.p2 !== (state.cur + 3) % state.players.length) bad('player 2 is not the third seat to the left');
+    if (state.p2 !== (state.cur + (huge ? 4 : 3)) % state.players.length) bad('player 2 is not the third (fourth with 7-8) seat to the left');
     if (state.phase !== 'main' && state.phase !== 'over') bad('player 2 outside the action phase: ' + state.phase);
   }
   const d = E.decision(state);
@@ -79,9 +81,10 @@ const types = {};
 const t0 = Date.now();
 const sizes = {};
 const p2Seen = { parts: 0, refused: 0, wins: 0 };
-for (let g = 0; g < games * 2; g++) {
-  // the first `games` with four players (as this test always played them), then five and six in turn
-  const nP = g < games ? 4 : 5 + (g % 2);
+for (let g = 0; g < games * 3; g++) {
+  // the first `games` with four players (as this test always played them), then five and six in turn,
+  // then seven and eight
+  const nP = g < games ? 4 : g < games * 2 ? 5 + (g % 2) : 7 + (g % 2);
   const players = nP === 4 ? undefined : Array.from({ length: nP }, (x, i) => ({ name: 'P' + i, color: 'c' + i, bot: null }));
   const state = E.newGame({ seed: 1000 + g, players, board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true } });
   sizes[nP] = (sizes[nP] || 0) + 1;
@@ -130,6 +133,6 @@ for (let g = 0; g < games * 2; g++) {
   if (state.phase === 'over') finished++;
   if (state.phase === 'over' && state.p2 === state.winner) p2Seen.wins++;
 }
-console.log(`${games * 2} games (${Object.keys(sizes).map((k) => sizes[k] + ' with ' + k).join(', ')} players), ${totalActions} actions, ${finished} finished, ${raids} raids, ${Date.now() - t0} ms`);
+console.log(`${games * 3} games (${Object.keys(sizes).map((k) => sizes[k] + ' with ' + k).join(', ')} players), ${totalActions} actions, ${finished} finished, ${raids} raids, ${Date.now() - t0} ms`);
 console.log(`player 2: ${p2Seen.parts} action phases, ${p2Seen.refused} player trades refused, ${p2Seen.wins} games won`);
 console.log(Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join('  '));

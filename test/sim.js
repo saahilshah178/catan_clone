@@ -2,6 +2,7 @@
 // Usage: node test/sim.js <games> <levelsCSV> [seedBase] [--quiet]
 //   e.g. node test/sim.js 200 hard,medium,medium,medium
 //   Five or six levels seat five or six bots: the 30-hex island and the paired players turn.
+//   Seven or eight levels seat seven or eight: the 44-hex island, player 2 four seats on.
 // Levels rotate through the seats from game to game so seat order cannot bias the result.
 // Every bot action is validated with E.tryApply and the fuzz-test invariants are checked after each one.
 const BH = require('./load.js');
@@ -17,8 +18,8 @@ const CAP = 600; // player-turns
 const ACTION_CAP = 60000;
 
 const NS = levels.length; // seats
-if (NS < 4 || NS > 6 || levels.some((l) => !BH.Bot.PROFILE[l])) {
-  console.error('levels must be four, five or six of: ' + Object.keys(BH.Bot.PROFILE).join(', '));
+if (NS < 4 || NS > 8 || levels.some((l) => !BH.Bot.PROFILE[l])) {
+  console.error('levels must be four to eight of: ' + Object.keys(BH.Bot.PROFILE).join(', '));
   process.exit(2);
 }
 
@@ -67,7 +68,10 @@ function check(state, where) {
   for (const p of state.players) tokens += p.tokens;
   if (tokens > E.defenderTokens(state)) bad('too many defender tokens handed out');
   if (state.paired !== (state.players.length >= 5)) bad('paired flag');
-  if (state.p2 != null && state.p2 !== E.second(state)) bad('player 2 is not the third seat to the left');
+  if (state.huge !== (state.players.length >= 7)) bad('huge flag');
+  if (topo.hexes.length !== (state.huge ? 44 : state.big ? 30 : 19)) bad('island size');
+  if (state.p2 != null && state.p2 !== E.second(state)) bad('player 2 is not the right seat to the left');
+  if (state.p2 != null && state.p2 !== (state.cur + (state.huge ? 4 : 3)) % state.players.length) bad('player 2 offset');
   if (state.phase === 'over' && E.vp(state, state.winner) < state.target) bad('winner below the target');
 }
 
@@ -91,7 +95,7 @@ for (let g = 0; g < games; g++) {
   const state = E.newGame({
     seed,
     board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true },
-    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber'][i], bot: lv })),
+    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber', 'teal', 'rose'][i], bot: lv })),
   });
   let n = 0;
   let failed = false;

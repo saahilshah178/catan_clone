@@ -23,7 +23,8 @@
   const Bot = (BH.Bot = {});
   const RES = BH.RES, GOODS = BH.GOODS, ALL = BH.ALL, TERRAIN = BH.TERRAIN, TRACKS = BH.TRACKS;
   const TRACK_IDS = BH.TRACK_IDS, COST = BH.COST, LIMITS = BH.LIMITS, CARDS = BH.CARDS, LABEL = BH.LABEL, PIPS = BH.PIPS;
-  /* The island being played: the 19-hex one, or the 30-hex one with five or six players. Every public
+  /* The island being played: the 19-hex one, the 30-hex one with five or six players, or the 44-hex
+   * one with seven or eight. Every public
    * entry point below sets it from the state it is given (BH.topoFor), and everything inside works on
    * that one state (or copies of it), so the helpers can share it. */
   let topo = BH.topo();
@@ -190,7 +191,7 @@
     const c = { state, p, L, mem, pl: state.players[p], hand: state.players[p].hand };
     c.box = { rng: (state.seed ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
     c.P = Math.max(4, P); // rolls in a round of the table, as the bots have always counted it for three or four
-    // my own action phase: as player 1, or as player 2 in a five or six player game
+    // my own action phase: as player 1, or as player 2 in a game of five or more
     c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
     c.paired = state.p2 != null && state.p2 === p; // player 2: no roll before, no trading with other players
     c.sizes = []; c.vp = []; c.rivals = [];
