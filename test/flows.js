@@ -276,7 +276,7 @@ const seed = parseInt(process.argv[2] || '4242', 10);
   await page.reload();
   await page.waitForTimeout(300);
   s = await ev(() => ({ players: BH.UI.settings.players, levels: BH.UI.settings.levels.join(), dlg: !!document.querySelector('.dialog') }));
-  note('settings saved by an older version load: four players, five levels', s.players === 4 && s.levels === 'hard,easy,hard,medium,medium', JSON.stringify(s));
+  note('settings saved by an older version load: four players, seven levels', s.players === 4 && s.levels === 'hard,easy,hard,medium,medium,medium,medium', JSON.stringify(s));
   await ev(() => { BH.UI.ui.modal = null; BH.UI.settings.speed = 'instant'; BH.UI.render(); });
 
   // the New game dialog: Players choice, rivals follow it, the preview is the board that will be played
@@ -426,6 +426,90 @@ const seed = parseInt(process.argv[2] || '4242', 10);
     const t = await ev(() => document.querySelector('.rules').textContent);
     await click('.dlg-actions [data-act="close-modal"]');
     return /30|Thirty hexes/.test(t) && /End my part/.test(t) && /paired players turn/.test(t) && /11 harbours/.test(t);
+  })());
+
+  // ============================================================ seven and eight players
+  // settings saved by the 5-6 version (five levels) keep their count and gain two levels
+  await ev(() => localStorage.setItem('brackenhold.settings', JSON.stringify({ speed: 'instant', name: 'Mid', color: 'crimson', players: 6, levels: ['hard', 'easy', 'hard', 'easy', 'hard'], target: 13 })));
+  await ev(() => localStorage.removeItem('brackenhold.save'));
+  await page.reload();
+  await page.waitForTimeout(300);
+  s = await ev(() => ({ players: BH.UI.settings.players, levels: BH.UI.settings.levels.join() }));
+  note('settings saved by the 5-6 version load: six players kept, seven levels', s.players === 6 && s.levels === 'hard,easy,hard,easy,hard,medium,medium', JSON.stringify(s));
+  await ev(() => { BH.UI.ui.modal = null; BH.UI.settings.speed = 'instant'; BH.UI.render(); });
+  await click('[data-act="open-new"]');
+  const sixv = await ev(() => document.querySelector('.preview-board').getAttribute('viewBox'));
+  await click('[data-act="ng-players"][data-n="7"]');
+  const seven = await ev(() => ({ rivals: document.querySelectorAll('.rivals select').length, huge: document.querySelector('.preview-board').classList.contains('ck-huge'), vb: document.querySelector('.preview-board').getAttribute('viewBox'), swatches: document.querySelectorAll('[data-act="ng-color"]').length }));
+  await click('[data-act="ng-players"][data-n="8"]');
+  const eight = await ev(() => ({ rivals: document.querySelectorAll('.rivals select').length, names: Array.from(document.querySelectorAll('.rival span')).map((e) => e.textContent).join(), note: document.querySelector('.ng-note').textContent, vb: document.querySelector('.preview-board').getAttribute('viewBox'), huge: document.querySelector('.preview-board').classList.contains('ck-huge') }));
+  note('New game dialog: Players 7/8 give 6/7 rivals, eight colours, and the preview becomes the huge island',
+    seven.rivals === 6 && seven.huge && seven.vb !== sixv && seven.swatches === 8 && eight.rivals === 7 && eight.huge && eight.vb === seven.vb &&
+    eight.names === 'Wren,Osric,Maud,Tilda,Fenn,Gisela,Hob' && /huge island/.test(eight.note) && /own/.test(eight.note), JSON.stringify({ sixv, seven, eight }));
+  await click('[data-act="ng-all"][data-l="medium"]');
+  await page.fill('#ng-name', 'Eight');
+  await click('[data-act="ng-start"]');
+  s = await ev(() => { const st = BH.UI.state; return { n: st.players.length, bots: st.players.slice(1).map((p) => p.bot).join(), colors: st.players.map((p) => p.color), names: st.players.map((p) => p.name).join(), hexes: st.hexes.length, big: st.big, huge: st.huge, paired: st.paired, supply: st.supply.wood + '/' + st.supply.paper, tokens: BH.E.defenderTokens(st), cls: document.querySelector('#board').getAttribute('class') }; });
+  note('an eight-player solo game starts from the dialog: eight colours, rivals Wren to Hob, 44 hexes, the 7-8 supply',
+    s.n === 8 && s.bots === 'medium,medium,medium,medium,medium,medium,medium' && new Set(s.colors).size === 8 && s.colors.includes('teal') && s.colors.includes('rose') &&
+    s.names === 'Eight,Wren,Osric,Maud,Tilda,Fenn,Gisela,Hob' && s.hexes === 44 && s.big && s.huge && s.paired && s.supply === '30/24' && s.tokens === 10 && /ck-huge/.test(s.cls), JSON.stringify(s));
+  cl = await clip();
+  note('eight-player island: all hexes, 13 ports and the barbarian lane inside the frame (desktop)', cl.bad === 0 && cl.ports === 13 && cl.w <= cl.wrapW && cl.over <= 0, JSON.stringify(cl));
+  s = await ev(() => { const r = document.querySelector('#standings').getBoundingClientRect(); const rows = Array.from(document.querySelectorAll('#standings .prow')); return { rows: rows.length, inside: rows.every((x) => x.getBoundingClientRect().right <= r.right + 1), chips: document.querySelectorAll('.gchip').length }; });
+  note('eight seats in the standings and the barbarian chips, nothing sticking out', s.rows === 8 && s.inside && s.chips === 8, JSON.stringify(s));
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'eight-board-desktop.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(100);
+  cl = await clip();
+  s = await ev(() => { const d = document.querySelector('#board .disc-bg').getBoundingClientRect(); return { disc: Math.round(d.width) }; });
+  note('eight-player island on a phone: inside its frame, no page overflow, number discs still readable', cl.bad === 0 && cl.over <= 0 && s.disc >= 20, JSON.stringify({ cl, s }));
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'eight-board-phone.png'), fullPage: true });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  // player 2 is four seats on: I am player 2 when seat 4 (Tilda) is player 1
+  s = await toP2();
+  note('with eight the paired turn reaches me as player 2 four seats after player 1', s.mine && s.p2 === 0 && s.cur === 4, JSON.stringify(s));
+  s = await ev(() => ({
+    banner: document.querySelector('#banner').innerText, end: document.querySelector('#build [data-act="end"]').textContent.trim(),
+    marks: Array.from(document.querySelectorAll('#standings .prow')).map((r) => (r.querySelector('.seatno') ? r.querySelector('.seatno').textContent : '-') + ':' + r.querySelector('.pname').textContent).join(' '),
+  }));
+  note('player 2 with eight: banner, End my part, 1 beside Tilda and 2 beside me', /Your part as player 2/.test(s.banner) && s.end === 'End my part' && /1:Tilda/.test(s.marks) && /2:Eight/.test(s.marks), JSON.stringify(s));
+  await stock(null);
+  q0 = await cnt2();
+  await click('[data-act="mode"][data-mode="road"]'); await click('#board .tgt-e'); await click('[data-act="mode-off"]');
+  q1 = await cnt2();
+  note('player 2 builds a road on the huge island by clicking', q1.roads === q0.roads + 1, q0.roads + ' -> ' + q1.roads);
+  // rivals at a relaxed pace, so the hand-over can be looked at before they move
+  await ev(() => { BH.UI.settings.speed = 'relaxed'; });
+  await page.keyboard.press('e');
+  s = await ev(() => { const st = BH.UI.state; return { cur: st.cur, p2: st.p2, next: BH.E.second(st), phase: st.phase }; });
+  await ev(() => { clearTimeout(BH.UI.ui.timer); BH.UI.settings.speed = 'instant'; });
+  note('ending my part passes the turn on to seat 5, whose player 2 will be seat 1 (round the table)', s.cur === 5 && s.p2 === null && s.next === 1, JSON.stringify(s));
+  s = await ev(() => {
+    const U = BH.UI, E = BH.E, st = U.state;
+    clearTimeout(U.ui.timer);
+    let n = 0;
+    while (st.phase !== 'over' && n++ < 20000) { const d = E.decision(st); if (d.player === 0 && d.type === 'main' && !d.paired) break; if (d.player === 0 && d.type === 'discard_progress') { E.apply(st, { t: 'discard_card', card: st.players[0].cards[0] }); continue; } E.apply(st, BH.Bot.choose(st, 'medium')); }
+    st.target = 99; U.ui.report = null; U.ui.raidSeen = st.raids; U.ui.logN = st.seq - 1; U.ui.modal = null; U.render();
+    return { cur: st.cur };
+  });
+  await ev(() => { BH.UI.settings.speed = 'relaxed'; });
+  await click('.banner [data-act="end"]');
+  s = await ev(() => { const st = BH.UI.state; return { p2: st.p2, cur: st.cur, banner: document.querySelector('#banner').innerText }; });
+  await ev(() => { clearTimeout(BH.UI.ui.timer); BH.UI.settings.speed = 'instant'; });
+  note('as player 1 with eight, ending the turn hands over to Tilda, four seats on', s.cur === 0 && s.p2 === 4 && /Tilda/.test(s.banner) && /player 2/.test(s.banner), JSON.stringify(s));
+  await ev(() => BH.UI.save());
+  await page.reload();
+  await page.waitForTimeout(300);
+  s = await ev(() => ({ n: BH.UI.state.players.length, huge: BH.UI.state.huge, board: document.querySelector('#board').classList.contains('ck-huge'), ports: document.querySelectorAll('#board .port').length }));
+  note('a saved eight-player game resumes on the huge island', s.n === 8 && s.huge && s.board && s.ports === 13, JSON.stringify(s));
+  await ev(() => { const U = BH.UI, st = U.state; clearTimeout(U.ui.timer); U.settings.speed = 'instant'; U.ui.report = null; U.ui.raidSeen = st.raids; U.ui.logN = st.seq - 1; U.ui.modal = null; U.ui.mode = null; U.render(); });
+  await toMyMain(0); // nothing of mine waiting in a dialog over the page
+  note('the rulebook explains seven and eight players as this game\'s own design', await (async () => {
+    await click('[data-act="open-rules"]');
+    await click('[data-act="rules-tab"][data-tab="five"]');
+    const t = await ev(() => document.querySelector('.rules').textContent);
+    await click('.dlg-actions [data-act="close-modal"]');
+    return /forty-four hexes/.test(t) && /fourth player/.test(t) && /own design/.test(t) && /13 harbours/.test(t) && /10 VP tokens/.test(t);
   })());
 
   const failed = results.filter((r) => !r.ok).length;

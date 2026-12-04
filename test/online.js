@@ -12,7 +12,7 @@ const { seating } = require('../server/rooms.js');
 // The seating is drawn when a game starts, so the order of play owes nothing to who joined when.
 // Room A's long scenario names seats by number and keeps everyone where they joined. Room B is
 // dealt an order in which every one of its four people moves, so each page has to find its new
-// seat. Everything after that (the sync room, the six-seat room) takes the real draw.
+// seat. Everything after that (the sync room, the six-seat and eight-seat rooms) takes the real draw.
 const drawSeating = seating.order;
 const asJoined = (n) => Array.from({ length: n }, (_, i) => i);
 const MOVED = [2, 3, 1, 0]; // MOVED[i] is the lobby seat that takes seat i: nobody stays put
@@ -530,7 +530,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await click(X, '[data-act="lobby-players"][data-n="6"]');
   const six = await until(X, () => BH.UI.net.view.seats.length === 6 && document.querySelectorAll('.seats .seat').length === 6 && BH.UI.net.view.opts.players === 6);
   const sw = await X.page.evaluate(() => ({ swatches: document.querySelectorAll('[data-act="lobby-color"]').length, on: document.querySelector('.cnt-btn.on').textContent, label: document.querySelector('.lobby-col .dlg-label').textContent }));
-  note('the host picks 6 players: six seats, six colour swatches, the count shown', six && sw.swatches === 6 && sw.on === '6' && /of 6/.test(sw.label), JSON.stringify(sw));
+  // every colour is on offer whatever the count (eight since seven and eight players came in)
+  note('the host picks 6 players: six seats, every colour swatch, the count shown', six && sw.swatches === 8 && sw.on === '6' && /of 6/.test(sw.label), JSON.stringify(sw));
   await openOnline(Y, 'Bram');
   await Y.page.type('#on-code', code6);
   await click(Y, '[data-act="on-join"]');
@@ -583,6 +584,49 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   await X.ctx.close();
   await Y.ctx.close();
+
+  // ============================================================ room D: eight seats, two people, player 2 four seats on
+  const P8 = await sit('host8', DESK);
+  const Q8 = await sit('guest8', PHONE);
+  await openOnline(P8, 'Hana');
+  await click(P8, '[data-act="on-create"]');
+  await P8.page.waitForSelector('#room-code');
+  const code8 = (await text(P8, '#room-code')).trim();
+  await click(P8, '[data-act="lobby-players"][data-n="8"]');
+  const eightSeats = await until(P8, () => BH.UI.net.view.seats.length === 8 && document.querySelectorAll('.seats .seat').length === 8 && BH.UI.net.view.opts.players === 8);
+  const sw8 = await P8.page.evaluate(() => ({ swatches: document.querySelectorAll('[data-act="lobby-color"]').length, counts: Array.from(document.querySelectorAll('.cnt-btn')).map((b) => b.textContent).join(), on: document.querySelector('.cnt-btn.on').textContent, label: document.querySelector('.lobby-col .dlg-label').textContent, note: document.querySelector('.ng-note').textContent }));
+  note('the host picks 8 players: eight seats, eight colour swatches, the count and the huge island named', eightSeats && sw8.swatches === 8 && sw8.counts === '4,5,6,7,8' && sw8.on === '8' && /of 8/.test(sw8.label) && /huge island/.test(sw8.note), JSON.stringify(sw8));
+  await join(Q8, 'Bram', code8);
+  await Q8.page.waitForSelector('#room-code');
+  const guest8 = await until(Q8, () => BH.UI.net.view.seats.length === 8 && document.querySelectorAll('.seats .seat').length === 8 && /Hana/.test(document.querySelector('.seats').textContent));
+  note('the guest on a phone sees eight seats, read-only, nothing wider than the screen', guest8 && (await Q8.page.evaluate(() => Array.from(document.querySelectorAll('.cnt-btn')).every((b) => b.disabled))) && (await overflow(Q8)) === 0);
+  await shot(P8, 'lobby-eight-desktop');
+  await shot(Q8, 'lobby-eight-phone', true);
+  await P8.page.evaluate(() => { document.querySelector('.dlg-body').scrollTop = 0; });
+  await click(P8, '[data-act="lobby-start"]');
+  const on8 = (await onBoard(P8)) && (await onBoard(Q8));
+  const huge = await Promise.all([P8, Q8].map((who) => who.page.evaluate(() => ({ n: BH.UI.state.players.length, hexes: BH.UI.state.hexes.length, huge: BH.UI.state.huge, paired: BH.UI.state.paired, cls: document.querySelector('#board').classList.contains('ck-huge'), ports: document.querySelectorAll('#board .port').length, colors: new Set(BH.UI.state.players.map((p) => p.color)).size, names: BH.UI.state.players.map((p) => p.name).join() }))));
+  note('the eight-seat table starts on the huge island on both pages: 44 hexes, 13 ports, eight colours, bots up to Hob',
+    on8 && huge.every((h) => h.n === 8 && h.hexes === 44 && h.huge && h.paired && h.cls && h.ports === 13 && h.colors === 8 && /Hob/.test(h.names)), JSON.stringify(huge));
+  const isP2of8 = (who) => who.page.evaluate(() => { const st = BH.UI.state; const d = BH.UI.decision(); return st.p2 === BH.UI.me && d.player === BH.UI.me && d.type === 'main' && !document.querySelector('.dialog') && !BH.UI.ui.busy; });
+  const r8 = await play([P8, Q8], async () => isP2of8(P8));
+  note('eight-seat game plays through setup and turns to a paired turn where the host is player 2', r8.ok, r8.ok ? 'turn ' + r8.turn : r8.why);
+  if (r8.ok) {
+    await settled([P8, Q8]);
+    const at8 = await Promise.all([P8, Q8].map((who) => who.page.evaluate(() => ({ me: BH.UI.me, cur: BH.UI.state.cur, p2: BH.UI.state.p2, rows: document.querySelectorAll('#standings .prow').length, banner: document.querySelector('#banner').innerText }))));
+    note('player 2 is the fourth seat after player 1 on both pages, the guest is told, eight rows in the standings',
+      at8[0].p2 === (at8[0].cur + 4) % 8 && at8[0].p2 === at8[0].me && at8[1].p2 === at8[0].p2 && at8[0].rows === 8 && at8[1].rows === 8 && /Your part as player 2/.test(at8[0].banner) && /Hana takes their action phase as player 2/.test(at8[1].banner) && (await overflow(Q8)) === 0, JSON.stringify(at8));
+    await shot(P8, 'eight-player-p2-desktop');
+    await shot(Q8, 'eight-player-p2-phone', true);
+    const turn8 = await P8.page.evaluate(() => BH.UI.state.turn);
+    await click(P8, '.banner [data-act="end"]');
+    const passed8 = await until(P8, (t) => BH.UI.state.p2 !== BH.UI.me && BH.UI.state.turn > t, turn8);
+    note('player 2 ends their part with eight: the turn passes on', passed8);
+    const r9 = await play([P8, Q8], (s) => s.turn >= turn8 + 3);
+    note('eight seats keep playing through further paired turns without page errors', r9.ok && !errors.length, r9.ok ? 'turn ' + r9.turn : r9.why);
+  }
+  await P8.ctx.close();
+  await Q8.ctx.close();
 
   // ============================================================ no server, no online play
   const fs = require('fs');

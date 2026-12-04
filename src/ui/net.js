@@ -433,8 +433,11 @@
     const n = o.players || v.seats.length || 4;
     return (
       `<div class="field"><span>Players</span><div class="cnt" role="group" aria-label="Number of players">` +
-      [4, 5, 6].map((k) => `<button class="cnt-btn${n === k ? ' on' : ''}" data-act="lobby-players" data-n="${k}" aria-pressed="${n === k}"${host ? '' : ' disabled'}>${k}</button>`).join('') + `</div>` +
-      `<small class="muted ng-note">${n >= 5 ? 'The bigger island and bigger supply. Each turn a second player gets an action phase: build and trade with the supply, no roll, no trading with players.' : 'The standard island. Choose 5 or 6 for the bigger island and the paired players turn.'}</small></div>` +
+      U.PLAYER_COUNTS.map((k) => `<button class="cnt-btn${n === k ? ' on' : ''}" data-act="lobby-players" data-n="${k}" aria-pressed="${n === k}"${host ? '' : ' disabled'}>${k}</button>`).join('') + `</div>` +
+      `<small class="muted ng-note">${BH.isHuge(n)
+        ? 'The huge island and a bigger supply again (this game\'s own 7–8 set-up). Each turn a second player, four seats on, gets an action phase: build and trade with the supply, no roll, no trading with players.'
+        : n >= 5 ? 'The bigger island and bigger supply. Each turn a second player gets an action phase: build and trade with the supply, no roll, no trading with players.'
+          : 'The standard island. Choose 5 or 6 for the bigger island and the paired players turn, 7 or 8 for the huge island.'}</small></div>` +
       `<div class="field"><span>Island</span>` +
       check('shuffleTiles', 'Shuffle the hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no intersection above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
@@ -490,7 +493,7 @@
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Play one island with up to five friends (four to six players in all). Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Play one island with up to seven friends (four to eight players in all). Bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -566,7 +569,7 @@
     'on-create'() {
       const m = readEntry(), s = U.settings;
       if (!m) return;
-      enterWith({ op: 'create', name: m.name, opts: { players: [4, 5, 6].includes(s.players) ? s.players : 4, shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair, target: s.target } }, m, false);
+      enterWith({ op: 'create', name: m.name, opts: { players: U.PLAYER_COUNTS.includes(s.players) ? s.players : 4, shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair, target: s.target } }, m, false);
     },
     'on-join'() {
       const m = readEntry();

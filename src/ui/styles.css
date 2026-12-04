@@ -827,6 +827,11 @@ select:disabled { opacity: 0.75; }
   .board-wrap:has(#board.big) { overflow-x: auto; justify-items: start; -webkit-overflow-scrolling: touch; }
   #board.big { width: 135%; max-width: none; flex: none; }
 }
+/* seven and eight players (Cities & Knights only, hence the ck- prefix: the other games load this file too):
+   the huge island is nearly square, and wider still on a phone */
+#board.ck-huge { aspect-ratio: 903.4 / 942; width: min(100%, max(430px, calc((100vh - 200px) * 0.959))); }
+.preview-board.ck-huge { aspect-ratio: 903.4 / 942; }
+@media (max-width: 640px) { #board.ck-huge { width: 165%; max-width: none; flex: none; } }
 
 /* ================= room chat (src/ui/chat.js) =================
    The people in an online room talk here; bots do not. One element, in one of two places: a slot

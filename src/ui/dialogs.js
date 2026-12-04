@@ -227,13 +227,13 @@
     const s = U.cleanSettings(U.settings);
     const colors = Object.keys(Art.COLORS);
     const n = s.players;
-    const key = [m.seed, s.shuffleTiles, s.shuffleNumbers, s.shufflePorts, s.fair, n >= 5 ? 'big' : 'small'].join(':');
+    const key = [m.seed, s.shuffleTiles, s.shuffleNumbers, s.shufflePorts, s.fair, BH.isHuge(n) ? 'huge' : BH.isBig(n) ? 'big' : 'small'].join(':');
     if (!previewCache[key]) {
-      // the island that will be played: five or six players deal the bigger one
+      // the island that will be played: five or six players deal the bigger one, seven or eight the huge one
       const dummy = [];
       for (let i = 0; i < n; i++) dummy.push({ name: 'P' + i, color: colors[i], bot: i ? 'medium' : null });
       const tmp = E.newGame({ seed: m.seed, players: dummy, board: { shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair } });
-      previewCache[key] = { html: Board.render(tmp, {}), vb: Board.viewBox(tmp), big: !!tmp.big };
+      previewCache[key] = { html: Board.render(tmp, {}), vb: Board.viewBox(tmp), big: !!tmp.big, huge: !!tmp.huge };
     }
     const pv = previewCache[key];
     const check = (k, label, note) => `<label class="check"><input type="checkbox" id="ng-${k}" data-bind="${k}" ${s[k] ? 'checked' : ''}><span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span></label>`;
@@ -242,19 +242,19 @@
     const body =
       `<div class="ng"><div class="ng-form">` +
       `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
-      `<div class="field"><span>Your colour</span><div class="swatches">` +
+      `<div class="field"><span>Your colour</span><div class="swatches many">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
       `<div class="field"><span>Players</span><div class="cnt" role="group" aria-label="Number of players">` +
-      [4, 5, 6].map((k) => `<button class="cnt-btn${n === k ? ' on' : ''}" data-act="ng-players" data-n="${k}" aria-pressed="${n === k}">${k}</button>`).join('') + `</div>` +
-      `<small class="muted ng-note">${n >= 5 ? 'Five or six players deal the bigger island and a bigger supply. Each turn a second player gets an action phase of their own: build and trade with the supply, but no roll and no trading with players.' : 'Four players on the standard island. Choose 5 or 6 for the bigger island and the paired players turn.'}</small></div>` +
-      `<div class="field"><span>Other players</span><div class="rivals">${[0, 1, 2, 3, 4].slice(0, n - 1).map(sel).join('')}</div>` +
+      U.PLAYER_COUNTS.map((k) => `<button class="cnt-btn${n === k ? ' on' : ''}" data-act="ng-players" data-n="${k}" aria-pressed="${n === k}">${k}</button>`).join('') + `</div>` +
+      `<small class="muted ng-note">${U.countNote(n)}</small></div>` +
+      `<div class="field"><span>Other players</span><div class="rivals">${U.BOT_NAMES.map((x, i) => i).slice(0, n - 1).map(sel).join('')}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field"><span>Island</span>` +
       check('shuffleTiles', 'Shuffle the hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no intersection above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ng-target" data-bind="target">` +
       [10, 13, 16].map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}${n === 13 ? ' (standard)' : n === 10 ? ' (shorter)' : ' (longer)'}</option>`).join('') + `</select></label>` +
-      `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board${pv.big ? ' big' : ''}" role="img" aria-label="Preview of the island">${pv.html}</svg>` +
+      `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board${pv.big ? ' big' : ''}${pv.huge ? ' ck-huge' : ''}" role="img" aria-label="Preview of the island">${pv.html}</svg>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Settle the island, climb the city improvement tracks and keep knights active against the barbarian ship. First to ${s.target} victory points wins. Choose how many play, how tough the others are, and deal the island you like.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
@@ -469,7 +469,7 @@
 
     // new game
     'ng-color'(ds) { readName(); U.settings.color = ds.c; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l, ds.l, ds.l]; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = U.BOT_NAMES.map(() => ds.l); U.render(); },
     'ng-players'(ds) { readName(); U.settings.players = parseInt(ds.n, 10); U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); U.render(); },
     'ng-start'() { readName(); const seed = ui.modal.seed; ui.modal = null; U.newGame(seed); },

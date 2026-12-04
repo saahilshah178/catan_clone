@@ -6,7 +6,7 @@
   const Art = BH.Art;
   const Board = (BH.Board = {});
   // the island being drawn: set from the state at the start of every render (a 5–6 player game has
-  // the bigger one), so nothing here assumes the 19-hex island
+  // the bigger one, a 7–8 player game the huge one), so nothing here assumes the 19-hex island
   let topo = BH.topo();
   const S = Art.R;
   const f = (n) => Math.round(n * 10) / 10;
@@ -18,12 +18,12 @@
   // lane (the y of the barbarian lane), cx (the middle of the island), str }.
   Board.frame = function (stateOrTopo) {
     const t = stateOrTopo && stateOrTopo.hexes && stateOrTopo.verts ? stateOrTopo : BH.topoFor(stateOrTopo);
-    if (!t.big) return { x: -322, y: -302, w: 644, h: 672, lane: 338, cx: 0, str: Board.VIEWBOX, big: false };
+    if (!t.big) return { x: -322, y: -302, w: 644, h: 672, lane: 338, cx: 0, str: Board.VIEWBOX, big: false, huge: false };
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const h of t.hexes) { x0 = Math.min(x0, h.x); x1 = Math.max(x1, h.x); y0 = Math.min(y0, h.y); y1 = Math.max(y1, h.y); }
     const left = f((x0 - 0.866) * S - 62), right = f((x1 + 0.866) * S + 62);
     const top = f((y0 - 1) * S - 62), bottom = f((y1 + 1) * S + 130);
-    return { x: left, y: top, w: f(right - left), h: f(bottom - top), lane: f((y1 + 1) * S + 98), cx: f(((x0 + x1) / 2) * S), str: [left, top, f(right - left), f(bottom - top)].join(' '), big: !!t.big };
+    return { x: left, y: top, w: f(right - left), h: f(bottom - top), lane: f((y1 + 1) * S + 98), cx: f(((x0 + x1) / 2) * S), str: [left, top, f(right - left), f(bottom - top)].join(' '), big: !!t.big, huge: !!t.huge };
   };
   Board.viewBox = (state) => Board.frame(state).str;
   const vx = (v) => f(topo.verts[v].x * S);
