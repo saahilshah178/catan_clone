@@ -52,26 +52,26 @@
   const backdrop = () => net.on && !(net.view && net.view.state);
   const decision = () => (backdrop() ? { type: 'wait', p: -1, player: -1 } : E().decision(U.state));
   U.decision = decision;
-  // Five and six players: every turn has a player 1 (state.cur) and a player 2, who takes an action
+  // Five to eight players: every turn has a player 1 (state.cur) and a player 2, who takes an action
   // phase and a movement phase of their own once player 1 is done. actor() is whoever's part it is.
   const actorOf = (st) => (st && st.phase === 'play' && E().actor ? E().actor(st) : st ? st.cur : -1);
   U.actor = () => actorOf(U.state);
-  // the seat of this turn's player 2 (-1 unless 5-6 players are playing)
+  // the seat of this turn's player 2 (-1 unless 5 to 8 players are playing)
   const secondOf = (st) => (st && st.paired && st.phase === 'play' && E().second ? E().second(st) : -1);
   U.second = () => secondOf(U.state);
   // true while player 2's part is under way
   const inPart2 = (st) => !!(st && st.paired && st.p2 != null && st.phase === 'play');
   U.inPart2 = () => inPart2(U.state);
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium', 'medium', 'medium'], players: 4,
+    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'], players: 4,
     shuffleTiles: true, shuffleNumbers: false, fair: true,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  // the fifth and sixth rivals take the room server's fifth and sixth names, so solo and online tables look alike
-  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Emeric', 'Fleur'];
-  U.PLAYER_COUNTS = [3, 4, 5, 6];
-  U.MAX_RIVALS = 5;
-  // a player count from settings (older versions saved none, or only 3 or 4)
+  // the fourth to seventh rivals take the room server's fifth to eighth names, so solo and online tables look alike
+  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Emeric', 'Fleur', 'Gideon', 'Hester'];
+  U.PLAYER_COUNTS = [3, 4, 5, 6, 7, 8];
+  U.MAX_RIVALS = 7;
+  // a player count from settings (older versions saved none, or only 3 to 6)
   U.playerCount = (n) => (U.PLAYER_COUNTS.includes(n) ? n : 4);
   // settings saved by an older version hold three rival levels: the new rivals start at medium
   function fixSettings(s) {
@@ -736,7 +736,7 @@
     trade_response: 'is weighing an offer',
   };
 
-  // the small "1" / "2" marker by a name: player 1 and player 2 of this turn (5-6 players)
+  // the small "1" / "2" marker by a name: player 1 and player 2 of this turn (5 to 8 players)
   const pairMark = (n, tip) => `<span class="pmark pm${n}" title="${esc(tip || (n === 1 ? 'Player 1 this turn: a whole turn' : 'Player 2 this turn: an action phase and a movement phase after player 1, trading with the supply only'))}">${n}</span>`;
   U.pairMark = pairMark;
   // "1 Anna → 2 Bram": who plays this turn, the part under way lit up
@@ -1098,7 +1098,7 @@
         `</li>`;
     }
     const goal = st.paired ? 'first to ' + st.target + ' in their own turn or part' : 'first to ' + st.target + ' on their own turn';
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${goal}</span></div><ul class="prows${st.players.length > 4 ? ' many' : ''}">${rows}</ul>`;
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${goal}</span></div><ul class="prows${st.players.length > 4 ? ' many' : ''}${st.players.length > 6 ? ' lots' : ''}">${rows}</ul>`;
   }
 
   function missionsHTML() {

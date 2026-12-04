@@ -268,7 +268,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 /* while you are choosing a spot, the pieces drawn over the targets (a harbor's flag, a ship's sail) let clicks through */
 .ep #board.targeting .piece { pointer-events: none; }
 
-/* ---------- five and six players: the paired turn, six seats ---------- */
+/* ---------- five to eight players: the paired turn, up to eight seats ---------- */
 /* the "1" and "2" markers by the names of this turn's two players */
 .pmark {
   display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%;
@@ -284,6 +284,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 /* six rows in the standings: a little tighter so the log keeps its room */
 .prows.many { gap: 4px; }
 .prows.many .prow { padding: 5px 8px; gap: 2px; }
+/* seven or eight rows: tighter still, the points line in smaller type */
+.prows.lots { gap: 3px; }
+.prows.lots .prow { padding: 4px 8px; }
+.prows.lots .vpline { font-size: 11px; line-height: 1.3; }
 .ng-56 { display: block; margin-top: 5px; font-size: 12px; color: var(--ink-2); line-height: 1.35; }
 .seg { flex-wrap: wrap; }
 .rivals.many { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px 14px; }

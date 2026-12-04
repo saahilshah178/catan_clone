@@ -21,7 +21,7 @@
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   const PAGES = { cities: 'cities.html', seafarers: 'seafarers.html', classic: 'classic.html', traders: 'traders.html' }; // where a room of another game is played
   const TARGETS = [12, 13, 14, 15, 16, 17, 18, 19, 20];
-  const SEATS = [4, 5, 6];             // players in a room (5 and 6 play the extension)
+  const SEATS = [4, 5, 6, 7, 8];       // players in a room (5 and 6 play the extension, 7 and 8 this game's own 7-8 box)
   const NOT_SET_UP = 'Online play is not set up on this server yet.';
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -457,18 +457,20 @@
     const lock = host ? '' : ' disabled';
     const check = (k, label, small) => `<label class="check"><input type="checkbox" id="ro-${k}" data-ropt="${k}"${o[k] ? ' checked' : ''}${lock}><span><strong>${label}</strong>${small ? `<small>${small}</small>` : ''}</span></label>`;
     const n = v.seats.length;
-    const big = n >= 5;
-    // 4, 5 or 6 seats: the server adds or drops the last seats and deals the chart for that many
+    const big = n >= 5, huge = n >= 7;
+    // 4 to 8 seats: the server adds or drops the last seats and deals the chart for that many
     const count = `<div class="field"><span>Players</span><div class="seg" role="group" aria-label="Number of players">` +
-      SEATS.map((k) => btn(k + ' players', 'lobby-players', n === k ? 'on small' : 'small', `data-n="${k}" aria-pressed="${n === k}"` + (host ? '' : ' disabled'))).join('') + `</div>` +
-      `<small class="ng-56">${big
-        ? 'Five or six: the bigger chart, and each turn a second player (three seats to the left) takes an action phase and a movement phase, trading with the supply only.'
-        : 'Five or six players get the bigger chart and a paired turn.'}</small></div>`;
+      SEATS.map((k) => btn(String(k), 'lobby-players', n === k ? 'on small' : 'small', `data-n="${k}" aria-pressed="${n === k}" aria-label="${k} players" title="${k} players"` + (host ? '' : ' disabled'))).join('') + `</div>` +
+      `<small class="ng-56">${huge
+        ? 'Seven or eight: this game\'s own bigger chart still (no 7-8 box is in print), and the paired turn with player 2 four seats to the left.'
+        : big
+          ? 'Five or six: the bigger chart, and each turn a second player (three seats to the left) takes an action phase and a movement phase, trading with the supply only.'
+          : 'Five to eight players get a bigger chart and a paired turn.'}</small></div>`;
     return (
       chartHTML(v) + count +
       `<div class="field"><span>The starting island</span>` +
-      check('shuffleTiles', 'Shuffle the island terrain', 'The rulebook shuffles the ' + (big ? 21 : 14) + ' land hexes of the starting island.') +
-      check('shuffleNumbers', 'Shuffle the island numbers', 'Off: the number discs lie where the rulebook prints them.') +
+      check('shuffleTiles', 'Shuffle the island terrain', huge ? 'Deal the 28 land hexes of the starting island at random, as the rulebook does with fewer players.' : 'The rulebook shuffles the ' + (big ? 21 : 14) + ' land hexes of the starting island.') +
+      check('shuffleNumbers', 'Shuffle the island numbers', huge ? 'Off: the number discs lie where the 7-8 chart prints them.' : 'Off: the number discs lie where the rulebook prints them.') +
       check('fair', 'Keep it fair', 'No clumps of one terrain, no 6 beside an 8, and every resource gets a share of the good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
       TARGETS.map((n) => `<option value="${n}"${o.target === n ? ' selected' : ''}>${n}${n === EP.TARGET ? ' (the rulebook)' : ''}</option>`).join('') + `</select></label>` +
@@ -523,7 +525,7 @@
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with friends: four, five or six at the table, and bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with friends: four to eight at the table, and bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +

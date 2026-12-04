@@ -126,7 +126,10 @@ const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
     switch (t) {
       case 'place': return a.v != null ? go(`#board [data-v="${a.v}"]`) : go(`#board [data-e="${a.e}"]`);
       case 'roll': return go('#banner [data-act="roll"]');
-      case 'end_actions': case 'end_turn': return go('#banner [data-act="end"]');
+      case 'end_actions': case 'end_turn':
+        // a build mode stays on while another of that piece can be paid for: Cancel it first, as a person would
+        if (await ev(() => !!EP.UI.ui.mode)) await go('#banner [data-act="mode-off"]');
+        return go('#banner [data-act="end"]');
       case 'build_road': await modeOn('road'); return go(`#board [data-e="${a.e}"]`);
       case 'build_settlement': await modeOn('settlement'); return go(`#board [data-v="${a.v}"]`);
       case 'build_harbor': await modeOn('harbor'); return go(`#board [data-v="${a.v}"]`);
@@ -651,8 +654,8 @@ const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
   for (const t of tabs) { await go(`[data-act="rules-tab"][data-tab="${t}"]`); lens.push(await ev(() => document.querySelector('.rules').textContent.length)); }
   await shot('rules-' + W);
   await go('.dialog [data-act="close-modal"]');
-  // eight tabs of rules, plus the page for five or six players
-  note('the rulebook opens on every tab', tabs.length === 9 && tabs.includes('five') && lens.every((n) => n > 300), tabs.join(',') + ' ' + lens.join(','));
+  // eight tabs of rules, plus the pages for five or six and for seven or eight players
+  note('the rulebook opens on every tab', tabs.length === 10 && tabs.includes('five') && tabs.includes('seven') && lens.every((n) => n > 300), tabs.join(',') + ' ' + lens.join(','));
   await go('[data-act="open-rules"]');
   await go('[data-act="rules-tab"][data-tab="five"]');
   const five = await ev(() => document.querySelector('.rules').textContent);
@@ -660,6 +663,13 @@ const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
   await go('.dialog [data-act="close-modal"]');
   note('the rulebook explains five or six players: the bigger chart, the extension\'s counts and the paired turn with player 2\'s action and movement phases',
     /nine rows/.test(five) && /21 land hexes/.test(five) && /24 of each/.test(five) && /36/.test(five) && /third player to their left/.test(five) && /action phase/.test(five) && /movement phase/.test(five) && /supply only/.test(five) && /can win/.test(five), five.length + ' chars');
+  await go('[data-act="open-rules"]');
+  await go('[data-act="rules-tab"][data-tab="seven"]');
+  const seven = await ev(() => document.querySelector('.rules').textContent);
+  await shot('rules-seven-' + W);
+  await go('.dialog [data-act="close-modal"]');
+  note('the rulebook explains seven or eight players: the game\'s own box (said plainly), eleven rows, its counts, player 2 four seats to the left, the fish roll on twin shoals',
+    /No seven-and-eight box has been published/.test(seven) && /own design/.test(seven) && /eleven rows/.test(seven) && /28 land hexes/.test(seven) && /30 of each/.test(seven) && /48/.test(seven) && /fourth player/.test(seven) && /every explored shoal/.test(seven), seven.length + ' chars');
 
   // -- rival pace: the speed selector is saved
   await page.selectOption('#sel-speed', 'fast');
@@ -714,8 +724,8 @@ const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
   await shot('newgame-6-' + W);
   await go('.dialog [data-act="ng-start"]');
   const g6 = await ev(() => { const st = EP.UI.state; return { n: st.players.length, paired: st.paired, colors: st.players.map((p) => p.color), names: st.players.map((p) => p.name), bots: st.players.slice(1).map((p) => p.bot), cells: st.grid.length, hidden: st.hexes.filter((h) => h.hidden).length }; });
-  note('New game offers 3, 4, 5 and 6 players; the rivals and the live preview follow the count, with a line on what 5-6 changes',
-    counts.join() === '3,4,5,6' && r5.rivals === 4 && r5.vb !== vb4 && /paired turn/.test(r5.note) && r6.rivals.join() === 'hard,hard,hard,hard,easy' && r6.names.join() === 'Wren,Osric,Maud,Emeric,Fleur' && r6.hexes === 40, JSON.stringify({ counts, r5, r6 }));
+  note('New game offers 3 to 8 players; the rivals and the live preview follow the count, with a line on what 5-6 changes',
+    counts.join() === '3,4,5,6,7,8' && r5.rivals === 4 && r5.vb !== vb4 && /paired turn/.test(r5.note) && r6.rivals.join() === 'hard,hard,hard,hard,easy' && r6.names.join() === 'Wren,Osric,Maud,Emeric,Fleur' && r6.hexes === 40, JSON.stringify({ counts, r5, r6 }));
   note('a 6-player game starts on the 97-cell chart, paired, the new rivals in violet and amber with the room\'s fifth and sixth names',
     g6.n === 6 && g6.paired && g6.cells === 97 && g6.hidden === 40 && g6.colors.slice(4).join() === 'violet,amber' && g6.names.slice(4).join() === 'Emeric,Fleur' && g6.bots.join() === 'hard,hard,hard,hard,easy', JSON.stringify(g6));
 
@@ -724,8 +734,8 @@ const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
   await page.reload();
   await page.waitForFunction(() => window.EP && EP.UI && EP.UI.state);
   const oldSet = await ev(() => ({ levels: EP.UI.settings.levels, players: EP.UI.settings.players, resumed: EP.UI.state.players.length, opts: EP.UI.newGameOptions(5).players.length }));
-  note('old settings (three rival levels, no player count) load as 4 players with five levels; the saved 6-player game resumes',
-    oldSet.levels.join() === 'easy,hard,medium,medium,medium' && oldSet.players === 4 && oldSet.opts === 4 && oldSet.resumed === 6, JSON.stringify(oldSet));
+  note('old settings (three rival levels, no player count) load as 4 players with seven levels; the saved 6-player game resumes',
+    oldSet.levels.join() === 'easy,hard,medium,medium,medium,medium,medium' && oldSet.players === 4 && oldSet.opts === 4 && oldSet.resumed === 6, JSON.stringify(oldSet));
 
   // -- the bigger chart: nothing clipped, nothing under the side panels, at desktop and phone size
   async function chartFits(label) {
@@ -762,6 +772,56 @@ const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
     return { n: mk.length, inside: mk.every((r) => r.left >= sp.left - 1 && r.right <= sp.right + 1 && r.top >= sp.top - 1 && r.bottom <= sp.bottom + 1) };
   });
   note('six mission markers on one space stand in two stacks inside it', marks.n === 6 && marks.inside, JSON.stringify(marks));
+
+  // ============================================================ seven and eight players
+  // -- New game with 8: seven rivals, the 11-row chart in the preview, a note that says it is the game's own box
+  await ev(() => { EP.UI.ui.modal = null; EP.UI.render(); });
+  await go('[data-act="open-new"]');
+  await go('.dialog [data-act="ng-players"][data-n="7"]');
+  const r7 = await ev(() => ({ rivals: document.querySelectorAll('.dialog select[data-bind="level"]').length, hexes: document.querySelectorAll('.ep-preview .ep-hidden').length, note: (document.querySelector('.dialog .ng-56') || {}).textContent || '', line: document.querySelector('.dialog .seg').getBoundingClientRect().height }));
+  await go('.dialog [data-act="ng-players"][data-n="8"]');
+  await go('.dialog [data-act="ng-all"][data-l="easy"]');
+  await page.selectOption('#ng-l6', 'hard');
+  const r8 = await ev(() => ({ rivals: Array.from(document.querySelectorAll('.dialog select[data-bind="level"]')).map((s) => s.value), names: Array.from(document.querySelectorAll('.dialog .rival span')).map((s) => s.textContent), hexes: document.querySelectorAll('.ep-preview .ep-hidden').length, scen: (document.querySelector('.dialog .scen-now') || {}).textContent }));
+  await shot('newgame-8-' + W);
+  await go('.dialog [data-act="ng-start"]');
+  const g8 = await ev(() => { const st = EP.UI.state; return { n: st.players.length, paired: st.paired, huge: st.huge, colors: st.players.map((p) => p.color), names: st.players.map((p) => p.name), bots: st.players.slice(1).map((p) => p.bot), cells: st.grid.length, hidden: st.hexes.filter((h) => h.hidden).length }; });
+  note('New game with 7 and 8: six and seven rivals, the 7-8 chart (26 + 26 face down) in the preview, a note that it is this game\'s own chart with player 2 four seats on; the buttons fit on one line',
+    r7.rivals === 6 && r7.hexes === 52 && /own bigger chart/.test(r7.note) && /four seats/.test(r7.note) && r7.line < 40 && r8.rivals.join() === 'easy,easy,easy,easy,easy,easy,hard' && r8.names.join() === 'Wren,Osric,Maud,Emeric,Fleur,Gideon,Hester' && r8.hexes === 52 && /seven-and-eight chart: 8 players/.test(r8.scen), JSON.stringify({ r7, r8 }));
+  note('an 8-player game starts on the 124-cell chart, paired and huge, the new rivals in teal and rose with the room\'s seventh and eighth names',
+    g8.n === 8 && g8.paired && g8.huge && g8.cells === 124 && g8.hidden === 52 && g8.colors.slice(6).join() === 'teal,rose' && g8.names.slice(6).join() === 'Gideon,Hester' && g8.bots.join() === 'easy,easy,easy,easy,easy,easy,hard', JSON.stringify(g8));
+  // -- the 7-8 chart fits at desktop and phone size; eight standings rows; eight markers on a space
+  await toStep({ seed: 6, turn: 6, players: 8 });
+  const fit8D = await chartFits();
+  const rows8 = await ev(() => ({ n: document.querySelectorAll('#standings .prow').length, lots: !!document.querySelector('#standings .prows.lots'), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+  await shot('table-8-' + W);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ev(() => EP.UI.render());
+  const fit8P = await chartFits();
+  await shot('table-8-phone');
+  await page.setViewportSize({ width: W, height: H });
+  await ev(() => EP.UI.render());
+  note('the 7-8 chart is drawn whole, beside the side panels, at its own proportions; eight standings rows; no page overflow on a phone',
+    [fit8D, fit8P].every((f) => f.inside && f.apart && Math.abs(f.ratio - f.ar) < 0.02 && f.tracks === 3) && fit8P.overflow === 0 && rows8.n === 8 && rows8.lots && rows8.overflow === 0, JSON.stringify([fit8D, fit8P, rows8]));
+  const marks8 = await ev(() => {
+    const st = EP.UI.state;
+    for (const m of ['lairs', 'fish', 'spice']) st.missions[m] = [2, 2, 2, 2, 2, 2, 2, 2];
+    EP.UI.render();
+    const sp = document.querySelectorAll('#board .ep-track-spice .ep-space')[2].getBoundingClientRect();
+    const g = document.querySelectorAll('#board .ep-track-spice .ep-space')[2].parentNode;
+    const mk = Array.from(g.children).filter((c) => c.tagName === 'g').map((c) => c.getBoundingClientRect());
+    const vp = g.querySelector('.ep-space-vp').getBoundingClientRect();
+    return { n: mk.length, inside: mk.every((r) => r.left >= sp.left - 1 && r.right <= sp.right + 1 && r.top >= sp.top - 1 && r.bottom <= sp.bottom + 1), clear: mk.every((r) => r.top >= vp.bottom - 1) };
+  });
+  note('eight mission markers on one space stand in three stacks inside it, below its number', marks8.n === 8 && marks8.inside && marks8.clear, JSON.stringify(marks8));
+  // -- as player 1 with eight, End turn hands over to player 2 four seats to the left
+  await toStep({ seed: 24, turn: 2, players: 8, stop: 'movement', p1: true });
+  await ev(() => { EP.UI.settings.speed = 'relaxed'; });
+  await go('#banner [data-act="end"]');
+  const hand8 = await ev(() => { const st = EP.UI.state; return { p2: st.p2, d: EP.E.decision(st), title: document.querySelector('#banner strong').textContent, marks: Array.from(document.querySelectorAll('#standings .prow')).map((r) => (r.querySelector('.pmark') || {}).textContent || '').join(',') }; });
+  await shot('player1-handover-8-' + W);
+  await ev(() => { EP.UI.settings.speed = 'instant'; EP.UI.schedule(); });
+  note('with eight, End turn hands over to player 2 four seats to the left, marked 2 in the standings', hand8.p2 === 4 && hand8.d.p === 4 && hand8.d.paired && /player 2/.test(hand8.title) && hand8.marks.split(',')[4] === '2' && hand8.marks.split(',')[0] === '1', JSON.stringify(hand8));
 
   // -- the paired turn as player 2, by clicks
   await toStep({ seed: 21, turn: 2, players: 6, p2: true, hand: 5, gold: 6 });
@@ -843,10 +903,10 @@ const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
   note('as player 1, End turn hands over to player 2 (3 seats to the left); the banner says so', hand1.p2 === 3 && hand1.d.p === 3 && hand1.d.paired && /player 2/.test(hand1.title) && /Your turn is over/.test(hand1.detail), JSON.stringify(hand1));
 
   // -- whole 5- and 6-player games through the page, the human by clicks
-  for (const [n, sd] of [[6, seed0 + 40], [5, seed0 + 41]].slice(0, games ? 2 : 0)) {
+  for (const [n, sd] of [[6, seed0 + 40], [5, seed0 + 41], [8, seed0 + 42]].slice(0, games ? 3 : 0)) {
     const t0 = Date.now();
     try {
-      const r = await playGame(sd, ['hard', 'medium', 'easy', 'medium', 'hard'], n);
+      const r = await playGame(sd, ['hard', 'medium', 'easy', 'medium', 'hard', 'easy', 'medium'], n);
       const rows = await ev(() => document.querySelectorAll('.dialog .score tbody tr').length);
       note(`a whole ${n}-player game (paired turns) played through the page, the human by clicks, ending on the final scores for ${n}`, r.over && /wins|You win/.test(r.dialog || '') && rows === n, JSON.stringify(r) + ' ' + Math.round((Date.now() - t0) / 1000) + 's');
       if (n === 6) await shot('gameover-6-' + W);
@@ -854,7 +914,7 @@ const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
       note(`a whole ${n}-player game played through the page`, false, err.message);
     }
   }
-  note('the human acted as player 2 in the whole games', !games || (used.p2 || 0) > 0, 'player-2 moves ' + (used.p2 || 0));
+  note('the human acted as player 2 in the whole games (5, 6 and 8 players)', !games || (used.p2 || 0) > 0, 'player-2 moves ' + (used.p2 || 0));
 
   const failed = results.filter((x) => !x.ok).length;
   console.log(`\n${results.length - failed} passed, ${failed} failed`);
