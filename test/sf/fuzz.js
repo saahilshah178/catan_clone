@@ -1,5 +1,5 @@
-// Saltwind Isles random-play fuzz test: random legal actions across every scenario, with 4, 5 and 6
-// players in turn, checking invariants after each one. Usage: node test/sf/fuzz.js [games] [maxActions]
+// Saltwind Isles random-play fuzz test: random legal actions across every scenario, with 4, 5, 6, 7 and
+// 8 players in turn, checking invariants after each one. Usage: node test/sf/fuzz.js [games] [maxActions]
 const SF = require('./load.js');
 const BH = globalThis.BH;
 const E = SF.E;
@@ -23,10 +23,12 @@ function check(state, where) {
   let cards = state.devDeck.length;
   for (const p of state.players) cards += p.dev.length + p.devNew.length + p.vpCards + p.played.length;
   if (cards !== box.devTotal) bad('development cards drifted: ' + cards);
-  // paired turns: only with 5 or 6; player 2 is always third to the left of player 1, and acts in the main phase
-  if (state.paired !== state.players.length >= 5) bad('paired flag');
+  // paired turns: only with 5 to 8; player 2 is always third to the left of player 1 (fourth with 7 or 8),
+  // and acts in the main phase
+  const np = state.players.length;
+  if (state.paired !== np >= 5 || state.huge !== np >= 7) bad('paired or huge flag');
   if (state.p2 != null) {
-    if (state.p2 !== E.second(state)) bad('player 2 is not third to the left of player 1');
+    if (state.p2 !== E.second(state) || state.p2 !== (state.cur + (np >= 7 ? 4 : 3)) % np) bad('player 2 is not third (fourth with 7-8) to the left of player 1');
     if (state.phase !== 'main' && state.phase !== 'over') bad('player 2 outside the main phase');
     if (!state.pending.length && state.phase !== 'over' && E.decision(state).player !== state.p2) bad('player 2 is not the one to act');
   }
@@ -90,8 +92,8 @@ const t0 = Date.now();
 for (let g = 0; g < games; g++) {
   const sc = SF.SCENARIOS[g % SF.SCENARIOS.length].id;
   const shuffle = g % 3 !== 0;
-  // every scenario with 4, then 5, then 6 players, and round again
-  const np = [4, 5, 6][Math.floor(g / SF.SCENARIOS.length) % 3];
+  // every scenario with 4, then 5, 6, 7 and 8 players, and round again
+  const np = [4, 5, 6, 7, 8][Math.floor(g / SF.SCENARIOS.length) % 5];
   const players = np === 4 ? undefined : Array.from({ length: np }, (_, i) => ({ name: 'P' + i, color: 'c' + i, bot: null }));
   const state = E.newGame({ seed: 5000 + g, scenario: sc, players, board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle, fair: true } });
   const box = { rng: 91 + g };

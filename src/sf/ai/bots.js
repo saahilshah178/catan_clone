@@ -163,7 +163,7 @@
     const P = state.players.length;
     const c = { state, p, L, mem, T, P, pl: state.players[p], hand: state.players[p].hand };
     c.box = { rng: (seedOf(state) ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    // my own action phase: my turn, or (with 5-6 players) my part as the second player of someone's turn
+    // my own action phase: my turn, or (with 5 to 8 players) my part as the second player of someone's turn
     c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
     c.second = state.p2 === p; // as player 2: no trades with other players
     c.setup = state.phase === 'setup';
@@ -447,7 +447,7 @@
   function deckOdds(c) {
     const st = c.state;
     const left = {};
-    const n = SF.boxFor(st.players.length).dev; // 25 cards, or 34 with the 5-6 box
+    const n = SF.boxFor(st.players.length).dev; // 25 cards, 34 with the 5-6 box, 43 with the 7-8 one
     for (const id of DEV_IDS) left[id] = n[id];
     for (const q of st.players) for (const card of q.played) left[card]--;
     for (const card of c.pl.dev) left[card]--;
