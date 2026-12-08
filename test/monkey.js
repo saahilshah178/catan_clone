@@ -1,6 +1,6 @@
 // UI monkey test: drives the real page with random clicks on whatever is clickable, topping up the
 // human's hand so every dialog and targeting flow gets exercised. Fails on any page error.
-// Usage: node test/monkey.js [steps] [seed] [width] [height]
+// Usage: node test/monkey.js [steps] [seed] [width] [height] [--advisor] [--players 5..8]
 const path = require('path');
 const { chromium } = require('playwright');
 
@@ -9,6 +9,8 @@ let seed = parseInt(process.argv[3] || '1', 10);
 const width = parseInt(process.argv[4] || '1360', 10);
 const height = parseInt(process.argv[5] || '900', 10);
 const advisor = process.argv.includes('--advisor');
+const pi = process.argv.indexOf('--players');
+const players = pi > 0 ? parseInt(process.argv[pi + 1], 10) : 4; // 5 or 6: the bigger island and the paired turn; 7 or 8: the huge island
 const rnd = () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
@@ -24,7 +26,7 @@ const rnd = () => {
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + '\n' + (e.stack || '')));
   await page.goto('file://' + path.join(__dirname, '..', 'cities.html'));
   await page.waitForTimeout(400);
-  await page.evaluate(() => { BH.UI.settings.speed = 'instant'; BH.UI.schedule(); });
+  await page.evaluate((n) => { BH.UI.settings.speed = 'instant'; if (n > 4) { BH.UI.ui.modal = null; BH.UI.settings.players = n; BH.UI.newGame(); BH.UI.settings.speed = 'instant'; } BH.UI.schedule(); }, players);
 
   const seen = {};
   let games = 0, lastTurn = 0, stuck = 0;
@@ -35,7 +37,7 @@ const rnd = () => {
         const st = BH.UI.state;
         if (!st || st.phase === 'setup' || st.phase === 'over') return;
         const me = st.players[BH.UI.me];
-        for (const k of BH.ALL) { const n = Math.min(2, st.bank[k]); st.bank[k] -= n; me.hand[k] += n; }
+        for (const k of BH.ALL) { const n = Math.min(2, st.supply[k]); st.supply[k] -= n; me.hand[k] += n; }
         const ids = Object.keys(BH.CARDS).filter((c) => BH.CARDS[c].when !== 'vp');
         const id = ids[Math.floor(r * ids.length)];
         const deck = st.decks[BH.CARDS[id].deck];

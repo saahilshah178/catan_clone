@@ -2,7 +2,7 @@
  *
  * Rules (rulebook pp. 20-24): three commodity hexes (quarry, glassworks, castle) with interior paths to a centre
  * plaza; no roads on the "X" coast sides; no settlement on a plaza; 3 barbarians stand on sides; no robber; no
- * Longest Road; Largest Army from this scenario's Knight cards; coins, each player starts with 5 gold; the second
+ * Longest Route; Largest Army from this scenario's Knight cards; coins, each player starts with 5 gold; the second
  * setup placement is a city (1 card per hex) and your wagon starts on its corner. 2 and 12 are rolled again.
  * A 7: discard, then move 1 barbarian to a side without one; on a road, steal 1 random card from its owner.
  * Action phase: upgrade your wagon (costs per TB.WAGON). End of turn: move your wagon (MP per level; a side
@@ -10,7 +10,7 @@
  * wagon move 1 wheat = +2 MP), drive off barbarians (one die, range per level), and on entering a plaza deliver
  * (1 VP + gold per level) and draw a commodity. Target 13.
  *
- * State: state.barbarians = [edge, edge, edge] (index = barbarian identity), state.stacks {quarry, glassworks,
+ * State: state.barbarians = [edge, edge, edge] (four with 7-8 players; index = barbarian identity), state.stacks {quarry, glassworks,
  * ccastle} (top first; hidden by viewFor), state.commoditySpent (tokens spent in Catan for Two),
  * players[p].wagon = {v, level 1..5, cargo: null|'sand'|'marble'|'glass'|'tools'} (public), players[p].delivered
  * (count, public; 1 VP each). Per turn: flags.sc.swift (Swift Journey played),
@@ -62,7 +62,12 @@
   const two = (s) => !!s.variants.two;
   const isX = (s, e) => s.layout.xEdges.includes(e);
   const barbAt = (s, e) => s.barbarians.indexOf(e);
-  const plazaKey = (s, v) => { const h = T(s).verts[v].plaza; if (h == null) return null; return KEYS.find((k) => s.layout.commodity[k] === h) || null; };
+  // the commodity hexes: one of each kind with 3-4 players; with 5-6 three quarries, three glassworks and the
+  // castle, with 7-8 two castles (layout.commodityList [{hex, key, old}]); every hex of a kind draws from that
+  // kind's one stack
+  const commodityList = (s) => s.layout.commodityList || KEYS.map((k) => ({ hex: s.layout.commodity[k], key: k }));
+  const keyOfHex = (s, h) => { const c = commodityList(s).find((x) => x.hex === h); return c ? c.key : null; };
+  const plazaKey = (s, v) => { const h = T(s).verts[v].plaza; if (h == null) return null; return keyOfHex(s, h); };
   const commodityName = (c) => (TB.COMMODITY_LABEL[c] || c).toLowerCase();
   const placeName = (k) => (k === 'ccastle' ? 'castle' : k);
   const victimOk = (s, q) => !s.variants.friendlyRobber || E.publicVp(s, q) > TB.FRIENDLY_VP;
@@ -115,14 +120,14 @@
     const w = s.players[p].wagon;
     if (w.cargo || !s.stacks[key].length) return;
     w.cargo = s.stacks[key].shift();
-    K.log(s, K.name(s, p) + ' loads ' + commodityName(w.cargo) + ' at the ' + placeName(key) + '.', { kind: 'commodity', p, hex: s.layout.commodity[key], token: w.cargo });
+    K.log(s, K.name(s, p) + ' loads ' + commodityName(w.cargo) + ' at the ' + placeName(key) + '.', { kind: 'commodity', p, hex: T(s).verts[w.v].plaza != null ? T(s).verts[w.v].plaza : s.layout.commodity[key], token: w.cargo });
   }
   function endMove(s, d, key) {
     s.pending.shift();
     if (d.move < d.moves) s.pending.unshift({ type: 'wagon', player: d.player, mp: mpFor(s, d.player), move: d.move + 1, moves: d.moves, neutralPaid: 0, wheat: false });
     if (key) {
       const w = s.players[d.player].wagon;
-      if (w.cargo && TB.WANTS[key].includes(w.cargo)) s.pending.unshift({ type: 'deliver', player: d.player, hex: s.layout.commodity[key], key });
+      if (w.cargo && TB.WANTS[key].includes(w.cargo)) s.pending.unshift({ type: 'deliver', player: d.player, hex: T(s).verts[w.v].plaza, key });
       else drawToken(s, d.player, key);
     }
   }
@@ -299,7 +304,7 @@
     target: 13,
     devDeck: 'traders',
     robber: false,
-    longestRoad: false,
+    longestRoute: false,
     gold: true,
     startGold: TB.START_GOLD.traders,
     decisions,
@@ -311,7 +316,7 @@
     init(s) {
       s.barbarians = s.layout.barbarianStarts.slice();
       s.stacks = {};
-      for (const k of KEYS) s.stacks[k] = BH.shuffle(s, TB.stackList(k));
+      for (const k of KEYS) s.stacks[k] = BH.shuffle(s, s.huge ? TB.stackListHuge(k) : s.paired ? TB.stackListBig(k) : TB.stackList(k));
       s.commoditySpent = 0;
       for (const pl of s.players) { pl.wagon = { v: -1, level: 1, cargo: null }; pl.delivered = 0; }
     },
@@ -323,14 +328,15 @@
     onBuild(s, p, piece, where, how, info) {
       if (how === 'setup' && piece === 'city' && p < s.players.length) s.players[p].wagon.v = where;
     },
-    reroll: (s, sum) => sum === 2 || sum === 12,
+    // 2 and 12 are rolled again (with 5-8 players those discs are on the island and produce as normal)
+    reroll: (s, sum) => !s.paired && (sum === 2 || sum === 12),
     seven(s, p) { s.pending.push({ type: 'move_barbarian', player: p, reason: 'seven' }); return true; },
     eventEffect(s, card) {
       if (card.ev === 'robber_flees') { K.log(s, 'There is no robber here: nothing happens.', { kind: 'info' }); return true; }
       return false;
     },
     tradeTokens(s, p, v, n) {
-      return n + (T(s).verts[v].hexes.some((h) => KEYS.some((k) => s.layout.commodity[k] === h)) ? 1 : 0);
+      return n + (T(s).verts[v].hexes.some((h) => keyOfHex(s, h) != null) ? 1 : 0);
     },
     vp(s, p, out) {
       if (p >= s.players.length) return;
@@ -346,6 +352,6 @@
       for (const k of KEYS) view.stacks[k] = view.stacks[k].map(() => '?');
     },
     // exposed for the UI and bots
-    stepCost, wagonSteps, driveOffs, barbarianMoves, plazaKey, freeEdges,
+    stepCost, wagonSteps, driveOffs, barbarianMoves, plazaKey, freeEdges, commodityList,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -3,14 +3,26 @@
 //
 //   handle(body, store) -> { status, json }      body = { op, code, token, ... }
 //
-// ops: health, create, join, poll, seat, me, opts, start, act, tick, hint, leave, rematch
+// ops: health, create, join, poll, seat, me, opts, start, act, tick, hint, say, leave, rematch
 //
 // A room plays one of five games, fixed when it is created: `cities` (Cities & Knights, the
 // default, and what every room stored before there was a choice plays), `seafarers` (Saltwind
-// Isles), `classic` (Oakhaven, the classic island game), `explorers` (Corsair Reach) or `traders`
+// `classic` (Oakhaven, the classic island game), `explorers` (Corsair Reach) or `traders`
 // (Traders & Barbarians). Everything that differs between them goes through GAMES below. A room has
-// 4 seats, except a Traders & Barbarians room set for two players, which has 2 (the host's options
-// add and remove the last two seats in the lobby).
+// 4 seats, or 5 to 8 when the host sets `players` in the options (every game then plays its 5–6
+// player rules, the bigger board and the paired players turn, or with 7 or 8 its 7–8 rules, a bigger
+// board still), except a Traders & Barbarians room
+// set for two players, which has 2. The host's options add and remove the last seats in the lobby.
+//
+// A seat's number is its place in the turn order: every game goes round by seat from whoever
+// starts. In the lobby the seats fill in the order people arrive, so `start` draws the seating
+// afresh (people and bots alike) and the order of play owes nothing to who joined when.
+//
+// The people in a room can talk: `say` adds a line to the room's chat. Only a seated person can
+// (a seat run by a bot holds no token, and nothing here ever speaks for one), so a bot never
+// chats. The chat travels with the room but is not part of the game: `room.v` counts every write,
+// `room.gv` is the version of the last write that changed anything else, and a poll that has
+// seen that much of the table is answered with the new lines alone.
 'use strict';
 
 const crypto = require('crypto');
@@ -21,11 +33,17 @@ const EP = require('./epcore.js');
 const TB = require('./tbcore.js');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I: codes get read out loud
-const COLORS = ['crimson', 'azure', 'ivory', 'onyx'];
-const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud'];
+const COLORS = ['crimson', 'azure', 'ivory', 'onyx', 'violet', 'amber', 'teal', 'rose'];
+const BOT_NAMES = ['Ivo', 'Wren', 'Osric', 'Maud', 'Tilda', 'Fenn', 'Gisela', 'Hob'];
+const MAX_SEATS = 8;
+const SEAT_COUNTS = [4, 5, 6, 7, 8]; // what the host may set `players` to
 const LEVELS = ['easy', 'medium', 'hard'];
 const LOG_KEEP = 200;
 const MAX_WAIT = 20; // seconds a poll may be held open
+const CHAT_KEEP = 80;       // lines of chat a room remembers
+const CHAT_MAX = 240;       // characters in one line
+const CHAT_BURST = 5;       // lines one person may send ...
+const CHAT_BURST_MS = 10000; // ... within this long
 const TITLE = { cities: 'Cities & Knights', seafarers: 'Saltwind Isles', classic: 'Oakhaven', explorers: 'Corsair Reach', traders: 'Traders & Barbarians' };
 
 class Fail extends Error {
@@ -35,6 +53,9 @@ const need = (cond, reason, message, status, extra) => { if (!cond) throw new Fa
 const randomU32 = () => crypto.randomBytes(4).readUInt32LE(0);
 const bool = (o, out, keys) => { for (const k of keys) if (typeof o[k] === 'boolean') out[k] = o[k]; };
 const BOARD_KEYS = ['shuffleTiles', 'shuffleNumbers', 'shufflePorts', 'fair'];
+// the number of seats the host asked for (rooms stored before there was a choice have four)
+const seatsAsked = (o) => (o && SEAT_COUNTS.includes(o.players) ? o.players : 4);
+const setSeats = (o, out) => { if (SEAT_COUNTS.includes(o.players)) out.players = o.players; };
 
 // ------------------------------------------------------------ the games
 const GAMES = {
@@ -42,15 +63,17 @@ const GAMES = {
     id: 'cities',
     E: BH.E,
     botNames: BOT_NAMES,
-    defaultOpts: () => ({ shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 13 }),
+    defaultOpts: () => ({ players: 4, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, target: 13 }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base);
       if (o && typeof o === 'object') {
         bool(o, out, BOARD_KEYS);
+        setSeats(o, out);
         if ([10, 13, 16].includes(o.target)) out.target = o.target;
       }
       return out;
     },
+    seatCount: seatsAsked,
     newGame(room, players) {
       const o = room.opts;
       return BH.E.newGame({
@@ -71,21 +94,23 @@ const GAMES = {
   seafarers: {
     id: 'seafarers',
     E: SF.E,
-    botNames: ['Cora', 'Marina', 'Tobin', 'Greer'],
-    defaultOpts: () => ({ scenario: 'outer_isles', target: 0, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true }),
+    botNames: ['Cora', 'Marina', 'Tobin', 'Greer', 'Pike', 'Isla', 'Jory', 'Kestrel'],
+    defaultOpts: () => ({ players: 4, scenario: 'outer_isles', target: 0, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base);
       if (o && typeof o === 'object') {
         bool(o, out, BOARD_KEYS);
+        setSeats(o, out);
         if (SF.SCENARIOS.some((sc) => sc.id === o.scenario)) out.scenario = o.scenario;
         if (o.target === 0 || (Number.isInteger(o.target) && o.target >= 10 && o.target <= 16)) out.target = o.target;
       }
       return out;
     },
+    seatCount: seatsAsked,
     // a fresh chart for the lobby; `before` (the options it was dealt for) skips a deal that would not change it
     deal(room, before, again) {
       const o = room.opts;
-      if (!again && room.deal && before && ['scenario'].concat(BOARD_KEYS).every((k) => before[k] === o[k])) return;
+      if (!again && room.deal && before && seatsAsked(before) === seatsAsked(o) && ['scenario'].concat(BOARD_KEYS).every((k) => before[k] === o[k])) return;
       const seed = randomU32();
       const st = sfGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
       const preview = SF.E.viewFor(st, -1);
@@ -106,7 +131,7 @@ const GAMES = {
     saveMem: (st, p, turn) => SF.Bots.saveMem({ seed: st.seed, scenario: st.scenario, turn }, p),
     loadMem: (st, p, m) => SF.Bots.loadMem(st, p, m),
     advise(st, p) { const h = SF.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => SF.E.migrate(st),
   },
 
   // Oakhaven deals its island in the lobby too, so the host sees it (and can deal again) before
@@ -116,20 +141,22 @@ const GAMES = {
   classic: {
     id: 'classic',
     E: CL.E,
-    botNames: ['Alder', 'Wren', 'Osric', 'Maud'],
-    defaultOpts: () => ({ shuffleTiles: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 10, strictPhases: false }),
+    botNames: ['Alder', 'Wren', 'Osric', 'Maud', 'Tilda', 'Fenn', 'Gisela', 'Hob'],
+    defaultOpts: () => ({ players: 4, shuffleTiles: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 10, strictPhases: false }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base);
       if (o && typeof o === 'object') {
         bool(o, out, ['shuffleTiles', 'shufflePorts', 'fair', 'strictPhases']);
+        setSeats(o, out);
         if (o.numberMode === 'spiral' || o.numberMode === 'random') out.numberMode = o.numberMode;
         if (Number.isInteger(o.target) && o.target >= 8 && o.target <= 15) out.target = o.target;
       }
       return out;
     },
+    seatCount: seatsAsked,
     deal(room, before, again) {
       const o = room.opts;
-      if (!again && room.deal && before && ['shuffleTiles', 'numberMode', 'shufflePorts', 'fair'].every((k) => before[k] === o[k])) return;
+      if (!again && room.deal && before && seatsAsked(before) === seatsAsked(o) && ['shuffleTiles', 'numberMode', 'shufflePorts', 'fair'].every((k) => before[k] === o[k])) return;
       const seed = randomU32();
       const st = clGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
       const preview = CL.E.viewFor(st, -1);
@@ -158,7 +185,7 @@ const GAMES = {
     saveMem: (st, p, turn) => CL.Bots.saveMem({ artSeed: st.artSeed, seed: st.seed, turn }, p),
     loadMem: (st, p, m) => CL.Bots.loadMem(st, p, m),
     advise(st, p) { const h = CL.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => CL.E.migrate(st),
   },
   // Corsair Reach also deals in the lobby. Its unexplored hexes hold nothing in the state (what
   // lies under them is drawn from the region bags when a ship gets there), and the lobby gets only
@@ -166,19 +193,21 @@ const GAMES = {
   explorers: {
     id: 'explorers',
     E: EP.E,
-    botNames: ['Anouk', 'Bram', 'Caspian', 'Delphine'],
-    defaultOpts: () => ({ target: 17, shuffleTiles: true, shuffleNumbers: false, fair: true }),
+    botNames: ['Anouk', 'Bram', 'Caspian', 'Delphine', 'Emeric', 'Fleur', 'Gideon', 'Hester'],
+    defaultOpts: () => ({ players: 4, target: 17, shuffleTiles: true, shuffleNumbers: false, fair: true }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base);
       if (o && typeof o === 'object') {
         bool(o, out, EP_BOARD_KEYS);
+        setSeats(o, out);
         if (Number.isInteger(o.target) && o.target >= 12 && o.target <= 20) out.target = o.target;
       }
       return out;
     },
+    seatCount: seatsAsked,
     deal(room, before, again) {
       const o = room.opts;
-      if (!again && room.deal && before && EP_BOARD_KEYS.every((k) => before[k] === o[k])) return;
+      if (!again && room.deal && before && seatsAsked(before) === seatsAsked(o) && EP_BOARD_KEYS.every((k) => before[k] === o[k])) return;
       const seed = randomU32();
       const st = epGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
       const v = EP.E.viewFor(st, -1);
@@ -187,7 +216,7 @@ const GAMES = {
       const none = () => ({ lairs: [], fish: [], spice: [] });
       room.preview = {
         game: 'explorers', grid: v.grid, hexes: v.hexes, council: v.council, target: v.target,
-        buildings: v.buildings, roads: v.roads, ships: [], pirate: null, supply: v.supply,
+        buildings: v.buildings, roads: v.roads, ships: [], pirate: null, cargo: v.cargo,
         missions: none(), missionAt: none(), phase: 'setup', players: [], artSeed: art, deal: room.deal.id,
       };
     },
@@ -214,7 +243,7 @@ const GAMES = {
     saveMem: (st, p, turn) => EP.Bots.saveMem({ seed: st.seed, turn }, p),
     loadMem: (st, p, m) => EP.Bots.loadMem(st, p, m),
     advise(st, p) { const h = EP.Bots.hint(st, p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => EP.E.migrate(st),
   },
   // Traders & Barbarians: one of six scenarios plus four variants. Like Saltwind Isles it deals the
   // island in the lobby (the seed stays here; the lobby gets the board as an onlooker sees it, with
@@ -223,15 +252,16 @@ const GAMES = {
   traders: {
     id: 'traders',
     E: TB.E,
-    botNames: ['Tamsin', 'Bram', 'Odile', 'Pell'],
+    botNames: ['Tamsin', 'Bram', 'Odile', 'Pell', 'Quill', 'Rosa', 'Silas', 'Thea'],
     defaultOpts: () => ({
-      scenario: 'base', variants: { friendlyRobber: false, harbors: false, events: false, two: false },
+      players: 4, scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false },
       target: 0, shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral', shufflePorts: true, fair: true,
     }),
     cleanOpts(o, base) {
       const out = Object.assign({}, base, { variants: Object.assign({}, base.variants) });
       if (o && typeof o === 'object') {
         bool(o, out, BOARD_KEYS);
+        setSeats(o, out);
         if (o.numberMode === 'spiral' || o.numberMode === 'random') out.numberMode = o.numberMode;
         if (typeof o.scenario === 'string' && (o.scenario === 'base' || Object.prototype.hasOwnProperty.call(TB.SC, o.scenario))) out.scenario = o.scenario;
         if (o.variants && typeof o.variants === 'object') bool(o.variants, out.variants, TB_VARIANTS);
@@ -239,11 +269,12 @@ const GAMES = {
       }
       return out;
     },
-    seatCount: (o) => (o.variants && o.variants.two ? 2 : 4),
+    // Catan for Two is its own two-seat game, whatever `players` says
+    seatCount: (o) => (o.variants && o.variants.two ? 2 : seatsAsked(o)),
     // a fresh island for the lobby; `before` (the options it was dealt for) skips a deal that would not change it
     deal(room, before, again) {
       const o = room.opts;
-      const board = (x) => JSON.stringify([x.scenario, x.variants].concat(BOARD_KEYS.map((k) => x[k]), x.numberMode));
+      const board = (x) => JSON.stringify([x.scenario, x.variants, this.seatCount(x)].concat(BOARD_KEYS.map((k) => x[k]), x.numberMode));
       if (!again && room.deal && before && board(before) === board(o)) return;
       const seed = randomU32();
       const st = tbGame(o, seed, room.seats.map((s, i) => ({ name: s.name || this.botNames[i], color: s.color, bot: null })));
@@ -265,10 +296,10 @@ const GAMES = {
     saveMem: (st, p, turn) => TB.Bots.saveMem({ artSeed: st.artSeed, seed: st.seed, turn }, p),
     loadMem: (st, p, m) => TB.Bots.loadMem(st, p, m),
     advise(st, p) { const h = TB.Bots.hint(TB.E.viewFor(st, p), p); return h ? { action: h.action, text: h.why || h.text } : null; },
-    migrate: () => false,
+    migrate: (st) => TB.E.migrate(st),
   },
 };
-const TB_VARIANTS = ['friendlyRobber', 'harbors', 'events', 'two'];
+const TB_VARIANTS = ['friendlyRobber', 'ports', 'events', 'two'];
 // what the lobby shows of a fresh Traders & Barbarians deal: the board and the pieces already on it
 // (Catan for Two's neutral settlements, the barbarians of Traders & Barbarians), nothing about the game
 const TB_PREVIEW = ['scenario', 'variants', 'target', 'grid', 'extras', 'hexes', 'ports', 'robber', 'layout', 'numberMode', 'spiralStart', 'buildings', 'roads', 'neutrals', 'barbarians', 'trains'];
@@ -300,6 +331,20 @@ function epGame(o, seed, players) {
   });
 }
 const gameOf = (room) => GAMES[room && room.game] || GAMES.cities;
+// A room stored before a rename is rewritten in place: the game state by its engine, and the two
+// lobby fields that changed name (the Traders & Barbarians `harbors` variant is `ports`; the fish
+// and spice stock on a Corsair Reach preview is `cargo`). Returns true if anything changed.
+function upgrade(room) {
+  let dirty = !!(room.state && gameOf(room).migrate(room.state));
+  const vr = room.opts && room.opts.variants;
+  if (room.game === 'traders' && vr && vr.harbors != null) {
+    if (vr.ports == null) vr.ports = !!vr.harbors;
+    delete vr.harbors; dirty = true;
+  }
+  const pv = room.preview;
+  if (room.game === 'explorers' && pv && pv.supply && !pv.cargo) { pv.cargo = pv.supply; delete pv.supply; dirty = true; }
+  return dirty;
+}
 // what a request says it plays (old clients, and the Cities & Knights page, say nothing)
 const asked = (g) => (g === 'seafarers' || g === 'classic' || g === 'explorers' || g === 'traders' ? g : 'cities');
 // a code that belongs to another game: say which, so the page can send the player there
@@ -314,8 +359,72 @@ const cleanName = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>&"]
 const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 const isBot = (seat) => seat.kind !== 'human';
 
+// ------------------------------------------------------------ chat
+// One line of chat as typed: control characters and line breaks become spaces, runs of spaces
+// close up, and it is cut to length by whole characters (never through the middle of an emoji).
+// (Only the start of an enormous string is looked at at all.)
+const cleanText = (s) => Array.from(String(s == null ? '' : s).slice(0, CHAT_MAX * 16).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, CHAT_MAX).join('').trim();
+// Who wrote a line, kept on the server only. It follows the person through the draw of seats
+// and is never the token itself.
+const writer = (token) => crypto.createHash('sha256').update('chat:' + token).digest('hex').slice(0, 16);
+// the last line a page says it holds (a page that knows nothing of chat says nothing)
+const heard = (b) => (Number.isInteger(b.chat) && b.chat > 0 ? b.chat : 0);
+const talks = (b) => b.chat !== undefined;
+// the lines after `after`, as the person in `seat` sees them: their own are marked
+function chatFor(room, seat, after) {
+  const s = room.seats[seat];
+  const me = s && s.kind === 'human' && s.token ? writer(s.token) : null;
+  return (room.chat || []).filter((m) => m.n > after).map((m) => {
+    const o = { n: m.n, name: m.name, color: m.color, text: m.text, t: m.t };
+    if (me && m.by === me) o.mine = true;
+    return o;
+  });
+}
+// true if a page holding version `since` has seen everything but the chat
+const seenTable = (room, since) => Number.isInteger(since) && room.gv != null && since >= room.gv && since <= room.v;
+
 const openSeat = (i) => ({ kind: 'open', name: '', color: COLORS[i], level: null, token: null });
-const botSeat = (G, i, level, color) => ({ kind: 'bot', name: G.botNames[i], color: color || COLORS[i], level: LEVELS.includes(level) ? level : 'medium', token: null });
+// A bot is named after its seat. Once the seating has been drawn a bot may sit away from the seat
+// that named it, so a bot taking seat `i` of `room` keeps the name of the bot already there, or
+// else gets the first name no other seat is using.
+function botName(G, i, room) {
+  const was = room && room.seats[i];
+  if (was && was.kind !== 'human' && was.name) return was.name;
+  const used = room ? room.seats.filter((s, j) => j !== i).map((s) => s.name) : [];
+  return [G.botNames[i]].concat(G.botNames).find((n) => !used.includes(n)) || G.botNames[i];
+}
+const botSeat = (G, i, level, color, room) => ({ kind: 'bot', name: botName(G, i, room), color: color || COLORS[i], level: LEVELS.includes(level) ? level : 'medium', token: null });
+
+// Every order of n seats, each as likely as any other: order[i] is the lobby seat that takes seat i.
+// (Fisher-Yates; the draw for each place rejects the few values that would favour the low seats.)
+function randomBelow(n) {
+  const limit = 4294967296 - (4294967296 % n);
+  let x;
+  do { x = randomU32(); } while (x >= limit);
+  return x % n;
+}
+function randomOrder(n) {
+  const order = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = randomBelow(i + 1);
+    const t = order[i]; order[i] = order[j]; order[j] = t;
+  }
+  return order;
+}
+// Tests that need to know who sits where replace `seating.order` (n -> an order as above).
+const seating = { order: randomOrder };
+// Seats everyone afresh, each keeping their name, colour, level and token, and the host their chair.
+// Returns the order used, so presence (kept by seat number) can follow.
+function drawSeats(room) {
+  const n = room.seats.length;
+  const order = seating.order(n);
+  const ok = Array.isArray(order) && order.length === n && order.slice().sort((a, b) => a - b).every((x, i) => x === i);
+  if (!ok) throw new Error('seating.order must return each seat once');
+  const was = room.seats;
+  room.seats = order.map((i) => was[i]);
+  room.host = order.indexOf(room.host);
+  return order;
+}
 
 function seatOf(room, token) {
   if (typeof token !== 'string' || !token) return -1;
@@ -334,7 +443,7 @@ function nextHost(room) {
   return i;
 }
 
-// The number of seats follows the options (Catan for Two has 2) and is only changed in the lobby.
+// The number of seats follows the options (4 to 8; Catan for Two has 2) and is only changed in the lobby.
 // Shrinking drops the last seats; a person sitting there moves into a kept seat that has no person
 // (keeping their colour and, if they host, the host's chair). With more people than seats, refused.
 function fitSeats(room, G) {
@@ -369,7 +478,9 @@ function syncPlayers(room) {
   });
 }
 
-function viewOf(room, seat, online) {
+// `b` is the request being answered: a page that keeps a chat says which line it has (`b.chat`)
+// and gets the ones after it
+function viewOf(room, seat, online, b) {
   const G = gameOf(room);
   const view = {
     code: room.code, game: G.id, v: room.v, phase: room.phase, host: room.host, you: seat,
@@ -384,6 +495,7 @@ function viewOf(room, seat, online) {
     state: room.state ? (G.view ? G.view(room.state, seat) : G.E.viewFor(room.state, seat)) : null,
   };
   if (room.phase === 'lobby' && room.preview) view.preview = room.preview;
+  if (b && talks(b)) view.chat = chatFor(room, seat, heard(b));
   return view;
 }
 
@@ -393,10 +505,11 @@ async function mutate(store, code, fn) {
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
     const v = room.v;
-    const migrated = !!(room.state && gameOf(room).migrate(room.state));
+    const migrated = upgrade(room);
     const out = fn(room) || {};
     if (out.unchanged && !migrated) return { room, out };
     if (out.remove) { await store.del(code); return { room: null, out }; }
+    if (!out.chat || migrated || room.gv == null) room.gv = v + 1; // the table itself changed (a line of chat leaves it be)
     room.touched = Date.now();
     if (room.state && room.state.log && room.state.log.length > LOG_KEEP) room.state.log.splice(0, room.state.log.length - LOG_KEEP);
     if (await store.put(room, v)) return { room, out };
@@ -484,13 +597,13 @@ const OPS = {
       const room = {
         code: newCode(), game: G.id, v: 0, phase: 'lobby', host: 0,
         seats: [{ kind: 'human', name: cleanName(b.name), color: COLORS[0], level: null, token }],
-        opts: G.cleanOpts(b.opts, G.defaultOpts()), state: null, mem: null, created: Date.now(), touched: Date.now(),
+        opts: G.cleanOpts(b.opts, G.defaultOpts()), state: null, mem: null, chat: [], chatN: 0, gv: 1, created: Date.now(), touched: Date.now(),
       };
       fitSeats(room, G);
       if (G.deal) G.deal(room, null, true);
       if (await store.put(room, null)) {
         await store.beat(room.code, 0);
-        return { ok: true, code: room.code, token, seat: 0, view: viewOf(room, 0, await store.online(room.code)) };
+        return { ok: true, code: room.code, token, seat: 0, view: viewOf(room, 0, await store.online(room.code), b) };
       }
     }
     throw new Fail('conflict', 'Could not find a free room code. Try again.', 503);
@@ -509,12 +622,12 @@ const OPS = {
       return { seat: i };
     });
     await store.beat(code, out.seat);
-    return { ok: true, code, token, seat: out.seat, view: viewOf(room, out.seat, await store.online(code)) };
+    return { ok: true, code, token, seat: out.seat, view: viewOf(room, out.seat, await store.online(code), b) };
   },
 
   async poll(b, store) {
     const code = cleanCode(b.code);
-    const beat = b.beat && Number.isInteger(b.seat) && b.seat >= 0 && b.seat < 4;
+    const beat = b.beat && Number.isInteger(b.seat) && b.seat >= 0 && b.seat < MAX_SEATS;
     if (beat) await store.beat(code, b.seat);
     // `wait` (seconds) holds the request open until the room changes, so news arrives at once.
     // Listen first, then look: nothing can slip between the two.
@@ -533,11 +646,21 @@ const OPS = {
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
     sameGame(room, b);
-    if (room.state && gameOf(room).migrate(room.state)) await store.put(room, room.v);
+    if (upgrade(room)) { room.gv = room.v + 1; await store.put(room, room.v); }
     const seat = seatOf(room, b.token);
     need(seat >= 0, 'forbidden', 'You are no longer seated in this room.', 403);
+    // a page that has not heard yet that its seat moved (the seating is drawn at the start): the
+    // heartbeat belongs to where it sits now
+    if (beat && seat !== b.seat) await store.beat(code, seat);
+    // only the chat moved: the table this page shows is still the latest, so it gets the new
+    // lines and the version to wait on, and redraws nothing
+    if (talks(b) && seenTable(room, b.since)) {
+      const out = { ok: true, v: room.v, chat: chatFor(room, seat, heard(b)) };
+      if (beat) out.online = await store.online(code);
+      return out;
+    }
     const first = !(Number.isInteger(b.since) && b.since >= 0);
-    return { ok: true, view: viewOf(room, seat, beat || first ? await store.online(code) : null) };
+    return { ok: true, view: viewOf(room, seat, beat || first ? await store.online(code) : null, b) };
   },
 
   // the host turns another seat into an open seat or a bot (which also removes a player)
@@ -552,12 +675,12 @@ const OPS = {
       need(b.kind === 'open' || b.kind === 'bot', 'bad_request', 'A seat can be opened or given to a bot.');
       const color = room.seats[i].color;
       const G = gameOf(room);
-      if (b.kind === 'bot') room.seats[i] = botSeat(G, i, b.level, color);
+      if (b.kind === 'bot') room.seats[i] = botSeat(G, i, b.level, color, room);
       else if (room.phase === 'lobby') room.seats[i] = Object.assign(openSeat(i), { color });
-      else room.seats[i] = Object.assign(botSeat(G, i, b.level || room.seats[i].level, color), { kind: 'open' }); // a bot keeps the seat warm until someone joins
+      else room.seats[i] = Object.assign(botSeat(G, i, b.level || room.seats[i].level, color, room), { kind: 'open' }); // a bot keeps the seat warm until someone joins
       syncPlayers(room);
     });
-    return { ok: true, view: viewOf(room, me, await store.online(code)) };
+    return { ok: true, view: viewOf(room, me, await store.online(code), b) };
   },
 
   async me(b, store) {
@@ -578,7 +701,7 @@ const OPS = {
       }
       syncPlayers(room);
     });
-    return { ok: true, view: viewOf(room, me, await store.online(code)) };
+    return { ok: true, view: viewOf(room, me, await store.online(code), b) };
   },
 
   async opts(b, store) {
@@ -590,27 +713,34 @@ const OPS = {
       need(room.phase === 'lobby', 'bad_request', 'Options are fixed once the game starts.');
       const G = gameOf(room), before = room.opts;
       room.opts = G.cleanOpts(b.opts, room.opts);
-      fitSeats(room, G); // Catan for Two on or off
+      fitSeats(room, G); // more or fewer players, Catan for Two on or off
       me = seatOf(room, b.token); // a person in a dropped seat has moved
       if (G.deal) G.deal(room, before, b.redeal === true); // a new chart when the options change it, or when asked
     });
-    return { ok: true, view: viewOf(room, me, await store.online(code)) };
+    return { ok: true, view: viewOf(room, me, await store.online(code), b) };
   },
 
   async start(b, store) {
     const code = cleanCode(b.code);
     let me = -1;
-    const { room } = await mutate(store, code, (room) => {
+    const { room, out } = await mutate(store, code, (room) => {
       me = mustSit(room, b.token);
       need(me === room.host, 'host_only', 'Only the host can start the game.', 403);
       need(room.phase === 'lobby', 'bad_request', 'The game has already started.');
       const G = gameOf(room);
-      room.seats.forEach((s, i) => { if (s.kind === 'open') room.seats[i] = botSeat(G, i, 'medium', s.color); });
+      room.seats.forEach((s, i) => { if (s.kind === 'open') room.seats[i] = botSeat(G, i, 'medium', s.color, room); });
+      // the order of play is drawn here: nobody's place follows from when they joined
+      const order = drawSeats(room);
+      me = room.host;
       room.state = G.newGame(room, room.seats.map((s, i) => ({ name: s.name || G.botNames[i], color: s.color, bot: isBot(s) ? s.level || 'medium' : null })));
       room.phase = 'playing';
       room.mem = null;
+      return { order };
     });
-    return { ok: true, view: viewOf(room, me, await store.online(code)) };
+    // presence is kept by seat number: whoever was online before the draw is online in their new seat
+    const was = await store.online(code);
+    await Promise.all(out.order.map((from, to) => (from !== to && was[from] && room.seats[to].kind === 'human' ? store.beat(code, to) : null)));
+    return { ok: true, view: viewOf(room, me, await store.online(code), b) };
   },
 
   async act(b, store) {
@@ -624,7 +754,7 @@ const OPS = {
       applyChecked(E, room.state, G.clean ? G.clean(b.action) : b.action);
       settle(room);
     });
-    return { ok: true, view: viewOf(room, me, null) };
+    return { ok: true, view: viewOf(room, me, null, b) };
   },
 
   // any seated player may nudge the bots along: one bot move per call (up to `n`), and only
@@ -634,13 +764,13 @@ const OPS = {
     let me = -1;
     const { room, out } = await mutate(store, code, (room) => {
       me = mustSit(room, b.token);
-      if (room.v !== b.since || !botWaiting(room)) return { unchanged: true };
+      if (!(room.v === b.since || seenTable(room, b.since)) || !botWaiting(room)) return { unchanged: true };
       let n = Math.max(1, Math.min(6, Number.isInteger(b.n) ? b.n : 1));
       while (n-- > 0 && botWaiting(room)) botStep(room);
       if (room.state.phase === 'over') room.phase = 'over';
     });
-    if (out.unchanged && room.v === b.since) return { ok: true, same: true };
-    return { ok: true, view: viewOf(room, me, null) };
+    if (out.unchanged && (room.v === b.since || seenTable(room, b.since))) return { ok: true, same: true };
+    return { ok: true, view: viewOf(room, me, null, b) };
   },
 
   async hint(b, store) {
@@ -648,7 +778,7 @@ const OPS = {
     const room = await store.get(code);
     need(room, 'not_found', 'That room does not exist any more.', 404);
     const G = gameOf(room);
-    if (room.state && G.migrate(room.state)) await store.put(room, room.v);
+    if (upgrade(room)) { room.gv = room.v + 1; await store.put(room, room.v); }
     const me = mustSit(room, b.token);
     if (room.phase !== 'playing' || G.E.decision(room.state).player !== me) return { ok: true, hint: null };
     let hint = null;
@@ -657,12 +787,38 @@ const OPS = {
     return { ok: true, hint: hint ? { action: hint.action, text: hint.text } : null };
   },
 
+  // One line of chat from a seated person, in the lobby, during the game or after it. The reply
+  // carries the lines this page has not seen (its own among them); everyone else hears through
+  // their poll. `id` is the page's own mark for the line, so a request sent twice says it once.
+  async say(b, store) {
+    const code = cleanCode(b.code);
+    const text = typeof b.text === 'string' ? cleanText(b.text) : '';
+    const id = typeof b.id === 'string' ? b.id.slice(0, 24) : '';
+    let me = -1;
+    const { room } = await mutate(store, code, (room) => {
+      me = mustSit(room, b.token); // a person's token: a seat a bot plays has none, so no bot can speak
+      need(text, 'bad_request', 'Type a message first.');
+      const s = room.seats[me];
+      const by = writer(s.token), now = Date.now();
+      const chat = Array.isArray(room.chat) ? room.chat : (room.chat = []);
+      if (id && chat.some((m) => m.by === by && m.id === id)) return { unchanged: true }; // already said
+      need(chat.filter((m) => m.by === by && now - m.t < CHAT_BURST_MS).length < CHAT_BURST, 'slow', 'You are sending messages very fast. Wait a moment.', 429);
+      room.chatN = Math.max(room.chatN || 0, chat.length ? chat[chat.length - 1].n : 0) + 1;
+      const line = { n: room.chatN, by, name: s.name, color: s.color, text, t: now };
+      if (id) line.id = id;
+      chat.push(line);
+      if (chat.length > CHAT_KEEP) chat.splice(0, chat.length - CHAT_KEEP);
+      return { chat: true };
+    });
+    return { ok: true, chat: chatFor(room, me, heard(b)) };
+  },
+
   async leave(b, store) {
     const code = cleanCode(b.code);
     await mutate(store, code, (room) => {
       const me = mustSit(room, b.token);
       const color = room.seats[me].color;
-      room.seats[me] = room.phase === 'lobby' ? Object.assign(openSeat(me), { color }) : botSeat(gameOf(room), me, 'medium', color);
+      room.seats[me] = room.phase === 'lobby' ? Object.assign(openSeat(me), { color }) : botSeat(gameOf(room), me, 'medium', color, room);
       if (nextHost(room) < 0) return { remove: true }; // nobody left at the table
       syncPlayers(room);
     });
@@ -684,7 +840,7 @@ const OPS = {
       const G = gameOf(room);
       if (G.deal) G.deal(room, null, true);
     });
-    return { ok: true, view: viewOf(room, me, await store.online(code)) };
+    return { ok: true, view: viewOf(room, me, await store.online(code), b) };
   },
 };
 
@@ -700,4 +856,4 @@ async function handle(body, store) {
   }
 }
 
-module.exports = { handle, Fail, COLORS, BOT_NAMES, LEVELS, GAMES };
+module.exports = { handle, Fail, COLORS, BOT_NAMES, LEVELS, GAMES, MAX_SEATS, SEAT_COUNTS, CHAT_KEEP, CHAT_MAX, CHAT_BURST, seating, randomOrder };

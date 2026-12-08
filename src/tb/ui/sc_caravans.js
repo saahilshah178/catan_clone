@@ -16,8 +16,9 @@
   const SC = () => TB.SC.caravans;
   const ui = U.ui, esc = U.esc, icon = Art.icon, btn = U.btn, plural = U.plural, low = U.low;
   const VR = TB.VOTE_RES || ['wool', 'wheat'];
-  const TOTAL = TB.CARAVAN_WAGONS || 22;
-  const TCOL = ['#e0b23a', '#4fa3d6', '#d9719a'];
+  // wagons in the box: 22, or 33 with the 5–6 extension (six trains from two watering holes), 44 with 7–8 (nine)
+  const total = (st) => (st && st.huge && TB.CARAVAN_WAGONS_HUGE) || (st && st.paired && TB.CARAVAN_WAGONS_BIG) || TB.CARAVAN_WAGONS || 22;
+  const TCOL = ['#e0b23a', '#4fa3d6', '#d9719a', '#7bc96f', '#b08ee0', '#f08a5d', '#5cc2b5', '#c9a070', '#8f9fc4'];
   const D = 180 / Math.PI;
 
   U.toastHTML = U.toastHTML || function (html, kind) {
@@ -64,7 +65,7 @@
   // the bids so far, in voting order (active player first)
   function bidsList(st, me, mineLabel) {
     const r = lastRound(st) || { bids: {} };
-    const starter = st.vote || r.p == null ? st.cur : r.p; // whoever built: they bid first
+    const starter = r.p != null ? r.p : U.actor(st); // whoever built (player 1 or player 2): they bid first
     const order = U.safe(() => E().orderFrom(st, starter), st.players.map((p) => p.id));
     const vb = (st.vote && st.vote.bids) || {};
     return `<ul class="tbc-bids">` + order.map((q) => {
@@ -89,8 +90,10 @@
     const step = (k) => `<div class="tbc-step r-${k}"><button class="btn small" data-act="tbc-step" data-k="${k}" data-d="-1" ${b[k] > 0 ? '' : 'disabled'} aria-label="One ${low(k)} less">−</button>` +
       `<span class="tbc-stepv">${icon(k)}<b>${b[k]}</b><small>of ${pl.hand[k]} ${low(k)}</small></span>` +
       `<button class="btn small" data-act="tbc-step" data-k="${k}" data-d="1" ${b[k] < pl.hand[k] ? '' : 'disabled'} aria-label="One ${low(k)} more">+</button></div>`;
-    const body = `<div class="tbc-head">${wagonSvg(54)}<p>${st.cur === me ? 'You built' : esc(U.nameOf(st.cur)) + ' built'} this turn, so ${w > 1 ? '2 wagons join' : 'a wagon joins'} the merchant trains. ` +
-      `Bid wool and wheat: each card is one vote, and the cards go to the bank whatever happens.</p></div>` +
+    const r0 = lastRound(st);
+    const builder = r0 && r0.p != null ? r0.p : U.actor(st);
+    const body = `<div class="tbc-head">${wagonSvg(54)}<p>${builder === me ? 'You built' : esc(U.nameOf(builder)) + ' built'} this ${st.p2 != null ? 'part of the turn' : 'turn'}, so ${w > 1 ? '2 wagons join' : 'a wagon joins'} the merchant trains. ` +
+      `Bid wool and wheat: each card is one vote, and the cards go to the supply whatever happens.</p></div>` +
       `<p class="dlg-label">Your bid</p><div class="tbc-steps">${VR.map(step).join('')}<p class="tbc-total"><b>${n}</b> ${n === 1 ? 'vote' : 'votes'}</p></div>` +
       `<p class="dlg-label">Bids so far</p>${bidsList(st, me, n ? 'you: ' + plural(n, 'vote') : 'you')}` +
       `<p class="muted small tbc-rules">${w > 1 ? 'Two players: more votes than your rival and you place both wagons, on two different trains; a tie and you each place one, the active player first.'
@@ -108,7 +111,7 @@
     const L = st.layout || {};
     const trains = st.trains || [];
     const wagons = st.wagons || {};
-    const badge = (x, y, i, extra) => `<g transform="translate(${f(x)},${f(y)})" class="tbc-badge">${extra || ''}<circle r="10.5" fill="${TCOL[i % 3]}" stroke="#2f3439" stroke-width="1.8"/><text y="4.2" text-anchor="middle" class="tbc-badge-n">${i + 1}</text></g>`;
+    const badge = (x, y, i, extra) => `<g transform="translate(${f(x)},${f(y)})" class="tbc-badge">${extra || ''}<circle r="10.5" fill="${TCOL[i % TCOL.length]}" stroke="#2f3439" stroke-width="1.8"/><text y="4.2" text-anchor="middle" class="tbc-badge-n">${i + 1}</text></g>`;
     // the starting edges at the watering hole, while their train has not left
     (L.trainStarts || []).forEach((s, i) => {
       const tr = trains[i];
@@ -132,7 +135,7 @@
         out.pieces += `<g class="tbc-end"><title>Merchant train ${i + 1} has ended here</title><g transform="translate(${f(x)},${f(y)}) rotate(${f(ang * D)})"><rect x="-3" y="-10" width="6" height="20" rx="1.5" fill="#b3202d" stroke="#2f3439" stroke-width="1.4"/></g>${badge(x + Math.cos(ang) * 11, y + Math.sin(ang) * 11, i)}</g>`;
       } else {
         out.pieces += `<g class="tbc-head"><title>The front of merchant train ${i + 1}: the next wagon of this train joins here</title>` +
-          `<g transform="translate(${f(x)},${f(y)}) rotate(${f(ang * D)})"><path d="M-2 -7L9 0L-2 7Z" fill="${TCOL[i % 3]}" stroke="#2f3439" stroke-width="1.4" stroke-linejoin="round"/></g>${badge(x + Math.cos(ang) * 16, y + Math.sin(ang) * 16, i)}</g>`;
+          `<g transform="translate(${f(x)},${f(y)}) rotate(${f(ang * D)})"><path d="M-2 -7L9 0L-2 7Z" fill="${TCOL[i % TCOL.length]}" stroke="#2f3439" stroke-width="1.4" stroke-linejoin="round"/></g>${badge(x + Math.cos(ang) * 16, y + Math.sin(ang) * 16, i)}</g>`;
       }
     });
     // +1 VP: buildings between two wagons
@@ -149,7 +152,7 @@
       const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;
       const c = ctx.colorOf(p);
-      out.top += `<g class="tbc-rl" transform="translate(${f(+ctx.ex(e) + nx * 17)},${f(+ctx.ey(e) + ny * 17)})"><title>This wagon stands on ${esc(ctx.nameOf(p))}'s road: it counts 2 for Longest Road</title>` +
+      out.top += `<g class="tbc-rl" transform="translate(${f(+ctx.ex(e) + nx * 17)},${f(+ctx.ey(e) + ny * 17)})"><title>This wagon stands on ${esc(ctx.nameOf(p))}'s road: it counts 2 for Longest Route</title>` +
         `<rect x="-11" y="-7" width="22" height="14" rx="7" fill="${c.fill}" stroke="${c.line}" stroke-width="1.4"/><text y="3.6" text-anchor="middle" class="tbc-rl-n" fill="${c.text || '#fff'}">×2</text></g>`;
     }
     // votes already cast, and ghost wagons where yours may go
@@ -234,16 +237,19 @@
   // ------------------------------------------------------------ the panel
   function panel(st, me, d) {
     const trains = st.trains || [];
+    const L = st.layout || {};
     let s = '';
     if (built(st) && st.phase !== 'over' && !st.vote) {
-      s += `<div class="tbc-coming${st.cur === me ? ' mine' : ''}">${wagonSvg(34)}<p>${st.cur === me ? '<b>A wagon is coming.</b> You built this turn: when you end it, everyone bids wool and wheat for where the next wagon goes.'
-        : '<b>' + esc(U.nameOf(st.cur)) + ' built this turn:</b> a voting round for a wagon follows their turn.'}</p></div>`;
+      const a = U.actor(st), part = st.p2 != null ? 'part' : 'turn';
+      s += `<div class="tbc-coming${a === me ? ' mine' : ''}">${wagonSvg(34)}<p>${a === me ? '<b>A wagon is coming.</b> You built this ' + part + ': when you end it, everyone bids wool and wheat for where the next wagon goes' + (st.p2 != null ? ', and you are the active player of that vote.' : '.')
+        : '<b>' + esc(U.nameOf(a)) + ' built this ' + part + ':</b> a voting round for a wagon follows their ' + part + '.'}</p></div>`;
     }
     if (st.vote) s += `<div class="tbc-coming live">${wagonSvg(34)}<div><p><b>Voting round in progress</b> (${st.vote.wagons > 1 ? '2 wagons' : '1 wagon'}).</p>${bidsList(st, me)}</div></div>`;
-    s += `<div class="tbc-supply">${wagonSvg(44)}<p><b>${st.wagonsLeft}</b> of ${TOTAL} wagons in the supply</p></div>`;
+    s += `<div class="tbc-supply">${wagonSvg(44)}<p><b>${st.wagonsLeft}</b> of ${total(st)} wagons in the supply${trains.length > 3 ? ' · ' + trains.length + ' trains, three from each watering hole' : ''}</p></div>`;
     s += `<ul class="tbc-trains">` + trains.map((tr, i) => {
       const status = tr.ended ? 'ended' : !tr.edges.length ? 'not started' : 'running';
-      return `<li><span class="tbc-dot" style="--tc:${TCOL[i % 3]}">${i + 1}</span><span>Train ${i + 1}</span><b>${plural(tr.edges.length, 'wagon')}</b><span class="tbc-st ${tr.ended ? 'ended' : ''}">${status}</span></li>`;
+      const hole = L.wateringHoles && L.trainStarts && L.trainStarts[i] ? ' <span class="muted small">hole ' + (L.trainStarts[i].holeIndex + 1) + '</span>' : '';
+      return `<li><span class="tbc-dot" style="--tc:${TCOL[i % TCOL.length]}">${i + 1}</span><span>Train ${i + 1}${hole}</span><b>${plural(tr.edges.length, 'wagon')}</b><span class="tbc-st ${tr.ended ? 'ended' : ''}">${status}</span></li>`;
     }).join('') + `</ul>`;
     // what the wagons are worth to you
     let between = 0;
@@ -251,7 +257,7 @@
     const onRoads = Object.keys(st.wagons || {}).filter((e) => st.roads[e] === me).length;
     const len = (st.roadLen && st.roadLen[me]) || 0;
     s += `<ul class="tbc-mine"><li><span class="tbc-vpmk">+1</span><span>${plural(between, 'building')} of yours between two wagons: <b>+${between} VP</b></span></li>` +
-      `<li><span class="tbc-rlmk">×2</span><span>${plural(onRoads, 'wagon')} on your roads, each counting 2 for Longest Road: your longest road is <b>${len}</b></span></li></ul>`;
+      `<li><span class="tbc-rlmk">×2</span><span>${plural(onRoads, 'wagon')} on your roads, each counting 2 for Longest Route: your longest route is <b>${len}</b></span></li></ul>`;
     // the latest round, settled
     const r = lastRound(st);
     if (r && !r.live) {
@@ -265,7 +271,7 @@
   function standings(st, p) {
     let s = '';
     if (st.vote && st.vote.bids && st.vote.bids[p] != null) s += `<span class="tag" title="Votes bid in this voting round">${icon('train', 'sm')} bid ${plural(st.vote.bids[p], 'vote')}</span>`;
-    else if (!st.vote && built(st) && st.cur === p && st.phase !== 'over') s += `<span class="tag good" title="Built this turn: a wagon vote follows">${icon('train', 'sm')} wagon vote after this turn</span>`;
+    else if (!st.vote && built(st) && U.actor(st) === p && st.phase !== 'over') s += `<span class="tag good" title="Built this turn: a wagon vote follows">${icon('train', 'sm')} wagon vote after this turn</span>`;
     return s ? `<div class="prow-tags">${s}</div>` : '';
   }
 

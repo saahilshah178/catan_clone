@@ -225,8 +225,15 @@
         const A = state.missionAt && state.missionAt[m] ? state.missionAt[m] : [];
         return (A[a] != null ? A[a] : a) - (A[b] != null ? A[b] : b);
       });
+      // up to four markers stand in one stack; with five or six players a crowded space gets two
+      // stacks side by side (the first arrivals on the left), with seven or eight three, so the
+      // space's number stays readable
+      const cols = order.length > 6 ? 3 : order.length > 4 ? 2 : 1;
+      const rows = Math.ceil(order.length / cols);
       order.forEach((p, k) => {
-        s += `<g transform="translate(${f(sw / 2)},${f(sh - 13 - k * 7.5)})">${Art.missionMarker(colors[p])}</g>`;
+        const c = Math.floor(k / rows), row = k % rows;
+        const dx = cols === 3 ? (c - 1) * 17 : cols === 2 ? (c ? 10.5 : -10.5) : 0;
+        s += `<g transform="translate(${f(sw / 2 + dx)},${f(sh - 13 - row * 7.5)})${cols === 3 ? ' scale(.88)' : cols > 1 ? ' scale(.95)' : ''}">${Art.missionMarker(colors[p])}</g>`;
       });
       s += `</g>`;
       if (i < vp.length - 1) s += `<path d="M${f(x + sw + 0.5)} ${f(y + sh / 2)}h${gap - 1}" class="ep-space-link"/>`;

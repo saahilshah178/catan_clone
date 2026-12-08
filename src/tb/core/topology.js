@@ -121,9 +121,13 @@
   TB.topoKey = (grid, extras) => grid.map((g) => g.q + ',' + g.r).join(';')
     + (extras && extras.plazas && extras.plazas.length ? '|' + extras.plazas.map((p) => p.hex + ':' + p.corners.join(',')).join(';') : '');
 
+  // with plazas: remembered by the extras object too (a game state keeps the same grid and extras objects, so
+  // the key string need not be rebuilt on every call)
+  const byExtras = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
   TB.topo = function (grid, extras) {
     const plain = !(extras && extras.plazas && extras.plazas.length);
     if (byRef && plain) { const t = byRef.get(grid); if (t) return t; }
+    if (byExtras && !plain) { const m = byExtras.get(extras); if (m && m.grid === grid) return m.t; }
     const k = TB.topoKey(grid, extras);
     let t = byKey.get(k);
     if (!t) {
@@ -132,6 +136,7 @@
       if (byKey.size > 64) byKey.delete(byKey.keys().next().value);
     }
     if (byRef && plain) byRef.set(grid, t);
+    if (byExtras && !plain) byExtras.set(extras, { grid, t });
     return t;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

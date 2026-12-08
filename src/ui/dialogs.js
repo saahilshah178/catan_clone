@@ -68,7 +68,7 @@
         return {
           title: 'Take one resource', peekable: true,
           body: `<p>Your Aqueduct pays out whenever a roll gives you nothing (except on a 7).</p><div class="chips">` +
-            RES.map((k) => chipBtn(k, pl.hand[k], 'pick-res', st.bank[k] > 0 ? '' : 'disabled')).join('') + `</div><p class="muted">The number on each card is how many you hold now.</p>`,
+            RES.map((k) => chipBtn(k, pl.hand[k], 'pick-res', st.supply[k] > 0 ? '' : 'disabled')).join('') + `</div><p class="muted">The number on each card is how many you hold now.</p>`,
         };
       case 'deck_choice':
         return {
@@ -133,8 +133,8 @@
     const opts = d.player === me ? E.playOptions(st, me, m.card) : [];
     let why = '';
     if (!opts.length) {
-      if (C.when === 'preroll') why = 'Alchemy can only be played at the start of your turn, before you roll.';
-      else if (st.cur !== me) why = 'You can only play progress cards on your own turn.';
+      if (C.when === 'preroll') why = st.p2 === me ? 'Alchemy is played before the roll, so the second player never plays it.' : 'Alchemy can only be played at the start of your turn, before you roll.';
+      else if (E.actor(st) !== me) why = st.paired ? 'You can only play progress cards on your own turn, or in your part as player 2.' : 'You can only play progress cards on your own turn.';
       else if (st.phase !== 'main') why = 'Roll first: progress cards are played after the dice.';
       else if (d.type !== 'main') why = 'Finish the current decision first.';
       else why = 'There is nothing for this card to act on right now.';
@@ -180,20 +180,23 @@
     const st = U.state, me = U.me;
     const t = ui.trade;
     const h = st.players[me].hand;
+    const second = st.p2 === me; // the second player trades with the supply only
+    if (second) t.tab = 'supply';
     let body = `<div class="tabs" role="tablist">` +
-      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Supply and ports</button>` +
-      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Players</button></div>`;
+      `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">Supply and ports</button>` +
+      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals"${second ? ' aria-disabled="true" data-why="As the second player you trade with the supply only."' : ''}>Players</button></div>` +
+      (second ? `<p class="noteline">You are player 2 this turn: the supply, your ports and your perks, but no trading with players.</p>` : '');
     let actions = '';
-    if (t.tab === 'bank') {
+    if (t.tab === 'supply') {
       const ratio = t.give ? E.tradeRatio(st, me, t.give) : 0;
       body += `<p class="dlg-label">You give</p><div class="chips">` + ALL.map((k) => {
         const r = E.tradeRatio(st, me, k);
-        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
+        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="supply-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
       }).join('') + `</div><p class="dlg-label">You take</p><div class="chips">` + ALL.map((k) =>
-        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>` +
+        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="supply-get" data-k="${k}" ${k !== t.give && st.supply[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>` +
         `<p class="muted">Standard rate is 4:1. A 3:1 port makes everything 3:1; a matching 2:1 port, the merchant, the Merchant Guild (Trade 3, commodities only) or Merchant Fleet make it 2:1.</p>`;
       const ready = t.give && t.get && h[t.give] >= ratio && !t.waiting;
-      actions = waitLine(t) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : t.waiting ? 'An offer is out' : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
+      actions = waitLine(t) + btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${low(t.get)}` : t.waiting ? 'An offer is out' : 'Choose what to give and take', 'supply-trade', 'primary', ready ? '' : 'disabled');
     } else {
       const g = sum(t.og), w = sum(t.ow);
       const out = t.waiting; // an offer is with a rival: nothing changes until they answer
@@ -221,31 +224,39 @@
 
   const previewCache = {};
   function newModal(m) {
-    const s = U.settings;
+    const s = U.cleanSettings(U.settings);
     const colors = Object.keys(Art.COLORS);
-    const key = [m.seed, s.shuffleTiles, s.shuffleNumbers, s.shufflePorts, s.fair].join(':');
+    const n = s.players;
+    const key = [m.seed, s.shuffleTiles, s.shuffleNumbers, s.shufflePorts, s.fair, BH.isHuge(n) ? 'huge' : BH.isBig(n) ? 'big' : 'small'].join(':');
     if (!previewCache[key]) {
-      const tmp = E.newGame({ seed: m.seed, board: { shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair } });
-      previewCache[key] = Board.render(tmp, {});
+      // the island that will be played: five or six players deal the bigger one, seven or eight the huge one
+      const dummy = [];
+      for (let i = 0; i < n; i++) dummy.push({ name: 'P' + i, color: colors[i], bot: i ? 'medium' : null });
+      const tmp = E.newGame({ seed: m.seed, players: dummy, board: { shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, shufflePorts: s.shufflePorts, fair: s.fair } });
+      previewCache[key] = { html: Board.render(tmp, {}), vb: Board.viewBox(tmp), big: !!tmp.big, huge: !!tmp.huge };
     }
+    const pv = previewCache[key];
     const check = (k, label, note) => `<label class="check"><input type="checkbox" id="ng-${k}" data-bind="${k}" ${s[k] ? 'checked' : ''}><span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span></label>`;
-    const sel = (i) => `<label class="rival"><span>${['Wren', 'Osric', 'Maud'][i]}</span><select id="ng-l${i}" data-bind="level" data-i="${i}">` +
+    const sel = (i) => `<label class="rival"><span>${U.BOT_NAMES[i]}</span><select id="ng-l${i}" data-bind="level" data-i="${i}">` +
       ['easy', 'medium', 'hard'].map((l) => `<option value="${l}" ${s.levels[i] === l ? 'selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('') + `</select></label>`;
     const body =
       `<div class="ng"><div class="ng-form">` +
       `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
-      `<div class="field"><span>Your colour</span><div class="swatches">` +
+      `<div class="field"><span>Your colour</span><div class="swatches many">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
-      `<div class="field"><span>Other players</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
+      `<div class="field"><span>Players</span><div class="cnt" role="group" aria-label="Number of players">` +
+      U.PLAYER_COUNTS.map((k) => `<button class="cnt-btn${n === k ? ' on' : ''}" data-act="ng-players" data-n="${k}" aria-pressed="${n === k}">${k}</button>`).join('') + `</div>` +
+      `<small class="muted ng-note">${U.countNote(n)}</small></div>` +
+      `<div class="field"><span>Other players</span><div class="rivals">${U.BOT_NAMES.map((x, i) => i).slice(0, n - 1).map(sel).join('')}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field"><span>Island</span>` +
       check('shuffleTiles', 'Shuffle the hexes', '') + check('shuffleNumbers', 'Shuffle the number discs', '') + check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No clumps of one terrain, no 6 beside an 8, no intersection above 12 pips, and every resource gets its share of good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ng-target" data-bind="target">` +
       [10, 13, 16].map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}${n === 13 ? ' (standard)' : n === 10 ? ' (shorter)' : ' (longer)'}</option>`).join('') + `</select></label>` +
-      `</div><div class="ng-preview"><svg viewBox="${Board.VIEWBOX}" class="preview-board" role="img" aria-label="Preview of the island">${previewCache[key]}</svg>` +
+      `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board${pv.big ? ' big' : ''}${pv.huge ? ' ck-huge' : ''}" role="img" aria-label="Preview of the island">${pv.html}</svg>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
-    const intro = m.first ? `<p class="intro">Settle the island, climb the city improvement tracks and keep knights active against the barbarian ship. First to ${s.target} victory points wins. Pick how tough your three other players are and deal the island you like.</p>` : '';
+    const intro = m.first ? `<p class="intro">Settle the island, climb the city improvement tracks and keep knights active against the barbarian ship. First to ${s.target} victory points wins. Choose how many play, how tough the others are, and deal the island you like.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
     return { title: m.first ? 'Welcome to Catan' : 'New game', body: intro + body, actions: btn(m.first ? 'How to play' : 'Cancel', m.first ? 'open-rules-first' : 'close-modal') + online + btn('Start game', 'ng-start', 'primary'), cls: 'wide' };
   }
@@ -434,11 +445,11 @@
 
     // trading
     'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
-    'bank-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
-    'bank-get'(ds) { ui.trade.get = ds.k; U.render(); },
-    'bank-trade'() {
+    'supply-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
+    'supply-get'(ds) { ui.trade.get = ds.k; U.render(); },
+    'supply-trade'() {
       const t = ui.trade;
-      U.act({ t: 'bank_trade', give: t.give, get: t.get }).then((ok) => {
+      U.act({ t: 'supply_trade', give: t.give, get: t.get }).then((ok) => {
         const st = U.state;
         if (ok && t.give && st.players[U.me].hand[t.give] < E.tradeRatio(st, U.me, t.give)) { t.give = null; U.render(); }
       });
@@ -458,14 +469,15 @@
 
     // new game
     'ng-color'(ds) { readName(); U.settings.color = ds.c; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l]; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = U.BOT_NAMES.map(() => ds.l); U.render(); },
+    'ng-players'(ds) { readName(); U.settings.players = parseInt(ds.n, 10); U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); U.render(); },
     'ng-start'() { readName(); const seed = ui.modal.seed; ui.modal = null; U.newGame(seed); },
   });
 
   // Offers are answered in their own time: a bot at once, a person when they get to it. The
   // offer stays out until state.lastTrade moves on; then the answer is shown and the queue goes on.
-  const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, msgs: [], queue: null, offer: null, waiting: null, sending: null });
+  const newTrade = () => ({ tab: 'supply', give: null, get: null, og: {}, ow: {}, msgs: [], queue: null, offer: null, waiting: null, sending: null });
   function askNext() {
     const t = ui.trade, st = U.state;
     if (!t || t.waiting || !t.queue || !t.queue.length) { if (t) t.queue = null; return; }

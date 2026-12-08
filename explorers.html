@@ -590,7 +590,7 @@ body {
 }
 .deck b { grid-area: n; font-family: var(--font-display); font-weight: 800; font-size: 18px; line-height: 1; align-self: end; font-variant-numeric: tabular-nums; }
 .deck small { grid-area: l; color: var(--ink-2); font-size: 11px; align-self: start; }
-.bank { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.supply { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bk { display: inline-flex; align-items: center; gap: 2px; }
 .bk.out { color: var(--warn); font-weight: 700; }
 
@@ -799,6 +799,122 @@ body {
 select:disabled { opacity: 0.75; }
 .dlg-note { flex: 1 1 190px; min-width: 0; align-self: center; margin-right: auto; font-size: 13px; color: var(--ink-2); }
 
+/* ================= five and six players (additions only) ================= */
+/* the bigger island is taller and wider than the usual one */
+#board.big { aspect-ratio: 747.5 / 852; width: min(100%, max(430px, calc((100vh - 200px) * 0.877))); }
+.preview-board.big { aspect-ratio: 747.5 / 852; max-width: min(100%, 62vh); justify-self: center; margin: 0 auto; }
+@media (max-width: 640px) { #board.big { width: 100%; } }
+/* the small 1 and 2 beside a name: who takes the turn and who follows with the action phase */
+.seatno {
+  display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--ink); color: var(--panel); border: 1.5px solid var(--ink);
+  font: 800 10.5px/1 var(--font-body); font-style: normal; font-variant-numeric: tabular-nums;
+}
+.seatno.two { background: transparent; color: var(--ink); }
+.turn-dot:has(.seatno) { width: 24px; height: 24px; display: grid; place-items: center; }
+.turn-dot .seatno { width: 100%; height: 100%; border: 0; background: transparent; color: #fff; font-size: 12px; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 3px #000; }
+.panel .tnote .seatno { vertical-align: -3px; }
+.p2-note { margin-top: 6px; }
+.l-pair { font-weight: 700; border-left: 3px solid var(--accent); padding-left: 6px; }
+/* a choice among a few numbers */
+.cnt { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: max-content; max-width: 100%; }
+.cnt-btn { min-width: 48px; min-height: 36px; padding: 4px 14px; background: var(--panel); color: var(--ink); border: 0; border-right: 1px solid var(--line); font: 700 15px var(--font-body); cursor: pointer; }
+.cnt-btn:last-child { border-right: 0; }
+.cnt-btn.on { background: var(--accent); color: var(--accent-ink); }
+.cnt-btn:disabled { cursor: default; opacity: 0.8; }
+.ng-note { display: block; max-width: 46ch; line-height: 1.35; }
+/* six seats and six colours */
+.gchips.many { flex-wrap: wrap; justify-content: flex-end; }
+.gb-pegs.many { flex-wrap: wrap; justify-content: flex-end; max-width: 70%; }
+.swatches.many { flex-wrap: wrap; }
+.tablewrap .score { min-width: 560px; }
+.prows.six { gap: 5px; }
+.prows.six .prow { padding: 6px 9px; }
+[aria-disabled='true'][role='tab'] { opacity: 0.55; cursor: pointer; }
+/* phone: the bigger island is drawn wider than the screen and pans sideways, so discs stay readable */
+@media (max-width: 640px) {
+  .board-wrap:has(#board.big) { overflow-x: auto; justify-items: start; -webkit-overflow-scrolling: touch; }
+  #board.big { width: 135%; max-width: none; flex: none; }
+}
+/* seven and eight players (Cities & Knights only, hence the ck- prefix: the other games load this file too):
+   the huge island is nearly square, and wider still on a phone */
+#board.ck-huge { aspect-ratio: 903.4 / 942; width: min(100%, max(430px, calc((100vh - 200px) * 0.959))); }
+.preview-board.ck-huge { aspect-ratio: 903.4 / 942; }
+@media (max-width: 640px) { #board.ck-huge { width: 165%; max-width: none; flex: none; } }
+
+/* ================= room chat (src/ui/chat.js) =================
+   The people in an online room talk here; bots do not. One element, in one of two places: a slot
+   in the lobby dialog, or docked in the corner of the table behind a Chat button. */
+.chat-box {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; min-width: 0; min-height: 0; overflow: hidden;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+}
+.chat-head { display: flex; align-items: center; gap: 8px; padding: 9px 9px 8px 14px; border-bottom: 1px solid var(--line); }
+.chat-head h2 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.chat-sub { font-size: 12px; margin-right: auto; }
+.chat-head .x { width: 30px; height: 30px; font-size: 18px; }
+.chat-list {
+  list-style: none; margin: 0; padding: 8px 14px; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.4;
+}
+.chat-list > :first-child { margin-top: auto; } /* a short talk sits at the foot, beside the box you write in */
+.chat-list:focus-visible { outline-offset: -2px; }
+.chat-line { overflow-wrap: anywhere; }
+.chat-line .pdot { display: inline-block; vertical-align: -1px; margin-right: 6px; }
+.chat-who { font-weight: 700; }
+.chat-line.pending { opacity: 0.55; }
+.chat-empty { margin: auto 0; color: var(--ink-2); font-size: 13px; text-align: center; text-wrap: balance; }
+.chat-note { margin: 0 12px 6px; padding: 5px 9px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 12.5px; font-weight: 600; }
+.chat-form { display: flex; gap: 6px; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
+.chat-form input[type='text'] { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 36px; }
+.chat-form .btn { flex: none; }
+
+/* at the table: a button in the corner, and the window it opens. Dialogs cover both. */
+.chat.dock {
+  position: fixed; z-index: 40; right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px));
+  display: grid; justify-items: end; pointer-events: none;
+}
+.chat.dock > * { pointer-events: auto; }
+.chat-fab {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 16px 8px 13px; border-radius: 99px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--ink); font-weight: 700; font-size: 14px; white-space: nowrap;
+  box-shadow: var(--shadow);
+}
+.chat-fab:hover { border-color: var(--accent); }
+.chat-fab.new { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chat-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center;
+  background: var(--accent-ink); color: var(--accent); font: 800 12px/1 var(--font-display); font-variant-numeric: tabular-nums;
+}
+/* the window is as tall as the talk, up to a limit, so a few lines cover little of the table */
+.chat.dock .chat-box {
+  display: none; width: min(340px, calc(100vw - 32px)); max-height: min(430px, calc(var(--chat-room, 100vh) - 32px));
+  box-shadow: var(--shadow), 0 14px 34px rgba(10, 25, 30, 0.2);
+}
+.chat.dock.open .chat-box { display: grid; }
+.chat.dock .chat-list { min-height: 112px; }
+/* room at the foot of the page, so the last panel can be scrolled clear of the button */
+body:has(.chat.dock:not([hidden])) .app { padding-bottom: 84px; }
+body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px)); }
+
+/* in the lobby: a block under the seats, like the others in that dialog */
+.chat-slot { height: 200px; min-width: 0; }
+.dialog:has(.chat-slot) { max-height: min(100%, 860px); } /* the lobby holds more now: let it use a tall screen */
+.chat.slot { height: 100%; }
+.chat.slot .chat-box { height: 100%; background: var(--panel-2); border-radius: 12px; }
+.chat.slot .chat-head { padding: 9px 12px 4px; border-bottom: 0; }
+.chat.slot .chat-head h2 { font: 700 12px/1.45 var(--font-body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); }
+.chat.slot .chat-head .x, .chat.slot .chat-sub { display: none; }
+.chat.slot .chat-list { padding: 4px 12px 8px; }
+.chat.slot .chat-form { border-top: 0; padding: 0 10px 10px; }
+
+@media (max-width: 640px) {
+  .chat.dock { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px)); }
+  .chat.dock .chat-box { width: calc(100vw - 24px); max-height: min(430px, calc(var(--chat-room, 100vh) - 24px)); }
+  .chat-form input[type='text'] { font-size: 16px; } /* smaller, and a phone zooms the page on focus */
+}
+
 /* Corsair Reach — additions on top of the shared table styles (src/ui/styles.css). A night-sea and
    brass palette, so it never looks like the other three games. */
 :root {
@@ -943,7 +1059,7 @@ select:disabled { opacity: 0.75; }
 
 /* ---------- panels ---------- */
 .ep .hand-chips.ep-hand { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.ep .ep-bank { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ep .ep-supply { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .vpline { font-size: 12px; color: var(--ink-2); }
 .cost.free { font-size: 11px; font-weight: 700; color: #1a7445; text-transform: uppercase; letter-spacing: 0.06em; }
 .ic-n { display: inline-flex; align-items: center; gap: 1px; font-weight: 700; white-space: nowrap; }
@@ -1068,6 +1184,42 @@ body:has(.scrim) #toast { top: calc(8px + env(safe-area-inset-top, 0px)); bottom
 body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 /* while you are choosing a spot, the pieces drawn over the targets (a harbor's flag, a ship's sail) let clicks through */
 .ep #board.targeting .piece { pointer-events: none; }
+
+/* ---------- five to eight players: the paired turn, up to eight seats ---------- */
+/* the "1" and "2" markers by the names of this turn's two players */
+.pmark {
+  display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%;
+  font: 800 11px/1 var(--font-display); background: var(--panel); color: var(--ink); border: 1.5px solid var(--ink);
+}
+.pmark.pm1 { background: var(--ink); color: var(--panel); }
+.pmark.pm2 { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.pair-line { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-left: auto; font-size: 12.5px; }
+.pair-p { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 2px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2); font-weight: 600; }
+.pair-p.on { border-color: var(--pc); box-shadow: inset 0 0 0 1px var(--pc); color: var(--ink); background: var(--panel); }
+.pair-arrow { color: var(--ink-2); }
+.prow.second { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
+/* six rows in the standings: a little tighter so the log keeps its room */
+.prows.many { gap: 4px; }
+.prows.many .prow { padding: 5px 8px; gap: 2px; }
+/* seven or eight rows: tighter still, the points line in smaller type */
+.prows.lots { gap: 3px; }
+.prows.lots .prow { padding: 4px 8px; }
+.prows.lots .vpline { font-size: 11px; line-height: 1.3; }
+.ng-56 { display: block; margin-top: 5px; font-size: 12px; color: var(--ink-2); line-height: 1.35; }
+.seg { flex-wrap: wrap; }
+.rivals.many { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px 14px; }
+.p2-note { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.tabs [aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .pair-line { margin-left: 0; font-size: 11.5px; }
+  .seg .btn { padding-left: 9px; padding-right: 9px; }
+}
+.seg .btn + .btn { margin-left: -1px; }
+/* a tall side column (six players) gives its extra height to the holdings row, not a gap under the chart */
+@media (min-width: 981px) {
+  .ep .table { grid-template-rows: auto 1fr; }
+  .ep .mine { align-self: start; }
+}
 .menu-link { text-decoration: none; color: var(--ink-2); font-weight: 600; }
 .menu-link:hover { color: var(--ink); }
 </style>
@@ -1135,7 +1287,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 
 <script>
 // ---- src/core/boardgen.js
-/* Catan — seeded RNG and fair island generation. */
+/* Catan — seeded RNG and fair island generation.
+ * BH.generateBoard builds the 19-hex island, or with `big` the 30-hex island of the 5–6 player box,
+ * or with `huge` the 44-hex island of this project's own 7–8 player box. */
 (function (root) {
   'use strict';
   const BH = (root.BH = root.BH || {});
@@ -1170,8 +1324,43 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   const NUMBER_BAG = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
   const PORT_BAG = ['any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wheat', 'ore'];
 
-  function tilesFair(topo, tiles) {
+  // the 5–6 player box: 30 hexes, 28 number discs, 11 ports
+  const BIG_TILE_BAG = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+    'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+    'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+    'hills', 'hills', 'hills', 'hills', 'hills',
+    'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+    'desert', 'desert',
+  ];
+  const BIG_NUMBER_BAG = [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12];
+  const BIG_PORT_BAG = ['any', 'any', 'any', 'any', 'any', 'wool', 'wool', 'wood', 'brick', 'wheat', 'ore'];
+  BH.BIG_BOX = { tiles: BIG_TILE_BAG, numbers: BIG_NUMBER_BAG, ports: BIG_PORT_BAG };
+  // with six hexes of a kind the big island allows a few more touching pairs of the same terrain
+  const BIG_CLUMPS = { each: 2, total: 5 };
+
+  /* The 7–8 player box (this project's own design, no such box is in print): 44 hexes, 42 number
+   * discs, 13 ports. The bags are the classic core's (CL.HUGE), copied here because this page does
+   * not load the classic core: nine forests and pastures, eight of each other terrain, two deserts;
+   * three 2s and 12s, four each of 3, 6, 8 and 11, five each of 4, 5, 9 and 10; six 3:1 ports, two
+   * wool, two wheat and one each of the rest. */
+  const HUGE_TILE_BAG = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+    'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+    'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+    'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills',
+    'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+    'desert', 'desert',
+  ];
+  const HUGE_NUMBER_BAG = [2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 11, 11, 11, 11, 12, 12, 12];
+  const HUGE_PORT_BAG = ['any', 'any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'wool', 'wool', 'wheat', 'wheat', 'ore'];
+  BH.HUGE_BOX = { tiles: HUGE_TILE_BAG, numbers: HUGE_NUMBER_BAG, ports: HUGE_PORT_BAG };
+  // nine hexes of a kind: a few more touching pairs again (the classic core's CL.HUGE_CLUMPS)
+  const HUGE_CLUMPS = { each: 3, total: 9 };
+
+  function tilesFair(topo, tiles, limit) {
     // no terrain may form a clump: at most one touching pair per terrain, two pairs island-wide
+    const each = limit ? limit.each : 1, most = limit ? limit.total : 2;
     const pairs = {};
     let total = 0;
     for (const e of topo.edges) {
@@ -1180,7 +1369,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       if (a === b) {
         pairs[a] = (pairs[a] || 0) + 1;
         total++;
-        if (pairs[a] > 1 || total > 2) return false;
+        if (pairs[a] > each || total > most) return false;
       }
     }
     return true;
@@ -1218,6 +1407,38 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     return true;
   }
 
+  // how many ways a number layout breaks the fair rules above (0 exactly when numbersFair holds)
+  function numberFaults(topo, tiles, nums) {
+    const hot = (n) => n === 6 || n === 8;
+    let n = 0;
+    for (const e of topo.edges) {
+      if (e.hexes.length < 2) continue;
+      const a = nums[e.hexes[0]], b = nums[e.hexes[1]];
+      if (!a || !b) continue;
+      if (hot(a) && hot(b)) n++;
+      if (a === b) n++;
+      if ((a === 2 && b === 12) || (a === 12 && b === 2)) n++;
+    }
+    for (const v of topo.verts) {
+      let s = 0;
+      for (const h of v.hexes) s += BH.PIPS[nums[h]] || 0;
+      if (s > 12) n++;
+    }
+    const tot = {}, cnt = {}, hots = {};
+    tiles.forEach((t, i) => {
+      if (t === 'desert') return;
+      tot[t] = (tot[t] || 0) + BH.PIPS[nums[i]];
+      cnt[t] = (cnt[t] || 0) + 1;
+      if (hot(nums[i])) hots[t] = (hots[t] || 0) + 1;
+    });
+    for (const t in tot) {
+      const avg = tot[t] / cnt[t];
+      if (avg < 2.6 || avg > 3.9) n++;
+      if ((hots[t] || 0) > 2) n++;
+    }
+    return n;
+  }
+
   function drawTiles(topo, box, fair) {
     for (let n = 0; n < 5000; n++) {
       const tiles = BH.shuffle(box, TILE_BAG.slice());
@@ -1237,10 +1458,65 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     return last;
   }
 
-  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair } — anything not shuffled comes from
-   * the house chart (a fixed seed run through the same fair generator). */
+  // ---- the big island (and the huge one: `set` is the box whose bags are drawn)
+  function drawBigTiles(topo, box, fair, set) {
+    let last = null;
+    for (let n = 0; n < 5000; n++) {
+      const tiles = BH.shuffle(box, set.tiles.slice());
+      last = tiles;
+      if (!fair || tilesFair(topo, tiles, set.clumps)) return tiles;
+    }
+    return last;
+  }
+
+  /* With 28 discs (or 42) a plain shuffle almost never passes every fair rule at once, so this starts
+   * from a shuffle and swaps pairs of discs, keeping a swap whenever it adds no fault, until none are left. */
+  function drawBigNumbers(topo, box, tiles, fair, set) {
+    const spots = [];
+    tiles.forEach((t, i) => { if (t !== 'desert') spots.push(i); });
+    let last = null;
+    for (let round = 0; round < 40; round++) {
+      const bag = BH.shuffle(box, set.numbers.slice());
+      const nums = tiles.map(() => 0);
+      for (const h of spots) nums[h] = bag.pop();
+      last = nums;
+      if (!fair) return nums;
+      let faults = numberFaults(topo, tiles, nums);
+      for (let step = 0; faults > 0 && step < 3000; step++) {
+        const a = spots[BH.randInt(box, spots.length)], b = spots[BH.randInt(box, spots.length)];
+        if (nums[a] === nums[b]) continue;
+        const t = nums[a]; nums[a] = nums[b]; nums[b] = t;
+        const now = numberFaults(topo, tiles, nums);
+        if (now <= faults) faults = now;
+        else { nums[b] = nums[a]; nums[a] = t; }
+      }
+      if (!faults) return nums;
+    }
+    return last;
+  }
+
+  const BIG_SET = { tiles: BIG_TILE_BAG, numbers: BIG_NUMBER_BAG, ports: BIG_PORT_BAG, clumps: BIG_CLUMPS };
+  const HUGE_SET = { tiles: HUGE_TILE_BAG, numbers: HUGE_NUMBER_BAG, ports: HUGE_PORT_BAG, clumps: HUGE_CLUMPS };
+
+  function generateBig(box, opts, huge) {
+    const topo = BH.topo(huge ? 'huge' : true);
+    const set = huge ? HUGE_SET : BIG_SET;
+    const fair = opts.fair !== false;
+    const tiles = drawBigTiles(topo, opts.shuffleTiles ? box : { rng: 0x5eed1234 }, opts.shuffleTiles ? fair : true, set);
+    const nums = drawBigNumbers(topo, opts.shuffleNumbers ? box : { rng: 0x0badcafe }, tiles, opts.shuffleNumbers ? fair : true, set);
+    const bag = BH.shuffle(opts.shufflePorts ? box : { rng: 0x00c0ffee }, set.ports.slice());
+    const hexes = tiles.map((t, i) => ({ terrain: t, num: nums[i] }));
+    const ports = topo.portSlots.map((edge, i) => ({ edge, type: bag[i] }));
+    return huge ? { hexes, ports, big: true, huge: true } : { hexes, ports, big: true };
+  }
+
+  /* opts: { shuffleTiles, shuffleNumbers, shufflePorts, fair, big, huge } — anything not shuffled comes
+   * from the house chart (a fixed seed run through the same fair generator). `big` builds the 30-hex
+   * island of the 5–6 player box, `huge` the 44-hex island of the 7–8 player box. */
   BH.generateBoard = function (box, opts) {
     opts = opts || {};
+    if (opts.huge) return generateBig(box, opts, true);
+    if (opts.big) return generateBig(box, opts, false);
     const topo = BH.topo();
     const fair = opts.fair !== false;
     const house = { rng: 0x5eed1234 };
@@ -1254,11 +1530,14 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     return { hexes, ports };
   };
 
+  // `board` is a generated board or a game state; the big and huge islands are told apart by their 30 and 44 hexes
   BH.boardFairnessReport = function (board) {
-    const topo = BH.topo();
+    const huge = board.hexes.length === HUGE_TILE_BAG.length;
+    const big = board.hexes.length === BIG_TILE_BAG.length;
+    const topo = BH.topo(huge ? 'huge' : big);
     const tiles = board.hexes.map((h) => h.terrain);
     const nums = board.hexes.map((h) => h.num);
-    return { tiles: tilesFair(topo, tiles), numbers: numbersFair(topo, tiles, nums) };
+    return { tiles: tilesFair(topo, tiles, huge ? HUGE_CLUMPS : big ? BIG_CLUMPS : undefined), numbers: numbersFair(topo, tiles, nums) };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -1521,6 +1800,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     azure: { fill: '#2f80ed', dark: '#174a94', line: '#0a1c3a', text: '#ffffff', name: 'Azure' },
     ivory: { fill: '#f5f0e3', dark: '#bdb49b', line: '#2b2a25', text: '#2b2a25', name: 'Ivory' },
     onyx: { fill: '#3a3f4a', dark: '#1c1f26', line: '#f1ede2', text: '#ffffff', name: 'Onyx' },
+    // the fifth and sixth colours, for games of five or six
+    violet: { fill: '#8f5bd8', dark: '#4d2a8c', line: '#1c0f38', text: '#ffffff', name: 'Violet' },
+    amber: { fill: '#f08c1e', dark: '#9a4f08', line: '#3a1d02', text: '#2b1a05', name: 'Amber' },
+    // the seventh and eighth, for games of seven or eight
+    teal: { fill: '#14a39a', dark: '#0a5c57', line: '#032624', text: '#ffffff', name: 'Teal' },
+    rose: { fill: '#f27fb0', dark: '#a8366a', line: '#3d0c22', text: '#2b0716', name: 'Rose' },
   };
 
   Art.settlement = function (c) {
@@ -1559,6 +1844,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       `<path d="M-9 -9q3 -5 0 -9M2 -11q3 -5 0 -9" stroke="#444" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/>`
     );
   };
+  // Ink for marks drawn on a colour: white on dark fills, near-black on light ones.
+  function inkOn(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const lin = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    return L > 0.3 ? '#2b2a25' : '#ffffff';
+  }
   Art.knight = function (c, rank, active) {
     let s = `<g filter="url(#bh-shadow)" ${active ? '' : 'opacity=".78"'}>`;
     if (active) s += `<circle r="15.5" fill="none" stroke="#ffd45a" stroke-width="2.6"/><circle r="15.5" fill="#ffd45a" opacity=".22"/>`;
@@ -1567,7 +1859,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const y0 = rank === 1 ? 0 : rank === 2 ? -2.5 : -5;
     for (let i = 0; i < rank; i++) {
       const y = y0 + i * 5;
-      s += `<path d="M-5 ${y - 1.5}L0 ${y + 2.5}L5 ${y - 1.5}" fill="none" stroke="${active ? c.text : c.fill}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+      s += `<path d="M-5 ${y - 1.5}L0 ${y + 2.5}L5 ${y - 1.5}" fill="none" stroke="${active ? c.text : inkOn(c.dark)}" stroke-width="${active ? 2 : 2.2}" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
     return s + `</g>`;
   };
@@ -1655,6 +1947,364 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   };
   Art.icon = (id, cls) => `<svg class="ic ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${id}"/></svg>`;
   Art.iconInline = (id, x, y, size) => `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 24 24">${ICONS[id]}</svg>`;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+// ---- src/ui/chat.js
+/* Room chat, the same in all five games. The people in an online room talk to each other here.
+ * Bots never do: the server takes a line only from a seated person, and nothing on this page
+ * writes one for a bot.
+ *
+ * One element holds the whole chat and sits in one of two places. In the lobby it is part of the
+ * lobby dialog (a slot the dialog leaves for it, #chat-slot). At the table it is a dock in the
+ * corner: a Chat button that opens a small window over the table. The dialogs are redrawn as
+ * text, so whenever the slot comes or goes the element is moved, with whatever was being typed.
+ *
+ * Each game's net.js feeds it: bind() once, enter()/leave() with the room, hear() with the lines
+ * the server sends, room() with each view, and last() for the line to ask after. */
+(function (root) {
+  'use strict';
+  const BH = (root.BH = root.BH || {});
+  const Chat = (BH.Chat = {});
+  const doc = root.document;
+
+  const MAX = 240;   // characters in one line (the server cuts at the same length)
+  const KEEP = 80;   // lines kept on the page (the room remembers as many)
+  const ICON = '<svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10.5h-8.5L7 20v-4H4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  const S = {
+    host: null,     // what the game's net.js gave bind(): say(text, id), color(name), toast(msg)
+    on: false,      // sitting in a room
+    code: '',
+    lines: [],      // { n, name, color, text, t, mine }, oldest first
+    seen: 0,        // the last line this person has had in front of them
+    primed: false,  // the lines already there when we sat down have arrived (they are not news)
+    out: null,      // the line on its way to the server: { id, text }
+    failed: null,   // the last line that was not answered: { id, text }. Sent again, it keeps its mark,
+                    // so a line the server did take (only the answer was lost) is never said twice
+    others: 0,      // other people in the room
+    open: false,    // the dock's window
+    mode: 'dock',   // or 'slot': inside the lobby dialog
+    typing: false,  // the cursor is in the box (kept through a move of the element)
+    gap: 0,         // how far the list is scrolled up from its foot (an element that is moved forgets)
+    note: '',       // why the last line was not sent
+  };
+  let el = null;    // the elements, made when a room is first entered
+
+  // ------------------------------------------------------------ what the game tells us
+  Chat.bind = function (host) { S.host = host; };
+  Chat.last = () => (S.on && S.lines.length ? S.lines[S.lines.length - 1].n : 0);
+  Chat.enter = function (code) {
+    Object.assign(S, { on: true, code: String(code || ''), lines: [], seen: 0, primed: false, out: null, failed: null, others: 0, open: false, note: '', typing: false, gap: 0 });
+    build();
+    el.input.value = '';
+    el.root.hidden = false;
+    place();
+    draw(true);
+  };
+  Chat.leave = function () {
+    if (!S.on) return;
+    Object.assign(S, { on: false, code: '', lines: [], seen: 0, primed: false, out: null, failed: null, open: false, note: '', typing: false, gap: 0 });
+    if (!el) return;
+    el.input.value = '';
+    el.root.hidden = true;
+    place();
+    draw(false);
+  };
+  // lines from the server, in any order and possibly ones we hold already
+  Chat.hear = function (list) {
+    if (!S.on || !Array.isArray(list)) return;
+    const first = !S.primed;
+    S.primed = true;
+    const fresh = [];
+    for (const m of list) {
+      if (!m || !Number.isInteger(m.n) || typeof m.text !== 'string' || S.lines.some((x) => x.n === m.n)) continue;
+      const line = { n: m.n, name: String(m.name || 'Player'), color: String(m.color || ''), text: m.text, t: Number(m.t) || 0, mine: !!m.mine };
+      S.lines.push(line);
+      fresh.push(line);
+    }
+    if (!fresh.length) { if (first) draw(false); return; }
+    S.lines.sort((a, b) => a.n - b.n);
+    if (S.lines.length > KEEP) S.lines.splice(0, S.lines.length - KEEP);
+    const mine = fresh.some((m) => m.mine);
+    // our own line can come round by the poll before the answer to the request that sent it
+    if (S.out && fresh.some((m) => m.mine && m.text === S.out.text)) S.out = null;
+    // ... or after we gave up on that answer: the line is said, so it leaves the box and the note goes
+    if (S.failed && fresh.some((m) => m.mine && m.text === S.failed.text)) {
+      if (el && tidy(el.input.value) === S.failed.text) el.input.value = '';
+      S.failed = null;
+      S.note = '';
+    }
+    const news = first ? [] : fresh.filter((m) => !m.mine).sort((a, b) => a.n - b.n);
+    if (first || mine || !news.length || visible()) S.seen = Math.max(S.seen, Chat.last());
+    draw(mine);
+    // said while the chat was out of sight: a toast names the newest line, the button counts them
+    if (news.length && !visible() && S.host && S.host.toast) {
+      const m = news[news.length - 1];
+      const text = m.text.length > 90 ? m.text.slice(0, 88).trimEnd() + '…' : m.text;
+      S.host.toast(m.name + ': ' + text + (news.length > 1 ? ' (+' + (news.length - 1) + ' more)' : ''));
+    }
+  };
+  // a view of the room: how many other people are in it
+  Chat.room = function (view) {
+    if (!S.on || !view || !Array.isArray(view.seats)) return;
+    const n = view.seats.filter((s, i) => s && s.kind === 'human' && i !== view.you).length;
+    if (n !== S.others) { S.others = n; draw(false); }
+  };
+  // for tests and the curious
+  Chat.state = S;
+
+  // ------------------------------------------------------------ the elements
+  function build() {
+    if (el) return;
+    const rootEl = doc.createElement('div');
+    rootEl.className = 'chat dock';
+    rootEl.id = 'chat';
+    rootEl.hidden = true;
+    rootEl.innerHTML =
+      `<button type="button" class="chat-fab" id="chat-fab" data-chat="open" aria-expanded="false" aria-controls="chat-box">${ICON}<span>Chat</span><b class="chat-count" hidden></b></button>` +
+      `<section class="chat-box" id="chat-box" aria-label="Room chat">` +
+      `<header class="chat-head"><h2>Chat</h2><span class="chat-sub muted"></span>` +
+      `<button type="button" class="x" data-chat="close" aria-label="Close the chat" title="Close the chat">×</button></header>` +
+      `<ul class="chat-list" id="chat-list" role="log" aria-live="polite" aria-label="Messages" tabindex="0"></ul>` +
+      `<p class="chat-note" id="chat-note" role="alert" hidden></p>` +
+      `<form class="chat-form" id="chat-form" autocomplete="off" novalidate>` +
+      `<input type="text" id="chat-in" maxlength="${MAX}" placeholder="Write to the room" aria-label="Write to the room" autocomplete="off" enterkeyhint="send">` +
+      `<button type="submit" class="btn primary" id="chat-send">Send</button></form></section>`;
+    const q = (s) => rootEl.querySelector(s);
+    el = { root: rootEl, fab: q('.chat-fab'), count: q('.chat-count'), box: q('.chat-box'), sub: q('.chat-sub'), list: q('.chat-list'), note: q('.chat-note'), form: q('.chat-form'), input: q('#chat-in'), send: q('#chat-send') };
+    doc.body.appendChild(rootEl);
+
+    // Nothing typed or clicked in here is the table's business: its shortcuts (R to roll, Escape
+    // to drop a build) and its click handling never see it.
+    rootEl.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const b = ev.target.closest('[data-chat]');
+      if (!b) return;
+      if (b.dataset.chat === 'open') open(true);
+      else if (b.dataset.chat === 'close') close(true);
+    });
+    const typed = (ev) => { if (ev.target === el.input) ev.stopPropagation(); };
+    rootEl.addEventListener('keydown', (ev) => {
+      typed(ev);
+      if (ev.key === 'Escape' && S.mode === 'dock' && S.open) { ev.preventDefault(); ev.stopPropagation(); close(true); }
+    });
+    rootEl.addEventListener('keyup', typed);
+    rootEl.addEventListener('keypress', typed);
+    rootEl.addEventListener('input', (ev) => { ev.stopPropagation(); if (S.note) { S.note = ''; drawNote(); } });
+    rootEl.addEventListener('change', (ev) => ev.stopPropagation());
+    rootEl.addEventListener('focusin', (ev) => { if (ev.target === el.input) S.typing = true; });
+    // An element taken out of the page loses the cursor without the person having left it (some
+    // browsers say so while it is still in the page, some never do). So the cursor counts as gone
+    // only if, a moment later, the chat is still in the page and the cursor is elsewhere.
+    rootEl.addEventListener('focusout', (ev) => {
+      if (ev.target !== el.input) return;
+      Promise.resolve().then(() => { if (rootEl.isConnected && doc.activeElement !== el.input) S.typing = false; });
+    });
+    el.form.addEventListener('submit', (ev) => { ev.preventDefault(); send(); });
+    el.list.addEventListener('scroll', () => { if (rootEl.isConnected && el.list.clientHeight) S.gap = el.list.scrollHeight - el.list.scrollTop - el.list.clientHeight; }, { passive: true });
+
+    // the lobby dialog is redrawn as text: follow its slot in and out
+    const modal = doc.getElementById('modal-root');
+    if (modal && root.MutationObserver) new root.MutationObserver(() => { place(); look(); }).observe(modal, { childList: true });
+    doc.addEventListener('visibilitychange', look);
+    root.addEventListener('focus', look);
+    // the lobby dialog scrolls: the lines count as read once they come into view
+    let queued = false;
+    doc.addEventListener('scroll', () => {
+      if (queued || !S.on || S.mode !== 'slot' || S.seen >= Chat.last()) return;
+      queued = true;
+      (root.requestAnimationFrame || root.setTimeout)(() => { queued = false; look(); });
+    }, true);
+    // a phone's keyboard covers the foot of the screen: keep the open window above it
+    const vv = root.visualViewport;
+    if (vv) {
+      const fit = () => {
+        const lift = vv.scale > 1.01 ? 0 : Math.max(0, root.innerHeight - vv.height - vv.offsetTop); // the keyboard, not a pinch
+        rootEl.style.setProperty('--chat-lift', lift > 40 ? Math.round(lift) + 'px' : '0px');
+        rootEl.style.setProperty('--chat-room', Math.round(vv.height) + 'px');
+      };
+      vv.addEventListener('resize', fit);
+      vv.addEventListener('scroll', fit);
+      fit();
+    }
+  }
+
+  // Puts the element where it belongs: in the lobby's slot when there is one, otherwise docked.
+  function place() {
+    if (!el) return;
+    const slot = S.on ? doc.getElementById('chat-slot') : null;
+    const home = slot || doc.body;
+    const mode = slot ? 'slot' : 'dock';
+    if (el.root.parentNode === home && S.mode === mode) return;
+    const typing = S.typing, a = el.input.selectionStart, b = el.input.selectionEnd;
+    const gap = S.gap;
+    // someone in the middle of a line when the game starts goes on writing at the table; for
+    // everyone else the chat waits behind its button
+    const midLine = typing && !!el.input.value.trim();
+    if (mode === 'dock' && S.mode === 'slot') S.open = midLine;
+    S.mode = mode;
+    el.root.classList.toggle('slot', mode === 'slot');
+    el.root.classList.toggle('dock', mode === 'dock');
+    home.appendChild(el.root);
+    drawFrame();
+    el.list.scrollTop = Math.max(0, el.list.scrollHeight - el.list.clientHeight - gap);
+    S.gap = gap;
+    if (typing && (mode === 'slot' || S.open)) {
+      try { el.input.focus({ preventScroll: true }); el.input.setSelectionRange(a, b); } catch (err) { /* the box is not on screen */ }
+      // the lobby keeps its place when it is redrawn; if it ever does not, the box being typed in comes back into sight
+      const body = mode === 'slot' ? el.root.closest('.dlg-body') : null;
+      if (body) {
+        const r = el.input.getBoundingClientRect(), d = body.getBoundingClientRect();
+        if (r.bottom > d.bottom || r.top < d.top) { try { el.input.scrollIntoView({ block: 'nearest' }); } catch (err) { /* stays where it is */ } }
+      }
+    }
+    S.typing = doc.activeElement === el.input;
+  }
+
+  // ------------------------------------------------------------ drawing
+  const atFoot = () => S.gap < 28;
+  const toFoot = () => { el.list.scrollTop = el.list.scrollHeight; S.gap = 0; };
+  const unread = () => S.lines.filter((m) => m.n > S.seen && !m.mine).length;
+  // is the list in front of the person right now?
+  function visible() {
+    if (!el || !S.on || doc.hidden || !el.root.isConnected) return false;
+    if (S.mode === 'dock') return S.open && !doc.querySelector('#modal-root .scrim'); // a dialog covers the dock
+    const a = el.list.getBoundingClientRect();
+    const body = el.root.closest('.dlg-body');
+    const b = body ? body.getBoundingClientRect() : { top: 0, bottom: root.innerHeight };
+    return a.height > 0 && a.bottom > b.top + 24 && a.top < b.bottom - 24;
+  }
+  // the person may have just seen the newest lines
+  function look() {
+    if (!el || !S.on) return;
+    if (S.seen < Chat.last() && visible()) S.seen = Chat.last();
+    drawFrame();
+  }
+  const clock = (t) => { try { return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (err) { return ''; } };
+  function lineEl(m, pending) {
+    const li = doc.createElement('li');
+    li.className = 'chat-line' + (m.mine ? ' chat-own' : '') + (pending ? ' pending' : ''); // not `mine`: that is the table's own-holdings column
+    const dot = doc.createElement('span');
+    dot.className = 'pdot';
+    const who = doc.createElement('b');
+    who.className = 'chat-who';
+    who.textContent = m.name;
+    const text = doc.createElement('span');
+    text.className = 'chat-text';
+    text.textContent = m.text;
+    const fill = S.host && S.host.color ? S.host.color(m.color) : '';
+    if (fill) li.style.setProperty('--pc', fill);
+    if (m.t) li.title = clock(m.t);
+    if (pending) li.setAttribute('aria-busy', 'true');
+    else li.dataset.n = String(m.n);
+    li.append(dot, who, doc.createTextNode(' '), text);
+    return li;
+  }
+  // the button, the header and the note under the list
+  function drawFrame() {
+    if (!el) return;
+    const n = unread();
+    const isOpen = S.mode === 'dock' && S.open;
+    el.root.classList.toggle('open', isOpen);
+    el.fab.hidden = S.mode !== 'dock' || S.open;
+    el.fab.classList.toggle('new', n > 0);
+    el.fab.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    el.fab.setAttribute('aria-label', n ? 'Chat, ' + n + (n === 1 ? ' new message' : ' new messages') : 'Chat');
+    el.count.hidden = !n;
+    el.count.textContent = n > 99 ? '99+' : String(n);
+    el.sub.textContent = S.code ? 'Room ' + S.code : '';
+    drawNote();
+  }
+  function drawNote() {
+    if (!el) return;
+    el.note.hidden = !S.note;
+    el.note.textContent = S.note;
+    el.send.disabled = !!S.out;
+  }
+  // The list is added to, not rebuilt: a screen reader then reads out the new line and no more.
+  let shown = []; // the numbers of the lines in the list, in order
+  function draw(toEnd) {
+    if (!el) return;
+    const pinned = toEnd || atFoot();
+    const want = S.lines.map((m) => m.n);
+    for (const x of Array.from(el.list.children)) if (!x.dataset.n) x.remove(); // the line on its way, the empty note
+    // lines only ever leave at the top and arrive at the foot; anything else starts the list again
+    const kept = shown.filter((n) => want.includes(n));
+    const from = shown.length - kept.length;
+    const inOrder = shown.slice(from).every((n, i) => n === kept[i]) && kept.every((n, i) => n === want[i]);
+    if (!inOrder) { el.list.replaceChildren(); shown = []; }
+    else {
+      for (let i = 0; i < from; i++) el.list.firstElementChild.remove();
+      shown = kept;
+    }
+    for (const m of S.lines.slice(shown.length)) { el.list.appendChild(lineEl(m, false)); shown.push(m.n); }
+    if (S.out) el.list.appendChild(lineEl({ name: S.out.name, color: S.out.color, text: S.out.text, t: 0, mine: true }, true));
+    if (!S.lines.length && !S.out) {
+      const li = doc.createElement('li');
+      li.className = 'chat-empty';
+      li.textContent = S.others
+        ? 'Nothing said yet. Everyone in the room reads what you write here. Bots do not chat.'
+        : 'Nobody else is in the room yet. What you write here is waiting for friends when they join. Bots do not chat.';
+      el.list.appendChild(li);
+    }
+    if (pinned) toFoot();
+    drawFrame();
+  }
+
+  // ------------------------------------------------------------ the dock
+  function open(focus) {
+    if (!S.on || S.mode !== 'dock') return;
+    S.open = true;
+    S.seen = Chat.last();
+    drawFrame();
+    toFoot();
+    // on a touch screen the box is not focused for you: that would raise the keyboard over the lines
+    const touch = !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
+    if (focus && !touch) { try { el.input.focus({ preventScroll: true }); } catch (err) { /* nothing to focus */ } }
+  }
+  function close(focus) {
+    S.open = false;
+    drawFrame();
+    if (focus && S.mode === 'dock') { try { el.fab.focus({ preventScroll: true }); } catch (err) { /* nothing to focus */ } }
+  }
+  Chat.open = () => open(true);
+  Chat.close = () => close(false);
+
+  // ------------------------------------------------------------ sending
+  const tidy = (s) => Array.from(String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, MAX).join('').trim();
+  const mark = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  // The line shows at once, greyed, and takes its place when the server has it. If it does not
+  // get through it goes back into the box with the reason under the list.
+  function send() {
+    if (!S.on || S.out || !S.host || !S.host.say) return;
+    const text = tidy(el.input.value);
+    if (!text) { el.input.value = ''; return; }
+    const room = S.code;
+    const me = S.host.me ? S.host.me() : null;
+    const id = S.failed && S.failed.text === text ? S.failed.id : mark();
+    const out = (S.out = { id, text, name: (me && me.name) || 'You', color: (me && me.color) || '' });
+    S.note = '';
+    el.input.value = '';
+    draw(true);
+    let p;
+    try { p = Promise.resolve(S.host.say(text, out.id)); } catch (err) { p = Promise.resolve(null); }
+    p.then((r) => {
+      if (!S.on || S.code !== room) return; // left the room meanwhile
+      const waiting = S.out === out; // false once the line has come round by the poll
+      if (waiting) S.out = null;
+      if (r && r.ok) {
+        if (S.failed && S.failed.id === out.id) S.failed = null;
+        if (waiting) draw(true);
+        Chat.hear(r.chat);
+        return;
+      }
+      if (!waiting) return;
+      S.failed = { id: out.id, text };
+      if (!el.input.value) el.input.value = text;
+      S.note = (r && r.error) || 'That was not sent. Check your connection and try again.';
+      draw(true);
+    });
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/core/topology.js
@@ -1756,7 +2406,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 // ---- src/ep/core/cards.js
 /* Corsair Reach (the explorers & pirates game) — constants: terrains, costs, piece limits, the supply,
  * the two unexplored regions' contents, spice farm abilities and the three mission tracks.
- * Everything here follows the explorers & pirates rulebook (final scenario, 3-4 players). */
+ * Everything here follows the explorers & pirates rulebook (final scenario, 3-4 players); the 5-6 player
+ * extension's box (bigger regions, more lairs, hauls and sacks, a bigger supply) is EP.BIG, this project's
+ * own 7-8 player box is EP.HUGE, and EP.boxFor(n) picks the right set for n players. */
 (function (root) {
   'use strict';
   const EP = (root.EP = root.EP || {});
@@ -1793,7 +2445,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 
   // pieces each player owns (cities and the robber are not used)
   EP.LIMITS = { roads: 15, settlements: 5, harbors: 4, ships: 3, settlers: 2, crews: 9 };
-  EP.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
+  EP.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
   EP.START_GOLD = 2;
   EP.FISH_HAULS = 6;
   EP.SPICE_SACKS = 24;
@@ -1814,7 +2466,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   // the two unexplored regions (17 hexes each in the box; one sea hex per region goes back, leaving 16)
   EP.REGIONS = {
     parrot: {
-      name: 'Parrot waters',
+      name: 'Parrot hexes',
       tiles: ['hills', 'forest', 'pasture', 'fields', 'mountains', 'mountains', 'sea',
         'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
       shoals: [1, 2, 3],
@@ -1823,7 +2475,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       pirateBonus: 5,
     },
     goose: {
-      name: 'Goose waters',
+      name: 'Goose hexes',
       tiles: ['hills', 'forest', 'pasture', 'fields', 'fields', 'mountains', 'sea',
         'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
       shoals: [4, 5, 6],
@@ -1854,6 +2506,114 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   EP.START_TILES = ['hills', 'hills', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture',
     'fields', 'fields', 'mountains', 'mountains', 'mountains'];
   EP.START_DISCS = [3, 3, 4, 4, 5, 6, 6, 8, 8, 9, 10, 10, 11, 11, 12];
+
+  /* The 5-6 player extension (final scenario of its 2025 rulebook). The paired-players turn needs no
+   * constant; everything that grows with the box is here. Pieces per player, starting gold, the ships'
+   * movement, the costs, the mission tracks and the 17 points to win are the same as with 3-4. */
+  EP.BIG = {
+    SUPPLY_START: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },   // 19 + the 5-6 box's 5 of each
+    FISH_HAULS: 8,
+    SPICE_SACKS: 36,          // one per player on each of the six spice farms
+    // 20 face-down hexes each, as the rulebook's table lists them (one sea hex in each stack)
+    REGIONS: {
+      parrot: {
+        name: 'Parrot hexes',
+        tiles: ['hills', 'forest', 'forest', 'pasture', 'fields', 'fields', 'mountains', 'mountains', 'mountains', 'sea',
+          'gold', 'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
+        shoals: [1, 2, 3],
+        discs: [2, 3, 4, 5, 5, 6, 9, 9, 10],
+        spices: ['swift', 'fastgold', 'pirate'],
+        pirateBonus: 5,
+      },
+      goose: {
+        name: 'Goose hexes',
+        tiles: ['hills', 'hills', 'forest', 'pasture', 'pasture', 'fields', 'fields', 'mountains', 'mountains', 'sea',
+          'gold', 'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
+        shoals: [4, 5, 6],
+        discs: [3, 4, 4, 5, 8, 9, 10, 10, 11],
+        spices: ['swift', 'fastgold', 'pirate'],
+        pirateBonus: 4,
+      },
+    },
+    // eight lair tokens (one per gold field): the six of the 3-4 game plus the 5-6 box's two, a 9 and a 10
+    LAIR_NUMBERS: [3, 4, 5, 9, 9, 10, 10, 11],
+    // the starting island's 21 shuffled land hexes (base game + 5-6 box) and the 22 discs printed on the
+    // chart (the 22nd is the 6 on the frame pasture)
+    START_TILES: ['hills', 'hills', 'hills', 'forest', 'forest', 'forest', 'forest', 'forest',
+      'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'fields', 'fields', 'fields',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains'],
+    START_DISCS: [2, 3, 3, 4, 4, 4, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 10, 10, 10, 11, 11, 12],
+  };
+
+  /* The 7-8 player box: this project's own design. No 7-8 extension is in print for this game, so this
+   * box scales the 5-6 one by about the same step again (EP.CHART_HUGE in boardgen.js is its chart).
+   * Everything that is true with 5-6 is true here too (the paired-players turn above all; player 2 is the
+   * fourth player to the left). Pieces per player, starting gold, the ships' movement, the costs, the
+   * mission tracks and the 17 points to win stay as they are. */
+  EP.HUGE = {
+    SUPPLY_START: { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30 },
+    FISH_HAULS: 10,           // two more than there are shoals, as the 5-6 box has 8 for 6
+    SPICE_SACKS: 48,          // one per player on each of the six spice farms, as with 5-6
+    // 26 face-down hexes each: a fifth gold field, a fourth fish shoal and four more land hexes per region
+    // (still one sea hex and one spice farm of each kind, so "both farms" keeps its meaning)
+    REGIONS: {
+      parrot: {
+        name: 'Parrot hexes',
+        tiles: ['hills', 'hills', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'fields', 'fields', 'fields',
+          'mountains', 'mountains', 'mountains', 'sea',
+          'gold', 'gold', 'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
+        // eight shoals share six die faces: a 3 and a 4 in each region, so neither region has the twin
+        shoals: [1, 2, 3, 4],
+        discs: [2, 3, 3, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11],
+        spices: ['swift', 'fastgold', 'pirate'],
+        pirateBonus: 5,
+      },
+      goose: {
+        name: 'Goose hexes',
+        tiles: ['hills', 'hills', 'hills', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'fields', 'fields', 'fields',
+          'mountains', 'mountains', 'sea',
+          'gold', 'gold', 'gold', 'gold', 'gold', 'fish', 'fish', 'fish', 'fish', 'spice', 'spice', 'spice'],
+        shoals: [3, 4, 5, 6],
+        discs: [3, 3, 4, 4, 5, 6, 8, 9, 9, 10, 10, 11, 12],
+        spices: ['swift', 'fastgold', 'pirate'],
+        pirateBonus: 4,
+      },
+    },
+    // ten lair tokens (one per gold field): the eight of the 5-6 box plus a 4 and a 5, still off 6 and 8
+    LAIR_NUMBERS: [3, 4, 4, 5, 5, 9, 9, 10, 10, 11],
+    // the starting island's 28 shuffled land hexes and the 29 discs printed on the chart (the 29th is the
+    // 6 on the frame pasture)
+    START_TILES: ['hills', 'hills', 'hills', 'hills',
+      'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+      'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+      'fields', 'fields', 'fields', 'fields',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains'],
+    START_DISCS: [2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 10, 10, 10, 10, 11, 11, 11, 12],
+  };
+
+  // the three sizes of box: 3-4 players the base game, 5-6 the extension, 7-8 this project's own
+  EP.isBig = (n) => n >= 5;
+  EP.isHuge = (n) => n >= 7;
+  EP.MAX_PLAYERS = 8;
+
+  /* The components for a game of n players: { big, huge, supply, fishHauls, spiceSacks, regions,
+   * lairNumbers, startTiles, startDiscs }. 3-4 players get exactly the constants above; `big` is set
+   * for 7-8 as well, so every 5-6 rule carries over. */
+  EP.boxFor = function (n) {
+    const big = EP.isBig(n), huge = EP.isHuge(n);
+    const B = huge ? EP.HUGE : big ? EP.BIG : EP;
+    return {
+      big,
+      huge,
+      supply: Object.assign({}, B.SUPPLY_START),
+      fishHauls: B.FISH_HAULS,
+      spiceSacks: B.SPICE_SACKS,
+      regions: B.REGIONS,
+      lairNumbers: B.LAIR_NUMBERS.slice(),
+      startTiles: B.START_TILES.slice(),
+      startDiscs: B.START_DISCS.slice(),
+    };
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/core/boardgen.js
@@ -1863,15 +2623,19 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
  *   - the starting island, 15 land hexes in two columns on the west, numbers as the rulebook lays them
  *     out (14 terrain hexes shuffled, plus a pasture printed on the frame at the western tip, always 6);
  *   - the Council Isle just east of the island's middle, with anchors on its top and bottom corners;
- *   - a strait of sea hexes between the island and two unexplored regions, Parrot waters (north-east)
- *     and Goose waters (south-east), 16 face-down hexes each, with a channel of sea between them; the
+ *   - a strait of sea hexes between the island and two unexplored regions, Parrot hexes (north-east)
+ *     and Goose hexes (south-east), 16 face-down hexes each, with a channel of sea between them; the
  *     channel's last hex, at the eastern tip, is printed on the frame (`frame: true`: no pirate ship there).
  *
  * Unexplored hexes carry no information in the state: what lies under them is drawn from the region's
  * bag at the moment a ship discovers them (the same odds as shuffling them face down at setup), so a
  * player's view of the state can never leak them. The bags are removed by E.viewFor.
  *
+ * With 5 or 6 players (opts.players) the chart is the extension's bigger one, EP.CHART_BIG (see there);
+ * with 7 or 8 it is this project's own bigger one still, EP.CHART_HUGE.
+ *
  * EP.generateBoard(box, opts) -> { grid, hexes, bags, council }
+ *   opts.players        number of players (5 or 6: the 5-6 chart and box, 7 or 8: the 7-8 ones; default 4)
  *   opts.shuffleTiles   shuffle the 14 starting-island terrain hexes (the rulebook does; default true)
  *   opts.shuffleNumbers shuffle the starting island's number discs too (default false: rulebook spots)
  *   opts.fair           keep the shuffle fair: no clumps of one terrain, no touching 6s/8s or twins,
@@ -1915,24 +2679,117 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   ];
   EP.CHART = { START, COUNCIL, SEA, PARROT, GOOSE, FRAME_PASTURE, FRAME_SEA };
 
+  /* The 5-6 player chart (the extension rulebook's final-scenario diagram, read hex by hex): 9 rows. The
+   * starting island has 21 land hexes in two to three columns on the west plus the pasture printed on the
+   * frame at the western tip (row 5, always 6); the numbers are the ones printed on the diagram. The Council
+   * Isle sits east of the island's middle. Parrot hexes fill the north-east (rows 1-4, 3+6+7+4 = 20) and
+   * Goose hexes the south-east (rows 6-9, 4+7+6+3 = 20), mirror images of each other, with a channel of
+   * open sea between them along row 5 and a strait between them and the island. 33 face-up sea hexes, plus
+   * the sea at the eastern tip of row 5 printed on the frame (like the 3-4 chart's). */
+  const BIG_START = [
+    [1, 5, 2], [1, 7, 9],
+    [2, 4, 11], [2, 6, 8],
+    [3, 3, 4], [3, 5, 10],
+    [4, 2, 10], [4, 4, 3], [4, 6, 8],
+    [5, 1, 6], [5, 3, 5], [5, 5, 4], [5, 7, 5],
+    [6, 2, 3], [6, 4, 10], [6, 6, 6],
+    [7, 3, 8], [7, 5, 4],
+    [8, 4, 11], [8, 6, 6],
+    [9, 5, 12], [9, 7, 9],
+  ];
+  const BIG_SEA = [
+    [1, 9], [1, 11], [1, 15], [1, 19],
+    [2, 8], [2, 10],
+    [3, 7], [3, 9],
+    [4, 8], [4, 10], [4, 14], [4, 18], [4, 22],
+    [5, 11], [5, 13], [5, 15], [5, 17], [5, 19], [5, 21], [5, 23], [5, 25],
+    [6, 8], [6, 10], [6, 14], [6, 18], [6, 22],
+    [7, 7], [7, 9],
+    [8, 8], [8, 10],
+    [9, 9], [9, 11], [9, 15], [9, 19],
+  ];
+  const BIG_PARROT = [
+    [1, 13], [1, 17], [1, 21],
+    [2, 12], [2, 14], [2, 16], [2, 18], [2, 20], [2, 22],
+    [3, 11], [3, 13], [3, 15], [3, 17], [3, 19], [3, 21], [3, 23],
+    [4, 12], [4, 16], [4, 20], [4, 24],
+  ];
+  const BIG_GOOSE = [
+    [6, 12], [6, 16], [6, 20], [6, 24],
+    [7, 11], [7, 13], [7, 15], [7, 17], [7, 19], [7, 21], [7, 23],
+    [8, 12], [8, 14], [8, 16], [8, 18], [8, 20], [8, 22],
+    [9, 13], [9, 17], [9, 21],
+  ];
+  EP.CHART_BIG = { START: BIG_START, COUNCIL: [5, 9], SEA: BIG_SEA, PARROT: BIG_PARROT, GOOSE: BIG_GOOSE, FRAME_PASTURE: '5,1', FRAME_SEA: '5,25' };
+
+  /* The 7-8 player chart: this project's own design (no 7-8 extension exists for this game), the 5-6 chart
+   * grown by about the same step again. 11 rows. The starting island has 28 land hexes plus the pasture on
+   * the frame at the western tip (row 6, always 6): two hexes a row at the ends, three beside the middle,
+   * and in row 6 a cape of five reaching east, with a bay of sea on either side of it. The Council Isle sits
+   * off the cape's tip, ringed by sea. A strait two hexes wide follows the island's east coast; Parrot hexes
+   * fill the north-east (rows 1-5: 3+6+7+7+3 = 26) and Goose hexes the south-east, its mirror image (rows
+   * 7-11), with teeth of sea toward the rim and the channel, and the channel of open sea along row 6 to the
+   * frame at the eastern tip. 41 face-up sea hexes plus the frame's; 124 cells in all. */
+  const HUGE_START = [
+    [1, 5, 10], [1, 7, 9],
+    [2, 4, 6], [2, 6, 4],
+    [3, 3, 4], [3, 5, 11],
+    [4, 2, 3], [4, 4, 5], [4, 6, 8],
+    [5, 1, 10], [5, 3, 6], [5, 5, 10],
+    [6, 0, 6], [6, 2, 11], [6, 4, 12], [6, 6, 3], [6, 8, 8],
+    [7, 1, 9], [7, 3, 6], [7, 5, 5],
+    [8, 2, 11], [8, 4, 3], [8, 6, 8],
+    [9, 3, 10], [9, 5, 4],
+    [10, 4, 5], [10, 6, 9],
+    [11, 5, 2], [11, 7, 8],
+  ];
+  const HUGE_SEA = [
+    [1, 9], [1, 11], [1, 15], [1, 19],
+    [2, 8], [2, 10],
+    [3, 7], [3, 9],
+    [4, 8], [4, 10],
+    [5, 7], [5, 9], [5, 11], [5, 13], [5, 17], [5, 21], [5, 25],
+    [6, 12], [6, 14], [6, 16], [6, 18], [6, 20], [6, 22], [6, 24], [6, 26],
+    [7, 7], [7, 9], [7, 11], [7, 13], [7, 17], [7, 21], [7, 25],
+    [8, 8], [8, 10],
+    [9, 7], [9, 9],
+    [10, 8], [10, 10],
+    [11, 9], [11, 11], [11, 15], [11, 19],
+  ];
+  const HUGE_PARROT = [
+    [1, 13], [1, 17], [1, 21],
+    [2, 12], [2, 14], [2, 16], [2, 18], [2, 20], [2, 22],
+    [3, 11], [3, 13], [3, 15], [3, 17], [3, 19], [3, 21], [3, 23],
+    [4, 12], [4, 14], [4, 16], [4, 18], [4, 20], [4, 22], [4, 24],
+    [5, 15], [5, 19], [5, 23],
+  ];
+  // the mirror image of the Parrot hexes across row 6
+  const HUGE_GOOSE = HUGE_PARROT.map(([r, dc]) => [12 - r, dc]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  EP.CHART_HUGE = { START: HUGE_START, COUNCIL: [6, 10], SEA: HUGE_SEA, PARROT: HUGE_PARROT, GOOSE: HUGE_GOOSE, FRAME_PASTURE: '6,0', FRAME_SEA: '6,26' };
+  EP.chartFor = (n) => (n >= 7 ? EP.CHART_HUGE : n >= 5 ? EP.CHART_BIG : EP.CHART);
+
   const axial = (row, dc) => ({ q: (dc - row) / 2, r: row });
 
   // every cell of the chart in drawing order (row by row, west to east)
-  function cells() {
+  function cells(chart) {
     const out = [];
-    for (const [r, dc, num] of START) out.push({ r, dc, kind: 'start', num });
-    out.push({ r: COUNCIL[0], dc: COUNCIL[1], kind: 'council' });
-    for (const [r, dc] of SEA) out.push({ r, dc, kind: 'sea' });
-    for (const [r, dc] of PARROT) out.push({ r, dc, kind: 'parrot' });
-    for (const [r, dc] of GOOSE) out.push({ r, dc, kind: 'goose' });
+    for (const [r, dc, num] of chart.START) out.push({ r, dc, kind: 'start', num });
+    out.push({ r: chart.COUNCIL[0], dc: chart.COUNCIL[1], kind: 'council' });
+    for (const [r, dc] of chart.SEA) out.push({ r, dc, kind: 'sea' });
+    for (const [r, dc] of chart.PARROT) out.push({ r, dc, kind: 'parrot' });
+    for (const [r, dc] of chart.GOOSE) out.push({ r, dc, kind: 'goose' });
     out.sort((a, b) => a.r - b.r || a.dc - b.dc);
     return out;
   }
 
   // ------------------------------------------------------------------ fairness (starting island)
   const hot = (n) => n === 6 || n === 8;
-  function tilesFair(topo, idx, tiles) {
+  // size: 0 for the 3-4 island, 1 for the 5-6 one, 2 for the 7-8 one (true and false read as 1 and 0)
+  function tilesFair(topo, idx, tiles, size) {
     // no terrain may form a clump: at most one touching pair per terrain, two pairs island-wide
+    // (the 5-6 island has 21 hexes, five of three terrains: two pairs per terrain, five in all;
+    // the 7-8 island has 28, seven of three terrains: three pairs per terrain, eight in all)
+    const perT = [1, 2, 3][+size], all = [2, 5, 8][+size];
     const pairs = {};
     let total = 0;
     for (const e of topo.edges) {
@@ -1942,12 +2799,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       if (a === b) {
         pairs[a] = (pairs[a] || 0) + 1;
         total++;
-        if (pairs[a] > 1 || total > 2) return false;
+        if (pairs[a] > perT || total > all) return false;
       }
     }
     return true;
   }
-  function numbersFair(topo, tiles, nums, checkNeighbours) {
+  function numbersFair(topo, tiles, nums, checkNeighbours, size) {
     if (checkNeighbours) {
       for (const e of topo.edges) {
         if (e.hexes.length < 2) continue;
@@ -1973,9 +2830,50 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     for (const t in tot) {
       const avg = tot[t] / cnt[t];
       if (avg < 2.4 || avg > 4.4) return false;
-      if ((hots[t] || 0) > 2) return false;
+      if ((hots[t] || 0) > (size ? 3 : 2)) return false;
     }
     return true;
+  }
+
+  /* Lay the discs on the island hex by hex (row by row), each one drawn at random from those left that keep
+   * the neighbour checks of numbersFair with the hexes already laid: no touching 6s and 8s, no touching
+   * twins, no corner over 12 pips. A dead end steps back. Returns the numbers per cell, or null if no
+   * deal was found within a few thousand steps (the caller then tries again). */
+  function dealDiscs(rngBox, topo, list, discs) {
+    const at = list.map(() => 0);
+    const order = list.map((c, i) => (c.kind === 'start' ? i : -1)).filter((i) => i >= 0);
+    const left = {};
+    for (const d of discs) left[d] = (left[d] || 0) + 1;
+    let steps = 0;
+    const fits = (h, x) => {
+      for (const a of topo.hexes[h].adj) {
+        const y = at[a];
+        if (y && (y === x || (hot(x) && hot(y)))) return false;
+      }
+      for (const v of topo.hexes[h].v) {
+        let s = BH.PIPS[x];
+        for (const g of topo.verts[v].hexes) if (g !== h) s += BH.PIPS[at[g]] || 0;
+        if (s > 12) return false;
+      }
+      return true;
+    };
+    const place = (k) => {
+      if (k === order.length) return true;
+      if (++steps > 4000) return false;
+      const h = order[k];
+      const choices = BH.shuffle(rngBox, Object.keys(left).filter((d) => left[d] > 0).map(Number));
+      for (const x of choices) {
+        if (!fits(h, x)) continue;
+        at[h] = x;
+        left[x]--;
+        if (place(k + 1)) return true;
+        left[x]++;
+        at[h] = 0;
+        if (steps > 4000) return false;
+      }
+      return false;
+    };
+    return place(0) ? at : null;
   }
 
   EP.generateBoard = function (box, opts) {
@@ -1983,13 +2881,17 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const shuffleTiles = opts.shuffleTiles !== false;
     const shuffleNumbers = !!opts.shuffleNumbers;
     const fair = opts.fair !== false;
-    const list = cells();
+    const kit = EP.boxFor(opts.players || 4);
+    const big = kit.big;
+    const size = kit.huge ? 2 : big ? 1 : 0;
+    const chart = kit.huge ? EP.CHART_HUGE : big ? EP.CHART_BIG : EP.CHART;
+    const list = cells(chart);
     const grid = list.map((c) => axial(c.r, c.dc));
     const topo = EP.topo(grid);
-    // index into the 14 shuffled island slots (the frame pasture is fixed), -1 elsewhere
+    // index into the shuffled island slots (14, 21 with 5-6 players, 28 with 7-8; the frame pasture is fixed), -1 elsewhere
     const slots = [];
     const idx = list.map((c, i) => {
-      if (c.kind !== 'start' || c.r + ',' + c.dc === FRAME_PASTURE) return -1;
+      if (c.kind !== 'start' || c.r + ',' + c.dc === chart.FRAME_PASTURE) return -1;
       slots.push(i);
       return slots.length - 1;
     });
@@ -1999,31 +2901,54 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const tileBox = shuffleTiles ? box : { rng: 0x7e5a11ed };
     const numBox = shuffleNumbers ? box : { rng: 0x0dd5eed5 };
     let tiles = null, nums = null;
-    for (let n = 0; n < 40000; n++) {
-      const bag = BH.shuffle(tileBox, EP.START_TILES.slice());
+    // the 5-6 and 7-8 islands are too big to find a fair terrain and number deal in one draw: deal the
+    // terrain until it is fair, then the numbers (a few hundred draws) for that terrain, and start over if none fits
+    for (let n = 0; big && n < 400; n++) {
+      const bag = BH.shuffle(tileBox, kit.startTiles.slice());
+      tiles = list.map((c, i) => (idx[i] >= 0 ? bag[idx[i]] : c.kind === 'start' ? 'pasture' : null));
+      nums = fixedNums;
+      if (fair && !tilesFair(topo, idx, tiles, size)) continue;
+      let found = !fair && !shuffleNumbers;
+      for (let m = 0; !found && m < 400; m++) {
+        if (shuffleNumbers && size === 2 && fair) {
+          // the 7-8 island: a plain shuffle of 29 discs keeps the reds and twins apart about once in
+          // thirty thousand draws, so they are laid hex by hex instead (see dealDiscs)
+          nums = dealDiscs(numBox, topo, list, kit.startDiscs);
+          if (!nums) continue;
+        } else if (shuffleNumbers) {
+          const nb = BH.shuffle(numBox, kit.startDiscs.slice());
+          nums = list.map((c) => (c.kind === 'start' ? nb.pop() : 0));
+        }
+        found = !fair || numbersFair(topo, tiles, nums, shuffleNumbers, size);
+        if (!shuffleNumbers) break;
+      }
+      if (found) break;
+    }
+    for (let n = 0; !big && n < 40000; n++) {
+      const bag = BH.shuffle(tileBox, kit.startTiles.slice());
       const t = list.map((c, i) => (idx[i] >= 0 ? bag[idx[i]] : c.kind === 'start' ? 'pasture' : null));
       let nm = fixedNums;
       if (shuffleNumbers) {
-        const nb = BH.shuffle(numBox, EP.START_DISCS.slice());
+        const nb = BH.shuffle(numBox, kit.startDiscs.slice());
         nm = list.map((c) => (c.kind === 'start' ? nb.pop() : 0));
       }
       tiles = t; nums = nm;
       if (!fair) break;
-      if (tilesFair(topo, idx, t) && numbersFair(topo, t, nm, shuffleNumbers)) break;
+      if (tilesFair(topo, idx, t, size) && numbersFair(topo, t, nm, shuffleNumbers, size)) break;
     }
 
     const hexes = list.map((c, i) => {
-      if (c.kind === 'start') return { terrain: tiles[i], num: nums[i], region: 'start', hidden: false, fixed: c.r + ',' + c.dc === FRAME_PASTURE || undefined };
+      if (c.kind === 'start') return { terrain: tiles[i], num: nums[i], region: 'start', hidden: false, fixed: c.r + ',' + c.dc === chart.FRAME_PASTURE || undefined };
       if (c.kind === 'council') return { terrain: 'council', num: 0, region: null, hidden: false };
-      if (c.kind === 'sea') return c.r + ',' + c.dc === FRAME_SEA ? { terrain: 'sea', num: 0, region: null, hidden: false, frame: true } : { terrain: 'sea', num: 0, region: null, hidden: false };
+      if (c.kind === 'sea') return c.r + ',' + c.dc === chart.FRAME_SEA ? { terrain: 'sea', num: 0, region: null, hidden: false, frame: true } : { terrain: 'sea', num: 0, region: null, hidden: false };
       return { terrain: null, num: 0, region: c.kind, hidden: true };
     });
     for (const h of hexes) if (h.fixed === undefined) delete h.fixed;
 
     // the face-down contents of each region, and the pirate lair tokens
-    const bags = { lairs: BH.shuffle(box, EP.LAIR_NUMBERS.slice()) };
+    const bags = { lairs: BH.shuffle(box, kit.lairNumbers) };
     for (const id of ['parrot', 'goose']) {
-      const R = EP.REGIONS[id];
+      const R = kit.regions[id];
       const tilesBag = [];
       let shoal = 0, spice = 0;
       for (const t of R.tiles) {
@@ -2042,7 +2967,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const idx = state.hexes.map((h) => (h.region === 'start' && !h.fixed ? 0 : -1));
     const tiles = state.hexes.map((h) => (h.region === 'start' ? h.terrain : null));
     const nums = state.hexes.map((h) => (h.region === 'start' ? h.num : 0));
-    return { tiles: tilesFair(topo, idx, tiles), numbers: numbersFair(topo, tiles, nums, true) };
+    const n = state.players && state.players.length ? state.players.length : state.hexes.length > 110 ? 8 : state.hexes.length > 80 ? 6 : 4;
+    const size = EP.isHuge(n) ? 2 : EP.isBig(n) ? 1 : 0;
+    return { tiles: tilesFair(topo, idx, tiles, size), numbers: numbersFair(topo, tiles, nums, true, size) };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -2073,13 +3000,25 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
  *              [{e, cost, tribute, explores}], battleReady(state, p) -> [shipId], loadOptions(state, id) ->
  *              [ready-to-apply actions], cargoUsed(cargo)
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), orderFrom(state, p)
+ *   Turns:     second(state) -> seat of this turn's player 2 (-1 unless 5 to 8 players), actor(state) -> the seat
+ *              whose turn-part it is (player 2 while state.p2 is set, else state.cur)
+ *
+ * Five to eight players (the paired-players turn): state.paired is true and every turn has two players.
+ * Player 1 (state.cur) plays a whole turn: production, action, movement. Unless they won, player 2 (the
+ * third seat to their left, the fourth with 7-8, E.second) then takes an action phase and a movement phase of their own: no
+ * roll, no trades with other players, everything else as usual (supply trades, gold buys, Fast Gold,
+ * building, sailing and everything ships do). While they do, state.p2 holds their seat and E.decision
+ * names them with `paired: true`. Their end_turn passes the turn to the next seat. Per-turn limits (gold
+ * buys, Fast Gold, the fish roll, ship movement and tribute, ships built this turn) count per part.
+ * Seven or eight players play this project's own 7-8 box (EP.HUGE, EP.CHART_HUGE; state.huge is true) with
+ * everything above; a state without `huge` (saved before there was one) is not huge.
  *
  * Decisions (E.decision): setup_harbor, setup_settlement, setup_road {v}, setup_ship {v}, roll,
  *   discard {count}, place_pirate {reason:'seven'|'chase'}, steal {options, hex}, action, movement,
- *   trade_response {from, give, get, offer}, over.
+ *   trade_response {from, give, get, offer}, over. (action and movement carry paired: true during player 2's part.)
  * Actions ({type, ...}): place {v}|{e}, roll {fixed?:[a,b]}, discard {cards}, pirate {hex}, steal {victim},
  *   build_road {e}, build_settlement {v}, build_harbor {v}, build_ship {e, scrap?}, build_settler {to, evict?},
- *   build_crew {to, evict?}, bank_trade {give, get}, gold_buy {get}, fast_gold {give},
+ *   build_crew {to, evict?}, supply_trade {give, get}, gold_buy {get}, fast_gold {give},
  *   offer_trade {to: p|'all', give, get}, trade_reply {accept}, end_actions, buy_move {ship},
  *   move_ship {ship, e}, chase {ship, fixed?}, fish_roll {fixed?}, exchange {ship, v, toShip, toHarbor},
  *   crew_to_lair {ship, hex}, crew_to_farm {ship, hex}, load_spice {ship, hex}, load_fish {ship, hex},
@@ -2127,6 +3066,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   }
   E.orderFrom = orderFrom;
 
+  // the seat that is (or will be) player 2 this turn: three to the left of player 1 (four with 7-8, so the
+  // pairs keep spreading round the table); -1 with 3-4 players
+  E.second = (state) => (state.paired ? (state.cur + (state.huge ? 4 : 3)) % state.players.length : -1);
+  // whose turn-part it is: player 2 while their part is under way, else player 1
+  const actor = (state) => (state.p2 != null ? state.p2 : state.cur);
+  E.actor = actor;
+
   function hexWord(state, h) {
     const x = state.hexes[h];
     if (x.hidden) return 'unexplored waters';
@@ -2145,22 +3091,25 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       { name: 'Osric', color: 'ivory', bot: 'medium' },
       { name: 'Maud', color: 'violet', bot: 'medium' },
     ];
-    if (defs.length < 3 || defs.length > 4) throw new Error('Corsair Reach is for 3 or 4 players.');
+    if (defs.length < 3 || defs.length > EP.MAX_PLAYERS) throw new Error('Corsair Reach is for 3 to 8 players.');
+    // 5-6 players: the extension's chart and components, and the paired-players turn; 7-8 players: this
+    // project's own bigger chart and box, with the paired-players turn too
+    const kit = EP.boxFor(defs.length);
     const state = {
       version: 1, game: 'explorers', seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
       target: opts.target || EP.TARGET,
       grid: null, hexes: null, bags: null, council: -1,
       buildings: null, roads: null, ships: [], nextShip: 1, pirate: null,
-      supply: { fish: EP.FISH_HAULS, spice: EP.SPICE_SACKS },
-      bank: Object.assign({}, EP.BANK_START),
+      cargo: { fish: kit.fishHauls, spice: kit.spiceSacks },
+      supply: kit.supply,
       missions: {}, missionAt: {}, arrivals: 0,
       players: [],
-      phase: 'setup', step: null, setup: null, turn: 0, cur: 0, first: 0,
+      phase: 'setup', step: null, setup: null, turn: 0, cur: 0, first: 0, paired: kit.big, huge: kit.huge, p2: null,
       dice: null, rolls: new Array(13).fill(0), flags: freshFlags(), captured: [],
       pending: [], winner: null, lastTrade: null, log: [], seq: 0,
     };
-    const board = EP.generateBoard(state, opts.board || {});
+    const board = EP.generateBoard(state, Object.assign({}, opts.board || {}, { players: defs.length }));
     state.grid = board.grid;
     state.hexes = board.hexes;
     state.bags = board.bags;
@@ -2183,7 +3132,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const order = orderFrom(state, state.first);
     state.setup = { order: order.concat(order.slice().reverse(), order), i: 0, stage: 'harbor', harbor: {}, settlement: {} };
     log(state, 'A new chart of the Reach is unrolled. First to ' + state.target + ' victory points on their own turn wins. '
-      + 'Everyone starts with ' + EP.START_GOLD + ' gold. ' + name(state, state.first) + ' goes first.', { kind: 'info' });
+      + 'Everyone starts with ' + EP.START_GOLD + ' gold. ' + name(state, state.first) + ' goes first.'
+      + (state.paired ? ' With ' + defs.length + ' players every turn is shared: after each turn the ' + (state.huge ? 'fourth' : 'third') + ' player to the left takes an action phase and a movement phase of their own.' : ''), { kind: 'info' });
     return state;
   };
 
@@ -2372,7 +3322,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   };
   E.vp = (state, p) => E.vpBreakdown(state, p).total;
 
-  /* Raw yield of a dice sum, before any bank shortage: {gains:[hand per player], gold:[per player]}. */
+  /* Raw yield of a dice sum, before any supply shortage: {gains:[hand per player], gold:[per player]}. */
   E.production = function (state, sum) {
     const topo = T(state);
     const gains = state.players.map(() => emptyHand());
@@ -2533,6 +3483,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   E.onFrame = function (state, h) {
     const x = state.hexes[h];
     if (x.frame) return true;
+    if (state.players && state.players.length >= 5) return false;   // the 5-6 and 7-8 charts always mark it
     const at = EP.CHART && EP.CHART.FRAME_SEA && EP.CHART.FRAME_SEA.split(',').map(Number);
     const g = state.grid[h];
     return !!(at && g && x.region == null && x.terrain === 'sea' && g.r === at[0] && g.q === (at[1] - at[0]) / 2);
@@ -2566,7 +3517,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   E.shipMP = function (state, id) {
     const s = E.ship(state, id);
     if (!s) return 0;
-    if (state.phase === 'play' && state.step === 'movement' && s.p === state.cur) return s.done ? 0 : s.mp;
+    if (state.phase === 'play' && state.step === 'movement' && s.p === actor(state)) return s.done ? 0 : s.mp;
     if (s.explored) return 0;   // built this turn on an edge that explored: no movement this turn
     return baseMP(state, s.p) + (s.extra ? EP.SHIP_MP_PAID - EP.SHIP_MP : 0);
   };
@@ -2613,7 +3564,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
    * movement points, then no tribute). Empty outside its owner's movement phase or once it is done. */
   E.shipMoveTargets = function (state, id) {
     const s = E.ship(state, id);
-    if (!s || !inMovement(state) || s.p !== state.cur || s.done || s.mp <= 0) return [];
+    if (!s || !inMovement(state) || s.p !== actor(state) || s.done || s.mp <= 0) return [];
     const dist = shipPaths(state, s, s.mp);
     const canPay = state.players[s.p].gold >= 1;
     const out = [];
@@ -2630,7 +3581,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   };
 
   E.battleReady = function (state, p) {
-    if (!inMovement(state) || p !== state.cur || !state.pirate || state.pirate.p === p) return [];
+    if (!inMovement(state) || p !== actor(state) || !state.pirate || state.pirate.p === p) return [];
     const corners = T(state).hexes[state.pirate.hex].v;
     return state.ships.filter((s) => s.p === p && !s.moved && !s.tried && shipEnds(state, s).some((v) => corners.includes(v))).map((s) => s.id);
   };
@@ -2638,7 +3589,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   // every ready-to-apply load / unload / deliver / settle action for ship `id`
   E.loadOptions = function (state, id) {
     const s = E.ship(state, id);
-    if (!s || !inMovement(state) || s.p !== state.cur) return [];
+    if (!s || !inMovement(state) || s.p !== actor(state)) return [];
     const p = s.p;
     const out = [];
     const free = EP.SHIP_SLOTS - cargoUsed(s.cargo);
@@ -2712,12 +3663,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const pl = state.players[p];
     for (const k in cost) {
       if (k === 'gold') pl.gold -= cost[k];
-      else { pl.hand[k] -= cost[k]; state.bank[k] += cost[k]; }
+      else { pl.hand[k] -= cost[k]; state.supply[k] += cost[k]; }
     }
   }
   function gain(state, p, res, n) {
-    const got = Math.min(n, state.bank[res]);
-    state.bank[res] -= got;
+    const got = Math.min(n, state.supply[res]);
+    state.supply[res] -= got;
     state.players[p].hand[res] += got;
     return got;
   }
@@ -2762,8 +3713,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   }
   // return a piece taken off the board to where it belongs (player pieces simply vanish from the board)
   function toSupply(state, piece) {
-    if (piece === 'fish') state.supply.fish++;
-    else if (piece === 'spice') state.supply.spice++;
+    if (piece === 'fish') state.cargo.fish++;
+    else if (piece === 'spice') state.cargo.spice++;
   }
 
   // ---------------------------------------------------------------- missions
@@ -2809,8 +3760,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     if (tile.terrain === 'spice') {
       x.spice = tile.spice;
       if (tile.spice === 'pirate') x.bonus = R ? R.pirateBonus : 5;
-      const n = Math.min(state.players.length, state.supply.spice);
-      state.supply.spice -= n;
+      const n = Math.min(state.players.length, state.cargo.spice);
+      state.cargo.spice -= n;
       x.sacks = n;
       x.crews = [];
       x.taken = [];
@@ -2839,7 +3790,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const x = state.hexes[hex];
     if (x.terrain === 'fish' && x.fish) {
       x.fish = false;
-      state.supply.fish++;
+      state.cargo.fish++;
       log(state, 'The pirate scatters the fish haul on that shoal.', { kind: 'info', hex });
     }
     const victims = E.pirateVictims(state, p, hex);
@@ -2873,14 +3824,14 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     for (const r of RES) {
       const want = gains.map((g) => g[r]);
       const total = want.reduce((x, y) => x + y, 0);
-      if (!total || total <= state.bank[r]) continue;
+      if (!total || total <= state.supply[r]) continue;
       const takers = want.filter((w) => w > 0).length;
       if (takers === 1) {
-        gains[want.findIndex((w) => w > 0)][r] = state.bank[r];
-        log(state, 'The bank is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
+        gains[want.findIndex((w) => w > 0)][r] = state.supply[r];
+        log(state, 'The supply is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
       } else {
         for (const g of gains) g[r] = 0;
-        log(state, 'The bank does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
+        log(state, 'The supply does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
       }
     }
     for (const q of orderFrom(state, p)) {
@@ -2903,7 +3854,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   function resolveLair(state, h, fixed) {
     const x = state.hexes[h];
     const lair = x.lair;
-    const involved = orderFrom(state, state.cur).filter((q) => lair.crews.includes(q));
+    const involved = orderFrom(state, actor(state)).filter((q) => lair.crews.includes(q));
     log(state, 'The pirate lair on the gold field is captured!', { kind: 'lair', hex: h });
     for (const q of involved) {
       state.players[q].gold += 2;
@@ -2941,12 +3892,14 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   // ---------------------------------------------------------------- engine loop
   function checkWin(state) {
     if (state.phase !== 'play') return;
-    const vp = E.vp(state, state.cur);
+    // only the player whose turn-part it is can win (player 2 too, during their part)
+    const p = actor(state);
+    const vp = E.vp(state, p);
     if (vp >= state.target) {
       state.phase = 'over';
-      state.winner = state.cur;
+      state.winner = p;
       state.pending = [];
-      log(state, name(state, state.cur) + ' wins with ' + vp + ' victory points!', { kind: 'win', p: state.cur });
+      log(state, name(state, p) + ' wins with ' + vp + ' victory points!', { kind: 'win', p });
     }
   }
 
@@ -2989,7 +3942,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       return d;
     }
     const type = state.step === 'roll' ? 'roll' : state.step === 'action' ? 'action' : 'movement';
-    return { type, p: state.cur, player: state.cur };
+    const p = actor(state);
+    const d = { type, p, player: p };
+    if (state.p2 != null) d.paired = true;
+    return d;
   };
 
   // ---------------------------------------------------------------- setup
@@ -3060,7 +4016,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     discard(state, d, a) {
       need(a.type === 'discard', 'Discard ' + plural(d.count, 'card') + '.');
       checkCards(state, d.p, a.cards, d.count);
-      for (const k in a.cards) { state.players[d.p].hand[k] -= a.cards[k]; state.bank[k] += a.cards[k]; }
+      for (const k in a.cards) { state.players[d.p].hand[k] -= a.cards[k]; state.supply[k] += a.cards[k]; }
       state.pending.shift();
       log(state, name(state, d.p) + ' discards ' + plural(d.count, 'card') + '.', { kind: 'discard', p: d.p, cards: a.cards });
     },
@@ -3162,12 +4118,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           log(state, name(state, p) + ' recruits a ' + piece + (to.v != null ? ' at a harbor settlement.' : ' aboard a ship.'), { kind: 'build', p, piece, v: to.v, ship: to.ship });
           break;
         }
-        case 'bank_trade': {
+        case 'supply_trade': {
           need(RES.includes(a.give) && (RES.includes(a.get) || a.get === 'gold') && a.give !== a.get, 'Choose what to give and what to take.');
           need(pl.hand[a.give] >= 3, 'You need 3 ' + low(a.give) + ' for that trade.');
-          if (a.get !== 'gold') need(state.bank[a.get] > 0, 'The bank has no ' + low(a.get) + ' left.');
+          if (a.get !== 'gold') need(state.supply[a.get] > 0, 'The supply has no ' + low(a.get) + ' left.');
           pl.hand[a.give] -= 3;
-          state.bank[a.give] += 3;
+          state.supply[a.give] += 3;
           if (a.get === 'gold') pl.gold++; else gain(state, p, a.get, 1);
           log(state, name(state, p) + ' trades 3 ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p });
           break;
@@ -3176,7 +4132,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           need(RES.includes(a.get), 'Name a resource.');
           need(state.flags.goldBuys < EP.MAX_GOLD_BUYS, 'You may buy with gold only twice per turn.');
           need(pl.gold >= 2, 'You need 2 gold.');
-          need(state.bank[a.get] > 0, 'The bank has no ' + low(a.get) + ' left.');
+          need(state.supply[a.get] > 0, 'The supply has no ' + low(a.get) + ' left.');
           pl.gold -= 2;
           gain(state, p, a.get, 1);
           state.flags.goldBuys++;
@@ -3187,12 +4143,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           need(state.flags.fastGold < E.abilities(state, p).fastgold, 'Fast Gold needs your crew on a Fast Gold farm, once per farm per turn.');
           need(pl.hand[a.give] >= 1, 'You have no ' + low(a.give) + '.');
           pl.hand[a.give]--;
-          state.bank[a.give]++;
+          state.supply[a.give]++;
           pl.gold++;
           state.flags.fastGold++;
           log(state, name(state, p) + ' sells 1 ' + low(a.give) + ' for 1 gold (Fast Gold).', { kind: 'trade', p });
           break;
         case 'offer_trade': {
+          need(state.p2 == null, 'As player 2 you may trade only with the supply, not with other players.');
           const to = a.to;
           need(to === 'all' || (isInt(to) && state.players[to] && to !== p), 'Choose a player to trade with, or everyone.');
           need(state.flags.offers < 24, 'That is enough haggling for one turn.');
@@ -3300,15 +4257,17 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           }
           const n = a.fixed != null ? a.fixed : die(state);
           state.flags.fishRolled = true;
-          const h = state.hexes.findIndex((x) => !x.hidden && x.terrain === 'fish' && x.shoal === n);
-          const x = h >= 0 ? state.hexes[h] : null;
-          if (x && !x.fish && !(state.pirate && state.pirate.hex === h) && state.supply.fish > 0) {
+          // every explored shoal showing n gets a haul if it has none and no pirate, while the supply lasts
+          // (3-6 players: one shoal per number; the 7-8 chart has two 3s and two 4s, one in each region)
+          let got = 0;
+          state.hexes.forEach((x, h) => {
+            if (x.hidden || x.terrain !== 'fish' || x.shoal !== n || x.fish || (state.pirate && state.pirate.hex === h) || state.cargo.fish <= 0) return;
             x.fish = true;
-            state.supply.fish--;
+            state.cargo.fish--;
+            got++;
             log(state, name(state, p) + ' rolls ' + n + ' for fish: a fish haul gathers on shoal ' + n + '.', { kind: 'fish', p, die: n, hex: h });
-          } else {
-            log(state, name(state, p) + ' rolls ' + n + ' for fish: nothing gathers.', { kind: 'fish', p, die: n });
-          }
+          });
+          if (!got) log(state, name(state, p) + ' rolls ' + n + ' for fish: nothing gathers.', { kind: 'fish', p, die: n });
           break;
         }
         case 'exchange': {
@@ -3393,8 +4352,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           const spice = s.cargo.filter((c) => c === 'spice').length;
           need(fish + spice > 0, 'The ship carries no fish or spice.');
           s.cargo = s.cargo.filter((c) => c !== 'fish' && c !== 'spice');
-          state.supply.fish += fish;
-          state.supply.spice += spice;
+          state.cargo.fish += fish;
+          state.cargo.spice += spice;
           log(state, name(state, p) + ' delivers ' + [fish ? plural(fish, 'fish haul') : '', spice ? plural(spice, 'spice sack') : ''].filter(Boolean).join(' and ') + ' to the Council.', { kind: 'deliver', p, ship: s.id, fish, spice });
           if (fish) advance(state, p, 'fish', fish);
           if (spice) advance(state, p, 'spice', spice);
@@ -3421,6 +4380,15 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           if (state.phase === 'over') return;
           for (const s of state.ships) Object.assign(s, { mp: 0, moved: false, extra: false, tribute: false, tried: false, done: false, explored: false });
           state.flags = freshFlags();
+          if (state.paired && state.p2 == null) {
+            // 5-6 players: player 2 takes an action phase and a movement phase (no roll)
+            const q = E.second(state);
+            state.p2 = q;
+            state.step = 'action';
+            log(state, name(state, q) + ' is player 2: an action phase and a movement phase, trading only with the supply.', { kind: 'pair', p: q });
+            break;
+          }
+          state.p2 = null;
           state.cur = (state.cur + 1) % state.players.length;
           state.turn++;
           state.step = 'roll';
@@ -3517,12 +4485,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         if (E.canAfford(state, p, COST.crew) && pc.crews > 0) for (const o of E.crewTargets(state, p)) out.push(Object.assign({ type: 'build_crew' }, o));
         for (const g of RES) {
           if (pl.hand[g] < 3) continue;
-          for (const r of RES) if (r !== g && state.bank[r] > 0) out.push({ type: 'bank_trade', give: g, get: r });
-          out.push({ type: 'bank_trade', give: g, get: 'gold' });
+          for (const r of RES) if (r !== g && state.supply[r] > 0) out.push({ type: 'supply_trade', give: g, get: r });
+          out.push({ type: 'supply_trade', give: g, get: 'gold' });
         }
-        if (pl.gold >= 2 && state.flags.goldBuys < EP.MAX_GOLD_BUYS) for (const r of RES) if (state.bank[r] > 0) out.push({ type: 'gold_buy', get: r });
+        if (pl.gold >= 2 && state.flags.goldBuys < EP.MAX_GOLD_BUYS) for (const r of RES) if (state.supply[r] > 0) out.push({ type: 'gold_buy', get: r });
         if (state.flags.fastGold < E.abilities(state, p).fastgold) for (const r of RES) if (pl.hand[r] > 0) out.push({ type: 'fast_gold', give: r });
-        if (state.flags.offers < 24) {
+        if (state.flags.offers < 24 && state.p2 == null) {
           for (const g of RES) {
             if (pl.hand[g] <= 0) continue;
             for (const r of RES) if (r !== g) out.push({ type: 'offer_trade', to: 'all', give: { [g]: 1 }, get: { [r]: 1 } });
@@ -3616,7 +4584,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   const WEIGHTS = {
     // action phase
     end_actions: 3, build_settlement: 40, build_harbor: 40, build_ship: 12, build_settler: 10, build_crew: 14,
-    build_road: 5, bank_trade: 4, gold_buy: 5, fast_gold: 2, offer_trade: 0.4,
+    build_road: 5, supply_trade: 4, gold_buy: 5, fast_gold: 2, offer_trade: 0.4,
     // movement phase
     end_turn: 3, fish_roll: 8, buy_move: 2, move_ship: 25, chase: 6, exchange: 12,
     crew_to_lair: 60, crew_to_farm: 60, load_spice: 60, load_fish: 60, load_crew: 30, deliver: 200, settle: 200,
@@ -3670,6 +4638,27 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     }
     return opts[BH.randInt(box, opts.length)];
   };
+
+  // A game saved, or an online room started, before the bank became the supply. Back then `supply`
+  // held the fish hauls and spice sacks, which are `cargo` now, so that moves out first. Returns
+  // true if anything changed; a current game is left alone.
+  E.migrate = function (state) {
+    if (!state || typeof state !== 'object') return false;
+    let changed = false;
+    if (state.bank) {
+      if (!state.cargo) state.cargo = state.supply;
+      state.supply = state.bank;
+      delete state.bank;
+      changed = true;
+    }
+    // saved before five and six players: never paired, no player 2
+    if (state.paired == null && Array.isArray(state.players)) {
+      state.paired = state.players.length >= 5;
+      state.p2 = null;
+      changed = true;
+    }
+    return changed;
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // ---- src/ep/ai/bots.js
@@ -3700,7 +4689,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
  * The level comes from state.players[p].bot ('easy' | 'medium' | 'hard'; anything else plays as hard).
  *
  * The bots read only what a player at the table can see: the chart as explored, buildings, ships and
- * their cargo, the pirate, the mission tracks, everyone's gold and hand SIZE, the bank, and their own hand.
+ * their cargo, the pirate, the mission tracks, everyone's gold and hand SIZE, the supply, and their own hand.
  * They never look at the region bags, the lair stack, the dice generator, the seed or the log, so they
  * play the same on E.viewFor(state, p) as on the full state. Noise is seeded from (artSeed, turn, seq, p).
  *
@@ -3731,7 +4720,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       noise: 0.6, pick: 3, // picks at random among its top `pick` ideas
       pipV: 0.9, cardV: 2.2, disc: 0.7, smooth: 3, exploreV: 6, plan: 0, idle: 0.3,
       offers: 1, offerP: 0.15, accept: 0.1, tradeMargin: 0, refuseGap: 0, deepPirate: false, buyMove: false,
-      bankOk: false, goldSave: 99, chase: 0.5, settleAccept: 0.5, coastSetup: 0, setupNoise: 6,
+      supplyOk: false, goldSave: 99, chase: 0.5, settleAccept: 0.5, coastSetup: 0, setupNoise: 6,
       ship2: 11, ship3: 5, crewFarm: 9, crewLair: 6, settlerF: 0.75, port: 5,
     },
     medium: {
@@ -3739,7 +4728,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       noise: 0.15, pick: 1,
       pipV: 1.2, cardV: 2.75, disc: 0.75, smooth: 4, exploreV: 7, plan: 0.5, idle: 0,
       offers: 1, accept: 1, tradeMargin: 0.5, refuseGap: 2, deepPirate: false, buyMove: true,
-      bankOk: true, goldSave: 4, chase: 1, settleAccept: 0.75, coastSetup: 2, setupNoise: 1.5,
+      supplyOk: true, goldSave: 4, chase: 1, settleAccept: 0.75, coastSetup: 2, setupNoise: 1.5,
       ship2: 11, ship3: 5, crewFarm: 9, crewLair: 6, settlerF: 0.75, port: 5,
     },
     hard: {
@@ -3747,7 +4736,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       noise: 0, pick: 1,
       pipV: 1.4, cardV: 2.2, disc: 0.8, smooth: 6, exploreV: 7, plan: 1, idle: 0,
       offers: 1, accept: 1, tradeMargin: 0.3, refuseGap: 3, deepPirate: true, buyMove: true,
-      bankOk: true, goldSave: 3, chase: 1, settleAccept: 0.85, coastSetup: 3, setupNoise: 0,
+      supplyOk: true, goldSave: 3, chase: 1, settleAccept: 0.85, coastSetup: 3, setupNoise: 0,
       ship2: 11, ship3: 10, crewFarm: 9, crewLair: 9, settlerF: 0.9, port: 5,
       tileW: 1, defend: 1, progress: true, setupW: false, race: false, smartOffer: false,
     },
@@ -3813,7 +4802,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       RECENT.set(gk, mem.recent.slice());
       if (RECENT.size > 200) RECENT.delete(RECENT.keys().next().value);
     }
-    if (a.type === 'bank_trade') { mem.gave[a.give] = 1; mem.got[a.get] = 1; }
+    if (a.type === 'supply_trade') { mem.gave[a.give] = 1; mem.got[a.get] = 1; }
   }
 
   // ---------------------------------------------------------------- topology extras
@@ -3844,7 +4833,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     c.hand = c.pl.hand;
     c.gold = c.pl.gold;
     c.box = { rng: hash(state.artSeed | 0, state.turn | 0, state.seq | 0, p) };
-    c.myTurn = state.phase === 'play' && state.cur === p && !state.pending.length;
+    // the turn-part is ours: as player 1, or as player 2 in a game of 5 to 8 players
+    c.myTurn = state.phase === 'play' && E.actor(state) === p && !state.pending.length;
     c.inMove = c.myTurn && state.step === 'movement';
     c.pieces = E.pieces(state, p);
     c.abil = E.abilities(state, p);
@@ -4177,7 +5167,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     let gold = c.gold;
     let buys = EP.MAX_GOLD_BUYS - st.flags.goldBuys;
     let fg = Math.max(0, c.abil.fastgold - st.flags.fastGold);
-    const bank = Object.assign({}, st.bank);
+    const bank = Object.assign({}, st.supply);
     const steps = [];
     let penalty = 0;
     const missing = [];
@@ -4210,7 +5200,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           if (!t || c.resW[k] < c.resW[t]) t = k;
         }
         if (t) {
-          steps.push({ type: 'bank_trade', give: t, get: r });
+          steps.push({ type: 'supply_trade', give: t, get: r });
           hand[t] -= 3; hand[r]++; bank[r]--; penalty += 2 * c.resW[t] * c.cardV;
           continue;
         }
@@ -4629,7 +5619,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const feas = [];
     for (const g of goals) {
       if (g.score <= 0 && !(L.easy && g.value > 0)) continue;
-      const plan = payPlan(c, g.cost, L.bankOk);
+      const plan = payPlan(c, g.cost, L.supplyOk);
       if (!plan) continue;
       if (L.easy && plan.steps.length > 1) continue;
       feas.push({ g, plan, s: g.score - plan.penalty });
@@ -4676,13 +5666,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         for (const r of RES) if ((top.cost[r] || 0) === 0 && (c.hand[r] || 0) - need[r] >= 3 && !(c.mem && c.mem.got[r]) && (!spare || c.hand[r] > c.hand[spare])) spare = r;
         if (spare) {
           for (const r of RES) {
-            if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.bank[r] > 0 && !(c.mem && c.mem.gave[r])) return { a: { type: 'bank_trade', give: spare, get: r }, why: 'Trade 3 spare ' + lc(spare) + ' to the supply for 1 ' + lc(r) + ' toward ' + goalName(top) + '.' };
+            if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.supply[r] > 0 && !(c.mem && c.mem.gave[r])) return { a: { type: 'supply_trade', give: spare, get: r }, why: 'Trade 3 spare ' + lc(spare) + ' to the supply for 1 ' + lc(r) + ' toward ' + goalName(top) + '.' };
           }
         }
       }
       if (c.gold >= L.goldSave && st.flags.goldBuys < EP.MAX_GOLD_BUYS && c.handSize < 7) {
         for (const r of RES) {
-          if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.bank[r] > 0) return { a: { type: 'gold_buy', get: r }, why: 'Buy 1 ' + lc(r) + ' with 2 gold toward ' + goalName(top) + '.' };
+          if ((top.cost[r] || 0) > (c.hand[r] || 0) && st.supply[r] > 0) return { a: { type: 'gold_buy', get: r }, why: 'Buy 1 ' + lc(r) + ' with 2 gold toward ' + goalName(top) + '.' };
         }
       }
     }
@@ -4694,7 +5684,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   function convWhy(c, a, g) {
     const toward = goalName(g);
     if (a.type === 'gold_buy') return 'Buy 1 ' + lc(a.get) + ' with 2 gold, so you can afford ' + toward + '. ' + g.why;
-    if (a.type === 'bank_trade') return 'Trade 3 ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get) + ', so you can afford ' + toward + '. ' + g.why;
+    if (a.type === 'supply_trade') return 'Trade 3 ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get) + ', so you can afford ' + toward + '. ' + g.why;
     if (a.type === 'fast_gold') return 'Sell 1 ' + lc(a.give) + ' for 1 gold (Fast Gold) to make up 2 gold for a purchase toward ' + toward + '.';
     return g.why;
   }
@@ -4707,8 +5697,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     for (const r of RES) if ((c.hand[r] || 0) - need[r] >= 3 && (!spare || c.hand[r] > c.hand[spare])) spare = r;
     if (spare && !(c.mem && c.mem.got[spare])) {
       let want = null;
-      for (const r of RES) if (r !== spare && st.bank[r] > 0 && (c.hand[r] || 0) < need[r] && (!want || c.resW[r] > c.resW[want])) want = r;
-      return { a: { type: 'bank_trade', give: spare, get: want || 'gold' }, why: 'You hold ' + c.handSize + ' cards: trade 3 ' + lc(spare) + ' for 1 ' + (want ? lc(want) : 'gold') + ' so a 7 costs you less.' };
+      for (const r of RES) if (r !== spare && st.supply[r] > 0 && (c.hand[r] || 0) < need[r] && (!want || c.resW[r] > c.resW[want])) want = r;
+      return { a: { type: 'supply_trade', give: spare, get: want || 'gold' }, why: 'You hold ' + c.handSize + ' cards: trade 3 ' + lc(spare) + ' for 1 ' + (want ? lc(want) : 'gold') + ' so a 7 costs you less.' };
     }
     if (st.flags.fastGold < c.abil.fastgold) {
       let r = null;
@@ -4721,6 +5711,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
    * no gold buy or 3:1 trade can supply). An offer made in the last three rounds is not repeated. */
   function makeOffer(c, goal) {
     const st = c.state, L = c.L;
+    if (st.p2 != null) return null;   // player 2 (5 to 8 players) trades only with the supply
     if (!L.offers || st.flags.offers >= L.offers || (c.mem && c.mem.offers.length >= L.offers)) return null;
     if (!c.mem && st.flags.offers) return null;
     if (missingCount(c, goal.cost) !== 1) return null;
@@ -5056,7 +6047,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       case 'build_ship': return 'Build a ship';
       case 'build_settler': return 'Build a settler';
       case 'build_crew': return 'Build a crew';
-      case 'bank_trade': return 'Trade 3 ' + lc(a.give) + ' for 1 ' + lc(a.get);
+      case 'supply_trade': return 'Trade 3 ' + lc(a.give) + ' for 1 ' + lc(a.get);
       case 'gold_buy': return 'Buy 1 ' + lc(a.get) + ' for 2 gold';
       case 'fast_gold': return 'Sell 1 ' + lc(a.give) + ' for 1 gold';
       case 'offer_trade': return 'Offer ' + cardsText(a.give) + ' for ' + cardsText(a.get);
@@ -5847,8 +6838,15 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         const A = state.missionAt && state.missionAt[m] ? state.missionAt[m] : [];
         return (A[a] != null ? A[a] : a) - (A[b] != null ? A[b] : b);
       });
+      // up to four markers stand in one stack; with five or six players a crowded space gets two
+      // stacks side by side (the first arrivals on the left), with seven or eight three, so the
+      // space's number stays readable
+      const cols = order.length > 6 ? 3 : order.length > 4 ? 2 : 1;
+      const rows = Math.ceil(order.length / cols);
       order.forEach((p, k) => {
-        s += `<g transform="translate(${f(sw / 2)},${f(sh - 13 - k * 7.5)})">${Art.missionMarker(colors[p])}</g>`;
+        const c = Math.floor(k / rows), row = k % rows;
+        const dx = cols === 3 ? (c - 1) * 17 : cols === 2 ? (c ? 10.5 : -10.5) : 0;
+        s += `<g transform="translate(${f(sw / 2 + dx)},${f(sh - 13 - row * 7.5)})${cols === 3 ? ' scale(.88)' : cols > 1 ? ' scale(.95)' : ''}">${Art.missionMarker(colors[p])}</g>`;
       });
       s += `</g>`;
       if (i < vp.length - 1) s += `<path d="M${f(x + sw + 0.5)} ${f(y + sh / 2)}h${gap - 1}" class="ep-space-link"/>`;
@@ -6189,9 +7187,18 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     { id: 'sea', name: 'Ships and the sea' },
     { id: 'missions', name: 'Missions' },
     { id: 'farms', name: 'Spice farms' },
+    { id: 'five', name: 'Five or six' },
+    { id: 'seven', name: 'Seven or eight' },
     { id: 'strategy', name: 'Strategy' },
     { id: 'almanac', name: 'Almanac' },
   ];
+  // the extension's box (5-6 players), with the 3-4 box as a fallback; this game's own 7-8 box
+  const BIG = () => (EP.boxFor ? EP.boxFor(6) : null);
+  const HUGE = () => (EP.boxFor && EP.HUGE ? EP.boxFor(8) : null);
+  const tileList = (tiles) => {
+    const n = count(tiles);
+    return Object.keys(n).map((t) => n[t] + ' ' + (TNAME[t] ? TNAME[t][n[t] > 1 ? 1 : 0] : t)).join(', ');
+  };
 
   const PAGES = {
     basics: () => `
@@ -6207,7 +7214,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       </tbody></table>
       <p>Everything is public: there are no hidden cards that score. There are no cities, no development cards and no robber in this game.</p>
       <h3>The chart</h3>
-      <p>The chart is seven rows of hexes inside a sea frame. In the west lies the <b>starting island</b>, 15 land hexes with their number discs (the pasture at its western tip is printed on the frame and always carries a 6). Just east of it is the <b>Council Isle</b>, where fish and spices are delivered at its two anchors, on its top and bottom corners. Beyond a strait of open sea lie two unexplored regions: <b>Parrot waters</b> in the north-east (green outline) and <b>Goose waters</b> in the south-east (orange outline), separated by a channel of open sea. Their hexes are face down until a ship discovers them. The channel's last sea hex, at the chart's eastern tip, is printed on the frame: ships sail its edges, but no pirate ship may be placed on the frame.</p>
+      <p>With three or four players the chart is seven rows of hexes inside a sea frame (with five or six it grows to nine rows, with seven or eight to eleven: see <b>Five or six</b> and <b>Seven or eight</b>). In the west lies the <b>starting island</b>, 15 land hexes with their number discs (the pasture at its western tip is printed on the frame and always carries a 6). Just east of it is the <b>Council Isle</b>, where fish and spices are delivered at its two anchors, on its top and bottom corners. Beyond a strait of open sea lie two unexplored regions: <b>Parrot hexes</b> in the north-east (green outline) and <b>Goose hexes</b> in the south-east (orange outline), separated by a channel of open sea. Their hexes are face down until a ship discovers them. The channel's last sea hex, at the chart's eastern tip, is printed on the frame: ships sail its edges, but no pirate ship may be placed on the frame.</p>
       <p>The three mission tracks are printed on the frame, each with its bonus tile beside the last space.</p>
       <table class="rt"><thead><tr><th>Hex</th><th>What it does</th></tr></thead><tbody>
         <tr><td>Forest, hills, pasture, fields, mountains</td><td>${icon('wood', 'sm')}${icon('brick', 'sm')}${icon('wool', 'sm')}${icon('wheat', 'sm')}${icon('ore', 'sm')} 1 card per settlement or harbor settlement beside it when its number is rolled (harbor settlements are not doubled)</td></tr>
@@ -6217,12 +7224,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         <tr><td>Open sea</td><td>ships sail along its edges; the pirate ship anchors on it (but never on the sea printed on the frame)</td></tr>
         <tr><td>Council Isle</td><td>${icon('council', 'sm')} neither land nor sea: no buildings, no production. Deliveries only, at its anchors</td></tr>
       </tbody></table>
-      <h3>Components</h3>
+      <h3>Components (three or four players)</h3>
       <table class="rt"><tbody>
         <tr><td>Starting island</td><td>14 land hexes (2 hills, 4 forests, 3 pastures, 2 fields, 3 mountains) plus the frame pasture, and their 15 number discs</td></tr>
         <tr><td>Open sea</td><td>23 sea hexes, 1 more printed on the frame at the eastern tip, and the Council Isle</td></tr>
-        <tr><td>Parrot waters</td><td>16 face-down hexes: ${esc(regionList('parrot'))}; number discs ${EP.REGIONS.parrot.discs.join(', ')}; shoals ${EP.REGIONS.parrot.shoals.join(', ')}</td></tr>
-        <tr><td>Goose waters</td><td>16 face-down hexes: ${esc(regionList('goose'))}; number discs ${EP.REGIONS.goose.discs.join(', ')}; shoals ${EP.REGIONS.goose.shoals.join(', ')}</td></tr>
+        <tr><td>Parrot hexes</td><td>16 face-down hexes: ${esc(regionList('parrot'))}; number discs ${EP.REGIONS.parrot.discs.join(', ')}; shoals ${EP.REGIONS.parrot.shoals.join(', ')}</td></tr>
+        <tr><td>Goose hexes</td><td>16 face-down hexes: ${esc(regionList('goose'))}; number discs ${EP.REGIONS.goose.discs.join(', ')}; shoals ${EP.REGIONS.goose.shoals.join(', ')}</td></tr>
         <tr><td>Pirate lairs</td><td>${EP.LAIR_NUMBERS.length} lair tokens, each hiding a number for its gold field</td></tr>
         <tr><td>Supply</td><td>19 cards of each resource, ${EP.FISH_HAULS} fish hauls, ${EP.SPICE_SACKS} spice sacks, gold coins (worth 1 and 3; the gold never runs out), 3 bonus tiles, 2 dice</td></tr>
         <tr><td>Each player</td><td>${L().roads} roads, ${L().settlements} settlements, ${L().harbors} harbor settlements, ${L().ships} ships, ${L().settlers} settlers, ${L().crews} crews, 1 pirate ship and 3 mission markers</td></tr>
@@ -6247,7 +7254,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <p>Roll both dice.</p>
       <ul>
         <li>Every hex with that number produces: 1 resource card for each settlement <i>or</i> harbor settlement beside it. A captured gold field pays 2 gold for each building beside it instead.</li>
-        <li>The bank holds 19 of each resource. If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; they take what is left.</li>
+        <li>The supply holds 19 of each resource (24 with five or six players, 30 with seven or eight). If it cannot pay everyone their share of a resource, nobody gets that resource this roll, unless only one player is owed it; they take what is left.</li>
         <li><b>Gold for the unlucky:</b> then every player who received nothing from a producing hex this roll takes 1 gold. A captured gold field is a producing hex: a player who took gold from one gets no extra gold.</li>
       </ul>
       <h3>A roll of 7</h3>
@@ -6280,9 +7287,9 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <p><b>Holds.</b> A ship has room for <b>1 large piece</b> (a settler or a fish haul) <b>or 2 small pieces</b> (crews, spice sacks). A harbor settlement holds the same: new settlers and crews arrive there, and ships may unload any piece onto it. If there is no room anywhere for a new settler or crew, you may first send one piece in such a place back to your supply (a fish haul or spice sack goes back to the general supply, not to its shoal or farm).</p>
       <p><b>Where you can't build.</b> A road or settlement needs every hex at its edge or corner explored, at least one of them land, and none of them a gold field whose lair is not yet captured or a spice farm without your crew on it. Edges and corners on the border of unexplored waters stay empty until it is explored.</p>
       <h3>3. Movement</h3>
-      <p>Sail your ships, explore, load and unload, chase the pirate and roll for fish: see <b>Ships and the sea</b>. Then end your turn. Lairs captured during your turn are resolved (see <b>Missions</b>), and play passes to the left.</p>
+      <p>Sail your ships, explore, load and unload, chase the pirate and roll for fish: see <b>Ships and the sea</b>. Then end your turn. Lairs captured during your turn are resolved (see <b>Missions</b>), and play passes to the left. With five or more players, the third player to your left (the fourth with seven or eight) first takes their part as player 2 (see <b>Five or six</b>).</p>
       <h3>Winning</h3>
-      <p>You win the moment you have ${T()} or more points during your own turn: this is checked after everything you do, and at the start of your turn. Points reached on someone else's turn count once your turn comes round.</p>`,
+      <p>You win the moment you have ${T()} or more points during your own turn (or, with five to eight players, during your part as player 2): this is checked after everything you do, and at the start of your turn or part. Points reached on someone else's turn count once your turn comes round.</p>`,
 
     sea: () => `
       <h3>Movement points</h3>
@@ -6296,7 +7303,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <h3>Exploring</h3>
       <p>Whenever one of your ships reaches an edge with an end on a corner of an unexplored hex, <b>every</b> unexplored hex at its two ends is turned over at once, and that ship's movement ends for this turn. A ship built on such an edge explores too, and so it does not sail in this turn's movement phase (a ship placed while setting up explores as well, and sails normally from your first turn). For each hex you discover:</p>
       <ul>
-        <li>You take 1 matching resource card, or <b>2 gold</b> if it produces no resource (gold field, spice farm, fish shoal, open sea) or the bank has run out of that resource.</li>
+        <li>You take 1 matching resource card, or <b>2 gold</b> if it produces no resource (gold field, spice farm, fish shoal, open sea) or the supply has run out of that resource.</li>
         <li>A land hex takes the next number disc from its region's stack.</li>
         <li>A gold field gets a face-down <b>pirate lair</b>: nothing may be built there until it is captured.</li>
         <li>A spice farm gets 1 spice sack for each player in the game.</li>
@@ -6305,7 +7312,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       <h3>Tribute</h3>
       <p>Another player's pirate ship demands tribute: whenever one of your ships moves onto, off or along any edge of the hex where it lies, that ship pays <b>1 gold</b> to the supply, once per ship per turn. Without the gold, that move is not allowed. You never pay tribute to your own pirate ship.</p>
       <h3>Chasing the pirate</h3>
-      <p>A <b>battle-ready</b> ship (it has not moved and has not tried yet this turn, and one of its ends is on a corner of the pirate's hex) may attack an opponent's pirate ship: roll 1 die. A <b>6</b> chases it away, and so does the number of each Pirate Bonus farm where you have a crew (5 in Parrot waters, 4 in Goose waters). If you succeed, activate your pirate ship as on a 7: theirs goes home, yours is placed on another legal hex, and you steal. The ship may still move afterwards (paying tribute as usual if the pirate stayed).</p>
+      <p>A <b>battle-ready</b> ship (it has not moved and has not tried yet this turn, and one of its ends is on a corner of the pirate's hex) may attack an opponent's pirate ship: roll 1 die. A <b>6</b> chases it away, and so does the number of each Pirate Bonus farm where you have a crew (5 in Parrot hexes, 4 in Goose hexes). If you succeed, activate your pirate ship as on a 7: theirs goes home, yours is placed on another legal hex, and you steal. The ship may still move afterwards (paying tribute as usual if the pirate stayed).</p>
       <h3>Loading and unloading</h3>
       <p>Free, at any time in your movement phase, even halfway through a ship's move:</p>
       <ul>
@@ -6319,7 +7326,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         <li><b>Settle:</b> a ship carrying a settler, with an end on a corner where a settlement could stand (explored land, the distance rule; no road needed), founds a settlement there. The ship and the settler go back to your supply.</li>
       </ul>
       <h3>The fish roll</h3>
-      <p>Once per movement phase, before or after moving a ship (not in the middle of its move: rolling while a ship is under way ends that ship's movement for the turn), you may roll 1 die. If an explored shoal shows that number, has no fish haul and no pirate, and the supply still has a haul, a fish haul is placed there.</p>`,
+      <p>Once per movement phase, before or after moving a ship (not in the middle of its move: rolling while a ship is under way ends that ship's movement for the turn), you may roll 1 die. If an explored shoal shows that number, has no fish haul and no pirate, and the supply still has a haul, a fish haul is placed there (with seven or eight players two shoals can show the same number: each of them gets a haul, while the supply lasts).</p>`,
 
     missions: () => `
       <p>Three tracks run round the frame. Every marker starts on the anchor space before space 1. Moving past the last space keeps you on it. The number by your space is what that track is worth to you; a 1 VP bonus tile sits beside the last space of each.</p>
@@ -6342,14 +7349,79 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         const S = EP.SPICE[id];
         s += `<div class="rule-track" style="--tc:${tc[id]}">${icon(ic[id], '')}<div><strong>${esc(S.name)}</strong><p>${esc(S.text)}</p></div></div>`;
       }
-      s += `<p class="muted">The Pirate Bonus farm in Parrot waters shows a 5; the one in Goose waters shows a 4. A Swift Voyage bonus counts for every ship, every turn, on top of the extra wool move, starting at once: the turn your crew lands, each of your ships still able to move gets 1 more point straight away.</p>`;
+      s += `<p class="muted">The Pirate Bonus farm in Parrot hexes shows a 5; the one in Goose hexes shows a 4. A Swift Voyage bonus counts for every ship, every turn, on top of the extra wool move, starting at once: the turn your crew lands, each of your ships still able to move gets 1 more point straight away.</p>`;
       return s;
+    },
+
+    five: () => {
+      const B = BIG();
+      if (!B) return '<p>Five and six players need the extension\'s box, which this build does not have.</p>';
+      const R = B.regions;
+      return `
+      <p>Choose 5 or 6 players in the New game dialog (or in a room's lobby) and Corsair Reach brings out the extension: a bigger chart, more pieces in the supply, and the <b>paired turn</b>, so nobody waits too long for their next move. Everything else (costs, the pieces each player owns, starting gold, ship movement, the three mission tracks and ${T()} points to win) is the same as with three or four.</p>
+      <h3>The bigger chart</h3>
+      <p>The chart has <b>nine rows</b> instead of seven. The starting island in the west has <b>${B.startTiles.length} land hexes</b> (${esc(tileList(B.startTiles))}) plus the pasture printed on the frame, so ${B.startDiscs.length} number discs. The Council Isle lies off the island's middle, east of a strait of 33 open sea hexes. North-east are the <b>Parrot hexes</b> and south-east the <b>Goose hexes</b>, ${R.parrot.tiles.length} face-down hexes each, with the channel of open sea between them; the channel's eastern tip is printed on the frame as before. There are 18 starting harbor spots on the island's east coast.</p>
+      <table class="rt"><thead><tr><th>Region</th><th>Face-down hexes</th><th>Discs</th><th>Shoals</th></tr></thead><tbody>
+        <tr><td>Parrot hexes</td><td>${esc(tileList(R.parrot.tiles))}</td><td>${R.parrot.discs.join(', ')}</td><td>${R.parrot.shoals.join(', ')}</td></tr>
+        <tr><td>Goose hexes</td><td>${esc(tileList(R.goose.tiles))}</td><td>${R.goose.discs.join(', ')}</td><td>${R.goose.shoals.join(', ')}</td></tr>
+      </tbody></table>
+      <h3>What the extension adds</h3>
+      <table class="rt"><tbody>
+        <tr><td>Resource cards</td><td>${B.supply.wood} of each resource instead of 19</td></tr>
+        <tr><td>Pirate lairs</td><td>${B.lairNumbers.length} lair tokens (numbers ${B.lairNumbers.join(', ')}), one for each gold field</td></tr>
+        <tr><td>Fish hauls</td><td>${B.fishHauls}</td></tr>
+        <tr><td>Spice sacks</td><td>${B.spiceSacks}: each spice farm gets one sack per player when it is discovered</td></tr>
+        <tr><td>Two new colours</td><td>violet and amber, each with the full set of pieces and a pirate ship</td></tr>
+      </tbody></table>
+      <p>Each of the six spice farms (three per region, one of each kind) takes one crew from every player, so up to six crews can share a farm. Every mission track simply holds a marker for each player; when a space gets crowded the markers stand in two stacks. There is still only one pirate ship on the chart at a time.</p>
+      <h3>The paired turn</h3>
+      <p>Every turn now has two players. <b>Player 1</b> is the player whose turn it is. <b>Player 2</b> is the third player to their left (with five players as with six; the fourth with seven or eight). The chart's banner and the standings mark them with a small ${'<b>1</b>'} and ${'<b>2</b>'}.</p>
+      <ol>
+        <li><b>Player 1</b> plays a whole turn as usual: production (the roll, and a 7 with its pirate), action phase, movement phase. If they reach ${T()} points, they win at once and player 2 does not play.</li>
+        <li>Then <b>player 2</b> takes an <b>action phase</b> and a <b>movement phase</b> of their own:
+          <ul>
+            <li>No production roll, and nothing that comes with one: no 7, no gold for the unlucky.</li>
+            <li>Trade with the <b>supply only</b>: 3 for 1 (for a resource or a gold coin), buying with gold (2 gold for a resource, twice in their part), and Fast Gold if they have it. They may not offer trades to the other players, and nobody offers to them.</li>
+            <li>Build anything they can pay for, by the usual rules: roads, settlements, harbor settlements, ships (scrapping one when all three are out), settlers and crews.</li>
+            <li>Then sail <b>all their ships</b> with their usual movement points, and do everything ships do: explore (and collect the reward), pay tribute, buy an extra move with wool, chase a rival pirate and sail their own, roll for fish, load and unload, land crews on lairs and spice farms, take spice sacks and fish hauls, deliver at the Council Isle, and settle.</li>
+            <li>The limits that count "per turn" start fresh for player 2's part: two gold buys, Fast Gold, one fish roll, one ship at a time, tribute once per ship, one chase try per ship.</li>
+            <li>Pirate lairs captured during player 2's part fall when they end it, going clockwise from player 2.</li>
+            <li>Player 2 <b>can win</b>: reaching ${T()} points during their part ends the game at once.</li>
+          </ul></li>
+        <li>When player 2 ends their part, the turn passes to the left: the next player becomes player 1 and rolls, and the third player to their left (the fourth with seven or eight) is the new player 2.</li>
+      </ol>
+      <p class="muted">Playing player 2 here: the banner says "Your part as player 2". The Trade dialog opens on the supply (the other players' tab is closed), and the last button reads "End your part". Hint and the keyboard shortcuts work as in your own turn.</p>`;
+    },
+
+    seven: () => {
+      const B = HUGE();
+      if (!B) return '<p>Seven and eight players need this game\'s 7-8 box, which this build does not have.</p>';
+      const R = B.regions;
+      return `
+      <p>Choose 7 or 8 players in the New game dialog (or in a room's lobby) for an even bigger Reach. <b>No seven-and-eight box has been published for this game</b>: this one is Corsair Reach's own design. It takes the five-and-six extension and grows it again by about the same step, and keeps every rule of <b>Five or six</b>, the paired turn above all. Costs, the pieces each player owns, starting gold, ship movement, the three mission tracks and ${T()} points to win stay the same.</p>
+      <h3>The chart</h3>
+      <p>The chart has <b>eleven rows</b>. The starting island has <b>${B.startTiles.length} land hexes</b> (${esc(tileList(B.startTiles))}) plus the pasture printed on the frame, so ${B.startDiscs.length} number discs; its middle row reaches east as a cape, and the Council Isle lies off the cape's tip with open sea all round it. A strait of open sea two hexes wide follows the island's east coast (41 open sea hexes in all, plus the one printed on the frame at the eastern tip). The <b>Parrot hexes</b> and the <b>Goose hexes</b> hold ${R.parrot.tiles.length} face-down hexes each and mirror each other across the channel, so neither side is closer. There are 26 starting harbor spots.</p>
+      <table class="rt"><thead><tr><th>Region</th><th>Face-down hexes</th><th>Discs</th><th>Shoals</th></tr></thead><tbody>
+        <tr><td>Parrot hexes</td><td>${esc(tileList(R.parrot.tiles))}</td><td>${R.parrot.discs.join(', ')}</td><td>${R.parrot.shoals.join(', ')}</td></tr>
+        <tr><td>Goose hexes</td><td>${esc(tileList(R.goose.tiles))}</td><td>${R.goose.discs.join(', ')}</td><td>${R.goose.shoals.join(', ')}</td></tr>
+      </tbody></table>
+      <h3>What the box holds</h3>
+      <table class="rt"><tbody>
+        <tr><td>Resource cards</td><td>${B.supply.wood} of each resource</td></tr>
+        <tr><td>Pirate lairs</td><td>${B.lairNumbers.length} lair tokens (numbers ${B.lairNumbers.join(', ')}), one for each gold field</td></tr>
+        <tr><td>Fish hauls</td><td>${B.fishHauls}</td></tr>
+        <tr><td>Spice sacks</td><td>${B.spiceSacks}: each spice farm gets one sack per player when it is discovered</td></tr>
+        <tr><td>Two more colours</td><td>teal and rose, each with the full set of pieces and a pirate ship</td></tr>
+      </tbody></table>
+      <p>There are still six spice farms, one of each kind in each region, so "both farms" means the same as before; up to eight crews can share a farm. Each region now has four fish shoals, and eight shoals share the six faces of the die: there is a 3 and a 4 in each region. <b>A fish roll fills every explored shoal that shows the number</b> and has no haul and no pirate on it, as long as the supply has hauls (with fewer players every number is on one shoal only, so nothing changes there).</p>
+      <h3>The paired turn</h3>
+      <p>As with five or six, every turn has a player 1 and a player 2, but <b>player 2 is the fourth player to player 1's left</b>, so with eight at the table the two halves of the table take turns together. Player 2 still takes an action phase and a movement phase of their own, trades with the supply only, and can win in their part.</p>`;
     },
 
     strategy: () => `
       <h3>Opening</h3>
       <ul>
-        <li><b>Your harbor settlement is your port of departure.</b> Every ship, settler and crew you build starts there, so pick a starting harbor spot on good numbers (it produces like a settlement) and close to where you want to sail: the north end faces Parrot waters, the south end Goose waters.</li>
+        <li><b>Your harbor settlement is your port of departure.</b> Every ship, settler and crew you build starts there, so pick a starting harbor spot on good numbers (it produces like a settlement) and close to where you want to sail: the north end faces Parrot hexes, the south end Goose hexes.</li>
         <li><b>Your inland settlement is your income.</b> It pays your starting cards. Wool, wheat and ore matter more than in the base game: crews cost wool and ore, settlers need wheat, harbor settlements wheat and ore.</li>
       </ul>
       <h3>Exploring</h3>
@@ -6398,7 +7470,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           <tr><td>Start</td><td>${EP.START_GOLD} gold each</td></tr>
           <tr><td>Nothing from a producing hex on a roll (not a 7)</td><td>+1 gold</td></tr>
           <tr><td>Captured gold field rolls</td><td>+2 gold per building beside it</td></tr>
-          <tr><td>Discovering a hex with no resource, or when the bank is out</td><td>+2 gold</td></tr>
+          <tr><td>Discovering a hex with no resource, or when the supply is out</td><td>+2 gold</td></tr>
           <tr><td>Capturing a lair (each player with a crew there)</td><td>+2 gold</td></tr>
           <tr><td>Tribute to another player's pirate</td><td>−1 gold per ship per turn</td></tr>
         </tbody></table>
@@ -6422,7 +7494,17 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           <tr><td>Fish hauls</td><td>${EP.FISH_HAULS}</td></tr>
           <tr><td>Spice sacks</td><td>${EP.SPICE_SACKS} (1 per player on each farm when it is discovered)</td></tr>
           <tr><td>Resource cards</td><td>19 of each</td></tr>
-        </tbody></table>`;
+        </tbody></table>
+        <h3>With five or six players</h3><table class="rt"><tbody>
+          <tr><td>Chart</td><td>9 rows: a ${BIG() ? BIG().startTiles.length : 21}-hex starting island plus the frame pasture, 20 face-down hexes in each region</td></tr>
+          <tr><td>Supply</td><td>${BIG() ? BIG().supply.wood : 24} of each resource, ${BIG() ? BIG().fishHauls : 8} fish hauls, ${BIG() ? BIG().spiceSacks : 36} spice sacks, ${BIG() ? BIG().lairNumbers.length : 8} lair tokens</td></tr>
+          <tr><td>Each turn</td><td>player 1: production, action, movement; then player 2 (third to the left): action and movement, supply trades only</td></tr>
+        </tbody></table>` + (HUGE() ? `
+        <h3>With seven or eight players (this game's own box)</h3><table class="rt"><tbody>
+          <tr><td>Chart</td><td>11 rows: a ${HUGE().startTiles.length}-hex starting island plus the frame pasture, ${HUGE().regions.parrot.tiles.length} face-down hexes in each region</td></tr>
+          <tr><td>Supply</td><td>${HUGE().supply.wood} of each resource, ${HUGE().fishHauls} fish hauls, ${HUGE().spiceSacks} spice sacks, ${HUGE().lairNumbers.length} lair tokens</td></tr>
+          <tr><td>Each turn</td><td>as with five or six, but player 2 is the fourth to the left</td></tr>
+        </tbody></table>` : '');
       return s;
     },
   };
@@ -6485,12 +7567,35 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   const backdrop = () => net.on && !(net.view && net.view.state);
   const decision = () => (backdrop() ? { type: 'wait', p: -1, player: -1 } : E().decision(U.state));
   U.decision = decision;
+  // Five to eight players: every turn has a player 1 (state.cur) and a player 2, who takes an action
+  // phase and a movement phase of their own once player 1 is done. actor() is whoever's part it is.
+  const actorOf = (st) => (st && st.phase === 'play' && E().actor ? E().actor(st) : st ? st.cur : -1);
+  U.actor = () => actorOf(U.state);
+  // the seat of this turn's player 2 (-1 unless 5 to 8 players are playing)
+  const secondOf = (st) => (st && st.paired && st.phase === 'play' && E().second ? E().second(st) : -1);
+  U.second = () => secondOf(U.state);
+  // true while player 2's part is under way
+  const inPart2 = (st) => !!(st && st.paired && st.p2 != null && st.phase === 'play');
+  U.inPart2 = () => inPart2(U.state);
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'], players: 4,
+    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'], players: 4,
     shuffleTiles: true, shuffleNumbers: false, fair: true,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  U.BOT_NAMES = ['Wren', 'Osric', 'Maud'];
+  // the fourth to seventh rivals take the room server's fifth to eighth names, so solo and online tables look alike
+  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Emeric', 'Fleur', 'Gideon', 'Hester'];
+  U.PLAYER_COUNTS = [3, 4, 5, 6, 7, 8];
+  U.MAX_RIVALS = 7;
+  // a player count from settings (older versions saved none, or only 3 to 6)
+  U.playerCount = (n) => (U.PLAYER_COUNTS.includes(n) ? n : 4);
+  // settings saved by an older version hold three rival levels: the new rivals start at medium
+  function fixSettings(s) {
+    const levels = Array.isArray(s.levels) ? s.levels.slice(0, U.MAX_RIVALS) : [];
+    while (levels.length < U.MAX_RIVALS) levels.push('medium');
+    s.levels = levels.map((l) => (['easy', 'medium', 'hard'].includes(l) ? l : 'medium'));
+    s.players = U.playerCount(s.players);
+  }
+  U.fixSettings = fixSettings;
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   U.LEVEL_LABEL = LEVEL_LABEL;
 
@@ -6670,7 +7775,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   U.newGameOptions = function (seed) {
     const s = U.settings;
     const colors = Object.keys(Art.COLORS).filter((c) => c !== s.color);
-    const n = s.players === 3 ? 3 : 4;
+    const n = U.playerCount(s.players);
     const players = [{ name: (s.name || 'Player').slice(0, 14), color: s.color, bot: null }];
     for (let i = 0; i < n - 1; i++) players.push({ name: U.BOT_NAMES[i], color: colors[i], bot: s.levels[i] || 'medium' });
     const ro = U.rollOff(seed, n);
@@ -6704,6 +7809,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   U.boot = function () {
     const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
+    fixSettings(U.settings);
     if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!EP.E || !EP.E.newGame) {
       $('#banner').innerHTML = `<div class="banner-row"><div class="banner-text"><strong>The rules engine is missing</strong><span>This build of Corsair Reach has no engine yet.</span></div></div>`;
@@ -6711,6 +7817,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     }
     const st = store.get(SAVE);
     if (playable(st)) {
+      if (E().migrate(st)) store.set(SAVE, st);
       U.state = st;
       if (!st.log) st.log = [];
       loadMem(st);
@@ -6789,8 +7896,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       if (own && en.kind === 'steal' && en.p !== me) U.toast(own, 'warn');
       else if (own && en.kind === 'steal' && en.p === me) U.toast(own, 'good');
       else if (en.kind === 'steal' && en.q === me && en.gold) U.toast(en.text, 'warn');
-      if (en.kind === 'gain' && en.p === me && en.cards && st.cur !== me && st.phase !== 'setup' && !/explorer/.test(en.text)) U.toast('You collect ' + U.listCards(en.cards) + '.', 'good');
-      if (en.kind === 'gold' && en.p === me && st.cur !== me && !en.compensation && !lair && st.phase !== 'setup') U.toast(en.text.replace(st.players[me].name + ' takes', 'You take'), 'good');
+      if (en.kind === 'gain' && en.p === me && en.cards && actorOf(st) !== me && st.phase !== 'setup' && !/explorer/.test(en.text)) U.toast('You collect ' + U.listCards(en.cards) + '.', 'good');
+      if (en.kind === 'gold' && en.p === me && actorOf(st) !== me && !en.compensation && !lair && st.phase !== 'setup') U.toast(en.text.replace(st.players[me].name + ' takes', 'You take'), 'good');
+      // player 2's part starts
+      if (en.kind === 'pair' && en.p === me && st.p2 === me) U.toast('Your part as player 2: an action phase and a movement phase. You trade with the supply only.', 'good');
       if (en.kind === 'discover' && en.p === me) found.push(en.text);
       if ((en.kind === 'gain' || en.kind === 'gold') && en.p === me && /explorer/.test(en.text)) found.push(en.text);
       if ((en.kind === 'mission' || en.kind === 'award') && en.p === me && !lair) U.toast(en.text, 'good');
@@ -7142,10 +8251,21 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     trade_response: 'is weighing an offer',
   };
 
+  // the small "1" / "2" marker by a name: player 1 and player 2 of this turn (5 to 8 players)
+  const pairMark = (n, tip) => `<span class="pmark pm${n}" title="${esc(tip || (n === 1 ? 'Player 1 this turn: a whole turn' : 'Player 2 this turn: an action phase and a movement phase after player 1, trading with the supply only'))}">${n}</span>`;
+  U.pairMark = pairMark;
+  // "1 Anna → 2 Bram": who plays this turn, the part under way lit up
+  function pairLine(st) {
+    if (!st.paired || st.phase !== 'play') return '';
+    const two = secondOf(st), p2 = inPart2(st);
+    const who = (p, n, on) => `<span class="pair-p${on ? ' on' : ''}" style="--pc:${pcol(p).fill}">${pairMark(n)}${esc(st.players[p].name)}</span>`;
+    return `<span class="pair-line" aria-label="This turn: ${esc(st.players[st.cur].name)} is player 1, ${esc(st.players[two].name)} is player 2">` +
+      who(st.cur, 1, !p2) + `<span class="pair-arrow" aria-hidden="true">→</span>` + who(two, 2, p2) + `</span>`;
+  }
   function phaseBar(d) {
     const st = U.state;
     if (st.phase === 'over' || backdrop()) return '';
-    const who = st.phase === 'setup' ? d.p : st.cur;
+    const who = st.phase === 'setup' ? d.p : actorOf(st);
     const c = pcol(who >= 0 ? who : 0);
     let steps, cur, lead;
     if (st.phase === 'setup') {
@@ -7153,13 +8273,18 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       const n = st.players.length, i = st.setup ? st.setup.i : 0;
       cur = i < n ? 0 : i < 2 * n ? 1 : 2;
       lead = 'Setup';
+    } else if (inPart2(st)) {
+      // player 2 has no production phase: their part is an action phase and a movement phase
+      steps = ['Action', 'Movement'];
+      cur = st.step === 'action' ? 0 : 1;
+      lead = 'Turn ' + st.turn + ' · ' + esc(st.players[who].name) + ', player 2';
     } else {
       steps = ['Production', 'Action', 'Movement'];
       cur = st.step === 'roll' ? 0 : st.step === 'action' ? 1 : 2;
       lead = 'Turn ' + st.turn + ' · ' + esc(st.players[st.cur].name);
     }
     return `<div class="phase-row" style="--pc:${c.fill}"><span class="phase-who"><span class="turn-dot"></span>${lead}</span>` +
-      `<ol class="phasebar" aria-label="Phases">${steps.map((s, i) => `<li class="${i === cur ? 'on' : i < cur ? 'done' : ''}"${i === cur ? ' aria-current="step"' : ''}>${s}</li>`).join('')}</ol></div>`;
+      `<ol class="phasebar" aria-label="Phases">${steps.map((s, i) => `<li class="${i === cur ? 'on' : i < cur ? 'done' : ''}"${i === cur ? ' aria-current="step"' : ''}>${s}</li>`).join('')}</ol>${pairLine(st)}</div>`;
   }
 
   // what the last roll of this turn gave everyone: [{p, cards, gold, comp}] or {seven}
@@ -7219,8 +8344,15 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     } else if (!mine) {
       const who = st.players[d.p];
       const seat = view && view.seats && view.seats[d.p];
-      title = esc(who.name) + ' ' + (BOT_VERB[d.type] || 'is deciding');
-      detail = st.cur === me && st.phase === 'play' ? 'Waiting on them before your turn goes on.' : (st.phase === 'setup' ? 'Setting up. ' : '') + 'The log shows every move.';
+      const asTwo = inPart2(st) && d.p === st.p2 && (d.type === 'action' || d.type === 'movement');
+      title = esc(who.name) + (asTwo ? ', player 2, ' : ' ') + (BOT_VERB[d.type] || 'is deciding');
+      detail = actorOf(st) === me && st.phase === 'play' ? 'Waiting on them before your turn goes on.' : (st.phase === 'setup' ? 'Setting up. ' : '') + 'The log shows every move.';
+      if (asTwo) {
+        detail = (st.cur === me ? 'Your turn is over. ' : esc(st.players[st.cur].name) + '\'s turn is over. ') + esc(who.name) +
+          ' takes their part as player 2: an action phase and a movement phase, with no roll and trading only with the supply.';
+      } else if (st.phase === 'play' && secondOf(st) === me && st.p2 == null && d.p === st.cur) {
+        detail = 'You are player 2 this turn: your part (an action phase and a movement phase) comes when ' + esc(st.players[st.cur].name) + ' ends their turn.';
+      }
       if (seat && seat.kind === 'human' && !seat.online) {
         const host = view.host === view.you;
         title = esc(who.name) + ' is away';
@@ -7280,6 +8412,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const toMove = btn('To movement phase ' + icon('move', 'sm'), 'end', 'primary', 'title="Shortcut: E"');
     const cancel = btn('Cancel', 'mode-off');
     if (!m) {
+      if (inPart2(st)) {
+        return ['Your part as player 2: action phase', 'No roll for you this turn. Build, recruit, trade with the supply (3 for 1, gold buys, Fast Gold), then set sail. Trading with the other players is only for player 1.',
+          btn(icon('swap', 'sm') + ' Supply trade', 'open-trade', '', 'title="As player 2 you trade with the supply only. Shortcut: T"') + toMove];
+      }
       return ['Action phase', rollSummary() + 'Build, recruit, trade with the supply or the others, then set sail.',
         btn(icon('swap', 'sm') + ' Trade', 'open-trade', '', 'title="Shortcut: T"') + toMove];
     }
@@ -7329,6 +8465,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const detail = ships.length
       ? 'Click a ship, then a lane: the badge is its cost in movement points. "?" discovers new waters (the ship stops), a coin means 1 gold tribute to a rival pirate. Once you sail another ship, the first may not move again.'
       : 'You have no ships at sea. Build one in your action phase next turn.';
+    if (inPart2(st)) return ['Your part as player 2: movement phase', detail, fish + btn('End your part', 'end', 'primary', 'title="Ends your part as player 2, and with it this turn. Shortcut: E"')];
     return ['Movement phase', detail, fish + btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
   }
 
@@ -7403,8 +8540,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       }).join('');
       prod = `<p class="dlg-label">This roll</p><ul class="prod">${prod}</ul>`;
     }
-    const bank = RES.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the bank: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('') +
-      `<span class="bk" title="Fish hauls left in the supply: ${st.supply.fish}">${icon('fish', 'sm')}${st.supply.fish}</span>`;
+    const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
+      `<span class="bk" title="Fish hauls left in the supply: ${st.cargo.fish}">${icon('fish', 'sm')}${st.cargo.fish}</span>`;
     let hist = '';
     const rolls = st.rolls || [];
     const total = rolls.reduce((x, y) => x + (y || 0), 0);
@@ -7424,7 +8561,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       cube('red', a, 'First die: ' + a, 0) + cube('yellow', b, 'Second die: ' + b, 40) +
       `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Total">${d ? a + b : ''}</span></div>` +
       `<p class="tray-cap">${cap}</p>` + prod +
-      `<div class="bank ep-bank" aria-label="Cards left in the bank">${bank}</div>` + hist
+      `<div class="supply ep-supply" aria-label="Cards left in the supply">${bank}</div>` + hist
     );
   }
 
@@ -7461,9 +8598,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       if (ab.pirate.length) tags.push(`<span class="tag" title="Pirate Bonus: chases the pirate on ${[6].concat(ab.pirate).join(', ')}">${icon('pirate', 'sm')} ${ab.pirate.join('/')}</span>`);
       if (ab.fastgold) tags.push(`<span class="tag" title="Fast Gold: sell 1 resource for 1 gold, ${ab.fastgold}× per turn">${icon('fastgold', 'sm')} ×${ab.fastgold}</span>`);
       if (st.pirate && st.pirate.p === p.id) tags.push(`<span class="tag bad" title="This player's pirate ship is on the chart">${icon('pirate', 'sm')} pirate out</span>`);
+      const pm = st.paired && st.phase === 'play' ? (p.id === st.cur ? pairMark(1) : p.id === secondOf(st) ? pairMark(2) : '') : '';
       rows +=
-        `<li class="prow${d.p === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}">` +
-        `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
+        `<li class="prow${d.p === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}${pm && p.id !== st.cur ? ' second' : ''}" style="--pc:${c.fill}">` +
+        `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>${pm}` +
         `${seatLabel(p)}<span class="pvp" title="Victory points">${v.total}<small>/${st.target}</small></span></div>` +
         `<div class="prow-stats">` +
         `<span title="Resource cards in hand">${icon('cards', 'sm')}${handSize(st, p.id)}</span>` +
@@ -7474,7 +8612,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
         (tags.length ? `<div class="prow-tags">${tags.join('')}</div>` : '') +
         `</li>`;
     }
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">first to ${st.target} on their own turn</span></div><ul class="prows">${rows}</ul>`;
+    const goal = st.paired ? 'first to ' + st.target + ' in their own turn or part' : 'first to ' + st.target + ' on their own turn';
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${goal}</span></div><ul class="prows${st.players.length > 4 ? ' many' : ''}${st.players.length > 6 ? ' lots' : ''}">${rows}</ul>`;
   }
 
   function missionsHTML() {
@@ -7521,12 +8660,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const card = (k) => `<div class="chip r-${k}${h[k] ? '' : ' zero'}" title="${LABEL[k]}: ${h[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></div>`;
     const n = handSize(st, me);
     const gold = `<div class="chip gold${pl.gold ? '' : ' zero'}" title="Gold coins: ${pl.gold}. Gold is not a card: it is never discarded on a 7.">${icon('gold')}<b>${pl.gold}</b><span>Gold</span></div>`;
-    const myTurn = st.phase === 'play' && st.cur === me && st.step === 'action';
+    const myTurn = st.phase === 'play' && actorOf(st) === me && st.step === 'action';
     const buys = myTurn ? EP.MAX_GOLD_BUYS - st.flags.goldBuys : EP.MAX_GOLD_BUYS;
     return (
       `<div class="panel-head"><h2>Your hand</h2><span class="muted${n > 7 ? ' over' : ''}" title="On a roll of 7, anyone holding more than 7 resource cards discards half">${plural(n, 'card')} · safe up to 7</span></div>` +
       `<div class="hand-chips ep-hand">${RES.map(card).join('')}${gold}</div>` +
-      `<p class="tnote">Gold buys: 2 gold for 1 resource, ${buys} of ${EP.MAX_GOLD_BUYS} left this turn. Supply: 3 of a kind for 1 resource or 1 gold.</p>`
+      `<p class="tnote">Gold buys: 2 gold for 1 resource, ${buys} of ${EP.MAX_GOLD_BUYS} left this ${inPart2(st) && st.p2 === me ? 'part' : 'turn'}. Supply: 3 of a kind for 1 resource or 1 gold.</p>`
     );
   }
 
@@ -7546,11 +8685,12 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     for (const k of Object.keys(BUILD)) s += item(k);
     s += `</div><p class="tnote costs-note">A harbor settlement replaces one of your coastal settlements. Settlers and crews start on a harbor settlement or a ship beside one. Extra move: ${U.costHTML(COST.extra_move)} for +2 MP.</p>`;
     const step = d.p === me ? d.type : '';
+    const two = inPart2(st) && st.p2 === me;
     const primary = step === 'roll' ? btn('Roll', 'roll', 'primary', 'title="Shortcut: R"')
       : step === 'action' ? btn('To movement', 'end', 'primary', 'title="Shortcut: E"')
-        : step === 'movement' ? btn('End turn', 'end', 'primary', 'title="Shortcut: E"') : btn('End turn', 'end', 'primary', 'disabled');
+        : step === 'movement' ? btn(two ? 'End your part' : 'End turn', 'end', 'primary', 'title="Shortcut: E"') : btn('End turn', 'end', 'primary', 'disabled');
     s += `<div class="me-actions">` +
-      `<button class="btn" data-act="open-trade" ${myAction ? 'title="Shortcut: T"' : 'aria-disabled="true" data-why="You can trade in your own action phase, after rolling." title="Only in your own action phase"'}>${icon('swap', 'sm')} Trade</button>` +
+      `<button class="btn" data-act="open-trade" ${myAction ? (two ? 'title="As player 2 you trade with the supply only. Shortcut: T"' : 'title="Shortcut: T"') : 'aria-disabled="true" data-why="You can trade in your own action phase, after rolling (as player 2, with the supply only)." title="Only in your own action phase"'}>${icon('swap', 'sm')} Trade</button>` +
       `<button class="btn" data-act="hint" ${d.p === me && st.phase !== 'over' ? 'title="Shortcut: H"' : 'disabled'}>${icon('bulb', 'sm')} Hint</button>` +
       primary + `</div>` +
       `<p class="tnote keys">Keys: R roll · E next phase / end turn · T trade · H hint · D B U S N C build · F fish · W extra move · X chase · Q next ship · Esc cancel</p>`;
@@ -7805,6 +8945,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   const ui = U.ui, net = U.net, esc = U.esc, btn = U.btn, ACT = U.ACT, store = U.store;
   const $ = (s) => document.querySelector(s);
   const Net = (EP.Net = {});
+  const Chat = root.BH.Chat; // the room chat, shared by every game (src/ui/chat.js)
 
   const GAME = 'explorers';
   const KEY = 'corsair.room';          // { code, token, seat, name }: this browser's seat, kept across reloads
@@ -7814,6 +8955,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   const PAGES = { cities: 'cities.html', seafarers: 'seafarers.html', classic: 'classic.html', traders: 'traders.html' }; // where a room of another game is played
   const TARGETS = [12, 13, 14, 15, 16, 17, 18, 19, 20];
+  const SEATS = [4, 5, 6, 7, 8];       // players in a room (5 and 6 play the extension, 7 and 8 this game's own 7-8 box)
   const NOT_SET_UP = 'Online play is not set up on this server yet.';
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -7834,7 +8976,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     let p;
     try {
       p = fetch(ENDPOINT, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ game: GAME }, body)),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ game: GAME, chat: Chat.last() }, body)),
         cache: 'no-store', signal: ctl ? ctl.signal : undefined,
       }).then(
         (res) => res.json().then((j) => (j && typeof j === 'object' ? j : lostReply(res.status)), () => lostReply(res.status)),
@@ -7851,6 +8993,23 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   // separate answer for a request only the host may make). A room of another game is no seat here either.
   const isOut = (op, r) => r.reason === 'not_found' || r.reason === 'forbidden' || r.reason === 'wrong_game';
   const QUIET = { ok: false, quiet: true };
+
+  // The people in the room talk through the chat every game shares (src/ui/chat.js). A line goes
+  // straight to the server and never waits for a move: it is not part of the game. Bots do not chat.
+  Chat.bind({
+    say(text, id) {
+      if (!net.on) return Promise.resolve(null);
+      const room = net.code;
+      return request({ op: 'say', code: net.code, token: net.token, text, id }).then((r) => {
+        if (!net.on || net.code !== room) return null;
+        if (!r.ok && isOut('say', r)) { quit(r); return null; }
+        return r;
+      });
+    },
+    color: (c) => (Art.COLORS[c] || Art.COLORS.crimson).fill,
+    me: () => (net.view && net.view.seats[net.view.you]) || null,
+    toast: (msg) => U.toast(msg, ''),
+  });
 
   // A request the player made that must not be sent twice: input is blocked until it is answered.
   function call(body) {
@@ -7897,10 +9056,10 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   };
   // resolves to { hint } for the position on screen, or null if there is nothing to show
   Net.hint = function () {
-    const v0 = net.v;
+    const v0 = net.view ? net.view.v : -1;
     return call({ op: 'hint' }).then((r) => {
       if (!r.ok) { if (!r.quiet) U.toast(r.error || UNREACHABLE, 'err'); return null; }
-      return net.on && net.v === v0 ? { hint: r.hint || null } : null; // the table moved on while we asked
+      return net.on && net.view && net.view.v === v0 ? { hint: r.hint || null } : null; // the table moved on while we asked
     });
   };
 
@@ -7908,6 +9067,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   // Every answer that carries a view comes through here. Only a newer version is taken.
   function take(view) {
     if (!net.on || !view || view.code !== net.code) return false;
+    Chat.hear(view.chat); // lines are told apart by their number, so even a stale view may bring some
     if (net.view && view.v <= net.v) return false;
     const prev = net.view;
     // most views carry no presence for people (it is only read with a heartbeat): keep what we knew
@@ -7918,6 +9078,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     });
     net.view = view;
     net.v = view.v;
+    Chat.room(view);
     net.vAt = Date.now();
     net.seat = view.you;
     if (view.state) {
@@ -7933,6 +9094,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       U.render();
       Net.plan();
     }
+    // the seating is drawn when a game starts: a reload should ask for the seat we hold now
+    if (prev && prev.you !== view.you) store.set(KEY, { code: net.code, token: net.token, seat: view.you, name: net.name });
     return true;
   }
   function presence(list) {
@@ -7993,7 +9156,11 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
           else if (++net.quick >= 3) net.plain = true;
         }
         if (r.view) take(r.view);
-        else if (r.online) presence(r.online);
+        else {
+          // only the chat moved: nothing is redrawn, and the next poll waits on the new version
+          if (r.chat) { Chat.hear(r.chat); if (Number.isInteger(r.v) && r.v > net.v) net.v = r.v; }
+          if (r.online) presence(r.online);
+        }
       } else if (isOut('poll', r)) {
         quit(r);
         return;
@@ -8074,6 +9241,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     });
     Object.assign(ui, { modal: null, mode: null, hint: null, trade: null, peek: false, sel: null });
     setLost(false);
+    Chat.enter(code);
   }
   // after a successful create or join
   function enter(r, name) {
@@ -8103,6 +9271,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     Object.assign(net, { on: false, solo: null, view: null, v: -1, code: null, token: null, seat: -1, ticking: false });
     store.del(KEY);
     setLost(false);
+    Chat.leave();
     U.setBusy(false);
     if (U.playable(st)) {
       U.state = st;
@@ -8214,18 +9383,28 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     }
     const host = v.host === v.you;
     return `<div class="ng-preview lobby-chart"><svg viewBox="${chartCache.vb}" class="preview-board ep-preview" id="lobby-chart" role="img" aria-label="The chart this game will be played on">${chartCache.svg}</svg>` +
-      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on. Parrot waters and Goose waters stay unexplored until a ship gets there.</span></div></div>`;
+      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on. Parrot hexes and Goose hexes stay unexplored until a ship gets there.</span></div></div>`;
   }
 
   function optsHTML(v) {
     const host = v.host === v.you, o = v.opts;
     const lock = host ? '' : ' disabled';
     const check = (k, label, small) => `<label class="check"><input type="checkbox" id="ro-${k}" data-ropt="${k}"${o[k] ? ' checked' : ''}${lock}><span><strong>${label}</strong>${small ? `<small>${small}</small>` : ''}</span></label>`;
+    const n = v.seats.length;
+    const big = n >= 5, huge = n >= 7;
+    // 4 to 8 seats: the server adds or drops the last seats and deals the chart for that many
+    const count = `<div class="field"><span>Players</span><div class="seg" role="group" aria-label="Number of players">` +
+      SEATS.map((k) => btn(String(k), 'lobby-players', n === k ? 'on small' : 'small', `data-n="${k}" aria-pressed="${n === k}" aria-label="${k} players" title="${k} players"` + (host ? '' : ' disabled'))).join('') + `</div>` +
+      `<small class="ng-56">${huge
+        ? 'Seven or eight: this game\'s own bigger chart still (no 7-8 box is in print), and the paired turn with player 2 four seats to the left.'
+        : big
+          ? 'Five or six: the bigger chart, and each turn a second player (three seats to the left) takes an action phase and a movement phase, trading with the supply only.'
+          : 'Five to eight players get a bigger chart and a paired turn.'}</small></div>`;
     return (
-      chartHTML(v) +
+      chartHTML(v) + count +
       `<div class="field"><span>The starting island</span>` +
-      check('shuffleTiles', 'Shuffle the island terrain', 'The rulebook shuffles the 14 land hexes of the starting island.') +
-      check('shuffleNumbers', 'Shuffle the island numbers', 'Off: the number discs lie where the rulebook prints them.') +
+      check('shuffleTiles', 'Shuffle the island terrain', huge ? 'Deal the 28 land hexes of the starting island at random, as the rulebook does with fewer players.' : 'The rulebook shuffles the ' + (big ? 21 : 14) + ' land hexes of the starting island.') +
+      check('shuffleNumbers', 'Shuffle the island numbers', huge ? 'Off: the number discs lie where the 7-8 chart prints them.' : 'Off: the number discs lie where the rulebook prints them.') +
       check('fair', 'Keep it fair', 'No clumps of one terrain, no 6 beside an 8, and every resource gets a share of the good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
       TARGETS.map((n) => `<option value="${n}"${o.target === n ? ' selected' : ''}>${n}${n === EP.TARGET ? ' (the rulebook)' : ''}</option>`).join('') + `</select></label>` +
@@ -8240,8 +9419,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const hostName = v.seats[v.host] ? v.seats[v.host].name : 'the host';
     const body =
       codeBlock() +
-      `<div class="lobby ep-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of 4</p>${seatsHTML(v, true)}` +
-      `<p class="muted">Who goes first is drawn when the game starts.</p></div>` +
+      `<div class="lobby ep-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of ${v.seats.length}</p>${seatsHTML(v, true)}` +
+      `<p class="muted" id="lobby-order">The turn order is drawn at random when the game starts.</p><div class="chat-slot" id="chat-slot"></div></div>` +
       `<div class="lobby-col"><p class="dlg-label">Game options</p>${optsHTML(v)}</div></div>`;
     // the line that says what happens next sits beside the buttons, where it is always in view
     const next = host
@@ -8280,7 +9459,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with up to three friends. Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with friends: four to eight at the table, and bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -8358,7 +9537,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       const m = readEntry(), s = U.settings;
       if (!m) return;
       // the room starts from the options of the solo New game dialog
-      const opts = { target: EP.TARGET, shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, fair: s.fair };
+      const opts = { target: EP.TARGET, shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, fair: s.fair, players: SEATS.includes(s.players) ? s.players : 4 };
       enterWith({ op: 'create', name: m.name, opts }, m, false);
     },
     'on-join'() {
@@ -8377,6 +9556,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     'lobby-start': () => { op({ op: 'start' }); },
     'lobby-color': (ds) => { set({ op: 'me', color: ds.c }); },
     'lobby-redeal': () => { set({ op: 'opts', opts: {}, redeal: true }); },
+    'lobby-players': (ds) => { const n = parseInt(ds.n, 10); if (SEATS.includes(n)) set({ op: 'opts', opts: { players: n } }); },
     'room-copy'() {
       const text = link();
       const copied = () => {
@@ -8501,7 +9681,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       case 'discard':
         return {
           title: 'Discard ' + plural(d.count, 'card'), peekable: true,
-          body: `<p>A 7 was rolled and you hold ${U.handSize(st, me)} resource cards, more than 7, so half of them (rounded down) go back to the bank. You choose which. Gold is not a card and is safe.</p>` + picker(pl.hand, d.count, 'Discarding'),
+          body: `<p>A 7 was rolled and you hold ${U.handSize(st, me)} resource cards, more than 7, so half of them (rounded down) go back to the supply. You choose which. Gold is not a card and is safe.</p>` + picker(pl.hand, d.count, 'Discarding'),
           actions: btn('Discard', 'submit-discard', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
         };
       case 'steal':
@@ -8528,6 +9708,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   // Offers are answered in their own time: a bot at once, a person when they get to it. The offer
   // stays out until state.lastTrade moves on; then the answer is shown and the queue goes on.
   const newTrade = () => ({ tab: 'supply', give: null, get: null, og: {}, ow: {}, msgs: [], queue: null, offer: null, waiting: null, sending: null });
+  const P2_TRADE = 'As the second player you trade with the supply only, not with the other players.';
   const waitLine = (t) => (t.waiting ? `<span class="dlg-note waitline" role="status">Waiting for ${esc(U.state.players[t.waiting.to].name)} to answer...</span>` : '');
   function tradeModal() {
     const st = U.state, me = U.me, E_ = E();
@@ -8535,30 +9716,36 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     const pl = st.players[me];
     const h = pl.hand;
     const myAction = E_.decision(st).type === 'action' && E_.decision(st).p === me;
+    // player 2 (5 to 8 players) trades with the supply only: the other players' tab says why it is closed
+    const two = U.inPart2() && st.p2 === me;
+    const part = two ? 'part' : 'turn';
+    if (two) t.tab = 'supply';
     let body = `<div class="tabs" role="tablist">` +
       `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">The supply</button>` +
-      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">Other players</button></div>`;
+      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals"` +
+      (two ? ` aria-disabled="true" data-why="${esc(P2_TRADE)}" title="${esc(P2_TRADE)}"` : '') + `>Other players</button></div>`;
+    if (two) body += `<p class="noteline p2-note">${U.pairMark(2)} ${esc(P2_TRADE)}</p>`;
     let actions = '';
     if (t.tab === 'supply') {
       // 3:1 for a resource or a gold coin
       body += `<section class="tsec"><h3>${icon('swap', 'sm')} Supply trade, 3 for 1</h3><p class="dlg-label">You give 3 of</p><div class="chips">` + RES.map((k) =>
-        `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= 3 && myAction ? '' : 'disabled'} title="${LABEL[k]}: you hold ${h[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') +
+        `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="supply-give" data-k="${k}" ${h[k] >= 3 && myAction ? '' : 'disabled'} title="${LABEL[k]}: you hold ${h[k]}">${icon(k)}<b>${h[k]}</b><span>${LABEL[k]}</span></button>`).join('') +
         `</div><p class="dlg-label">You take 1</p><div class="chips">` + GOODS.map((k) => {
-          const ok = k === 'gold' || (k !== t.give && st.bank[k] > 0);
-          return `<button class="chip pickable ${chipCls(k)}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${ok && myAction ? '' : 'disabled'} title="${k === 'gold' ? 'A gold coin' : LABEL[k] + ': ' + st.bank[k] + ' left in the bank'}">${icon(k)}<b>${k === 'gold' ? pl.gold : h[k]}</b><span>${LABEL[k]}</span></button>`;
+          const ok = k === 'gold' || (k !== t.give && st.supply[k] > 0);
+          return `<button class="chip pickable ${chipCls(k)}${t.get === k ? ' on' : ''}" data-act="supply-get" data-k="${k}" ${ok && myAction ? '' : 'disabled'} title="${k === 'gold' ? 'A gold coin' : LABEL[k] + ': ' + st.supply[k] + ' left in the supply'}">${icon(k)}<b>${k === 'gold' ? pl.gold : h[k]}</b><span>${LABEL[k]}</span></button>`;
         }).join('') + `</div>`;
       const ready = myAction && t.give && t.get && t.give !== t.get && h[t.give] >= 3 && !t.waiting;
-      body += `<div class="trow">${btn(ready ? `Trade 3 ${low(t.give)} for 1 ${low(t.get)}` : 'Choose what to give and take', 'bank-trade', 'primary small', ready ? '' : 'disabled')}</div></section>`;
+      body += `<div class="trow">${btn(ready ? `Trade 3 ${low(t.give)} for 1 ${low(t.get)}` : 'Choose what to give and take', 'supply-trade', 'primary small', ready ? '' : 'disabled')}</div></section>`;
       // gold → a resource, twice a turn
       const buys = EP.MAX_GOLD_BUYS - st.flags.goldBuys;
       body += `<section class="tsec"><h3>${icon('gold', 'sm')} Buy with gold: 2 gold for 1 resource</h3>` +
-        `<p class="muted">${buys} of ${EP.MAX_GOLD_BUYS} buys left this turn. You have ${pl.gold} gold.</p><div class="chips">` +
-        RES.map((k) => chipBtn(k, h[k], 'gold-buy', myAction && buys > 0 && pl.gold >= 2 && st.bank[k] > 0 ? '' : 'disabled', 'Buy ' + LABEL[k])).join('') + `</div></section>`;
+        `<p class="muted">${buys} of ${EP.MAX_GOLD_BUYS} buys left this ${part}. You have ${pl.gold} gold.</p><div class="chips">` +
+        RES.map((k) => chipBtn(k, h[k], 'gold-buy', myAction && buys > 0 && pl.gold >= 2 && st.supply[k] > 0 ? '' : 'disabled', 'Buy ' + LABEL[k])).join('') + `</div></section>`;
       // Fast Gold
       const fg = E_.abilities(st, me).fastgold;
       if (fg) {
         const left = fg - st.flags.fastGold;
-        body += `<section class="tsec"><h3>${icon('fastgold', 'sm')} Fast Gold: 1 resource for 1 gold</h3><p class="muted">${left} of ${fg} left this turn (your crew on a Fast Gold farm).</p><div class="chips">` +
+        body += `<section class="tsec"><h3>${icon('fastgold', 'sm')} Fast Gold: 1 resource for 1 gold</h3><p class="muted">${left} of ${fg} left this ${part} (your crew on a Fast Gold farm).</p><div class="chips">` +
           RES.map((k) => chipBtn(k, h[k], 'fast-gold', myAction && left > 0 && h[k] > 0 ? '' : 'disabled', 'Sell ' + LABEL[k])).join('') + `</div></section>`;
       } else {
         body += `<p class="muted">With your crew on a Fast Gold spice farm you could also sell 1 resource for 1 gold each turn.</p>`;
@@ -8669,7 +9856,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
   function newModal(m) {
     const s = U.settings;
     const colors = Object.keys(Art.COLORS);
-    const n = s.players === 3 ? 3 : 4;
+    const n = U.playerCount(s.players);
+    const box = EP.boxFor ? EP.boxFor(n) : { big: false, startTiles: { length: 14 } };
     const key = [m.seed, s.shuffleTiles, s.shuffleNumbers, s.fair, n, s.color].join(':');
     if (!previewCache[key]) {
       let svg = '', vb = '0 0 100 70';
@@ -8692,16 +9880,21 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
       `<div class="field"><span>Players</span><div class="seg" role="group" aria-label="Number of players">` +
-      btn('3 players', 'ng-players', n === 3 ? 'on small' : 'small', 'data-n="3" aria-pressed="' + (n === 3) + '"') +
-      btn('4 players', 'ng-players', n === 4 ? 'on small' : 'small', 'data-n="4" aria-pressed="' + (n === 4) + '"') + `</div></div>` +
-      `<div class="field"><span>Your rivals</span><div class="rivals">${rivals}</div>` +
+      // six counts: the buttons show just the number, so they stay on one line
+      U.PLAYER_COUNTS.map((k) => btn(String(k), 'ng-players', n === k ? 'on small' : 'small', 'data-n="' + k + '" aria-pressed="' + (n === k) + '" aria-label="' + k + ' players" title="' + k + ' players"')).join('') + `</div>` +
+      `<small class="ng-56">${box.huge
+        ? 'Seven or eight: this game\'s own bigger chart still (11 rows, a 28-hex island, 26 hexes in each unknown region) and the paired turn, with player 2 four seats to the left.'
+        : box.big
+          ? 'Five or six: a bigger chart (9 rows, a 21-hex island, 20 hexes in each unknown region) and a paired turn: after each turn a second player takes an action phase and a movement phase, trading with the supply only.'
+          : 'With five to eight players the chart grows and each turn a second player gets an action and movement phase of their own.'}</small></div>` +
+      `<div class="field"><span>Your rivals</span><div class="rivals${n > 4 ? ' many' : ''}${n > 6 ? ' lots' : ''}">${rivals}</div>` +
       `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>` +
       `<div class="field f-late"><span>The starting island</span>` +
-      check('shuffleTiles', 'Shuffle the island terrain', 'The rulebook shuffles the 14 land hexes of the starting island.') +
-      check('shuffleNumbers', 'Shuffle the island numbers', 'Off: the number discs lie where the rulebook prints them.') +
+      check('shuffleTiles', 'Shuffle the island terrain', box.huge ? 'Deal the ' + box.startTiles.length + ' land hexes of the starting island at random, as the rulebook does with fewer players.' : 'The rulebook shuffles the ' + box.startTiles.length + ' land hexes of the starting island.') +
+      check('shuffleNumbers', 'Shuffle the island numbers', box.huge ? 'Off: the number discs lie where the 7-8 chart prints them.' : 'Off: the number discs lie where the rulebook prints them.') +
       check('fair', 'Keep it fair', 'No clumps of one terrain, no 6 beside an 8, and every resource gets a share of the good numbers.') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board ep-preview" role="img" aria-label="Preview of the chart">${pv.svg}</svg>` +
-      `<p class="scen-now"><strong>The Reach.</strong> The starting island in the west, the Council Isle off its coast, and two unexplored regions, Parrot waters and Goose waters, waiting to be discovered. First to ${EP.TARGET} points on their own turn wins.</p>` +
+      `<p class="scen-now"><strong>The Reach.</strong> The starting island in the west, the Council Isle off its coast, and two unexplored regions, Parrot hexes and Goose hexes, waiting to be discovered. ${box.big ? (box.huge ? 'The seven-and-eight chart: ' : 'The five-and-six chart: ') + n + ' players. First to ' + EP.TARGET + ' points in their own turn or part wins.' : 'First to ' + EP.TARGET + ' points on their own turn wins.'}</p>` +
       `<div class="quick">${btn('Deal again', 'ng-reroll', 'small')}<span class="muted">This is the chart you will play on. Who goes first is rolled for when you start.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Sail out from the starting island, explore the unknown waters, land crews on pirate lairs and spice farms, haul fish and spice to the Council, and settle new coasts. Choose your colour and how tough your rivals are.</p>` : '';
     const online = U.canOnline() ? btn('Play online with friends', 'open-online') : '';
@@ -8873,13 +10066,13 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     steal: (ds) => U.act({ type: 'steal', victim: parseInt(ds.p, 10) }),
     respond: (ds) => U.act({ type: 'trade_reply', accept: ds.ok === '1' }),
 
-    'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
-    'bank-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; ui.keepScroll = true; U.render(); },
-    'bank-get'(ds) { ui.trade.get = ds.k; ui.keepScroll = true; U.render(); },
-    'bank-trade'() {
+    'trade-tab'(ds) { ui.trade.tab = ds.tab === 'rivals' && U.inPart2() && U.state.p2 === U.me ? 'supply' : ds.tab; U.render(); },
+    'supply-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; ui.keepScroll = true; U.render(); },
+    'supply-get'(ds) { ui.trade.get = ds.k; ui.keepScroll = true; U.render(); },
+    'supply-trade'() {
       const t = ui.trade;
       ui.keepScroll = true;
-      U.act({ type: 'bank_trade', give: t.give, get: t.get }).then((ok) => {
+      U.act({ type: 'supply_trade', give: t.give, get: t.get }).then((ok) => {
         if (ok && t.give && U.state.players[U.me].hand[t.give] < 3) { t.give = null; U.render(); }
       });
     },
@@ -8899,8 +10092,8 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
     },
 
     'ng-color'(ds) { readName(); U.settings.color = ds.c; ui.keepScroll = true; U.render(); },
-    'ng-players'(ds) { readName(); U.settings.players = parseInt(ds.n, 10) === 3 ? 3 : 4; ui.keepScroll = true; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l]; ui.keepScroll = true; U.render(); },
+    'ng-players'(ds) { readName(); U.settings.players = U.playerCount(parseInt(ds.n, 10)); ui.keepScroll = true; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = new Array(U.MAX_RIVALS).fill(ds.l); ui.keepScroll = true; U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); ui.keepScroll = true; U.render(); },
     'ng-start'() {
       readName();
@@ -8913,7 +10106,7 @@ body:has(.scrim) #toast .toast:not(:last-child) { display: none; }
 
   U.onBind = function (el) {
     const s = U.settings, k = el.dataset.bind;
-    if (k === 'level') s.levels[parseInt(el.dataset.i, 10)] = el.value;
+    if (k === 'level') { U.fixSettings(s); s.levels[parseInt(el.dataset.i, 10)] = el.value; }
     else s[k] = el.checked;
     readName();
     ui.keepScroll = true;

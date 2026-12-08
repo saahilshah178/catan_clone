@@ -19,13 +19,26 @@
  *   Trade:     canTrade(state, p), tradeOk(state, from, to, give, get)
  *   Misc:      emptyHand(), sumHand(hand), listCards(cards), turnOrder(state), orderFrom(state, p)
  *
+ * Five or six players (the 5-6 player extension, "paired players"): every turn has two parts. Player 1 (state.cur)
+ *   takes a normal turn. When they end it, the player three after them in turn order (E.second; four with seven or
+ *   eight) is player 2 and takes an action phase of their own (state.p2 holds their seat while it lasts,
+ *   E.actor(state) is whoever is acting):
+ *   no roll, supply and port trades but no trades with players, building, one development card (never one bought
+ *   in the same part). They can win. Then the turn passes to the next player in turn order. With strictPhases, player 2 follows
+ *   the same order as player 1: supply trades first, then building.
+ *   Paired-turn helpers: second(state), actor(state), canOffer(state, p).
+ * Seven or eight players: this project's own 7-8 box (no 7-8 extension is in print for this edition). Every 5-6
+ *   rule carries over (state.paired); state.huge adds the 44-hex island, 30 of each resource and the 43-card deck,
+ *   and player 2 is the fourth player after player 1 in turn order, so the pairs still spread round the longer table.
+ *
  * Decisions (E.decision): setup_building {kind, round}, setup_road {v, round}, preroll, main,
  *   discard {count}, move_robber {reason}, steal {options}, free_road {count},
  *   trade_response {from, give, get, offer, to}, trade_choose {offer, options}, over.
+ *   (During player 2's part, main carries `paired: true` and player: state.p2.)
  *
  * Actions: place_building {v}, place_road {e}, roll, play {card, res?}, discard {cards}, move_robber {hex},
  *   steal {target}, skip (free roads), respond {accept}, choose_trade {pick},
- *   build_road {e}, build_settlement {v}, build_city {v}, buy_dev, bank_trade {give, get},
+ *   build_road {e}, build_settlement {v}, build_city {v}, buy_dev, supply_trade {give, get},
  *   offer_trade {to: player | 'all' | [players], give, get}, end_turn.
  *   In an offer, `give` is what the proposer hands over and `get` what they receive. Asked players
  *   only accept or decline (there are no counter-offers): to haggle, the proposer makes a new offer.
@@ -86,19 +99,26 @@
   E.newGame = function (opts) {
     opts = opts || {};
     const seed = (opts.seed == null ? Math.floor(Math.random() * 4294967296) : opts.seed) >>> 0;
+    const defs = opts.players || [
+      { name: 'You', color: 'crimson', bot: null },
+      { name: 'Wren', color: 'azure', bot: 'medium' },
+      { name: 'Osric', color: 'ivory', bot: 'medium' },
+      { name: 'Maud', color: 'violet', bot: 'medium' },
+    ];
+    const box = CL.boxFor(defs.length); // five or six players use the 5-6 player box, seven or eight the 7-8 one
     const state = {
       version: 1, game: 'classic', seed, rng: seed,
       artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973,
       target: opts.target || CL.TARGET, strictPhases: !!opts.strictPhases,
       grid: null, hexes: null, ports: null, numberMode: 'spiral',
       buildings: null, roads: null, robber: -1, devDeck: [], players: [],
-      largestArmy: null, longestRoad: null, roadLen: [],
-      bank: Object.assign({}, CL.BANK_START),
+      largestArmy: null, longestRoute: null, roadLen: [],
+      supply: Object.assign({}, box.supply), paired: box.big, huge: box.huge, p2: null,
       phase: 'setup', setup: null, cur: 0, first: 0, order: [], turn: 0, startRolls: [],
       dice: null, rolls: new Array(13).fill(0), flags: { devPlayed: false, offers: 0, built: false },
       pending: [], trade: null, tradeSeq: 0, winner: null, lastTrade: null, log: [], seq: 0,
     };
-    const board = CL.generateBoard(state, opts.board || {});
+    const board = CL.generateBoard(state, Object.assign({}, opts.board || {}, { players: defs.length }));
     state.grid = board.grid;
     state.hexes = board.hexes;
     state.ports = board.ports;
@@ -107,19 +127,13 @@
     const topo = T(state);
     state.buildings = new Array(topo.verts.length).fill(null);
     state.roads = new Array(topo.edges.length).fill(null);
-    const defs = opts.players || [
-      { name: 'You', color: 'crimson', bot: null },
-      { name: 'Wren', color: 'azure', bot: 'medium' },
-      { name: 'Osric', color: 'ivory', bot: 'medium' },
-      { name: 'Maud', color: 'violet', bot: 'medium' },
-    ];
     defs.forEach((d, i) => {
       state.players.push({
         id: i, name: d.name, color: d.color, bot: d.bot || null,
         hand: emptyHand(), dev: [], devNew: [], vpCards: 0, knights: 0, played: [],
       });
     });
-    state.devDeck = BH.shuffle(state, CL.devDeckList());
+    state.devDeck = BH.shuffle(state, CL.devDeckList(defs.length));
     log(state, 'The island is laid out. First to ' + state.target + ' victory points on their own turn wins.', { kind: 'info' });
     const seats = state.players.map((pl) => pl.id);
     if (opts.order != null) {
@@ -158,6 +172,11 @@
     log(state, name(state, state.first) + ' places the first settlement.', { kind: 'info' });
     return state;
   };
+
+  /* Paired players: the seat that is (or will be) player 2 this turn, three after player 1 in turn order (four with
+   * seven or eight; -1 when the game is not paired), and the seat whose part of the turn it is. */
+  E.second = (state) => (state.paired ? orderFrom(state, state.cur)[(state.huge ? 4 : 3) % state.players.length] : -1);
+  E.actor = (state) => (state.p2 != null ? state.p2 : state.cur);
 
   E.clone = function (state, keepLog) {
     const l = state.log;
@@ -230,7 +249,7 @@
     }
     out.vpCards = state.players[p].vpCards;
     if (state.largestArmy === p) out.army = CL.AWARD_VP;
-    if (state.longestRoad === p) out.road = CL.AWARD_VP;
+    if (state.longestRoute === p) out.road = CL.AWARD_VP;
     out.total = out.settlements + out.cities + out.vpCards + out.army + out.road;
     return out;
   };
@@ -263,7 +282,7 @@
     return true;
   };
 
-  /* Raw yield of a dice sum, before any bank shortage: one hand per player. */
+  /* Raw yield of a dice sum, before any supply shortage: one hand per player. */
   E.production = function (state, sum) {
     const topo = T(state);
     const gains = state.players.map(() => emptyHand());
@@ -369,7 +388,7 @@
     return Array.from(set).sort((a, b) => a - b);
   };
 
-  // ---------------------------------------------------------------- longest road
+  // ---------------------------------------------------------------- longest route
   /* Longest single chain of p's roads (branches do not count). A rival settlement or city cuts it. */
   E.roadLength = function (state, p) {
     const topo = T(state);
@@ -436,23 +455,23 @@
     roadDirty = false;
     const lens = state.players.map((pl) => E.roadLength(state, pl.id));
     state.roadLen = lens;
-    const holder = state.longestRoad;
+    const holder = state.longestRoute;
     const max = Math.max.apply(null, lens);
     if (max < CL.ROAD_MIN) {
-      if (holder != null) log(state, name(state, holder) + ' no longer has the Longest Road. Nobody has 5 roads in a row, so the card is set aside.', { kind: 'award', p: holder });
-      state.longestRoad = null;
+      if (holder != null) log(state, name(state, holder) + ' no longer has the Longest Route. Nobody has 5 roads in a row, so the card is set aside.', { kind: 'award', p: holder });
+      state.longestRoute = null;
       return;
     }
     // the holder keeps the card while still at least tied for the longest
     if (holder != null && lens[holder] === max) return;
     const leaders = state.players.filter((pl) => lens[pl.id] === max).map((pl) => pl.id);
     if (leaders.length === 1) {
-      state.longestRoad = leaders[0];
-      log(state, name(state, leaders[0]) + ' now holds the Longest Road (' + max + ' roads, 2 points)'
+      state.longestRoute = leaders[0];
+      log(state, name(state, leaders[0]) + ' now holds the Longest Route (' + max + ' roads, 2 points)'
         + (holder != null ? ', taking it from ' + name(state, holder) : '') + '.', { kind: 'award', p: leaders[0] });
     } else if (holder != null) {
-      log(state, name(state, holder) + ' loses the Longest Road. Others are tied for it, so the card is set aside.', { kind: 'award', p: holder });
-      state.longestRoad = null;
+      log(state, name(state, holder) + ' loses the Longest Route. Others are tied for it, so the card is set aside.', { kind: 'award', p: holder });
+      state.longestRoute = null;
     }
   }
 
@@ -471,11 +490,11 @@
   function pay(state, p, cost) {
     const h = state.players[p].hand;
     for (const k in cost) need((h[k] || 0) >= cost[k], 'Not enough ' + low(k) + '.');
-    for (const k in cost) { h[k] -= cost[k]; state.bank[k] += cost[k]; }
+    for (const k in cost) { h[k] -= cost[k]; state.supply[k] += cost[k]; }
   }
   function gain(state, p, res, n) {
-    const got = Math.min(n, state.bank[res]);
-    state.bank[res] -= got;
+    const got = Math.min(n, state.supply[res]);
+    state.supply[res] -= got;
     state.players[p].hand[res] += got;
     return got;
   }
@@ -541,6 +560,8 @@
     const d = E.decision(state);
     return d.type === 'main' && d.player === p && !(state.strictPhases && state.flags.built);
   };
+  /* May p make offers to other players now? Not in player 2's part: they deal only with the supply. */
+  E.canOffer = (state, p) => E.canTrade(state, p) && state.p2 == null;
   function doTrade(state, from, to, give, get) {
     for (const k in give) transfer(state, from, to, k, give[k]);
     for (const k in get) transfer(state, to, from, k, get[k]);
@@ -574,15 +595,17 @@
   // ---------------------------------------------------------------- engine loop
   function checkWin(state) {
     if (state.phase === 'setup' || state.phase === 'over') return;
-    const vp = E.vp(state, state.cur);
+    const who = E.actor(state); // only the player whose part of the turn it is can win (player 2 included)
+    const vp = E.vp(state, who);
     if (vp >= state.target) {
-      const pl = state.players[state.cur];
+      const pl = state.players[who];
       state.phase = 'over';
-      state.winner = state.cur;
+      state.winner = who;
       state.pending = [];
       state.trade = null;
-      log(state, name(state, state.cur) + ' wins with ' + vp + ' victory points'
-        + (pl.vpCards ? ', revealing ' + plural(pl.vpCards, 'victory point card') : '') + '!', { kind: 'win', p: state.cur });
+      state.p2 = null;
+      log(state, name(state, who) + ' wins with ' + vp + ' victory points'
+        + (pl.vpCards ? ', revealing ' + plural(pl.vpCards, 'victory point card') : '') + '!', { kind: 'win', p: who });
     }
   }
 
@@ -631,6 +654,7 @@
       return { type: 'setup_road', player: s.order[s.i], v: s.v, round };
     }
     if (state.phase === 'preroll') return { type: 'preroll', player: state.cur };
+    if (state.p2 != null) return { type: 'main', player: state.p2, paired: true };
     return { type: 'main', player: state.cur };
   };
 
@@ -653,19 +677,19 @@
       return;
     }
     const gains = E.production(state, sum);
-    // bank shortage: if the bank cannot pay everyone a resource, nobody gets it, unless only one
+    // supply shortage: if the supply cannot pay everyone a resource, nobody gets it, unless only one
     // player is owed it, who then takes what is left
     for (const r of RES) {
       const want = gains.map((g) => g[r]);
       const total = want.reduce((x, y) => x + y, 0);
-      if (!total || total <= state.bank[r]) continue;
+      if (!total || total <= state.supply[r]) continue;
       const takers = want.filter((w) => w > 0).length;
       if (takers === 1) {
-        gains[want.findIndex((w) => w > 0)][r] = state.bank[r];
-        log(state, 'The bank is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
+        gains[want.findIndex((w) => w > 0)][r] = state.supply[r];
+        log(state, 'The supply is running low on ' + low(r) + ' and pays out only what it has left.', { kind: 'info' });
       } else {
         for (const g of gains) g[r] = 0;
-        log(state, 'The bank does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
+        log(state, 'The supply does not have enough ' + low(r) + ' for everyone, so nobody receives any.', { kind: 'info' });
       }
     }
     let any = false;
@@ -697,12 +721,12 @@
     switch (card) {
       case 'knight': return [{}];
       case 'road_building': return E.roadSpots(state, p).length ? [{}] : [];
-      case 'year_of_plenty': {
+      case 'invention': {
         const out = [];
         for (let i = 0; i < 5; i++) {
           for (let j = i; j < 5; j++) {
             const a = RES[i], b = RES[j];
-            if (a === b ? state.bank[a] >= 2 : state.bank[a] >= 1 && state.bank[b] >= 1) out.push({ res: [a, b] });
+            if (a === b ? state.supply[a] >= 2 : state.supply[a] >= 1 && state.supply[b] >= 1) out.push({ res: [a, b] });
           }
         }
         return out;
@@ -725,11 +749,11 @@
       case 'road_building':
         need(E.roadSpots(state, p).length, 'There is nowhere to place a free road.');
         break;
-      case 'year_of_plenty': {
+      case 'invention': {
         need(Array.isArray(a.res) && a.res.length === 2 && a.res.every((r) => RES.includes(r)), 'Name two resources.');
         const want = {};
         for (const r of a.res) want[r] = (want[r] || 0) + 1;
-        for (const r in want) need(state.bank[r] >= want[r], 'The bank does not have enough ' + low(r) + '.');
+        for (const r in want) need(state.supply[r] >= want[r], 'The supply does not have enough ' + low(r) + '.');
         break;
       }
       case 'monopoly':
@@ -749,10 +773,10 @@
       case 'road_building':
         state.pending.unshift({ type: 'free_road', player: p, count: 2 });
         break;
-      case 'year_of_plenty': {
+      case 'invention': {
         const g = emptyHand();
         for (const r of a.res) g[r] += gain(state, p, r, 1);
-        log(state, name(state, p) + ' takes ' + listCards(g) + ' from the bank.', { kind: 'gain', p, cards: g });
+        log(state, name(state, p) + ' takes ' + listCards(g) + ' from the supply.', { kind: 'gain', p, cards: g });
         break;
       }
       case 'monopoly': {
@@ -813,7 +837,7 @@
     discard(state, d, a) {
       need(a.t === 'discard', 'Discard ' + plural(d.count, 'card') + '.');
       checkCards(state, d.player, a.cards, d.count);
-      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.bank[k] += a.cards[k]; }
+      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.supply[k] += a.cards[k]; }
       state.pending.shift();
       log(state, name(state, d.player) + ' discards ' + plural(d.count, 'card') + '.', { kind: 'discard', p: d.player, cards: a.cards,
         secret: { [d.player]: name(state, d.player) + ' discards ' + listCards(a.cards) + '.' } });
@@ -923,19 +947,20 @@
         case 'play':
           playCard(state, p, a);
           break;
-        case 'bank_trade': {
+        case 'supply_trade': {
           need(!(state.strictPhases && state.flags.built), 'Trading is over for this turn: you have started building.');
           need(RES.includes(a.give) && RES.includes(a.get) && a.give !== a.get, 'Choose what to give and what to take.');
           const ratio = E.tradeRatio(state, p, a.give);
           need(pl.hand[a.give] >= ratio, 'You need ' + ratio + ' ' + low(a.give) + ' for that trade.');
-          need(state.bank[a.get] > 0, 'The bank has no ' + low(a.get) + ' left.');
+          need(state.supply[a.get] > 0, 'The supply has no ' + low(a.get) + ' left.');
           pl.hand[a.give] -= ratio;
-          state.bank[a.give] += ratio;
+          state.supply[a.give] += ratio;
           gain(state, p, a.get, 1);
-          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the bank for 1 ' + low(a.get) + '.', { kind: 'trade', p, bank: true });
+          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p, supply: true });
           break;
         }
         case 'offer_trade': {
+          need(state.p2 == null, 'In your extra turn you may trade only with the supply, not with other players.');
           need(!(state.strictPhases && state.flags.built), 'Trading is over for this turn: you have started building.');
           let to;
           if (a.to === 'all') to = orderFrom(state, p).slice(1);
@@ -959,6 +984,14 @@
           pl.dev.push(...pl.devNew);
           pl.devNew = [];
           state.flags = { devPlayed: false, offers: 0, built: false };
+          if (state.paired && state.p2 == null) {
+            // player 1 is done: the player three on in turn order (four with seven or eight) takes their own action phase (no roll)
+            state.p2 = E.second(state);
+            state.dice = null;
+            log(state, name(state, state.p2) + ' takes the second part of this turn: trade with the supply, build, play a card.', { kind: 'pair', p: state.p2 });
+            break;
+          }
+          state.p2 = null;
           state.cur = orderFrom(state, state.cur)[1 % state.players.length];
           state.turn++;
           state.phase = 'preroll';
@@ -1043,7 +1076,7 @@
         if (!(state.strictPhases && state.flags.built)) {
           for (const g of RES) {
             if (pl.hand[g] < E.tradeRatio(state, p, g)) continue;
-            for (const r of RES) if (r !== g && state.bank[r] > 0) out.push({ t: 'bank_trade', give: g, get: r });
+            for (const r of RES) if (r !== g && state.supply[r] > 0) out.push({ t: 'supply_trade', give: g, get: r });
           }
         }
         for (const c of E.playableCards(state, p)) for (const o of E.playOptions(state, p, c)) out.push(Object.assign({ t: 'play', card: c }, o));
@@ -1065,7 +1098,7 @@
   E.randomAction = function (state, box) {
     const d = E.decision(state);
     if (d.type === 'discard') return { t: 'discard', cards: E.sampleCards(state.players[d.player].hand, d.count, box) };
-    if (d.type === 'main' && E.canTrade(state, d.player) && BH.randInt(box, 12) === 0) {
+    if (d.type === 'main' && E.canOffer(state, d.player) && BH.randInt(box, 12) === 0) {
       // now and then, a random offer to one player or to everyone
       const pl = state.players[d.player];
       const have = RES.filter((r) => pl.hand[r] > 0);
@@ -1078,5 +1111,37 @@
     }
     const list = E.actions(state);
     return list[BH.randInt(box, list.length)];
+  };
+
+  // A game saved, or an online room started, before the bank became the supply, the Longest Road the Longest
+  // Route and Year of Plenty Invention:
+  // rewrite those names in place. Returns true if anything changed; a current game is left alone.
+  function renameCard(list, from, to) {
+    let dirty = false;
+    if (Array.isArray(list)) for (let i = 0; i < list.length; i++) if (list[i] === from) { list[i] = to; dirty = true; }
+    return dirty;
+  }
+  E.migrate = function (state) {
+    if (!state || typeof state !== 'object') return false;
+    let dirty = false;
+    if (state.paired === undefined) { state.paired = (state.players || []).length >= 5; dirty = true; }
+    if (state.p2 === undefined) { state.p2 = null; dirty = true; }
+    // saved before seven and eight players: never the huge island
+    if (state.huge === undefined) { state.huge = false; dirty = true; }
+    if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
+    if (Object.prototype.hasOwnProperty.call(state, 'longestRoad')) {
+      if (!Object.prototype.hasOwnProperty.call(state, 'longestRoute')) state.longestRoute = state.longestRoad;
+      delete state.longestRoad; dirty = true;
+    }
+    for (const k of ['devDeck']) dirty = renameCard(state[k], 'year_of_plenty', 'invention') || dirty;
+    for (const pl of state.players || []) {
+      for (const k of ['dev', 'devNew', 'played']) dirty = renameCard(pl[k], 'year_of_plenty', 'invention') || dirty;
+    }
+    for (const en of state.log || []) {
+      if (!en || typeof en !== 'object') continue;
+      if (en.card === 'year_of_plenty') { en.card = 'invention'; dirty = true; }
+      if (en.kind === 'trade' && en.bank) { en.supply = en.bank; delete en.bank; dirty = true; }
+    }
+    return dirty;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -1,5 +1,5 @@
 /* Traders & Barbarians — dialogs: forced decisions (discards, robbing, every event card decision, Catan for
- * Two's give-back), trading (bank, harbors, gold, other players, both ways), development cards, the generic
+ * Two's give-back), trading (bank, ports, gold, other players, both ways), development cards, the generic
  * chooser, new game (scenario, variants, rivals, island options, live preview), rules and final scores. */
 (function (root) {
   'use strict';
@@ -25,7 +25,7 @@
   const inline = (o) => RES.concat(['gold']).filter((k) => o && o[k]).map((k) => `<span class="ic-n">${icon(k, 'sm')}${o[k]} ${low(k)}</span>`).join(', ') || 'nothing';
   U.inline = inline;
 
-  // pick `count` cards out of `pool` into ui.pick (a hand to discard from, or the bank to take from)
+  // pick `count` cards out of `pool` into ui.pick (a hand to discard from, or the supply to take from)
   function picker(pool, count, verb, poolName) {
     const n = sum(ui.pick);
     let avail = '', chosen = '';
@@ -102,12 +102,12 @@
       case 'discard':
         return {
           title: 'Discard ' + plural(d.count, 'card'), peekable: true,
-          body: `<p>A 7 came up and you hold ${U.handSize(st, me)} cards, more than ${TB.HAND_LIMIT}, so half of them (rounded down) go back to the bank. You choose which.</p>` + picker(pl.hand, d.count, 'Discarding'),
+          body: `<p>A 7 came up and you hold ${U.handSize(st, me)} cards, more than ${TB.HAND_LIMIT}, so half of them (rounded down) go back to the supply. You choose which.</p>` + picker(pl.hand, d.count, 'Discarding'),
           actions: btn('Discard', 'submit-discard', 'primary', sum(ui.pick) === d.count ? '' : 'disabled'),
         };
       case 'steal': {
         const why = d.reason === 'conflict' ? 'Conflict: as the strongest army you take 1 random card from a player of your choice.'
-          : d.reason === 'trade_advantage' ? 'Trade Advantage: as holder of the Longest Road you take 1 random card from a player of your choice.'
+          : d.reason === 'trade_advantage' ? 'Trade Advantage: as holder of the Longest Route you take 1 random card from a player of your choice.'
             : 'More than one player has a building beside the robber. Pick one: you take a random card from their hand without looking.';
         return {
           title: 'Whom do you rob?', peekable: true,
@@ -134,8 +134,8 @@
         const ev = TB.EVENTS[d.ev] || { name: 'Event', text: '' };
         return {
           title: esc(ev.name) + ': take 1 resource', peekable: true,
-          body: `<div class="ev-inline">${Art.eventArt(d.ev, 160, 80)}<p>${esc(ev.text)}</p></div><p class="dlg-label">The bank</p><div class="chips">` +
-            RES.map((k) => chipBtn(k, st.bank[k], 'ev-pick', st.bank[k] > 0 ? '' : 'disabled', 'Take ' + low(k))).join('') + `</div>`,
+          body: `<div class="ev-inline">${Art.eventArt(d.ev, 160, 80)}<p>${esc(ev.text)}</p></div><p class="dlg-label">The supply</p><div class="chips">` +
+            RES.map((k) => chipBtn(k, st.supply[k], 'ev-pick', st.supply[k] > 0 ? '' : 'disabled', 'Take ' + low(k))).join('') + `</div>`,
         };
       }
       case 'event_give':
@@ -194,10 +194,10 @@
     const st = U.state, me = U.me;
     const C = U.safe(() => E().devDef(st, m.card), null) || { name: m.card, text: '' };
     const n = sum(ui.pick);
-    if (m.card === 'year_of_plenty') {
+    if (m.card === 'invention') {
       return {
-        title: 'Play Year of Plenty',
-        body: `<p class="cardtext">${esc(C.text)}</p>` + picker(st.bank, 2, 'Taking', 'The bank') + `<p class="muted">Two of the same kind are fine.</p>`,
+        title: 'Play Invention',
+        body: `<p class="cardtext">${esc(C.text)}</p>` + picker(st.supply, 2, 'Taking', 'The supply') + `<p class="muted">Two of the same kind are fine.</p>`,
         actions: btn('Cancel', 'close-modal') + btn('Take them', 'dev-yop', 'primary', n === 2 ? '' : 'disabled'),
       };
     }
@@ -221,7 +221,7 @@
     ui.mode = null;
     ui.hint = null;
     const opts = U.safe(() => E().playOptions(U.state, U.me, card), []);
-    if (card === 'year_of_plenty' || card === 'monopoly' || opts.length > 1 || (opts.length === 1 && Object.keys(opts[0]).length)) {
+    if (card === 'invention' || card === 'monopoly' || opts.length > 1 || (opts.length === 1 && Object.keys(opts[0]).length)) {
       ui.pick = {};
       ui.pickKey = 'dev';
       ui.modal = { type: 'dev', card };
@@ -232,7 +232,7 @@
   };
 
   // ------------------------------------------------------------ trading
-  const newTrade = () => ({ tab: 'bank', give: null, get: null, og: {}, ow: {}, sent: null });
+  const newTrade = () => ({ tab: 'supply', give: null, get: null, og: {}, ow: {}, sent: null });
 
   /* What has happened to your latest offer, read back from the log. */
   function repliesFor(t) {
@@ -243,7 +243,7 @@
     for (const en of st.log) {
       if (en.n < t.sent.n) continue;
       if (en.kind === 'offer' && en.p === me) { if (started) break; started = true; continue; }
-      if (!started || en.kind !== 'trade' || en.p !== me || en.bank) continue;
+      if (!started || en.kind !== 'trade' || en.p !== me || en.supply) continue;
       const who = en.q != null ? U.pname(en.q) : '';
       if (en.reply === 'accept') out.push({ cls: 'yes', text: who + ' would take it.' });
       else if (en.reply === 'counter') out.push({ cls: 'counter', text: who + ' counters: you give ' + inline(en.give) + ', you get ' + inline(en.get) + '.' });
@@ -265,29 +265,32 @@
     const t = ui.trade;
     const h = st.players[me].hand;
     let body = `<div class="tabs" role="tablist">` +
-      `<button role="tab" class="${t.tab === 'bank' ? 'on' : ''}" data-act="trade-tab" data-tab="bank">Bank and harbors</button>` +
-      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals">${st.players.length > 2 ? 'Other players' : esc(U.nameOf(1 - me))}</button></div>`;
+      `<button role="tab" class="${t.tab === 'supply' ? 'on' : ''}" data-act="trade-tab" data-tab="supply">Supply and ports</button>` +
+      `<button role="tab" class="${t.tab === 'rivals' ? 'on' : ''}" data-act="trade-tab" data-tab="rivals"${st.p2 === me ? ` title="${esc(U.P2_TRADE_WHY)}"` : ''}>${st.players.length > 2 ? 'Other players' : esc(U.nameOf(1 - me))}</button></div>`;
     let actions = '';
     const open = U.safe(() => E_.canTrade(st, me), false);
-    if (t.tab === 'bank') {
+    if (t.tab === 'supply') {
       const ratio = t.give ? E_.tradeRatio(st, me, t.give) : 0;
       body += `<p class="dlg-label">You give (your rate for each)</p><div class="chips">` + RES.map((k) => {
         const r = E_.tradeRatio(st, me, k);
-        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="bank-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
+        return `<button class="chip pickable r-${k}${t.give === k ? ' on' : ''}" data-act="supply-give" data-k="${k}" ${h[k] >= r ? '' : 'disabled'} title="${LABEL[k]}: ${r} for 1">${icon(k)}<b>${h[k]}</b><span>${r}:1</span></button>`;
       }).join('') + `</div><p class="dlg-label">You take 1</p><div class="chips">` + RES.map((k) =>
-        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="bank-get" data-k="${k}" ${k !== t.give && st.bank[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}: ${st.bank[k]} left in the bank">${icon(k)}<b>${st.bank[k]}</b><span>in bank</span></button>`).join('') +
-        (st.coins ? `<button class="chip pickable r-gold${t.get === 'gold' ? ' on' : ''}" data-act="bank-get" data-k="gold" title="Buy 1 gold at your rate">${icon('gold')}<b>${st.players[me].gold || 0}</b><span>gold</span></button>` : '') + `</div>`;
+        `<button class="chip pickable r-${k}${t.get === k ? ' on' : ''}" data-act="supply-get" data-k="${k}" ${k !== t.give && st.supply[k] > 0 ? '' : 'disabled'} title="${LABEL[k]}: ${st.supply[k]} left in the supply">${icon(k)}<b>${st.supply[k]}</b><span>in supply</span></button>`).join('') +
+        (st.coins ? `<button class="chip pickable r-gold${t.get === 'gold' ? ' on' : ''}" data-act="supply-get" data-k="gold" title="Buy 1 gold at your rate">${icon('gold')}<b>${st.players[me].gold || 0}</b><span>gold</span></button>` : '') + `</div>`;
       const ports = Object.keys(U.safe(() => E_.ports(st, me), {}) || {});
       const list = ports.length ? ports.map((p) => (p === 'any' ? '3:1 on anything' : '2:1 ' + low(p))).join(', ') : 'none yet';
-      body += `<p class="muted">The bank always swaps 4 cards of one kind for 1 of your choice. A settlement or city on a harbor improves that: a 3:1 harbor for any kind, a 2:1 harbor for its own resource. Your harbors: ${list}.` +
+      body += `<p class="muted">The supply always swaps 4 cards of one kind for 1 of your choice. A settlement or city on a port improves that: a 3:1 port for any kind, a 2:1 port for its own resource. Your ports: ${list}.` +
         (st.coins ? ` Gold: buy 1 at the same rate, or pay ${TB.GOLD_FOR_RESOURCE} gold for a resource in the Gold panel.` : '') + `</p>`;
       const ready = t.give && t.get && h[t.give] >= ratio && open;
       const what = t.get === 'gold' ? 'gold' : t.get ? low(t.get) : '';
-      actions = btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${what}` : 'Choose what to give and take', 'bank-trade', 'primary', ready ? '' : 'disabled');
+      actions = btn('Done', 'close-modal') + btn(ready ? `Trade ${ratio} ${low(t.give)} for 1 ${what}` : 'Choose what to give and take', 'supply-trade', 'primary', ready ? '' : 'disabled');
     } else {
       const g = sum(t.og, KEYS()), w = sum(t.ow, KEYS());
-      body += offerEditor({ give: t.og, get: t.ow }, 'tr', !open);
-      const ok = g > 0 && w > 0 && open;
+      // player 2 of a paired turn may not trade with other players
+      const p2 = !U.safe(() => (E_.canOfferTrade ? E_.canOfferTrade(st, me) : open), open);
+      if (p2 && open) body += `<p class="warnline tb-p2why">${esc(U.P2_TRADE_WHY)} The Supply and ports tab is open to you.</p>`;
+      body += offerEditor({ give: t.og, get: t.ow }, 'tr', !open || p2);
+      const ok = g > 0 && w > 0 && open && !p2;
       const rivals = st.players.filter((p) => p.id !== me);
       body += `<div class="askrow">` + rivals.map((p) =>
         btn('Offer to ' + esc(p.name) + ` <span class="muted">${plural(U.handSize(st, p.id), 'card')}</span>`, 'tr-ask', 'small' + (rivals.length === 1 ? ' primary' : ''), `data-p="${p.id}"` + (ok ? '' : ' disabled'))).join('') +
@@ -321,13 +324,28 @@
     barbarians: { numberMode: 'Barbarian Attack prints its numbers on the island; tick Shuffle the numbers to deal them at random instead (red numbers never touch).' },
   };
   U.FIXED = FIXED;
+  const RIVAL_WORD = { 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven' };
+  /* How many play: 4 to 8, beside the two-player variant (Catan for Two), which is a game for exactly two:
+   * picking a count switches it off, and ticking it leaves the count aside until it is switched off again. */
+  function playersField(v, count) {
+    const b = (n) => `<button class="choice pcount${!v.two && count === n ? ' on' : ''}" data-act="ng-players" data-n="${n}" aria-pressed="${!v.two && count === n}"><strong>${n}</strong><span class="muted">${n === 4 ? 'the classic table' : n + ' players'}</span></button>`;
+    const note = v.two
+      ? 'Two players (Catan for Two) is ticked above: you play one rival. Picking 4 to 8 switches it off.'
+      : count > 6
+        ? 'Seven or eight: this game\'s own 7–8 box, not an official extension. A bigger island still (44 hexes, 52 in Traders &amp; Barbarians, with more of each scenario\'s pieces), and each turn a second player, four seats on, gets a part to build and trade with the supply. Two players cannot be combined with it.'
+        : count > 4
+          ? 'Five or six: a bigger island (30 hexes, 37 in Traders &amp; Barbarians, with the extension\'s extra pieces), and each turn a second player, three seats on, gets a part to build and trade with the supply. Two players cannot be combined with it.'
+          : 'Pick 5 or 6 for the bigger island and the paired turn of the 5–6 extension, or 7 or 8 for this game\'s own 7–8 box.';
+    return `<div class="field f-players"><span>Players</span><div class="choices pcounts" role="group" aria-label="Number of players">${U.PLAYER_COUNTS.map(b).join('')}</div><p class="muted small" id="ng-pnote">${note}</p></div>`;
+  }
   function newModal(m) {
     const s = U.settings;
     const v = s.variants;
     const scen = s.scenario;
     const fixed = FIXED[scen] || {};
     const colors = Object.keys(Art.COLORS);
-    const key = [m.seed, scen, v.two, s.shuffleTiles, s.shuffleNumbers, s.numberMode, s.shufflePorts, s.fair].join(':');
+    const count = U.playerCount();
+    const key = [m.seed, scen, v.two, v.two ? 2 : count, s.shuffleTiles, s.shuffleNumbers, s.numberMode, s.shufflePorts, s.fair].join(':');
     if (!previewCache[key]) {
       let svg = '', vb = '0 0 100 70';
       try {
@@ -351,23 +369,24 @@
       `<div class="field f-scen"><span>Scenario</span><div class="choices scens">${TB.SCENARIOS.map(sc).join('')}</div></div>` +
       `<div class="field f-var"><span>Variants</span>` +
       check('v.friendlyRobber', 'Friendly robber', 'The robber leaves alone anyone with 2 points or fewer.') +
-      check('v.harbors', 'Harbors (Strongest Ports)', 'Buildings on harbors score toward a 2-point card; you play to 1 point more.') +
+      check('v.ports', 'Harbors (Strongest Ports)', 'Buildings on ports score toward a 2-point card; you play to 1 point more.') +
       check('v.events', 'Event cards', 'A deck of event cards replaces the dice; each card has a number and something happening.') +
-      check('v.two', 'Two players', 'You against one rival, with two neutral colours you build for. Two productions a turn, trade tokens.') + `</div>` +
+      check('v.two', 'Two players', 'You against one rival, with two neutral colours you build for. Two productions a turn, trade tokens.' + (U.playerCount() > 4 ? ' Ticking it switches the table from ' + U.playerCount() + ' players to two.' : '')) + `</div>` +
       `<label class="field"><span>Your name</span><input id="ng-name" type="text" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>` +
       `<div class="field"><span>Your colour</span><div class="swatches">` +
       colors.map((c) => `<button class="swatch${s.color === c ? ' on' : ''}" data-act="ng-color" data-c="${c}" style="--pc:${Art.COLORS[c].fill}" title="${Art.COLORS[c].name}" aria-label="${Art.COLORS[c].name}"></button>`).join('') + `</div></div>` +
+      playersField(v, count) +
       (v.two
         ? `<div class="field"><span>Your rival</span><div class="rivals">${sel(0)}</div><p class="muted small">The two neutral players (grey and green) are built by you and your rival.</p></div>`
-        : `<div class="field"><span>Your three rivals</span><div class="rivals">${sel(0)}${sel(1)}${sel(2)}</div>` +
+        : `<div class="field"><span>Your ${RIVAL_WORD[count - 1] || count - 1} rivals</span><div class="rivals${count > 4 ? ' many' : ''}">${Array.from({ length: count - 1 }, (x, i) => sel(i)).join('')}</div>` +
         `<div class="quick">${btn('All easy', 'ng-all', 'small', 'data-l="easy"')}${btn('All medium', 'ng-all', 'small', 'data-l="medium"')}${btn('All hard', 'ng-all', 'small', 'data-l="hard"')}</div></div>`) +
       `<div class="field f-island"><span>The island</span>` +
-      check('shuffleTiles', 'Shuffle the terrain', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
+      check('shuffleTiles', 'Shuffle the hexes', 'Off: the same island every time. The scenario\'s fixed hexes stay where they are either way.') +
       check('shuffleNumbers', 'Shuffle the numbers', 'Off: the number discs always go down the same way.') +
-      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (A–R)', 'Laid round from a corner towards the centre, skipping hexes without a disc.')}` +
+      `<div class="choices nmodes">${nm('spiral', 'Number discs in a spiral (' + (v.two || count < 5 ? 'A–R' : count > 6 ? 'A–Zq' : 'A–Zc') + ')', 'Laid round from a corner towards the centre, skipping hexes without a disc.')}` +
       nm('random', 'Number discs at random', 'Shuffled anywhere, but the red 6s and 8s never touch.') + `</div>` +
       (fixed.numberMode ? `<p class="muted small">${esc(fixed.numberMode)}</p>` : '') +
-      check('shufflePorts', 'Shuffle the harbors', '') +
+      check('shufflePorts', 'Shuffle the ports', '') +
       check('fair', 'Keep the shuffle fair', 'No terrain clumps, and random discs also avoid twins side by side and over-rich corners.') + `</div>` +
       `<div class="field f-late"><span>Rules</span>` +
       `<label class="field inline"><span>Points to win</span><select id="ng-target" data-bind="target">` +
@@ -375,7 +394,7 @@
       targets.map((n) => `<option value="${n}" ${s.target === n ? 'selected' : ''}>${n}</option>`).join('') + `</select></label>` +
       check('strictPhases', 'Strict turn order', 'Trade first, then build: once you build or buy, no more trading that turn.') + `</div>` +
       `</div><div class="ng-preview"><svg viewBox="${pv.vb}" class="preview-board cl-preview" role="img" aria-label="Preview of the island">${pv.svg}</svg>` +
-      `<p class="scen-now"><b>${esc(TB.SCENARIO_NAMES[scen])}</b>: ${esc(U.SCENARIO_NOTES[scen])} First to ${s.target || dflt} points.</p>` +
+      `<p class="scen-now"><b>${esc(TB.SCENARIO_NAMES[scen])}</b>: ${esc(U.SCENARIO_NOTES[scen])} First to ${s.target || dflt} points.${!v.two && count > 4 ? ` <span class="tb-56">${count} players: ${esc(U.tableNote(scen, count))}.</span>` : ''}</p>` +
       `<div class="quick">${btn('Shuffle again', 'ng-reroll', 'small')}<span class="muted">This is the island you will play on.</span></div></div></div>`;
     const intro = m.first ? `<p class="intro">Five scenarios and four variants for the classic island game. Pick one, gather wood, brick, wool, wheat and ore, and race your rivals to victory. New to it? Read <b>How to play</b>, and press <b>Hint</b> whenever you are unsure.</p>` : '';
     return {
@@ -387,13 +406,12 @@
   // ------------------------------------------------------------ final scores
   function overModal() {
     const st = U.state, E_ = E();
-    const w = st.winner != null ? st.winner : st.cur;
+    const w = st.winner != null ? st.winner : U.actor(st);
     const rows = st.players.slice().sort((a, b) => E_.vp(st, b.id) - E_.vp(st, a.id)).map((p) => {
       const v = U.safe(() => E_.vpBreakdown(st, p.id), {});
-      const names = U.vpNames(st, p.id);
       const items = (v.items || []).reduce((n, it) => n + it.vp, 0);
       return `<tr class="${p.id === w ? 'win' : ''}"><td>${U.pname(p.id)}${p.bot ? ` <span class="muted">${U.LEVEL_LABEL[p.bot] || p.bot}</span>` : ''}` +
-        (names.length ? `<div class="vpreveal">${names.map((n) => `<span class="tag gold">${icon('star', 'sm')} ${esc(n)}</span>`).join(' ')}</div>` : '') +
+        (v.vpCards ? `<div class="vpreveal"><span class="tag gold">${icon('star', 'sm')} Victory Point${v.vpCards > 1 ? ' ×' + v.vpCards : ''}</span></div>` : '') +
         ((v.items || []).length ? `<div class="vpline">${v.items.map((it) => esc(it.label || it.id) + ' ' + (it.vp >= 0 ? '+' : '') + it.vp).join(' · ')}</div>` : '') + `</td>` +
         [v.settlements, v.cities, (v.road || 0) + (v.army || 0) + (v.ports || 0), items, v.vpCards].map((n) => `<td class="num">${n || '·'}</td>`).join('') + `<td class="num total">${E_.vp(st, p.id)}</td></tr>`;
     }).join('');
@@ -532,7 +550,7 @@
     },
     'open-trade'() {
       ui.mode = null;
-      const tab = ui.trade ? ui.trade.tab : 'bank';
+      const tab = ui.trade && U.state.p2 !== U.me ? ui.trade.tab : 'supply'; // player 2 trades with the supply only
       ui.trade = Object.assign(newTrade(), { tab });
       ui.modal = { type: 'trade' };
       U.render();
@@ -590,20 +608,20 @@
       const res = [];
       for (const k of RES) for (let i = 0; i < (ui.pick[k] || 0); i++) res.push(k);
       ui.modal = null;
-      U.act({ t: 'play', card: 'year_of_plenty', res });
+      U.act({ t: 'play', card: 'invention', res });
     },
     'dev-mono'(ds) { ui.modal = null; U.act({ t: 'play', card: 'monopoly', res: ds.k }); },
 
     'trade-tab'(ds) { ui.trade.tab = ds.tab; U.render(); },
-    'bank-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
-    'bank-get'(ds) { ui.trade.get = ds.k; U.render(); },
-    'bank-trade'() {
+    'supply-give'(ds) { ui.trade.give = ds.k; if (ui.trade.get === ds.k) ui.trade.get = null; U.render(); },
+    'supply-get'(ds) { ui.trade.get = ds.k; U.render(); },
+    'supply-trade'() {
       const t = ui.trade;
-      const a = t.get === 'gold' ? { t: 'buy_gold', give: t.give } : { t: 'bank_trade', give: t.give, get: t.get };
+      const a = t.get === 'gold' ? { t: 'buy_gold', give: t.give } : { t: 'supply_trade', give: t.give, get: t.get };
       const ratio = E().tradeRatio(U.state, U.me, t.give);
       U.act(a).then((ok) => {
         const st = U.state;
-        if (ok) U.toast('You trade ' + ratio + ' ' + low(t.give) + ' to the bank for 1 ' + low(t.get) + '.', 'good');
+        if (ok) U.toast('You trade ' + ratio + ' ' + low(t.give) + ' to the supply for 1 ' + low(t.get) + '.', 'good');
         if (ok && t.give && st.players[U.me].hand[t.give] < E().tradeRatio(st, U.me, t.give)) { t.give = null; U.render(); }
       });
     },
@@ -625,7 +643,14 @@
 
     'ng-scen'(ds) { readName(); U.settings.scenario = ds.s; ui.keepScroll = true; U.render(); },
     'ng-color'(ds) { readName(); U.settings.color = ds.c; ui.keepScroll = true; U.render(); },
-    'ng-all'(ds) { readName(); U.settings.levels = [ds.l, ds.l, ds.l]; ui.keepScroll = true; U.render(); },
+    'ng-all'(ds) { readName(); U.settings.levels = U.settings.levels.map(() => ds.l); ui.keepScroll = true; U.render(); },
+    'ng-players'(ds) {
+      readName();
+      U.settings.players = parseInt(ds.n, 10) || 4;
+      U.settings.variants.two = false; // a player count and Catan for Two exclude each other
+      ui.keepScroll = true;
+      U.render();
+    },
     'ng-nums'(ds) { readName(); U.settings.numberMode = ds.m; ui.keepScroll = true; U.render(); },
     'ng-reroll'() { readName(); ui.modal.seed = Math.floor(Math.random() * 4294967296); ui.keepScroll = true; U.render(); },
     'ng-start'() { readName(); const seed = ui.modal.seed; ui.modal = null; U.newGame(seed); },

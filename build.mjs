@@ -48,6 +48,7 @@ const ckScripts = [
   'src/core/engine.js',
   'src/ai/bots.js',
   'src/ui/art.js',
+  'src/ui/chat.js', // BH.Chat: the room chat, the same in all five games
   'src/ui/board.js',
   'src/ui/rules.js',
   'src/ui/app.js',
@@ -77,6 +78,7 @@ const ckPageMenu = ckPage.replace(NAV, NAV + '\n      ' + MENU_LINK);
 const sfScripts = [
   'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
   'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
+  'src/ui/chat.js', // BH.Chat: the room chat, the same in all five games
   'src/sf/core/topology.js',
   'src/sf/core/cards.js',
   'src/sf/core/scenarios.js',
@@ -110,6 +112,7 @@ SF.UI.init();
 const clScripts = [
   'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
   'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
+  'src/ui/chat.js', // BH.Chat: the room chat, the same in all five games
   'src/classic/core/topology.js',
   'src/classic/core/cards.js',
   'src/classic/core/boardgen.js',
@@ -142,6 +145,7 @@ CL.UI.init();
 const epScripts = [
   'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
   'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
+  'src/ui/chat.js', // BH.Chat: the room chat, the same in all five games
   'src/ep/core/topology.js',
   'src/ep/core/cards.js',
   'src/ep/core/boardgen.js',
@@ -177,6 +181,7 @@ const scFiles = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, d
 const tbScripts = [
   'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
   'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
+  'src/ui/chat.js', // BH.Chat: the room chat, the same in all five games
   'src/classic/core/topology.js',
   'src/classic/core/cards.js',
   'src/classic/core/boardgen.js', // CL.GRID, CL.boardInfo, CL.spiralOrder, the fairness checks

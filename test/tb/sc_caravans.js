@@ -31,7 +31,7 @@ const preroll = (st) => { st.phase = 'preroll'; st.dice = null; return st; };
 const T = (st) => E.topo(st);
 const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
 function setHand(st, p, cards) {
-  for (const r of RES) { const n = cards[r] || 0; st.bank[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
+  for (const r of RES) { const n = cards[r] || 0; st.supply[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
 }
 const other = (st, e, v) => (T(st).edges[e].a === v ? T(st).edges[e].b : T(st).edges[e].a);
 const starts = (st) => st.layout.trainStarts.map((s) => s.e);
@@ -49,7 +49,7 @@ test('set-up: 3 unstarted trains at the watering hole, 22 wagons, robber off the
   const st = E.newGame({ seed: 2, scenario: 'caravans' });
   eq([st.trains.length, st.trains.every((t) => !t.edges.length && !t.ended), st.wagonsLeft, st.robber, st.target], [3, true, 22, -1, 12]);
   eq(C.wagonSpots(st).map((s) => s.e), starts(st));
-  eq(E.newGame({ seed: 2, scenario: 'caravans', variants: { harbors: true } }).target, 13);
+  eq(E.newGame({ seed: 2, scenario: 'caravans', variants: { ports: true } }).target, 13);
   ok(E.robberHexes(st).length === 19, 'any land hex once a 7 comes');
 });
 test('no building in the action phase: no voting round', () => {
@@ -83,7 +83,7 @@ test('building a settlement collects a wagon; the voting round goes in turn orde
   // player 0 has nothing to bid: passes automatically. 3 has 2 of 3 votes: a majority
   eq(E.decision(st).type, 'train_place');
   eq(E.decision(st).player, 3);
-  eq([st.vote.bids, st.bank.wool, st.bank.wheat], [{ 0: 0, 1: 1, 2: 0, 3: 2 }, 18, 19], 'bids are paid to the bank (every wool and wheat card is back except player 2s wool)');
+  eq([st.vote.bids, st.supply.wool, st.supply.wheat], [{ 0: 0, 1: 1, 2: 0, 3: 2 }, 18, 19], 'bids are paid to the supply (every wool and wheat card is back except player 2s wool)');
   eq([st.players[1].hand.wool, st.players[3].hand.wheat, st.players[2].hand.wool], [0, 0, 1]);
   eq(E.actions(st).map((a) => a.e), starts(st));
   E.apply(st, { t: 'place_wagon', train: 1, e: starts(st)[1] });
@@ -171,7 +171,7 @@ test('trains grow only at the head, never branch, never share an edge, and end w
   eq(st.trains[0].ended, false, 'the other train goes on');
   ok(!C.wagonSpots(st).some((s) => s.train === 1));
 });
-test('a wagon on a road edge adds 1 to Longest Road; a building with 2 wagon edges is worth 1 more point', () => {
+test('a wagon on a road edge adds 1 to Longest Route; a building with 2 wagon edges is worth 1 more point', () => {
   const st = blank();
   const s0 = starts(st)[0];
   placeDirect(st, 0, s0);
@@ -191,7 +191,7 @@ test('a wagon on a road edge adds 1 to Longest Road; a building with 2 wagon edg
   setHand(st, 0, { wool: 1 });
   E.apply(st, { t: 'offer_trade', to: 1, give: { wool: 1 }, get: { ore: 1 } }); // any action refreshes the awards
   E.apply(st, { t: 'respond', accept: false });
-  eq([st.roadLen[1], st.longestRoad], [5, 1]);
+  eq([st.roadLen[1], st.longestRoute], [5, 1]);
 });
 test('no voting round when no wagon can be placed (supply empty)', () => {
   const st = blank();
@@ -252,6 +252,117 @@ test('building for the neutrals does not collect a wagon by itself; viewFor hide
   ok(!st.flags.sc.wagon);
   placeDirect(st, 0, starts(st)[0]);
   eq(E.viewFor(st, 1).trains, st.trains);
+});
+
+console.log('Merchant Trains with 5 and 6 players');
+const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
+const big = (n, opts) => blank(Object.assign({ players: seatsOf(n) }, opts || {}));
+const freeSpot = (st, p) => {
+  // a settlement spot for p with the road to it laid
+  for (const x of T(st).verts) {
+    if (!E.vertexOk(st, x.id) || st.buildings[x.id] || x.adj.some((u) => st.buildings[u])) continue;
+    if (st.layout.wateringHoles.some((h) => x.hexes.includes(h))) continue;
+    const e = x.edges.find((y) => E.roadEdgeOk(st, y) && st.roads[y] == null);
+    const w = other(st, e, x.id);
+    const e2 = T(st).verts[w].edges.find((y) => y !== e && E.roadEdgeOk(st, y) && st.roads[y] == null);
+    if (e2 == null) continue;
+    const y = other(st, e2, w);
+    if (st.buildings[w] || st.buildings[y] || T(st).verts[y].adj.some((u) => st.buildings[u])) continue;
+    st.roads[e] = p; st.roads[e2] = p; B(st, y, p);
+    if (!E.settlementSpots(st, p).includes(x.id)) { st.roads[e] = null; st.roads[e2] = null; st.buildings[y] = null; continue; }
+    return x.id;
+  }
+  return -1;
+};
+test('set-up 5-6: six unstarted trains (three at each watering hole), 33 wagons, robber off the board', () => {
+  for (const n of [5, 6]) {
+    const st = E.newGame({ seed: 2, scenario: 'caravans', players: seatsOf(n) });
+    eq([st.trains.length, st.trains.every((t) => !t.edges.length && !t.ended), st.wagonsLeft, st.robber, st.target], [6, true, 33, -1, 12]);
+    eq(C.wagonSpots(st).map((s) => s.e), starts(st));
+    eq(st.layout.trainStarts.map((s) => s.hole), [0, 1, 2, 3, 4, 5].map((i) => st.layout.wateringHoles[i < 3 ? 0 : 1]));
+  }
+});
+test('player 2 builds a settlement: they hold their own voting round as the active player, after player 1\'s', () => {
+  for (const n of [5, 6]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    const v1 = freeSpot(st, 0);
+    setHand(st, 0, { wood: 1, brick: 1, wool: 1, wheat: 1 });
+    E.apply(st, { t: 'build_settlement', v: v1 });
+    const v2 = freeSpot(st, p2);
+    setHand(st, p2, { wood: 1, brick: 1, wool: 2, wheat: 1 });
+    E.apply(st, { t: 'end_turn' });
+    // player 1's round: bids in order from player 1; nobody holds wool or wheat but player 2
+    eq(E.decision(st), { type: 'train_bid', player: p2 });
+    E.apply(st, { t: 'bid', wool: 0, wheat: 0 });
+    eq(E.decision(st), { type: 'train_place', player: 0, count: 1, distinct: false, exclude: [] });
+    E.apply(st, { t: 'place_wagon', train: 0, e: starts(st)[0] });
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    E.apply(st, { t: 'build_settlement', v: v2 });
+    E.apply(st, { t: 'end_turn' });
+    eq([st.phase, E.decision(st).type, E.decision(st).player], ['endturn', 'train_bid', p2], 'player 2 bids first in their own round');
+    E.apply(st, { t: 'bid', wool: 1 });
+    // a majority (the only bid): player 2 places the wagon, any of the six locations
+    eq(E.decision(st).player, p2);
+    ok(E.actions(st).some((a) => a.train === 4));
+    E.apply(st, { t: 'place_wagon', train: 4, e: starts(st)[4] });
+    eq([st.phase, st.cur, st.p2, st.wagonsLeft], ['preroll', 1, null, 31]);
+  }
+});
+test('nobody bids in player 2\'s round: player 2, the active player, places the wagon', () => {
+  const st = big(5);
+  const p2 = E.second(st);
+  E.apply(st, { t: 'end_turn' });
+  st.flags.sc.wagon = true;
+  E.apply(st, { t: 'end_turn' });
+  eq(E.decision(st).type, 'train_place');
+  eq(E.decision(st).player, p2);
+});
+test('trains of both watering holes merge when they meet', () => {
+  const st = big(6);
+  // grow train 0 toward the second hole's trains with direct placements until it meets one
+  const holes = st.layout.wateringHoles;
+  placeDirect(st, 3, starts(st)[3]);
+  let guard = 0;
+  while (!st.trains[0].ended && guard++ < 30) {
+    const opts = C.wagonSpots(st).filter((s) => s.train === 0);
+    if (!opts.length) break;
+    // pick the step closest to the head of train 3
+    const tx = T(st).verts[st.trains[3].head];
+    opts.sort((a, b) => { const d = (e) => { const ed = T(st).edges[e]; return Math.hypot(ed.x - tx.x, ed.y - tx.y); }; return d(a.e) - d(b.e); });
+    placeDirect(st, 0, opts[0].e);
+  }
+  ok(st.trains[0].ended, 'train 0 ended on meeting another train');
+  void holes;
+});
+
+console.log('Merchant Trains with 7 and 8 players');
+test('set-up 7-8: nine unstarted trains (three at each of three watering holes), 44 wagons, robber off the board, 43 cards', () => {
+  for (const n of [7, 8]) {
+    const st = E.newGame({ seed: 2, scenario: 'caravans', players: seatsOf(n) });
+    eq([st.trains.length, st.trains.every((t) => !t.edges.length && !t.ended), st.wagonsLeft, st.robber, st.target, st.devDeck.length], [9, true, 44, -1, 12, 43]);
+    eq(C.wagonSpots(st).map((s) => s.e), starts(st));
+    eq(st.layout.trainStarts.map((s) => s.hole), [0, 0, 0, 1, 1, 1, 2, 2, 2].map((i) => st.layout.wateringHoles[i]));
+  }
+});
+test('7-8: player 2 (four seats on) holds their own voting round and may start a train at the third watering hole', () => {
+  for (const n of [7, 8]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    eq(p2, 4);
+    const v2 = freeSpot(st, p2);
+    setHand(st, p2, { wood: 1, brick: 1, wool: 2, wheat: 1 });
+    E.apply(st, { t: 'end_turn' });
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    E.apply(st, { t: 'build_settlement', v: v2 });
+    E.apply(st, { t: 'end_turn' });
+    eq([E.decision(st).type, E.decision(st).player], ['train_bid', p2]);
+    E.apply(st, { t: 'bid', wool: 1 });
+    eq(E.decision(st).player, p2);
+    ok(E.actions(st).some((a) => a.train === 8), 'any of the nine trains');
+    E.apply(st, { t: 'place_wagon', train: 8, e: starts(st)[8] });
+    eq([st.phase, st.cur, st.p2, st.wagonsLeft], ['preroll', 1, null, 43]);
+  }
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

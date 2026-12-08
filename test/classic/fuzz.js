@@ -1,5 +1,7 @@
 // Oakhaven (classic island game) random-play fuzz test: random legal actions over many seeds, in both
-// number modes, with and without strict phases and for three or four players, checking the rules'
+// number modes, with and without strict phases and for three to eight players (five and six are paired: every turn has a
+// second part for player 2, and they play on the 30-hex island with the bigger supply and development deck; seven and eight
+// play this game's own 7-8 box, the 44-hex island, with player 2 four seats on), checking the rules'
 // invariants after every single action. Loads only the rules engine, never the bots.
 // Usage: node test/classic/fuzz.js [games] [maxActions]
 const CL = require('./load-engine.js');
@@ -36,20 +38,21 @@ function check(state, where) {
   const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
   const topo = E.topo(state);
   const n = state.players.length;
-  // cards: 19 of each resource in the bank and hands together
+  const box = CL.boxFor(n);
+  // cards: 19 of each resource in the supply and hands together (24 with five or six players)
   for (const r of RES) {
-    let total = state.bank[r];
-    if (state.bank[r] < 0) bad('negative bank ' + r);
+    let total = state.supply[r];
+    if (state.supply[r] < 0) bad('negative bank ' + r);
     for (const p of state.players) {
       if (!Number.isInteger(p.hand[r]) || p.hand[r] < 0) bad('bad hand ' + r);
       total += p.hand[r];
     }
-    if (total !== CL.BANK_START[r]) bad('card count drift for ' + r + ': ' + total);
+    if (total !== box.supply[r]) bad('card count drift for ' + r + ': ' + total);
   }
-  // development cards: deck + hands + this turn's + played (knights, progress) + victory point cards = 25
+  // development cards: deck + hands + this turn's + played (knights, progress) + victory point cards = 25 (34 with five or six players)
   let dev = state.devDeck.length;
   for (const p of state.players) dev += p.dev.length + p.devNew.length + p.vpCards + p.played.length;
-  if (dev !== 25) bad('development cards drifted: ' + dev);
+  if (dev !== CL.devDeckList(n).length) bad('development cards drifted: ' + dev);
   const perKind = {};
   for (const c of state.devDeck) perKind[c] = (perKind[c] || 0) + 1;
   for (const p of state.players) {
@@ -59,7 +62,7 @@ function check(state, where) {
     if (p.knights !== p.played.filter((c) => c === 'knight').length) bad('knight count');
     for (const c of p.dev.concat(p.devNew)) if (c === 'knight' && !CL.DEV.knight) bad('?');
   }
-  for (const id of CL.DEV_IDS) if ((perKind[id] || 0) !== CL.DEV[id].n) bad('development card kind drift for ' + id + ': ' + perKind[id]);
+  for (const id of CL.DEV_IDS) if ((perKind[id] || 0) !== box.dev[id]) bad('development card kind drift for ' + id + ': ' + perKind[id]);
   // pieces
   for (const p of state.players) {
     const pc = E.pieces(state, p.id);
@@ -93,16 +96,29 @@ function check(state, where) {
     let vp = pl.vpCards;
     for (const b of state.buildings) if (b && b.p === pl.id) vp += b.type === 'city' ? 2 : 1;
     if (state.largestArmy === pl.id) vp += 2;
-    if (state.longestRoad === pl.id) vp += 2;
+    if (state.longestRoute === pl.id) vp += 2;
     if (vp !== E.vp(state, pl.id)) bad('vp mismatch for ' + pl.id);
     if (E.publicVp(state, pl.id) !== vp - pl.vpCards) bad('public vp');
   }
-  // the winner, and only the winner, reaches the target on their own turn
+  // paired players: only five to eight players have a player 2, three on from player 1 in turn order (four with seven or eight)
+  if (state.paired !== (n >= 5)) bad('paired flag');
+  if (state.huge !== (n >= 7)) bad('huge flag');
+  const off = n >= 7 ? 4 : 3;
+  if (state.p2 != null && (!state.paired || state.p2 !== E.orderFrom(state, state.cur)[off] || state.phase !== 'main')) bad('player 2 out of place: ' + state.p2);
+  if (E.second(state) !== (n >= 5 ? E.orderFrom(state, state.cur)[off] : -1)) bad('E.second');
+  if (E.actor(state) !== (state.p2 != null ? state.p2 : state.cur)) bad('E.actor');
+  if (state.grid.length !== (n >= 7 ? 70 : n >= 5 ? 52 : 37)) bad('island size does not match the player count');
+  for (const x of state.hexes) if (x.terrain === 'sea' && x.num) bad('number on the sea');
+  const lands = state.hexes.filter((x) => x.terrain !== 'sea');
+  if (lands.length !== (n >= 7 ? 44 : n >= 5 ? 30 : 19)) bad('land hexes: ' + lands.length);
+  if (state.ports.length !== (n >= 7 ? 13 : n >= 5 ? 11 : 9)) bad('ports: ' + state.ports.length);
+  // the winner, and only the winner, reaches the target on their own turn (player 1, or player 2 in their part)
   if (state.phase === 'over') {
-    if (state.winner !== state.cur) bad('winner is not the player whose turn it is');
+    if (state.winner !== state.cur && state.winner !== E.second(state)) bad('winner is neither player 1 nor player 2');
+    if (state.p2 != null) bad('player 2 still marked after the game ended');
     if (E.vp(state, state.winner) < state.target) bad('winner below target');
     if (state.pending.length) bad('pending decisions after the game ended');
-  } else if (state.phase !== 'setup' && E.vp(state, state.cur) >= state.target) bad('current player has ' + E.vp(state, state.cur) + ' points and the game has not ended');
+  } else if (state.phase !== 'setup' && E.vp(state, E.actor(state)) >= state.target) bad('current player has ' + E.vp(state, E.actor(state)) + ' points and the game has not ended');
   // Largest Army: at least 3, and nobody has more; unheld only while nobody has 3
   const mk = Math.max.apply(null, state.players.map((p) => p.knights));
   if (state.largestArmy != null) {
@@ -110,7 +126,7 @@ function check(state, where) {
     if (k < CL.ARMY_MIN) bad('army holder below 3');
     if (k !== mk) bad('army holder is not (tied for) the largest');
   } else if (mk >= CL.ARMY_MIN) bad('nobody holds the army although a player has ' + mk + ' knights');
-  // Longest Road: cached lengths must be right (checked whenever the roads or buildings changed)
+  // Longest Route: cached lengths must be right (checked whenever the roads or buildings changed)
   const sig = state.roads.join() + '|' + state.buildings.map((b) => (b ? b.p + b.type[0] : '')).join();
   if (sig !== state._sig) {
     for (const pl of state.players) {
@@ -122,16 +138,18 @@ function check(state, where) {
   }
   const lens = state.roadLen;
   const max = Math.max.apply(null, lens);
-  if (state.longestRoad != null) {
-    if (lens[state.longestRoad] < CL.ROAD_MIN) bad('road holder below 5');
-    if (lens[state.longestRoad] !== max) bad('road holder is not (tied for) the longest');
-  } else if (max >= CL.ROAD_MIN && lens.filter((l) => l === max).length === 1) bad('a sole longest road of ' + max + ' holds no card');
+  if (state.longestRoute != null) {
+    if (lens[state.longestRoute] < CL.ROAD_MIN) bad('road holder below 5');
+    if (lens[state.longestRoute] !== max) bad('road holder is not (tied for) the longest');
+  } else if (max >= CL.ROAD_MIN && lens.filter((l) => l === max).length === 1) bad('a sole longest route of ' + max + ' holds no card');
   // decisions and pending queue
   const d = E.decision(state);
   if (state.phase !== 'over' && !(d.player >= 0 && d.player < n)) bad('decision has no player: ' + JSON.stringify(d));
   for (const q of state.pending) if (!(q.player >= 0 && q.player < n)) bad('pending decision without player');
-  if (state.phase !== 'over' && state.phase !== 'setup' && !state.pending.length && d.player !== state.cur) bad('main decision for a player who is not on turn');
-  if (state.devDeck.length > 25) bad('deck grew');
+  if (state.phase !== 'over' && state.phase !== 'setup' && !state.pending.length && d.player !== E.actor(state)) bad('main decision for a player who is not on turn');
+  if (state.p2 != null && !state.pending.length && !d.paired) bad('decision in player 2 part lacks paired');
+  if (state.p2 == null && d.paired) bad('paired flag on a player 1 decision');
+  if (state.devDeck.length > CL.devDeckList(n).length) bad('deck grew');
 }
 
 // the information boundary: a player's view shows rivals only as counts
@@ -178,25 +196,25 @@ const junk = [
   { t: 'build_road', e: -1 }, { t: 'build_road', e: 99999 }, { t: 'build_settlement', v: null }, { t: 'build_city', v: {} },
   { t: 'move_robber', hex: -1 }, { t: 'move_robber', hex: 1.5 }, { t: 'steal', target: 'a' }, { t: 'steal' },
   { t: 'discard' }, { t: 'discard', cards: null }, { t: 'discard', cards: { wood: -1 } }, { t: 'discard', cards: { gold: 1 } }, { t: 'discard', cards: { wood: 1.5 } },
-  { t: 'bank_trade' }, { t: 'bank_trade', give: 'wood', get: 'wood' }, { t: 'bank_trade', give: {}, get: [] }, { t: 'bank_trade', give: 'x', get: 'y' },
+  { t: 'supply_trade' }, { t: 'supply_trade', give: 'wood', get: 'wood' }, { t: 'supply_trade', give: {}, get: [] }, { t: 'supply_trade', give: 'x', get: 'y' },
   { t: 'offer_trade' }, { t: 'offer_trade', to: 'everyone', give: { wood: 1 }, get: { ore: 1 } }, { t: 'offer_trade', to: { a: 1 }, give: { wood: 1 }, get: { ore: 1 } },
   { t: 'offer_trade', to: 1, give: null, get: null }, { t: 'offer_trade', to: 1, give: { wood: 1 }, get: { wood: 1 } }, { t: 'offer_trade', to: [0, 1, 2, 3], give: { wood: 'a' }, get: { ore: 1 } },
   { t: 'respond' }, { t: 'respond', accept: true, counter: 5 }, { t: 'respond', accept: false, counter: { give: null, get: null } }, { t: 'respond', accept: true, counter: {} },
   { t: 'respond', accept: false, counter: { give: { wood: 1 }, get: { wood: 1 } } }, { t: 'choose_trade', pick: 99 }, { t: 'choose_trade', pick: 'z' },
-  { t: 'play' }, { t: 'play', card: 'victory_point' }, { t: 'play', card: 'monopoly' }, { t: 'play', card: 'monopoly', res: [] }, { t: 'play', card: 'year_of_plenty', res: 'wood' },
-  { t: 'play', card: 'year_of_plenty', res: ['wood'] }, { t: 'play', card: 'year_of_plenty', res: [{}, null] }, { t: 'play', card: '__proto__' },
+  { t: 'play' }, { t: 'play', card: 'victory_point' }, { t: 'play', card: 'monopoly' }, { t: 'play', card: 'monopoly', res: [] }, { t: 'play', card: 'invention', res: 'wood' },
+  { t: 'play', card: 'invention', res: ['wood'] }, { t: 'play', card: 'invention', res: [{}, null] }, { t: 'play', card: '__proto__' },
   { t: 'skip' }, { t: 'roll', fixed: [9, 9] }, { t: 'roll', fixed: 'ab' },
 ];
 
-let finished = 0, totalActions = 0, turns = 0, sevens = 0, robbed = 0, trades = 0, tradeOffers = 0, probes = 0;
+let finished = 0, totalActions = 0, turns = 0, sevens = 0, robbed = 0, trades = 0, tradeOffers = 0, probes = 0, p2Probes = 0, p2Actions = 0, pairedGames = 0, hugeGames = 0;
 const types = {}, byMode = {}, awards = { army: 0, road: 0 };
 const t0 = Date.now();
 for (let g = 0; g < games; g++) {
   const mode = g % 2 ? 'random' : 'spiral';
   const shuffle = g % 3 !== 0;
   const strict = g % 5 === 4;
-  const nPlayers = g % 4 === 3 ? 3 : 4;
-  const defs = ['Ann', 'Bo', 'Cy', 'Di'].slice(0, nPlayers).map((nm, i) => ({ name: nm, color: ['crimson', 'azure', 'ivory', 'violet'][i] }));
+  const nPlayers = g % 8 === 5 ? 5 : g % 8 === 7 ? 6 : g % 16 === 1 ? 7 : g % 16 === 9 ? 8 : g % 4 === 3 ? 3 : 4;
+  const defs = ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Fay', 'Gil', 'Hal'].slice(0, nPlayers).map((nm, i) => ({ name: nm, color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber', 'teal', 'rose'][i] }));
   const state = E.newGame({
     seed: 9000 + g, players: defs, strictPhases: strict, target: g % 17 === 16 ? 6 : 10,
     board: { shuffleTiles: shuffle, shuffleNumbers: shuffle, shufflePorts: shuffle, numberMode: mode, fair: g % 7 !== 6 },
@@ -205,6 +223,13 @@ for (let g = 0; g < games; g++) {
   let n = 0, last = null;
   try {
     check(state, 'start');
+    // the island is made of exactly the box's tiles, discs and ports (the 7-8 box: 44 tiles, 42 discs, 13 ports)
+    const set = CL.boxFor(nPlayers), sorted = (xs) => JSON.stringify(xs.slice().sort());
+    const landHexes = state.hexes.filter((x) => x.terrain !== 'sea');
+    if (sorted(landHexes.map((x) => x.terrain)) !== sorted(set.tiles)) throw new Error('the tiles are not the box\'s');
+    if (sorted(landHexes.filter((x) => x.num).map((x) => x.num)) !== sorted(set.numbers)) throw new Error('the discs are not the box\'s');
+    if (sorted(state.ports.map((p) => p.type)) !== sorted(set.ports)) throw new Error('the ports are not the box\'s');
+    if (nPlayers >= 7) hugeGames++;
     for (; n < maxActions && state.phase !== 'over'; n++) {
       const d = E.decision(state);
       let a = choose(state, box);
@@ -230,6 +255,24 @@ for (let g = 0; g < games; g++) {
           probes++;
         }
       }
+      // in player 2's part, offers and rolls are refused outright and never listed
+      if (state.p2 != null && d.type === 'main') {
+        if (E.actions(state).some((x) => x.t === 'offer_trade' || x.t === 'roll')) throw new Error('player 2 is offered an offer or a roll');
+        if (a.t === 'offer_trade' || a.t === 'roll') throw new Error('player 2 policy chose ' + a.t);
+        if (BH.rand(box) < 0.1) {
+          const before = JSON.stringify(E.clone(state, false));
+          for (const bad of [{ t: 'offer_trade', to: 'all', give: { wood: 1 }, get: { ore: 1 } }, { t: 'offer_trade', to: state.cur, give: { wood: 1 }, get: { ore: 1 } }, { t: 'roll' }]) {
+            const c = E.clone(state, false);
+            c.log = [];
+            let refused = false;
+            try { E.apply(c, bad); } catch (err) { if (!err.rule) throw err; refused = true; }
+            if (!refused) throw new Error('player 2 was allowed ' + JSON.stringify(bad));
+          }
+          if (JSON.stringify(E.clone(state, false)) !== before) throw new Error('probe changed the state');
+          p2Probes++;
+        }
+      }
+      if (state.p2 != null && d.type === 'main') p2Actions++;
       last = a;
       types[a.t] = (types[a.t] || 0) + 1;
       if (a.t === 'roll') { /* tally below */ }
@@ -245,19 +288,20 @@ for (let g = 0; g < games; g++) {
     console.error(err.stack);
     process.exit(1);
   }
+  if (state.paired) pairedGames++;
   totalActions += n;
   turns += state.turn;
   sevens += state.rolls[7];
   robbed += state.log.filter((l) => l.kind === 'robber').length;
   trades += state.log.filter((l) => l.kind === 'trade' && l.accepted).length;
   awards.army += state.largestArmy != null ? 1 : 0;
-  awards.road += state.longestRoad != null ? 1 : 0;
+  awards.road += state.longestRoute != null ? 1 : 0;
   const m = (byMode[mode] = byMode[mode] || { games: 0, finished: 0 });
   m.games++;
   if (state.phase === 'over') { finished++; m.finished++; }
 }
-console.log(`${games} games, ${totalActions} actions, ${finished} finished, avg ${(turns / games).toFixed(0)} turns, ${sevens} sevens, ${robbed} robber moves, ${trades} player trades (${tradeOffers} offers), ${probes} refused probes, ${Date.now() - t0} ms`);
-console.log('  ' + Object.keys(byMode).map((k) => k + ': ' + byMode[k].finished + '/' + byMode[k].games + ' finished').join(', ') + `; games ending with Largest Army ${awards.army}, Longest Road ${awards.road}`);
+console.log(`${games} games, ${totalActions} actions, ${finished} finished, avg ${(turns / games).toFixed(0)} turns, ${sevens} sevens, ${robbed} robber moves, ${trades} player trades (${tradeOffers} offers), ${probes} refused probes, ${pairedGames} paired games (${hugeGames} of seven or eight; ${p2Actions} player-2 actions, ${p2Probes} player-2 refusals), ${Date.now() - t0} ms`);
+console.log('  ' + Object.keys(byMode).map((k) => k + ': ' + byMode[k].finished + '/' + byMode[k].games + ' finished').join(', ') + `; games ending with Largest Army ${awards.army}, Longest Route ${awards.road}`);
 console.log(Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join('  '));
 if (finished < games) {
   console.error('FAILED: ' + (games - finished) + ' game(s) did not terminate within ' + maxActions + ' actions');

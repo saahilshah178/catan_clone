@@ -10,6 +10,12 @@
 //   Traders & Barbarians: wagon upgrade, the wagon move (wheat, a rival's road and its fee, drive-off and the
 //   barbarian's new side, delivery and pickup), Swift Journey's second move, barbarian moves after a 7 (with a
 //   steal) and a Knight, and Catan for Two's commodity -> barbarian action.
+//   Five and six players: two castles, the 37-hex Traders island with its seven commodity hexes and stacks, the
+//   human as player 2 (moving knights, and upgrading and driving the wagon, at the end of their part), the
+//   bigger islands on a phone, and a whole 6-player game of each.
+//   Seven and eight players (this game's own 7–8 box): three castles on the 44-hex island, the 52-hex Traders
+//   island with eight commodity hexes and four barbarians, player 2 four seats on, both on a phone, and a whole
+//   game of each for 7 and for 8.
 // Usage: node test/tb/flows_sc2.js [seed]      (SHOTS=dir for the screenshots; default: no screenshots)
 const path = require('path');
 const fs = require('fs');
@@ -58,20 +64,21 @@ const SHOTS = process.env.SHOTS || '';
   const toMain = (opts) => ev((opts) => {
     const U = TB.UI, E = TB.E;
     U.ui.modal = null;
-    Object.assign(U.settings, { speed: 'instant', strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario, variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, opts.variants || {}) });
+    Object.assign(U.settings, { speed: 'instant', players: opts.players || 4, strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario, variants: Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, opts.variants || {}) });
     U.newGame(opts.seed || 99);
     clearTimeout(U.ui.timer);
     const st = U.state, box = { rng: 5 };
     let n = 0;
-    while (n++ < 4000) {
+    while (n++ < 6000) {
       const d = E.decision(st);
-      if (d.player === 0 && d.type === (opts.stop || 'main') && st.turn >= (opts.turn || 1)) break;
+      // opts.p2: stop when the human is player 2 of a paired turn
+      if (d.player === 0 && d.type === (opts.stop || 'main') && st.turn >= (opts.turn || 1) && (!opts.p2 || d.paired)) break;
       let a = d.type === 'main' ? { t: 'end_turn' } : E.randomAction(st, box);
       if (a.t === 'offer_trade' || (a.t === 'respond' && a.counter)) a = d.type === 'main' ? { t: 'end_turn' } : { t: 'respond', accept: false };
       E.apply(st, a);
     }
     const me = st.players[0];
-    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(-me.hand[k], Math.min(want, st.bank[k])); st.bank[k] -= m; me.hand[k] += m; }
+    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(-me.hand[k], Math.min(want, st.supply[k])); st.supply[k] -= m; me.hand[k] += m; }
     U.ui.logN = st.seq; U.ui.mode = null; U.ui.trade = null; U.ui.modalHTML = ''; U.render();
     return E.decision(st).type;
   }, opts);
@@ -442,6 +449,123 @@ const SHOTS = process.env.SHOTS || '';
   const cb = await ev((a) => ({ cargo: TB.UI.state.players[0].wagon.cargo, at: a && TB.UI.state.barbarians.includes(a.to), mode: TB.UI.ui.mode }), ca);
   note('Catan for Two: "Spend commodity: move a barbarian" (pick it, then a side with no road)', ca && cb.cargo === null && cb.at && !cb.mode, JSON.stringify([ca, cb]));
 
+
+  // ================================================================ FIVE AND SIX PLAYERS
+  console.log('Five and six players');
+  // Barbarian Attack for six: two castles and two deserts; as player 2 you move your knights at the end of your part
+  await toMain({ scenario: 'barbarians', seed: seed0 + 30, turn: 3, players: 6, p2: true, hand: 3 });
+  const bb6 = await ev(() => { const st = TB.UI.state, L = st.layout; return { castles: (L.castles || []).length, drawn: document.querySelectorAll('#board .t-castle').length, deserts: (L.deserts || []).length, coastal: L.coastal.length, rows: document.querySelectorAll('#standings .prow').length, coast: document.querySelectorAll('#scp-tbb-knights .tbb-coast li').length }; });
+  note('Barbarian Attack for six: two castles drawn, two deserts, twelve coastal hexes in the coast watch, six standings rows', bb6.castles === 2 && bb6.drawn === 2 && bb6.deserts === 2 && bb6.coastal === 12 && bb6.coast === 12 && bb6.rows === 6, JSON.stringify(bb6));
+  const kn6 = await ev(() => {
+    const st = TB.UI.state, T = TB.topo(st.grid, st.extras), m = TB.SC.barbarians;
+    st.knights = st.knights || {};
+    const castle = new Set([].concat(...st.layout.castleEdges.map((c) => c.edges)));
+    for (let e = 0; e < T.edges.length; e++) {
+      if (castle.has(e) || st.knights[e] != null) continue;
+      if (!T.edges[e].hexes.some((h) => st.hexes[h].terrain !== 'sea')) continue;
+      st.knights[e] = 0;
+      if (m.knightDests(st, e, 3).length) { TB.UI.render(); return e; }
+      delete st.knights[e];
+    }
+    return null;
+  });
+  const p2b = await ev(() => ({ banner: (document.querySelector('#banner strong') || {}).textContent, end: (document.querySelector('#build [data-act="end"]') || {}).textContent, roll: !!document.querySelector('[data-act="roll"]') }));
+  await go('#banner [data-act="end"]');
+  const kd = await dec();
+  let moved = false;
+  if (kd.type === 'knights' && kd.player === 0) {
+    if (await has(`#board .tgt-e[data-e="${kn6}"]`)) await go(`#board [data-e="${kn6}"]`);
+    const to = await ev(() => { const el = document.querySelector('#board .tgt-e.tbb-go'); return el ? +el.dataset.e : null; });
+    if (to != null) { await go(`#board [data-e="${to}"]`); moved = await ev((to) => TB.UI.state.knights[to] === 0, to); }
+    if ((await dec()).type === 'knights') await go('#banner [data-act="tbb-done"]');
+  }
+  note('Barbarian Attack as player 2: "Your part as player 2", no roll; ending the part moves your knights on the board', /player 2/.test(p2b.banner) && /End your part/.test(p2b.end) && !p2b.roll && kd.type === 'knights' && kd.player === 0 && moved, JSON.stringify({ p2b, kd, kn6, moved }));
+  await shot('ba-56-1360');
+
+  // Traders & Barbarians for six: the 37-hex island, seven commodity hexes, three named stacks in the frame
+  await toMain({ scenario: 'traders', seed: seed0 + 31, turn: 3, players: 6, p2: true, hand: 4 });
+  const tr6 = await ev(() => {
+    const st = TB.UI.state;
+    const land = st.hexes.filter((h) => h.terrain !== 'sea').length;
+    return { land, com: document.querySelectorAll('#board .t-quarry, #board .t-glassworks, #board .t-ccastle').length, stacks: document.querySelectorAll('#board .tbt-stack').length, tags: document.querySelectorAll('#board .tbt-tag').length, names: Array.from(document.querySelectorAll('#board .tbt-sn')).map((x) => x.textContent), dev: (document.querySelector('[data-act="buy-dev"] em') || {}).textContent };
+  });
+  note('Traders & Barbarians for six: 37 land hexes, seven commodity hexes with their wants tags, three named stacks, a 37-card deck', tr6.land === 37 && tr6.com === 7 && tr6.tags === 7 && tr6.stacks === 3 && tr6.names.length === 3 && /\/37$/.test(tr6.dev), JSON.stringify(tr6));
+  const lv0 = await ev(() => TB.UI.state.players[0].wagon.level);
+  await go('#scp-tbt-wagon [data-act="tbt-upgrade"]');
+  const lv1 = await ev(() => TB.UI.state.players[0].wagon.level);
+  await go('#banner [data-act="end"]');
+  const wd = await dec();
+  let drove = false;
+  if (wd.type === 'wagon' && wd.player === 0) {
+    const v0 = await ev(() => TB.UI.state.players[0].wagon.v);
+    const tv = await ev(() => { const el = document.querySelector('#board .tgt-v'); return el ? +el.dataset.v : null; });
+    if (tv != null) { await go(`#board [data-v="${tv}"]`); drove = (await ev(() => TB.UI.state.players[0].wagon.v)) !== v0; }
+    for (let i = 0; i < 4 && (await dec()).type === 'wagon' && (await dec()).player === 0; i++) await go('#banner [data-act="tbt-stop"]');
+    if ((await dec()).type === 'deliver') await go('.dialog [data-act="tbt-deliver"][data-yes="1"]');
+  }
+  note('Traders & Barbarians as player 2: upgrade the wagon from its panel, then drive it at the end of your part', lv1 === lv0 + 1 && wd.type === 'wagon' && wd.player === 0 && drove, JSON.stringify({ lv0, lv1, wd, drove }));
+  await shot('tr-56-1360');
+
+  // the bigger islands on a phone
+  await page.setViewportSize({ width: 390, height: 844 });
+  const ph = [];
+  for (const sc of ['barbarians', 'traders']) {
+    await toMain({ scenario: sc, seed: seed0 + 32, turn: 2, players: 6 });
+    const bb = await ev(() => { const r = document.querySelector('#board').getBoundingClientRect(); return { l: r.left, r: r.right, w: innerWidth, sw: document.documentElement.scrollWidth }; });
+    if (bb.l < 0 || bb.r > bb.w + 0.5 || bb.sw > bb.w + 1) ph.push(sc + JSON.stringify(bb));
+    await shot(sc + '-56-390', true);
+  }
+  note('phone (390px): the 5–6 islands of both scenarios fit, nothing scrolls sideways', !ph.length, ph.join());
+  await page.setViewportSize({ width: 1360, height: 900 });
+
+  // ================================================================ SEVEN AND EIGHT PLAYERS
+  console.log('Seven and eight players');
+  // Barbarian Attack for eight: three castles, one desert, sixteen coastal hexes; as player 2 (four seats on) the knights move at the end of the part
+  await toMain({ scenario: 'barbarians', seed: seed0 + 40, turn: 3, players: 8, p2: true, hand: 3 });
+  const bb8 = await ev(() => { const st = TB.UI.state, L = st.layout; return { castles: (L.castles || []).length, drawn: document.querySelectorAll('#board .t-castle').length, deserts: st.hexes.filter((h) => h.terrain === 'desert').length, coastal: L.coastal.length, rows: document.querySelectorAll('#standings .prow').length, coast: document.querySelectorAll('#scp-tbb-knights .tbb-coast li').length, cur: st.cur, supply: st.barbSupply }; });
+  const p2b8 = await ev(() => ({ banner: (document.querySelector('#banner strong') || {}).textContent, end: (document.querySelector('#build [data-act="end"]') || {}).textContent }));
+  await go('#banner [data-act="end"]');
+  const kd8 = await dec();
+  if (kd8.type === 'knights' && kd8.player === 0) await go('#banner [data-act="tbb-done"]');
+  note('Barbarian Attack for eight: three castles drawn, one desert, sixteen coastal hexes in the coast watch, eight rows; player 2 sits four seats on and ends their part',
+    bb8.castles === 3 && bb8.drawn === 3 && bb8.deserts === 1 && bb8.coastal === 16 && bb8.coast === 16 && bb8.rows === 8 && (bb8.cur + 4) % 8 === 0 && /player 2/.test(p2b8.banner) && /End your part/.test(p2b8.end) &&
+    (await ev(() => TB.UI.state.p2 == null || TB.E.decision(TB.UI.state).player !== 0)), JSON.stringify({ bb8, p2b8, kd8 }));
+  await shot('ba-78-1360');
+  // Traders & Barbarians for seven: the 52-hex island, eight commodity hexes, three named stacks, four barbarians, a 46-card deck
+  await toMain({ scenario: 'traders', seed: seed0 + 41, turn: 3, players: 7, p2: true, hand: 4 });
+  const tr7 = await ev(() => {
+    const st = TB.UI.state;
+    const land = st.hexes.filter((h) => h.terrain !== 'sea').length;
+    return { land, com: document.querySelectorAll('#board .t-quarry, #board .t-glassworks, #board .t-ccastle').length, stacks: document.querySelectorAll('#board .tbt-stack').length, tags: document.querySelectorAll('#board .tbt-tag').length, barbs: st.barbarians.length, dev: (document.querySelector('[data-act="buy-dev"] em') || {}).textContent, cur: st.cur };
+  });
+  note('Traders & Barbarians for seven: 52 land hexes, eight commodity hexes with their wants tags, three named stacks, four barbarians, a 46-card deck',
+    tr7.land === 52 && tr7.com === 8 && tr7.tags === 8 && tr7.stacks === 3 && tr7.barbs === 4 && /\/46$/.test(tr7.dev) && (tr7.cur + 4) % 7 === 0, JSON.stringify(tr7));
+  const lv7 = await ev(() => TB.UI.state.players[0].wagon.level);
+  await go('#scp-tbt-wagon [data-act="tbt-upgrade"]');
+  const lv7b = await ev(() => TB.UI.state.players[0].wagon.level);
+  await go('#banner [data-act="end"]');
+  const wd7 = await dec();
+  let drove7 = false;
+  if (wd7.type === 'wagon' && wd7.player === 0) {
+    const v0 = await ev(() => TB.UI.state.players[0].wagon.v);
+    const tv = await ev(() => { const el = document.querySelector('#board .tgt-v'); return el ? +el.dataset.v : null; });
+    if (tv != null) { await go(`#board [data-v="${tv}"]`); drove7 = (await ev(() => TB.UI.state.players[0].wagon.v)) !== v0; }
+    for (let i = 0; i < 4 && (await dec()).type === 'wagon' && (await dec()).player === 0; i++) await go('#banner [data-act="tbt-stop"]');
+    if ((await dec()).type === 'deliver') await go('.dialog [data-act="tbt-deliver"][data-yes="1"]');
+  }
+  note('Traders & Barbarians for seven as player 2: upgrade the wagon, then drive it at the end of your part', lv7b === lv7 + 1 && wd7.type === 'wagon' && wd7.player === 0 && drove7, JSON.stringify({ lv7, lv7b, wd7, drove7 }));
+  await shot('tr-78-1360');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const ph8 = [];
+  for (const sc of ['barbarians', 'traders']) {
+    await toMain({ scenario: sc, seed: seed0 + 42, turn: 2, players: 8 });
+    const bb = await ev(() => { const r = document.querySelector('#board').getBoundingClientRect(); return { l: r.left, r: r.right, w: innerWidth, sw: document.documentElement.scrollWidth }; });
+    if (bb.l < 0 || bb.r > bb.w + 0.5 || bb.sw > bb.w + 1) ph8.push(sc + JSON.stringify(bb));
+    await shot(sc + '-78-390', true);
+  }
+  note('phone (390px): the 7–8 islands of both scenarios fit, nothing scrolls sideways', !ph8.length, ph8.join());
+  await page.setViewportSize({ width: 1360, height: 900 });
+
   // ================================================================ whole games through the page
   const choose = () => ev(() => {
     const st = TB.UI.state, E = TB.E, d = E.decision(st);
@@ -460,7 +584,7 @@ const SHOTS = process.env.SHOTS || '';
     if (d.type === 'discard') return { t: 'discard', cards: E.sampleCards(st.players[0].hand, d.count, box) };
     if (!list.length) return null;
     if (d.type === 'main') {
-      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 14, build_road: 6, play: 6, bank_trade: 1.5, end_turn: 3, upgrade_wagon: 20, buy_gold: 0.5, gold_for_resource: 2 };
+      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 14, build_road: 6, play: 6, supply_trade: 1.5, end_turn: 3, upgrade_wagon: 20, buy_gold: 0.5, gold_for_resource: 2 };
       let tot = 0;
       for (const a of list) if (a.t !== 'offer_trade') tot += Wt[a.t] || 4;
       let x = r() * tot;
@@ -495,23 +619,23 @@ const SHOTS = process.env.SHOTS || '';
         await go(`[data-act="play-dev"][data-card="${a.card}"]`);
         if (await has('.dialog [data-act="gen-pick"]')) await go('.dialog [data-act="gen-pick"]');
         return true;
-      case 'bank_trade':
+      case 'supply_trade':
         await go('[data-act="open-trade"]');
-        await go(`.dialog [data-act="bank-give"][data-k="${a.give}"]`);
-        await go(`.dialog [data-act="bank-get"][data-k="${a.get}"]`);
-        await go('.dialog [data-act="bank-trade"]');
+        await go(`.dialog [data-act="supply-give"][data-k="${a.give}"]`);
+        await go(`.dialog [data-act="supply-get"][data-k="${a.get}"]`);
+        await go('.dialog [data-act="supply-trade"]');
         return go('.dialog [data-act="close-modal"]');
     }
     throw new Error('no UI path for ' + JSON.stringify(a));
   }
-  async function playGame(scenario, seed, variants) {
-    await ev(([scenario, seed, variants]) => {
+  async function playGame(scenario, seed, variants, players) {
+    await ev(([scenario, seed, variants, players]) => {
       const U = TB.UI;
       U.ui.modal = null;
-      Object.assign(U.settings, { speed: 'instant', levels: ['medium', 'medium', 'medium'], scenario, strictPhases: false, target: 0, variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, variants || {}) });
+      Object.assign(U.settings, { speed: 'instant', players: players || 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'], scenario, strictPhases: false, target: 0, variants: Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, variants || {}) });
       window.__box = { rng: seed };
       U.newGame(seed);
-    }, [scenario, seed, variants]);
+    }, [scenario, seed, variants, players]);
     let moves = 0, refused = 0;
     const used = {};
     for (let i = 0; i < 5000; i++) {
@@ -536,17 +660,17 @@ const SHOTS = process.env.SHOTS || '';
         await ev(() => { TB.UI.ui.modal = null; TB.UI.ui.mode = null; TB.UI.render(); });
       }
     }
-    const res = await ev(() => ({ over: TB.UI.state.phase === 'over', winner: TB.UI.state.winner, turn: TB.UI.state.turn, dialog: (document.querySelector('#dlg-title') || {}).textContent }));
+    const res = await ev(() => ({ over: TB.UI.state.phase === 'over', winner: TB.UI.state.winner, turn: TB.UI.state.turn, dialog: (document.querySelector('#dlg-title') || {}).textContent, p2parts: TB.UI.state.log.filter((en) => en.kind === 'pair' && en.p === 0).length }));
     return Object.assign(res, { moves, refused, used });
   }
-  for (const [sc, v] of [['barbarians', {}], ['traders', {}]]) {
+  for (const [sc, v, n] of [['barbarians', {}], ['traders', {}], ['barbarians', {}, 6], ['traders', {}, 6], ['barbarians', {}, 7], ['traders', {}, 8], ['barbarians', {}, 8], ['traders', {}, 7]]) {
     const e0 = errors.length;
     try {
-      const g = await playGame(sc, seed0 + 20, v);
+      const g = await playGame(sc, seed0 + 20 + (n || 0), v, n);
       const own = Object.keys(g.used).filter((t) => ({ barbarians: ['place_knight', 'capture', 'treason_move', 'knight_move', 'knights_done'], traders: ['upgrade_wagon', 'wagon_step', 'wagon_stop', 'deliver', 'move_barbarian', 'drive_off', 'wagon_wheat'] })[sc].includes(t));
-      note(`a whole ${sc} game played through the page by clicks, with no console errors`, g.over && /wins|You win/.test(g.dialog || '') && errors.length === e0 && g.refused < 10, JSON.stringify(Object.assign({}, g, { own })));
+      note(`a whole ${sc} game${n ? ' for ' + n + ', the human acting as player 2 too,' : ''} played through the page by clicks, with no console errors`, g.over && /wins|You win/.test(g.dialog || '') && errors.length === e0 && g.refused < 10 && (!n || g.p2parts > 0), JSON.stringify(Object.assign({}, g, { own })));
     } catch (err) { note(`a whole ${sc} game`, false, err.message); }
-    await shot(`${sc === 'barbarians' ? 'ba' : 'tr'}-end-1360`);
+    await shot(`${sc === 'barbarians' ? 'ba' : 'tr'}-end${n ? '-' + n : ''}-1360`);
   }
 
   note('board targets were clickable without forcing', forced === 0, 'forced ' + forced);

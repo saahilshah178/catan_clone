@@ -1,6 +1,6 @@
 // Server-level tests for Saltwind Isles online rooms: drives server/rooms.js directly (no HTTP,
 // memory store), with "players" who only ever see their own view. Usage: node test/sf/rooms.js [games]
-const { handle } = require('../../server/rooms.js');
+const { handle, seating } = require('../../server/rooms.js');
 const { memoryStore } = require('../../server/store.js');
 const SF = require('../../server/sfcore.js');
 const E = SF.E;
@@ -10,7 +10,16 @@ const games = parseInt(process.argv[2] || '1', 10);
 let passed = 0, failed = 0;
 const eq = (a, b, msg) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((msg || 'expected') + ': ' + JSON.stringify(b) + ', got ' + JSON.stringify(a)); };
 const ok = (c, msg) => { if (!c) throw new Error(msg || 'assertion failed'); };
+// The seating is drawn when a game starts (the order of play owes nothing to who joined when).
+// Most tests here name seats by number, so `test` keeps everyone where they joined; a test that
+// calls realDraw() gets the seating as the site draws it, and seated(order) one it chose itself
+// (order[i] is the lobby seat that takes seat i).
+const drawSeating = seating.order;
+const asJoined = (n) => Array.from({ length: n }, (_, i) => i);
+const realDraw = () => { seating.order = drawSeating; };
+const seated = (order) => { seating.order = () => order.slice(); };
 async function test(name, fn) {
+  seating.order = asJoined;
   try { await fn(); passed++; console.log('  ok  ' + name); }
   catch (err) { failed++; console.log('FAIL  ' + name + '\n      ' + (err.stack || err).split('\n').slice(0, 4).join('\n      ')); }
 }
@@ -50,7 +59,7 @@ function client(store) {
   c.call = async (op, args) => {
     const r = await handle(Object.assign({ op, code: c.code, token: c.token, game: c.game }, args || {}), store);
     const j = r.json;
-    if (j.ok && j.view) { c.view = j.view; checkPrivate(j.view, op); }
+    if (j.ok && j.view) { c.view = j.view; c.seat = j.view.you; checkPrivate(j.view, op); } // the seat follows the view, as on the page
     return j;
   };
   c.create = async (name, opts) => { const j = await c.call('create', { name, opts }); c.code = j.code; c.token = j.token; c.seat = j.seat; return j; };
@@ -68,11 +77,14 @@ function policy(c, g) {
     const d = E.decision(st);
     const roll = SF.rand01(box);
     if (d.type === 'main' && roll < 0.04) {
-      const h = st.players[c.seat].hand, other = st.players.find((p) => p.id !== c.seat && p.id === (c.seat + 1 + Math.floor(SF.rand01(box) * 3)) % 4);
+      const n = st.players.length;
+      const h = st.players[c.seat].hand, other = st.players.find((p) => p.id !== c.seat && p.id === (c.seat + 1 + Math.floor(SF.rand01(box) * (n - 1))) % n);
       const give = RES.find((k) => h[k] > 0), get = RES.find((k) => k !== give);
       if (give && other) {
         const r = await c.call('act', { action: { t: 'offer_trade', to: other.id, give: { [give]: 1 }, get: { [get]: 1 } } });
         if (r.ok) return 'offer';
+        // as player 2 of a paired turn the offer is refused, with the reason in plain words
+        if (d.paired) ok(r.reason === 'rule' && /only with the supply/.test(r.error), 'player 2 offer: ' + r.error);
       }
     }
     if (roll > 0.85 && d.type !== 'setup_building' && d.type !== 'setup_route') {
@@ -95,10 +107,12 @@ async function playOut(humans, g, maxSteps) {
   const lead = humans[0];
   const moves = new Map(humans.map((h) => [h, policy(h, g)]));
   const tally = { hint: 0, random: 0, offer: 0, tick: 0 };
+  for (const h of humans) await h.poll(); // the start drew the seating: everyone learns their seat
   let steps = 0, lastV = lead.view.v;
   while (lead.view.phase === 'playing' && steps++ < (maxSteps || 8000)) {
     const d = E.decision(lead.view.state);
     const actor = humans.find((h) => h.seat === d.player);
+    if (actor && d.paired) tally.p2 = (tally.p2 || 0) + 1; // a person's move as player 2 of a paired turn
     if (actor) {
       await actor.poll();
       tally[await moves.get(actor)()]++;
@@ -143,7 +157,7 @@ async function playOutUntil(lead, until, others) {
     const cr = await a.create('Ann', { scenario: 'mist', target: 12, fair: false, junk: 1 });
     ok(cr.ok && /^[A-HJ-NP-Z2-9]{5}$/.test(cr.code), 'code ' + cr.code);
     eq([a.view.game, a.view.phase, a.view.seats.map((s) => s.kind)], ['seafarers', 'lobby', ['human', 'open', 'open', 'open']]);
-    eq(a.view.opts, { scenario: 'mist', target: 12, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: false });
+    eq(a.view.opts, { players: 4, scenario: 'mist', target: 12, shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: false });
     const pv = a.view.preview;
     ok(pv && pv.scenario === 'mist' && pv.hexes.length > 20 && pv.grid && Number.isInteger(pv.deal), 'the lobby carries the chart');
     ok(pv.hexes.some((h) => h.hidden), 'the mist is still hidden on the lobby chart');
@@ -355,11 +369,64 @@ async function playOutUntil(lead, until, others) {
     ok(saw, 'room.mem holds the bots\' notes for the turn');
   });
 
+  console.log('seating (the order of play)');
+  await test('start draws the seating: everyone keeps their name and colour, the host their chair, and each page learns its new seat', async () => {
+    const store = memoryStore();
+    const a = client(store), b = client(store), c = client(store);
+    await a.create('Ann', { fair: false }); await b.join(a.code, 'Bo'); await c.join(a.code, 'Cy');
+    ok((await a.call('seat', { seat: 3, kind: 'bot', level: 'hard' })).ok);
+    const lobby = a.view.seats.map((s) => [s.name, s.color, s.kind, s.level].join());
+    seated([3, 2, 0, 1]); // seat 0 goes to the bot, 1 to Cy, 2 to Ann, 3 to Bo
+    ok((await a.call('start')).ok);
+    eq(a.view.seats.map((s) => [s.name, s.color, s.kind, s.level].join()), [lobby[3], lobby[2], lobby[0], lobby[1]]);
+    eq([a.view.you, a.view.host, a.seat], [2, 2, 2], 'the host is told their new seat in the answer, and still hosts');
+    eq(a.view.state.players.map((p) => p.name + ',' + p.color), a.view.seats.map((s) => s.name + ',' + s.color), 'the players are the seats');
+    eq(a.view.state.players.map((p) => p.bot || null), ['hard', null, null, null]);
+    eq(a.view.seats.map((s) => s.online), [true, true, true, true], 'nobody drops offline for having moved');
+    eq(b.seat, 1, 'Bo\'s page still believes in seat 1 until its next poll');
+    await b.poll(); await c.poll();
+    eq([b.seat, b.view.you, c.seat, c.view.you, b.view.host, c.view.host], [3, 3, 1, 1, 2, 2]);
+    const d = E.decision(a.view.state);
+    for (const h of [a, b, c]) eq(!!(await h.call('hint')).hint, h.seat === d.player, 'a hint only for the seat to move');
+    eq((await b.call('seat', { seat: 0, kind: 'bot' })).reason, 'host_only', 'the host is still the host, and only the host');
+    ok((await a.call('seat', { seat: 0, kind: 'bot', level: 'easy' })).ok);
+  });
+  await test('the order of play is drawn afresh for every game: all 24 orders of four people turn up, and nobody starts more than their share', async () => {
+    realDraw();
+    const store = memoryStore();
+    const names = ['Ann', 'Bo', 'Cy', 'Di'];
+    const people = names.map(() => client(store));
+    const host = people[0];
+    await host.create(names[0], { fair: false }); // a quicker deal: this test is about seats
+    for (let i = 1; i < 4; i++) ok((await people[i].join(host.code, names[i])).ok);
+    const N = 480, orders = new Map(), starts = {}, hostSeats = [0, 0, 0, 0];
+    let joinOrder = 0;
+    for (let g = 0; g < N; g++) {
+      ok((await host.call('start')).ok);
+      const v = host.view, first = E.decision(v.state).player; // whoever places first starts
+      eq([v.host, v.seats[v.you].name], [v.you, 'Ann'], 'the host stays the host');
+      const order = v.seats.map((s, i) => v.seats[(first + i) % 4].name); // who plays after whom
+      eq(order.slice().sort(), names, 'the same four people');
+      orders.set(order.join(), (orders.get(order.join()) || 0) + 1);
+      starts[order[0]] = (starts[order[0]] || 0) + 1;
+      hostSeats[v.you]++;
+      if (order.join() === names.join()) joinOrder++;
+      ok((await host.call('rematch')).ok);
+    }
+    eq(orders.size, 24, 'orders of play seen in ' + N + ' games');
+    // each has an expected share of N/4 = 120; a fair draw strays this far about once in ten million runs
+    for (const n of names) ok(starts[n] > 68 && starts[n] < 172, n + ' started ' + starts[n] + ' of ' + N + ' games');
+    for (const k of hostSeats) ok(k > 68 && k < 172, 'the host sat in one seat ' + k + ' times of ' + N);
+    ok(joinOrder < 50, 'the order people joined in came up ' + joinOrder + ' times of ' + N + ' (expected about 20)');
+    console.log('        ' + N + ' games: 24 orders, each between ' + Math.min(...orders.values()) + ' and ' + Math.max(...orders.values()) + ' times; starts ' + names.map((n) => n + ' ' + starts[n]).join(', '));
+  });
+
   console.log('whole games (a policy for people, ticks for bots)');
   const mixes = [[1, 'one person and three bots'], [2, 'two people and two bots'], [4, 'four people']];
   for (const sc of SF.SCENARIOS) {
     for (const [n, label] of mixes) {
       await test(sc.id + ': ' + games + ' game' + (games === 1 ? '' : 's') + ' with ' + label + ' finish, nothing private leaks, versions agree', async () => {
+        realDraw();
         let turns = 0;
         const tally = {};
         for (let g = 0; g < games; g++) {
@@ -382,6 +449,129 @@ async function playOutUntil(lead, until, others) {
           eq([back.view.phase, back.view.state, back.view.seats.map((s) => s.kind).join(), back.view.preview && back.view.preview.scenario], ['lobby', null, humans[0].view.seats.map((s) => s.kind).join(), sc.id]);
         }
         console.log('        average ' + Math.round(turns / games) + ' turns; people moved ' + JSON.stringify(tally));
+      });
+    }
+  }
+
+  console.log('five and six players');
+  await test('a room for 5 or 6: that many seats, the 5–6 chart in the lobby (the mist still hidden), a paired game', async () => {
+    const store = memoryStore();
+    const a = client(store), b = client(store);
+    await a.create('Ann', { players: 5, scenario: 'outer_isles' });
+    eq([a.view.opts.players, a.view.seats.length], [5, 5]);
+    const small = SF.E.newGame({ seed: 1, scenario: 'outer_isles' }).grid.length;
+    const big5 = SF.E.newGame({ seed: 1, scenario: 'outer_isles', players: Array.from({ length: 5 }, (_, i) => ({ name: 'x' + i })) });
+    eq(a.view.preview.grid.length, big5.grid.length, 'the lobby shows the 5–6 chart');
+    ok(big5.grid.length !== small);
+    eq(a.view.preview.islands.find((I) => I.home).hexes.length, 30, 'the 30-hex island');
+    const d1 = a.view.preview.deal;
+    ok((await a.call('opts', { opts: { players: 6, scenario: 'mist' } })).ok);
+    eq(a.view.seats.length, 6);
+    ok(a.view.preview.deal !== d1, 'six seats and a new scenario deal a new chart');
+    ok(a.view.preview.hexes.filter((h) => h.hidden).length === 25, 'the 25 spaces of mist are hidden in the lobby');
+    ok((await b.join(a.code, 'Bo')).ok);
+    for (let i = 2; i < 6; i++) ok((await a.call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][i % 3] })).ok);
+    eq(a.view.seats.map((s) => s.kind), ['human', 'human', 'bot', 'bot', 'bot', 'bot']);
+    eq(a.view.seats.map((s) => s.name), ['Ann', 'Bo', 'Tobin', 'Greer', 'Pike', 'Isla']);
+    ok((await a.call('start')).ok);
+    const st = a.view.state;
+    eq([st.players.length, st.paired, st.p2, st.supply.ore, st.devDeck.length], [6, true, null, 24, 34]);
+    ok(st.hexes.filter((h) => h.hidden).length === 25 && st.fog.bag.every((x) => x === '?'), 'the fog stays hidden once the game is on');
+    // play until some person is player 2, and check what they may and may not do
+    await playOutUntil(a, (s) => s.p2 != null && [0, 1].includes(s.p2) && !s.pending.length, [b]);
+    const who = [a, b].find((c) => c.seat === a.view.state.p2);
+    await who.poll();
+    const d = E.decision(who.view.state);
+    eq([d.type, d.player, d.paired], ['main', who.seat, true]);
+    const r1 = await who.call('act', { action: { t: 'roll' } });
+    eq(r1.reason, 'rule', 'player 2 does not roll');
+    const r2 = await who.call('act', { action: { t: 'offer_trade', to: (who.seat + 1) % 6, give: { wood: 1 }, get: { ore: 1 } } });
+    eq(r2.reason, 'rule', 'player 2 does not trade with players');
+    const h = await who.call('hint');
+    ok(h.ok && h.hint.action && h.hint.action.t !== 'offer_trade' && h.hint.action.t !== 'roll', 'the hint suits player 2');
+    const cur = who.view.state.cur;
+    ok((await who.call('act', { action: { t: 'end_turn' } })).ok);
+    if (who.view.state.phase !== 'over') eq([who.view.state.cur, who.view.state.p2], [(cur + 1) % 6, null], 'the turn passes on');
+  });
+  for (const n of [5, 6]) {
+    for (const sc of SF.SCENARIOS) {
+      const people = n === 6 && sc.id === 'mist' ? 6 : 2;
+      await test(sc.id + ' with ' + n + ' seats: a whole game with ' + people + ' people and ' + (n - people) + ' bots finishes, nothing private leaks to any seat', async () => {
+        realDraw();
+        const store = memoryStore();
+        const humans = [client(store)];
+        await humans[0].create('P0', { scenario: sc.id, players: n });
+        for (let i = 1; i < people; i++) { const c = client(store); ok((await c.join(humans[0].code, 'P' + i)).ok); humans.push(c); }
+        for (let i = people; i < n; i++) await humans[0].call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][i % 3] });
+        ok((await humans[0].call('start')).ok);
+        eq([humans[0].view.state.players.length, humans[0].view.state.paired], [n, true]);
+        const t = await playOut(humans, n * 17 + sc.id.length, 20000);
+        const v = humans[0].view;
+        eq(v.phase, 'over', 'the game did not finish (turn ' + v.state.turn + ')');
+        ok(E.vp(v.state, v.state.winner) >= v.state.target, 'the winner reaches the target');
+        for (const h of humans) eq([h.view.v, h.view.state.winner], [v.v, v.state.winner], 'players disagree at the end');
+        ok((t.p2 || 0) > 0, 'people took player-2 parts');
+        console.log('        ' + v.state.turn + ' turns; people moved ' + JSON.stringify(t));
+      });
+    }
+  }
+
+  console.log('seven and eight players');
+  await test('a room for 7 or 8: that many seats, the 7–8 chart in the lobby (the mist still hidden), a paired game with player 2 four seats on', async () => {
+    const store = memoryStore();
+    const a = client(store), b = client(store);
+    await a.create('Ann', { players: 7, scenario: 'outer_isles' });
+    eq([a.view.opts.players, a.view.seats.length], [7, 7]);
+    eq(a.view.preview.islands.find((I) => I.home).hexes.length, 44, 'the lobby shows the 44-hex island');
+    const d1 = a.view.preview.deal;
+    ok((await a.call('opts', { opts: { players: 8, scenario: 'mist' } })).ok);
+    eq(a.view.seats.length, 8);
+    ok(a.view.preview.deal !== d1, 'eight seats and a new scenario deal a new chart');
+    eq(a.view.preview.hexes.filter((h) => h.hidden).length, 35, 'the 35 spaces of mist are hidden in the lobby');
+    ok((await b.join(a.code, 'Bo')).ok);
+    for (let i = 2; i < 8; i++) ok((await a.call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][i % 3] })).ok);
+    eq(a.view.seats.map((s) => s.kind), ['human', 'human', 'bot', 'bot', 'bot', 'bot', 'bot', 'bot']);
+    eq(a.view.seats.map((s) => s.name), ['Ann', 'Bo', 'Tobin', 'Greer', 'Pike', 'Isla', 'Jory', 'Kestrel']);
+    eq(new Set(a.view.seats.map((s) => s.color)).size, 8, 'eight colours');
+    ok((await a.call('opts', { opts: { players: 9 } })).ok);
+    eq(a.view.seats.length, 8, 'nine is not a choice');
+    ok((await a.call('start')).ok);
+    const st = a.view.state;
+    eq([st.players.length, st.paired, st.huge, st.p2, st.supply.ore, st.devDeck.length], [8, true, true, null, 30, 43]);
+    ok(st.hexes.filter((h) => h.hidden).length === 35 && st.fog.bag.every((x) => x === '?'), 'the fog stays hidden once the game is on');
+    await playOutUntil(a, (s) => s.p2 != null && [0, 1].includes(s.p2) && !s.pending.length, [b]);
+    const who = [a, b].find((c) => c.seat === a.view.state.p2);
+    await who.poll();
+    eq(who.view.state.p2, (who.view.state.cur + 4) % 8, 'player 2 is four seats on');
+    const d = E.decision(who.view.state);
+    eq([d.type, d.player, d.paired], ['main', who.seat, true]);
+    eq((await who.call('act', { action: { t: 'roll' } })).reason, 'rule', 'player 2 does not roll');
+    eq((await who.call('act', { action: { t: 'offer_trade', to: (who.seat + 1) % 8, give: { wood: 1 }, get: { ore: 1 } } })).reason, 'rule', 'player 2 does not trade with players');
+    const h = await who.call('hint');
+    ok(h.ok && h.hint.action && h.hint.action.t !== 'offer_trade' && h.hint.action.t !== 'roll', 'the hint suits player 2');
+    const cur = who.view.state.cur;
+    ok((await who.call('act', { action: { t: 'end_turn' } })).ok);
+    if (who.view.state.phase !== 'over') eq([who.view.state.cur, who.view.state.p2], [(cur + 1) % 8, null], 'the turn passes on');
+  });
+  for (const n of [7, 8]) {
+    for (const sc of SF.SCENARIOS) {
+      const people = n === 8 && sc.id === 'random' ? 8 : 3;
+      await test(sc.id + ' with ' + n + ' seats: a whole game with ' + people + ' people and ' + (n - people) + ' bots finishes, nothing private leaks to any seat', async () => {
+        realDraw();
+        const store = memoryStore();
+        const humans = [client(store)];
+        await humans[0].create('P0', { scenario: sc.id, players: n });
+        for (let i = 1; i < people; i++) { const c = client(store); ok((await c.join(humans[0].code, 'P' + i)).ok); humans.push(c); }
+        for (let i = people; i < n; i++) await humans[0].call('seat', { seat: i, kind: 'bot', level: ['easy', 'medium', 'hard'][i % 3] });
+        ok((await humans[0].call('start')).ok);
+        eq([humans[0].view.state.players.length, humans[0].view.state.paired, humans[0].view.state.huge], [n, true, true]);
+        const t = await playOut(humans, n * 17 + sc.id.length, 30000);
+        const v = humans[0].view;
+        eq(v.phase, 'over', 'the game did not finish (turn ' + v.state.turn + ')');
+        ok(E.vp(v.state, v.state.winner) >= v.state.target, 'the winner reaches the target');
+        for (const h of humans) eq([h.view.v, h.view.state.winner], [v.v, v.state.winner], 'players disagree at the end');
+        ok((t.p2 || 0) > 0, 'people took player-2 parts');
+        console.log('        ' + v.state.turn + ' turns; people moved ' + JSON.stringify(t));
       });
     }
   }

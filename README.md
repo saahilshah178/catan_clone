@@ -1,7 +1,10 @@
 # Oakhaven, Cities & Knights, Saltwind Isles, Corsair Reach and Traders & Barbarians
 
 Five hex-island strategy games for the browser, each against computer rivals or, online,
-with friends.
+with friends. Every game seats up to eight: choosing five or six players brings in that game's
+5–6 player extension, with its bigger board and the paired players turn (see
+[Five and six players](#five-and-six-players)), and seven or eight bring in this project's own 7–8
+box, a bigger board still (see [Seven and eight players](#seven-and-eight-players)).
 
 - **Oakhaven**, the classic island game: the base game's rules, complete and exact (the 2020 fifth
   edition), on an original island with original art. Settle, trade and build to 10 points. Made for
@@ -20,7 +23,7 @@ with friends.
   Four variants that mix freely with everything (Friendly Robber, Harbors with the Strongest Ports
   tile, the 37-card event deck in place of the dice, and Catan for Two with neutral players and trade
   tokens) and five scenarios: Fishing on Catan, Rivers of Catan, Merchant Trains, Barbarian Attack and
-  Traders & Barbarians itself. Play against three bots (one with two players).
+  Traders & Barbarians itself. Play against three to seven bots (one with two players).
 
 The artwork is original. None of the games is affiliated with, endorsed by, or a reproduction of any
 published game.
@@ -37,7 +40,7 @@ Oakhaven invites `&game=classic`, Corsair Reach invites `&game=explorers`, Trade
 
 Oakhaven:
 
-- **New game**: your name and colour, each of the three rivals Easy, Medium or Hard, and the island:
+- **New game**: your name and colour, the number of players (4 to 8), each rival Easy, Medium or Hard, and the island:
   shuffle the terrain, lay the number discs in the rulebook spiral (A to R) or at random (red numbers
   never touching), shuffle the harbors, keep the shuffle fair, points to win (10 by default) and an
   optional strict turn order (trade, then build). A live preview shows the island; everyone rolls for
@@ -56,7 +59,7 @@ Oakhaven:
 
 Cities & Knights:
 
-- **New game** lets you set each other player to Easy, Medium or Hard, shuffle hexes, number discs
+- **New game** lets you pick 4 to 8 players, set each other player to Easy, Medium or Hard, shuffle hexes, number discs
   and ports (with an optional fairness check), and preview the island before you start.
 - **How to play** is the full rulebook plus a strategy primer and the list of all 54 progress cards.
 - **Hint** shows what the strongest bot would do in your position and why.
@@ -68,7 +71,8 @@ Cities & Knights:
 Saltwind Isles:
 
 - **New game** picks the scenario (The Outer Isles, Scattered Isles, Sea of Mist, Random
-  Archipelago) with a live preview of the chart, each rival's difficulty, shuffles and the points to win.
+  Archipelago) and the number of players (4 to 8) with a live preview of the chart, each rival's
+  difficulty, shuffles and the points to win.
 - Build roads and ships from the cost card, move one ship a turn, buy and play development cards,
   trade with the bank, harbors or a chosen rival. Small **+2** flags mark islands that still pay you
   the island bonus.
@@ -78,7 +82,7 @@ Saltwind Isles:
 
 Corsair Reach:
 
-- **New game** sets each rival Easy, Medium or Hard, the points to win (17 by default) and the
+- **New game** sets the number of players (3 to 6), each rival Easy, Medium or Hard, the points to win (17 by default) and the
   starting island: shuffle its terrain (on by default), shuffle its number discs (off: the rulebook's
   spots) and keep the shuffle fair. A live preview shows the chart: the starting island, the Council
   Isle, the strait, and the two regions still face down.
@@ -99,7 +103,7 @@ Traders & Barbarians:
 
 - **New game**: the scenario (Base game, Fishing on Catan, Rivers of Catan, Merchant Trains,
   Barbarian Attack, Traders & Barbarians), any mix of the variants (Friendly Robber, Harbors, Event
-  cards, Two players), each rival Easy, Medium or Hard, the island (shuffle terrain, number discs in
+  cards, Two players), the number of players (4 to 8), each rival Easy, Medium or Hard, the island (shuffle terrain, number discs in
   the spiral or at random, harbors, keep it fair; whatever a scenario fixes in place stays fixed),
   points to win (the scenario's own target by default, +1 with Harbors) and a live preview.
 - The table has everything the box has: the event card with its picture and the deck count, fish
@@ -110,6 +114,68 @@ Traders & Barbarians:
   their counts (event deck by number, each development deck, fish and commodity tokens, the wagon
   board) and a strategy primer per scenario. **Hint** asks the hard bot what it would do and why.
 - The game saves itself after every move, and it has online rooms like the others.
+
+## Five and six players
+
+Each game has its official 5–6 player extension. Pick 5 or 6 players in **New game** (or, online,
+in the lobby) and the game lays out the extension's board and adds its pieces and cards by itself;
+with 3 or 4 players nothing changes.
+
+**The paired players turn.** With five or six at the table every turn has two players. Player 1 takes
+a normal turn. Then player 2, the third player to their left, takes an action phase of their own: no
+dice, trades with the supply and ports but not with other players, any building, and one development
+card (never one bought in the same part). Player 2 can win during their part. Then the turn passes to
+the next player, with a new player 2 three seats on. This is the publisher's current rule for all five
+extensions; it replaces the "special building phase" of older printings. A small 1 and 2 by the names
+show who is who. (In Oakhaven, where the roll-off sets the whole turn order, "to the left" and
+"seats on" count along that turn order.)
+
+| Game | The bigger board | Added to the box | Player 2 may also |
+|---|---|---|---|
+| Oakhaven | 30 hexes in rows of 3-4-5-6-5-4-3 (6 forest, 6 pasture, 6 fields, 5 hills, 5 mountains, 2 deserts) in a frame of 22 sea hexes; 28 number discs lettered A to Y, Za, Zb, Zc; 11 ports (five 3:1, two wool, one each of the rest) | 24 of each resource; 34 development cards (20 Knights, 5 Victory Points, 3 each of Road Building, Invention and Monopoly) | |
+| Cities & Knights | the same 30-hex island and 11 ports | 24 of each resource, 18 of each commodity, 8 Defender of Catan tokens; the 54 progress cards are unchanged | play any number of progress cards (not Alchemy, which is played before a roll), improve cities, and recruit, promote, activate and use knights |
+| Saltwind Isles | a 5–6 chart for every scenario: The Outer Isles has the 30-hex main island and ten outer hexes (3 gold); Scattered Isles has six islands; Sea of Mist has a 24-hex home island and 25 spaces of mist; Random Archipelago has 42 land hexes | 24 of each resource, 34 development cards | build ships and move one ship |
+| Corsair Reach | 97 cells in 9 rows: a starting island of 22 land hexes, 33 sea hexes, and two unexplored regions of 20 hexes each | 24 of each resource, 8 pirate lairs, 8 fish hauls, 36 spice sacks | take a movement phase after their action phase: sail every ship and do everything ships do |
+| Traders & Barbarians | the 30-hex island for the base game and four scenarios; a 37-hex island for Traders & Barbarians itself | Fishing: 2 lakes, 8 fishing grounds, 44 fish tokens. Rivers: 3 rivers, 10 bridge sites. Merchant Trains: 2 watering holes, 6 trains, 33 wagons. Barbarian Attack: 2 castles, 48 barbarians. Traders & Barbarians: 3 quarries, 3 glassworks, the castle, a 37-card deck | use fish and pass the old boot; hold their own vote in Merchant Trains; move knights (Barbarian Attack) or their wagon (Traders & Barbarians) at the end of their part |
+
+Points to win, pieces per player and every other rule are as with four. Catan for Two stays a
+two-player game.
+
+A few things the 5–6 rulebooks do not print were reconstructed: the number on each lettered disc of
+the 28-disc set (the multiset is the box's; the lettered order is from memory and keeps the red
+numbers apart on every island); exact port positions on the bigger frames (spaced evenly round the
+coast, or read off the small set-up diagrams); and one 12 dropped from Random Archipelago's disc
+table, which lists one disc more than it has numbered hexes. Island shapes in Saltwind Isles are this
+project's own, built to the rulebook's counts.
+
+## Seven and eight players
+
+No 7–8 player extension is in print for these games, so the 7–8 box in each is this project's own
+design, and each rulebook says so. Pick 7 or 8 players in **New game** (or in the lobby) and the game
+lays out a bigger board again and adds to the box; everything the 5–6 rules say still holds.
+
+**The paired players turn** works as with five or six, except that player 2 is the **fourth** player
+to player 1's left (directly across the table with eight).
+
+The shared 7–8 island has 44 hexes in rows of 4-5-6-7-7-6-5-4 (9 forest, 9 pasture, 8 fields, 8 hills,
+8 mountains, 2 deserts) in a frame of 26 sea hexes; 42 number discs lettered A to Y then Za to Zq
+(three 2s and 12s, four each of 3, 6, 8 and 11, five each of 4, 5, 9 and 10), laid in a spiral that
+keeps the red numbers apart; and 13 ports (six 3:1, two wool, two wheat, one each of the rest) spaced
+round its 46 coast edges.
+
+| Game | The 7–8 board | Added to the box | Player 2 may also |
+|---|---|---|---|
+| Oakhaven | the 44-hex island | 30 of each resource; 43 development cards (26 Knights, 5 Victory Points, 4 each of Road Building, Invention and Monopoly) | |
+| Cities & Knights | the 44-hex island | 30 of each resource, 24 of each commodity, 10 Defender of Catan tokens; the 54 progress cards are unchanged | as with 5–6 |
+| Saltwind Isles | a 7–8 chart for every scenario: The Outer Isles has the 44-hex island and 14 outer hexes (two 4-hex isles, three 2-hex isles, 4 gold); Eight Islands has eight islands of 5–6 hexes (44 land hexes, one red number and equal pips per island); Sea of Mist has a 34-hex home island, 35 spaces of mist and two lone gold fields; Random Archipelago has 58 land hexes on a 91-hex frame. 13 ports (11 on Sea of Mist) | 30 of each resource, 43 development cards | build ships and move one ship |
+| Corsair Reach | 124 cells in 11 rows: a starting island of 28 land hexes plus a frame pasture whose cape reaches the Council Isle, 41 sea hexes plus a frame sea, and two mirrored unexplored regions of 26 hexes each (5 gold fields, 4 fish shoals, 3 spice farms in each); with eight shoals, a fish roll fills every explored shoal of that number | 30 of each resource, 10 pirate lairs, 10 fish hauls, 48 spice sacks | take a movement phase after their action phase |
+| Traders & Barbarians | the 44-hex island for the base game and four scenarios; a 52-hex island for Traders & Barbarians itself | 30 of each resource; 43 development cards (46 in Traders & Barbarians). Fishing: 2 lakes, 10 grounds, 58 fish tokens. Rivers: 4 rivers, 14 bridge sites. Merchant Trains: 3 watering holes, 9 trains, 44 wagons. Barbarian Attack: 3 castles, 60 barbarians. Traders & Barbarians: 3 quarries, 3 glassworks, 2 castles, stacks of 24, 4 barbarians | as with 5–6 |
+
+Every 7–8 count and placement was chosen for this project and tuned by bot play; land grows by about
+the same step from 5–6 to 7–8 as from 4 to 5–6. In Saltwind Isles a terrain may hold three red
+numbers when it has more than eight numbered hexes, or the 58-hex random chart could never deal
+fairly; no smaller chart has that many. Teal and rose join the colours for the seventh and eighth
+players.
 
 ## What is in the box (Traders & Barbarians)
 
@@ -168,7 +234,9 @@ Neighbors and Helpful Neighbor could not be confirmed from a source and are a be
 All five games have online rooms. On the hosted site, **Play online** creates a room with a
 five-character code. Friends open the invite link, or the game on their own devices and enter the
 code, and take a seat. The host fills the remaining seats with bots (easy, medium or hard) or leaves
-them open, so any mix of people and bots up to four works, and picks the options: in Saltwind Isles
+them open, so any mix of people and bots up to eight works, and picks the options: the number of
+players (4 to 8: the lobby adds or removes seats, five or six play the 5–6 rules above, seven or
+eight the 7–8 rules); in Saltwind Isles
 the scenario too, with the real chart shown in the lobby; in Oakhaven the island (terrain and
 harbor shuffles, spiral or random discs, fairness), the points to win and strict turn order, with
 the real island shown in the lobby; in Corsair Reach the points to win and the starting island's
@@ -176,13 +244,28 @@ shuffle, with the real chart shown in the lobby; in Traders & Barbarians the sce
 with the dealt island shown (two seats with Catan for Two). In each, Deal again deals another. If someone drops out the host
 can hand their seat to a bot, or reopen it for a friend.
 
+The turn order is drawn at random when the host starts the game, in all five games. The lobby
+fills its seats in the order people arrive, and every game goes round the table by seat, so the
+server deals the seating afresh at the start (people and bots alike, each keeping their name and
+colour): who plays after whom owes nothing to who joined when. Who starts is then decided as in a
+solo game (at random, by the roll-off for the whole turn order in Oakhaven, or by the roll for first
+player in Traders & Barbarians). A
+rematch draws again.
+
 A room plays the game it was created in, and its invite link says which (`&game=seafarers`,
 `&game=classic`, `&game=explorers`; Cities & Knights links say nothing). A code typed into another game's page sends
 you on to the right page with the code filled in.
 
-In Oakhaven an offer to everyone is answered seat by seat: each person from their own browser, each
+In Oakhaven an offer to everyone is answered in turn order: each person from their own browser, each
 bot inside the request; the table waits for every answer, and when several accept, the player who
 asked chooses whom to trade with.
+
+**Chat.** Everyone in a room can talk to the others, in all five games. In the lobby the chat sits
+under the seats. At the table a **Chat** button in the corner opens it; when something is said
+while it is closed, the button counts the new lines and a short toast shows the latest. Only people
+chat: a bot never writes a line, and the server takes one only from someone seated in the room.
+The room remembers the last 80 lines (240 characters each), so a friend who joins later, or
+reloads the page, can read back. The chat goes when the room does.
 
 How it works:
 
@@ -196,6 +279,9 @@ How it works:
   other. A room is deleted when the last person leaves, or a day after its last move.
 - Bots run on the server. Whoever is connected nudges them along one move at a time, so
   everyone watches the same paced turn.
+- Chat lines are kept with the room and are not part of the game. A line does not redraw anyone's
+  table: a browser that already shows the latest position is sent the new lines alone. One person
+  may send five lines in ten seconds.
 
 Run it locally with rooms kept in memory:
 
@@ -273,6 +359,14 @@ node test/classic/online.js
 ```
 
 ```bash
+node test/chat.js
+```
+
+```bash
+node test/chat_ui.js
+```
+
+```bash
 node test/ep/rules.js && node test/ep/rooms.js
 ```
 
@@ -299,7 +393,7 @@ node test/tb/flows.js
 | `src/core/boardgen.js` | Seeded RNG and fair island generation |
 | `src/core/engine.js` | The rules: one JSON state, `E.decision(state)` and `E.apply(state, action)` |
 | `src/ai/bots.js` | Easy, medium and hard bots, and the hint advisor |
-| `server/rooms.js` | Online rooms for all five games: create, join, seats, moves, bot turns, per-player views (one adapter per game) |
+| `server/rooms.js` | Online rooms for all five games: create, join, seats, the random seating at the start, moves, bot turns, per-player views (one adapter per game) |
 | `server/core.js`, `server/sfcore.js`, `server/clcore.js`, `server/epcore.js`, `server/tbcore.js` | The five game cores loaded into Node for the room server |
 | `server/store.js` | Room storage: memory for local play, Upstash Redis when deployed |
 | `api/room.js` | The Vercel function that exposes the room server |
@@ -332,7 +426,7 @@ node test/tb/flows.js
 | `src/ui/` | Artwork (procedural SVG), board renderer, dice tray and city improvement board (`table.js`), panels, dialogs, rulebook, styles |
 | `test/rules.js` | Scenario tests for individual rules |
 | `test/fuzz.js` | Random-play fuzzing with invariant checks after every action |
-| `test/rooms.js` | Room server tests: permissions, contention, whole online games with privacy checks |
+| `test/rooms.js` | Room server tests: permissions, contention, the seating drawn at the start (every order of play turns up, nobody favoured), whole online games with privacy checks |
 | `test/online.js` | Several browsers in one room, played through the real page (needs Playwright) |
 | `test/sim.js` | Bot-versus-bot tournaments |
 | `test/flows.js` | Scripted click-through of every build, knight order, trade and progress card in headless Chromium (needs Playwright) |

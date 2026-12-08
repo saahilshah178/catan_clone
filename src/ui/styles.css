@@ -581,7 +581,7 @@ body {
 }
 .deck b { grid-area: n; font-family: var(--font-display); font-weight: 800; font-size: 18px; line-height: 1; align-self: end; font-variant-numeric: tabular-nums; }
 .deck small { grid-area: l; color: var(--ink-2); font-size: 11px; align-self: start; }
-.bank { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.supply { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bk { display: inline-flex; align-items: center; gap: 2px; }
 .bk.out { color: var(--warn); font-weight: 700; }
 
@@ -789,3 +789,119 @@ body {
 .check input:disabled + span { color: var(--ink-2); }
 select:disabled { opacity: 0.75; }
 .dlg-note { flex: 1 1 190px; min-width: 0; align-self: center; margin-right: auto; font-size: 13px; color: var(--ink-2); }
+
+/* ================= five and six players (additions only) ================= */
+/* the bigger island is taller and wider than the usual one */
+#board.big { aspect-ratio: 747.5 / 852; width: min(100%, max(430px, calc((100vh - 200px) * 0.877))); }
+.preview-board.big { aspect-ratio: 747.5 / 852; max-width: min(100%, 62vh); justify-self: center; margin: 0 auto; }
+@media (max-width: 640px) { #board.big { width: 100%; } }
+/* the small 1 and 2 beside a name: who takes the turn and who follows with the action phase */
+.seatno {
+  display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--ink); color: var(--panel); border: 1.5px solid var(--ink);
+  font: 800 10.5px/1 var(--font-body); font-style: normal; font-variant-numeric: tabular-nums;
+}
+.seatno.two { background: transparent; color: var(--ink); }
+.turn-dot:has(.seatno) { width: 24px; height: 24px; display: grid; place-items: center; }
+.turn-dot .seatno { width: 100%; height: 100%; border: 0; background: transparent; color: #fff; font-size: 12px; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 3px #000; }
+.panel .tnote .seatno { vertical-align: -3px; }
+.p2-note { margin-top: 6px; }
+.l-pair { font-weight: 700; border-left: 3px solid var(--accent); padding-left: 6px; }
+/* a choice among a few numbers */
+.cnt { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: max-content; max-width: 100%; }
+.cnt-btn { min-width: 48px; min-height: 36px; padding: 4px 14px; background: var(--panel); color: var(--ink); border: 0; border-right: 1px solid var(--line); font: 700 15px var(--font-body); cursor: pointer; }
+.cnt-btn:last-child { border-right: 0; }
+.cnt-btn.on { background: var(--accent); color: var(--accent-ink); }
+.cnt-btn:disabled { cursor: default; opacity: 0.8; }
+.ng-note { display: block; max-width: 46ch; line-height: 1.35; }
+/* six seats and six colours */
+.gchips.many { flex-wrap: wrap; justify-content: flex-end; }
+.gb-pegs.many { flex-wrap: wrap; justify-content: flex-end; max-width: 70%; }
+.swatches.many { flex-wrap: wrap; }
+.tablewrap .score { min-width: 560px; }
+.prows.six { gap: 5px; }
+.prows.six .prow { padding: 6px 9px; }
+[aria-disabled='true'][role='tab'] { opacity: 0.55; cursor: pointer; }
+/* phone: the bigger island is drawn wider than the screen and pans sideways, so discs stay readable */
+@media (max-width: 640px) {
+  .board-wrap:has(#board.big) { overflow-x: auto; justify-items: start; -webkit-overflow-scrolling: touch; }
+  #board.big { width: 135%; max-width: none; flex: none; }
+}
+/* seven and eight players (Cities & Knights only, hence the ck- prefix: the other games load this file too):
+   the huge island is nearly square, and wider still on a phone */
+#board.ck-huge { aspect-ratio: 903.4 / 942; width: min(100%, max(430px, calc((100vh - 200px) * 0.959))); }
+.preview-board.ck-huge { aspect-ratio: 903.4 / 942; }
+@media (max-width: 640px) { #board.ck-huge { width: 165%; max-width: none; flex: none; } }
+
+/* ================= room chat (src/ui/chat.js) =================
+   The people in an online room talk here; bots do not. One element, in one of two places: a slot
+   in the lobby dialog, or docked in the corner of the table behind a Chat button. */
+.chat-box {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; min-width: 0; min-height: 0; overflow: hidden;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+}
+.chat-head { display: flex; align-items: center; gap: 8px; padding: 9px 9px 8px 14px; border-bottom: 1px solid var(--line); }
+.chat-head h2 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.chat-sub { font-size: 12px; margin-right: auto; }
+.chat-head .x { width: 30px; height: 30px; font-size: 18px; }
+.chat-list {
+  list-style: none; margin: 0; padding: 8px 14px; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.4;
+}
+.chat-list > :first-child { margin-top: auto; } /* a short talk sits at the foot, beside the box you write in */
+.chat-list:focus-visible { outline-offset: -2px; }
+.chat-line { overflow-wrap: anywhere; }
+.chat-line .pdot { display: inline-block; vertical-align: -1px; margin-right: 6px; }
+.chat-who { font-weight: 700; }
+.chat-line.pending { opacity: 0.55; }
+.chat-empty { margin: auto 0; color: var(--ink-2); font-size: 13px; text-align: center; text-wrap: balance; }
+.chat-note { margin: 0 12px 6px; padding: 5px 9px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 12.5px; font-weight: 600; }
+.chat-form { display: flex; gap: 6px; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
+.chat-form input[type='text'] { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 36px; }
+.chat-form .btn { flex: none; }
+
+/* at the table: a button in the corner, and the window it opens. Dialogs cover both. */
+.chat.dock {
+  position: fixed; z-index: 40; right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px));
+  display: grid; justify-items: end; pointer-events: none;
+}
+.chat.dock > * { pointer-events: auto; }
+.chat-fab {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 16px 8px 13px; border-radius: 99px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--ink); font-weight: 700; font-size: 14px; white-space: nowrap;
+  box-shadow: var(--shadow);
+}
+.chat-fab:hover { border-color: var(--accent); }
+.chat-fab.new { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chat-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center;
+  background: var(--accent-ink); color: var(--accent); font: 800 12px/1 var(--font-display); font-variant-numeric: tabular-nums;
+}
+/* the window is as tall as the talk, up to a limit, so a few lines cover little of the table */
+.chat.dock .chat-box {
+  display: none; width: min(340px, calc(100vw - 32px)); max-height: min(430px, calc(var(--chat-room, 100vh) - 32px));
+  box-shadow: var(--shadow), 0 14px 34px rgba(10, 25, 30, 0.2);
+}
+.chat.dock.open .chat-box { display: grid; }
+.chat.dock .chat-list { min-height: 112px; }
+/* room at the foot of the page, so the last panel can be scrolled clear of the button */
+body:has(.chat.dock:not([hidden])) .app { padding-bottom: 84px; }
+body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px)); }
+
+/* in the lobby: a block under the seats, like the others in that dialog */
+.chat-slot { height: 200px; min-width: 0; }
+.dialog:has(.chat-slot) { max-height: min(100%, 860px); } /* the lobby holds more now: let it use a tall screen */
+.chat.slot { height: 100%; }
+.chat.slot .chat-box { height: 100%; background: var(--panel-2); border-radius: 12px; }
+.chat.slot .chat-head { padding: 9px 12px 4px; border-bottom: 0; }
+.chat.slot .chat-head h2 { font: 700 12px/1.45 var(--font-body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); }
+.chat.slot .chat-head .x, .chat.slot .chat-sub { display: none; }
+.chat.slot .chat-list { padding: 4px 12px 8px; }
+.chat.slot .chat-form { border-top: 0; padding: 0 10px 10px; }
+
+@media (max-width: 640px) {
+  .chat.dock { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px)); }
+  .chat.dock .chat-box { width: calc(100vw - 24px); max-height: min(430px, calc(var(--chat-room, 100vh) - 24px)); }
+  .chat-form input[type='text'] { font-size: 16px; } /* smaller, and a phone zooms the page on focus */
+}

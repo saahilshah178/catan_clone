@@ -49,7 +49,7 @@
 
 /* ---------- panels ---------- */
 .sf .hand-chips.sf-hand { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.sf .sf-bank { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.sf .sf-supply { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .sf .tray .hist { margin-top: 12px; }
 .vpline { font-size: 12px; color: var(--ink-2); }
 .seg { display: inline-flex; gap: 0; }
@@ -68,7 +68,7 @@
 .dv-knight .dv-head { background: #8a2b3a; }
 .dv-victory_point .dv-head { background: #8f6200; }
 .dv-road_building .dv-head { background: #2d6a45; }
-.dv-year_of_plenty .dv-head { background: #2a7f86; }
+.dv-invention .dv-head { background: #2a7f86; }
 .dv-monopoly .dv-head { background: #5a3d8a; }
 .dv-head strong { font-family: var(--font-display); font-size: 13px; }
 .dv-head b { margin-left: auto; font-family: var(--font-display); }
@@ -111,3 +111,25 @@
   .sf #board { width: 100%; }
   .menu-link { padding: 4px 9px; }
 }
+
+/* ---------- five to eight players ---------- */
+.pairno {
+  display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; flex: none;
+  font: 800 11px/1 var(--font-display); border: 1.5px solid var(--ink-2); color: var(--ink-2); background: transparent;
+}
+.pairno.one { border-color: var(--ink); color: var(--ink); }
+.pairno.now { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.pairno.two:not(.now) { border-style: dashed; }
+.l-pair { font-weight: 700; border-top: 1px dashed var(--line); padding-top: 3px; }
+.counts { display: inline-flex; }
+.counts .btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.ng-big { margin: 6px 0 0; font-size: 12.5px; }
+.tabs button.locked { opacity: 0.5; cursor: not-allowed; }
+.sf .rivals { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.sf .prows { gap: 5px; }
+.sf .prow { padding: 5px 8px; }
+@media (max-width: 640px) { .sf .rivals { grid-template-columns: 1fr; } }
+/* seven or eight players: eight standings rows, kept short */
+.sf .prows.many { gap: 4px; }
+.sf .prows.many .prow { padding: 4px 8px; gap: 2px; }
+.sf .prows.many .prow-stats { font-size: 12.5px; }

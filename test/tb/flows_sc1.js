@@ -4,6 +4,11 @@
 // targets, giving the old boot, the 7-token swap dialog, the Bridge cost card and bridge sites on the board,
 // the voting-round ballot, location votes and wagon placement on the board. Then one whole game of each
 // scenario (no console errors, no generic chooser), and screenshots at 1360×900 and 390×844.
+// Five and six players: the 5–6 islands (two lakes and eight grounds, three rivers and ten bridge sites, two
+// watering holes and six trains), the human as player 2 of a paired turn (fish and the boot, gold and a bridge,
+// a building that brings a voting round with player 2 as the active player), and a whole 6-player game of each.
+// Seven and eight players (this game's own 7–8 box): the 44-hex islands (two lakes and ten grounds, four rivers
+// and fourteen bridge sites, three watering holes and nine trains), player 2 four seats on, a whole game of each.
 // Usage: node test/tb/flows_sc1.js [seed] [shotsDir]      (run `node build.mjs` first)
 const path = require('path');
 const fs = require('fs');
@@ -72,7 +77,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
     if (d.type === 'discard') return { t: 'discard', cards: E.sampleCards(st.players[0].hand, d.count, box) };
     if (!list.length) return null;
     if (d.type === 'main') {
-      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 8, build_road: 6, play: 6, bank_trade: 1.5, end_turn: 4, buy_gold: 0.6, gold_for_resource: 2, fish: 6, give_boot: 3, build_bridge: 20 };
+      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 8, build_road: 6, play: 6, supply_trade: 1.5, end_turn: 4, buy_gold: 0.6, gold_for_resource: 2, fish: 6, give_boot: 3, build_bridge: 20 };
       let tot = 0;
       for (const a of list) if (a.t !== 'offer_trade') tot += Wt[a.t] || 2;
       let x = r() * tot;
@@ -104,7 +109,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
       case 'gold_for_resource': return go(`#coins [data-act="gold-res"][data-k="${a.get}"]`);
       case 'play': {
         await go(`[data-act="play-dev"][data-card="${a.card}"]`);
-        if (a.card === 'year_of_plenty') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
+        if (a.card === 'invention') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
         if (a.card === 'monopoly') return go(`[data-act="dev-mono"][data-k="${a.res}"]`);
         if (await ev(() => !!(TB.UI.ui.modal && TB.UI.ui.modal.type === 'dev'))) return pickListed(a);
         return true;
@@ -113,11 +118,11 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
       case 'steal': return go(`.dialog [data-act="steal"][data-p="${a.target}"]`);
       case 'discard': await pickCards(a.cards); return go('[data-act="submit-discard"]');
       case 'respond': return go(`.dialog [data-act="respond"][data-ok="${a.accept ? 1 : 0}"]`);
-      case 'bank_trade':
+      case 'supply_trade':
         await go('[data-act="open-trade"]');
-        await go(`.dialog [data-act="bank-give"][data-k="${a.give}"]`);
-        await go(`.dialog [data-act="bank-get"][data-k="${a.get}"]`);
-        await go('.dialog [data-act="bank-trade"]');
+        await go(`.dialog [data-act="supply-give"][data-k="${a.give}"]`);
+        await go(`.dialog [data-act="supply-get"][data-k="${a.get}"]`);
+        await go('.dialog [data-act="supply-trade"]');
         return go('.dialog [data-act="close-modal"]');
     }
     used['generic:' + a.t] = (used['generic:' + a.t] || 0) + 1;
@@ -125,15 +130,15 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   }
   const waitMine = () => page.waitForFunction(() => { const st = TB.UI.state; return st.phase === 'over' || TB.E.decision(st).player === 0; }, null, { timeout: 60000 });
 
-  const NOV = { friendlyRobber: false, harbors: false, events: false, two: false };
-  async function playGame(seed, scenario, maxTurns) {
-    await ev(([seed, scenario, NOV]) => {
+  const NOV = { friendlyRobber: false, ports: false, events: false, two: false };
+  async function playGame(seed, scenario, maxTurns, players) {
+    await ev(([seed, scenario, NOV, players]) => {
       const U = TB.UI;
       U.ui.modal = null;
-      Object.assign(U.settings, { speed: 'instant', levels: ['medium', 'medium', 'medium'], numberMode: 'spiral', strictPhases: false, target: 0, scenario, variants: Object.assign({}, NOV) });
+      Object.assign(U.settings, { speed: 'instant', players: players || 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium'], numberMode: 'spiral', strictPhases: false, target: 0, scenario, variants: Object.assign({}, NOV) });
       window.__box = { rng: seed };
       U.newGame(seed);
-    }, [seed, scenario, NOV]);
+    }, [seed, scenario, NOV, players]);
     let moves = 0, refused = 0;
     for (let i = 0; i < 6000; i++) {
       await waitMine();
@@ -164,20 +169,21 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
     const U = TB.UI, E = TB.E;
     document.querySelector('#toast').innerHTML = '';
     U.ui.modal = null;
-    Object.assign(U.settings, { speed: 'instant', strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario, variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, opts.variants || {}) });
+    Object.assign(U.settings, { speed: 'instant', players: opts.players || 4, strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario, variants: Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, opts.variants || {}) });
     U.newGame(opts.seed || 99);
     clearTimeout(U.ui.timer);
     const st = U.state, box = { rng: 5 };
     let n = 0;
-    while (n++ < 4000) {
+    while (n++ < 6000) {
       const d = E.decision(st);
-      if (d.player === 0 && d.type === (opts.stop || 'main') && st.turn >= (opts.turn || 1)) break;
+      // opts.p2: stop when the human is player 2 of a paired turn
+      if (d.player === 0 && d.type === (opts.stop || 'main') && st.turn >= (opts.turn || 1) && (!opts.p2 || d.paired)) break;
       let a = d.type === 'main' ? { t: 'end_turn' } : E.randomAction(st, box);
       if (a.t === 'offer_trade' || (a.t === 'respond' && a.counter)) a = d.type === 'main' ? { t: 'end_turn' } : { t: 'respond', accept: false };
       E.apply(st, a);
     }
     const me = st.players[0];
-    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(0, Math.min(want, st.bank[k])); st.bank[k] -= m; me.hand[k] += m; }
+    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(0, Math.min(want, st.supply[k])); st.supply[k] -= m; me.hand[k] += m; }
     U.ui.logN = st.seq - 1; U.ui.mode = null; U.ui.modalHTML = null; U.render();
     return E.decision(st).type;
   }, opts);
@@ -349,7 +355,7 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   await shot('sc1-trains-coming');
   note('after building: "a wagon is coming" in the panel, the banner and the standings', coming.panel && /Wagon vote/.test(coming.banner) && coming.tag, JSON.stringify(coming));
   // rivals hold no wool or wheat: they cannot bid, so our bid is a majority
-  await ev(() => { const st = TB.UI.state; for (const q of [1, 2, 3]) { st.bank.wool += st.players[q].hand.wool; st.bank.wheat += st.players[q].hand.wheat; st.players[q].hand.wool = 0; st.players[q].hand.wheat = 0; } });
+  await ev(() => { const st = TB.UI.state; for (const q of [1, 2, 3]) { st.supply.wool += st.players[q].hand.wool; st.supply.wheat += st.players[q].hand.wheat; st.players[q].hand.wool = 0; st.players[q].hand.wheat = 0; } });
   await go('#banner [data-act="end"]');
   const bal = await ev(() => ({ t: (document.querySelector('#dlg-title') || {}).textContent, steps: document.querySelectorAll('.dialog [data-act="tbc-step"]').length, bids: document.querySelectorAll('.dialog .tbc-bids li').length }));
   await shot('sc1-trains-ballot');
@@ -433,16 +439,164 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'traders.html');
   note('phone (390px): no horizontal scrolling in the three scenarios and their dialogs', !phone.length, phone.join());
   await page.setViewportSize({ width: 1360, height: 900 });
 
+
+  // ================================================================== FIVE AND SIX PLAYERS
+  const asP2 = () => ev(() => { const st = TB.UI.state, d = TB.E.decision(st); return { p2: st.p2, paired: !!d.paired, mine: d.player === 0, banner: (document.querySelector('#banner strong') || {}).textContent, end: (document.querySelector('#banner [data-act="end"]') || {}).textContent }; });
+  // Fishing: two lakes (one with 2, 3, 11, 12 and one with 4 and 10), eight grounds; as player 2, fish and the boot
+  await toMain({ seed: seed0 + 5, turn: 3, scenario: 'fishing', players: 6, p2: true });
+  const fb = await ev(() => {
+    const st = TB.UI.state, L = st.layout;
+    return { lakes: (L.lakes || []).length, nums: (L.lakes || []).map((h) => TB.E.hexNums(st.hexes[h]).join('/')), grounds: L.fishGrounds.length, lakeTiles: document.querySelectorAll('#board .t-lake').length, players: st.players.length, rows: document.querySelectorAll('#standings .prow').length };
+  });
+  note('fishing, 6 players: the bigger island has two lakes (2/3/11/12 and 4/10) and eight fishing grounds; six standings rows',
+    fb.lakes === 2 && fb.lakeTiles === 2 && fb.grounds === 8 && fb.nums.includes('4/10') && fb.players === 6 && fb.rows === 6, JSON.stringify(fb));
+  let pq = await asP2();
+  await setFish([3, 2, 1], { boot: true });
+  s0 = await snap();
+  await go('#scp-tbf-fish [data-act="tbf-open"][data-what="take"]');
+  await go('.dialog [data-act="tbf-res"][data-k="ore"]');
+  await go('.dialog [data-act="tbf-go"]');
+  s1 = await snap();
+  const bootTo = await ev(() => { const b = document.querySelector('#scp-tbf-fish [data-act="tbf-boot"]'); return b ? +b.dataset.p : null; });
+  if (bootTo != null) await go(`#scp-tbf-fish [data-act="tbf-boot"][data-p="${bootTo}"]`);
+  const bootGone = await ev(() => !TB.UI.state.players[0].boot);
+  note('fishing as player 2: the banner names your part, a fish action is paid from the fish card, the boot is handed on',
+    pq.paired && pq.mine && /player 2/.test(pq.banner) && /End your part/.test(pq.end) && s1.hand.ore === s0.hand.ore + 1 && (bootTo == null || bootGone), JSON.stringify({ pq, bootTo, bootGone }));
+  await shot('sc1-56-fishing');
+
+  // Rivers: three rivers and ten bridge sites; as player 2, buy gold and build a bridge
+  await toMain({ seed: seed0 + 6, turn: 3, scenario: 'rivers', players: 6, p2: true, hand: 6 });
+  const rb = await ev(() => { const L = TB.UI.state.layout; return { rivers: L.rivers.length, sites: L.bridgeSites.length, drawn: document.querySelectorAll('#board .tb-bsite').length + Object.keys(TB.UI.state.bridges || {}).length }; });
+  note('rivers, 6 players: three rivers and ten bridge sites drawn', rb.rivers === 3 && rb.sites === 10 && rb.drawn === 10, JSON.stringify(rb));
+  pq = await asP2();
+  s0 = await snap();
+  await go('#coins [data-act="buy-gold"][data-k="wood"]');
+  s1 = await snap();
+  // give the human a road beside a bridge site56, so a bridge can be built
+  const site56 = await ev(() => {
+    const st = TB.UI.state, T = TB.topo(st.grid, st.extras);
+    for (const e of st.layout.bridgeSites) {
+      if (st.bridges && st.bridges[e] != null) continue;
+      const ed = T.edges[e];
+      for (const v of [ed.a, ed.b]) {
+        const b = st.buildings[v];
+        if (b && b.p !== 0) continue;
+        const e2 = T.verts[v].edges.find((x) => x !== e && st.roads[x] == null && !st.layout.bridgeSites.includes(x));
+        if (e2 == null) continue;
+        st.roads[e2] = 0;
+        TB.UI.render();
+        if (TB.SC.rivers.bridgeSpots(st, 0).includes(e)) return e;
+        st.roads[e2] = null;
+      }
+    }
+    return null;
+  });
+  let bridged = false;
+  if (site56 != null) {
+    await modeOn('tbr-bridge');
+    await go(`#board [data-e="${site56}"]`);
+    bridged = await ev((e) => TB.UI.state.bridges[e] === 0, site56);
+  }
+  note('rivers as player 2: buy gold at your rate and build a bridge by clicks', pq.paired && s1.gold === s0.gold + 1 && site56 != null && bridged, JSON.stringify({ pq, g: [s0.gold, s1.gold], site56, bridged }));
+  await shot('sc1-56-rivers');
+
+  // Merchant Trains: two watering holes and six trains; a settlement built as player 2 brings a voting round in which player 2 bids first
+  await toMain({ seed: seed0 + 7, turn: 3, scenario: 'caravans', players: 6, p2: true, hand: 5 });
+  const cb = await ev(() => { const st = TB.UI.state, L = st.layout; return { holes: (L.wateringHoles || []).length, trains: st.trains.length, starts: document.querySelectorAll('#board .tbc-start').length, supply: (document.querySelector('#scp-tbc-trains .tbc-supply') || {}).textContent }; });
+  note('merchant trains, 6 players: two watering holes, six trains with their start marks, 33 wagons', cb.holes === 2 && cb.trains === 6 && cb.starts === 6 && /of 33/.test(cb.supply), JSON.stringify(cb));
+  // a corner56 the human may settle on: a road of theirs leads there
+  const corner56 = await ev(() => {
+    const st = TB.UI.state, E = TB.E, T = TB.topo(st.grid, st.extras);
+    if (E.settlementSpots(st, 0).length) return E.settlementSpots(st, 0)[0];
+    for (let v = 0; v < T.verts.length; v++) {
+      if (!E.setupSpots || st.buildings[v]) continue;
+      if (T.verts[v].adj.some((w) => st.buildings[w])) continue;
+      const e = T.verts[v].edges.find((x) => st.roads[x] == null);
+      if (e == null) continue;
+      const other = T.edges[e].a === v ? T.edges[e].b : T.edges[e].a;
+      if (st.buildings[other] && st.buildings[other].p !== 0) continue;
+      st.roads[e] = 0;
+      if (E.settlementSpots(st, 0).includes(v)) { TB.UI.render(); return v; }
+      st.roads[e] = null;
+    }
+    return null;
+  });
+  await modeOn('settlement');
+  await go(`#board [data-v="${corner56}"]`);
+  const coming2 = await ev(() => (document.querySelector('#scp-tbc-trains .tbc-coming') || {}).textContent || '');
+  await go('#banner [data-act="end"]');
+  const ballot2 = await ev(() => ({ t: (document.querySelector('#dlg-title') || {}).textContent || '', first: (document.querySelector('.dialog .tbc-bids li') || {}).textContent || '', head: (document.querySelector('.dialog .tbc-head p') || {}).textContent || '', d: TB.E.decision(TB.UI.state) }));
+  note('merchant trains as player 2: building announces a vote after your part; ending it opens the ballot with you as the builder, bidding first',
+    /built this part/.test(coming2) && /bid for the wagon/.test(ballot2.t) && /^Player/.test(ballot2.first) && /You built this part/.test(ballot2.head) && ballot2.d.type === 'train_bid', JSON.stringify({ coming2, ballot2 }));
+  await go('.dialog [data-act="tbc-bid"][data-z="1"]');
+  await shot('sc1-56-caravans');
+  // the bigger boards on a phone
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phone56 = [];
+  for (const sc of ['fishing', 'rivers', 'caravans']) {
+    await toMain({ seed: seed0 + 8, turn: 2, scenario: sc, players: 6 });
+    const bb = await ev(() => { const r = document.querySelector('#board').getBoundingClientRect(); return { l: r.left, r: r.right, w: innerWidth, sw: document.documentElement.scrollWidth }; });
+    if (bb.l < 0 || bb.r > bb.w + 0.5 || bb.sw > bb.w + 1) phone56.push(sc + JSON.stringify(bb));
+    await shot('sc1-56-phone-' + sc, true);
+  }
+  note('phone (390px): the 5–6 islands fit the width, nothing scrolls sideways', !phone56.length, phone56.join());
+  await page.setViewportSize({ width: 1360, height: 900 });
+
+  // ================================================================== SEVEN AND EIGHT PLAYERS
+  // Fishing for eight: two lakes and ten grounds; as player 2 (four seats on) a fish action
+  await toMain({ seed: seed0 + 9, turn: 3, scenario: 'fishing', players: 8, p2: true });
+  const fb8 = await ev(() => {
+    const st = TB.UI.state, L = st.layout;
+    return { lakes: (L.lakes || []).length, grounds: L.fishGrounds.length, lakeTiles: document.querySelectorAll('#board .t-lake').length, rows: document.querySelectorAll('#standings .prow').length, cur: st.cur, tokens: st.fishSupply.length + st.players.reduce((n, p) => n + p.fish.length + (p.boot ? 1 : 0), 0) };
+  });
+  pq = await asP2();
+  await setFish([3, 1]);
+  s0 = await snap();
+  await go('#scp-tbf-fish [data-act="tbf-open"][data-what="take"]');
+  await go('.dialog [data-act="tbf-res"][data-k="ore"]');
+  await go('.dialog [data-act="tbf-go"]');
+  s1 = await snap();
+  note('fishing, 8 players: two lakes, ten fishing grounds, eight standings rows; as player 2 (four seats on) a fish action is paid from the fish card',
+    fb8.lakes === 2 && fb8.lakeTiles === 2 && fb8.grounds === 10 && fb8.rows === 8 && (fb8.cur + 4) % 8 === 0 && pq.paired && pq.mine && /End your part/.test(pq.end) && s1.hand.ore === s0.hand.ore + 1, JSON.stringify({ fb8, pq }));
+  await shot('sc1-78-fishing');
+  // Rivers for seven: four rivers and fourteen bridge sites
+  await toMain({ seed: seed0 + 10, turn: 3, scenario: 'rivers', players: 7, p2: true, hand: 6 });
+  const rb7 = await ev(() => { const st = TB.UI.state, L = st.layout; return { rivers: L.rivers.length, sites: L.bridgeSites.length, drawn: document.querySelectorAll('#board .tb-bsite').length + Object.keys(st.bridges || {}).length, cur: st.cur }; });
+  pq = await asP2();
+  s0 = await snap();
+  await go('#coins [data-act="buy-gold"][data-k="wood"]');
+  s1 = await snap();
+  note('rivers, 7 players: four rivers and fourteen bridge sites drawn; as player 2 (four seats on) gold is bought at your rate',
+    rb7.rivers === 4 && rb7.sites === 14 && rb7.drawn === 14 && (rb7.cur + 4) % 7 === 0 && pq.paired && s1.gold === s0.gold + 1, JSON.stringify({ rb7, pq }));
+  await shot('sc1-78-rivers');
+  // Merchant Trains for eight: three watering holes, nine trains, 44 wagons
+  await toMain({ seed: seed0 + 11, turn: 3, scenario: 'caravans', players: 8 });
+  const cb8 = await ev(() => { const st = TB.UI.state, L = st.layout; return { holes: (L.wateringHoles || []).length, trains: st.trains.length, starts: document.querySelectorAll('#board .tbc-start').length, supply: (document.querySelector('#scp-tbc-trains .tbc-supply') || {}).textContent, list: document.querySelectorAll('#scp-tbc-trains li').length }; });
+  note('merchant trains, 8 players: three watering holes, nine trains with their start marks, 44 wagons', cb8.holes === 3 && cb8.trains === 9 && cb8.starts === 9 && /of 44/.test(cb8.supply), JSON.stringify(cb8));
+  await shot('sc1-78-caravans');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phone78 = [];
+  for (const sc of ['fishing', 'rivers', 'caravans']) {
+    await toMain({ seed: seed0 + 12, turn: 2, scenario: sc, players: 8 });
+    const bb = await ev(() => { const r = document.querySelector('#board').getBoundingClientRect(); return { l: r.left, r: r.right, w: innerWidth, sw: document.documentElement.scrollWidth }; });
+    if (bb.l < 0 || bb.r > bb.w + 0.5 || bb.sw > bb.w + 1) phone78.push(sc + JSON.stringify(bb));
+    await shot('sc1-78-phone-' + sc, true);
+  }
+  note('phone (390px): the 7–8 islands fit the width, nothing scrolls sideways', !phone78.length, phone78.join());
+  await page.setViewportSize({ width: 1360, height: 900 });
+
   // ================================================================== whole games
-  for (const [i, sc] of (process.env.QUICK ? [] : ['fishing', 'rivers', 'caravans']).entries()) {
+  const WHOLE = process.env.QUICK ? [] : [['fishing'], ['rivers'], ['caravans'], ['fishing', 6], ['rivers', 6], ['caravans', 5], ['fishing', 8], ['rivers', 7], ['caravans', 8]];
+  for (const [i, [sc, n]] of WHOLE.entries()) {
     const e0 = errors.length;
     const u0 = Object.assign({}, used);
     try {
-      const r = await playGame(seed0 + 100 + i, sc);
+      const r = await playGame(seed0 + 100 + i, sc, 0, n);
+      if (n) r.p2parts = await ev(() => TB.UI.state.log.filter((en) => en.kind === 'pair' && en.p === 0).length);
       const mine = Object.keys(used).filter((k) => used[k] !== u0[k] && /^(fish|give_boot|build_bridge|bid|vote|place_wagon)|:swap$/.test(k)).map((k) => k + '×' + (used[k] - (u0[k] || 0)));
       const gen = Object.keys(used).filter((k) => k.startsWith('generic:') && used[k] !== u0[k]);
-      note(`${sc}: a whole game through the page by clicks, with the scenario's own controls`, r.over && /wins|You win/.test(r.dialog || '') && errors.length === e0 && !gen.length, JSON.stringify(Object.assign(r, { mine, gen })));
-      await shot('sc1-over-' + sc);
+      note(`${sc}${n ? ', ' + n + ' players' : ''}: a whole game through the page by clicks, with the scenario's own controls${n ? ', the human acting as player 2 too' : ''}`, r.over && /wins|You win/.test(r.dialog || '') && errors.length === e0 && !gen.length && (!n || r.p2parts > 0), JSON.stringify(Object.assign(r, { mine, gen })));
+      await shot('sc1-over-' + sc + (n || ''));
     } catch (err) {
       note(sc + ': a whole game through the page', false, err.message);
     }

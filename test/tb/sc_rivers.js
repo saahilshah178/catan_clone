@@ -31,7 +31,7 @@ const preroll = (st) => { st.phase = 'preroll'; st.dice = null; return st; };
 const T = (st) => E.topo(st);
 const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
 function setHand(st, p, cards) {
-  for (const r of RES) { const n = cards[r] || 0; st.bank[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
+  for (const r of RES) { const n = cards[r] || 0; st.supply[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
 }
 const dice = (sum) => { const a = Math.min(6, sum - 1); return [a, sum - a]; };
 const roll = (st, sum) => E.apply(st, { t: 'roll', fixed: dice(sum) });
@@ -150,7 +150,7 @@ test('a bridge may not be built past a rival settlement', () => {
   st.buildings[s.a] = null;
   E.apply(st, { t: 'build_bridge', e: s.e });
 });
-test('bridges count as roads for Longest Road', () => {
+test('bridges count as roads for Longest Route', () => {
   const st = blank();
   const s = innerSite(st);
   // walk 2 roads before and 2 after the bridge
@@ -161,7 +161,7 @@ test('bridges count as roads for Longest Road', () => {
   setHand(st, 1, { brick: 2, wood: 1 });
   st.cur = 1;
   E.apply(st, { t: 'build_bridge', e: s.e });
-  eq([st.roadLen[1], st.longestRoad], [5, 1]);
+  eq([st.roadLen[1], st.longestRoute], [5, 1]);
 });
 test('gold in play: +1 for a river road built later (free roads too), none for a city', () => {
   const st = blank();
@@ -253,6 +253,107 @@ test('two players: a bridge is not a road, so it builds no neutral road; neutral
   eq(E.decision(st).type, 'main');
   eq(E.pieces(st, 2).bridges, 0);
   eq(items(st, 2), []);
+});
+
+console.log('Rivers of Catan with 5 and 6 players');
+const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
+const big = (n, opts) => blank(Object.assign({ players: seatsOf(n) }, opts || {}));
+test('set-up 5-6: three rivers, 10 bridge sites, 3 bridges each, coins, the 2 stays off the 12, robber on a swamp', () => {
+  for (const n of [5, 6]) {
+    const st = E.newGame({ seed: 4, scenario: 'rivers', players: seatsOf(n) });
+    eq([st.coins, st.layout.rivers.length, st.layout.bridgeSites.length, E.pieces(st, n - 1).bridges, st.target, st.devDeck.length], [true, 3, 10, 3, 10, 34]);
+    eq(st.players.map((p) => p.gold), new Array(n).fill(0));
+    ok(st.layout.swamps.includes(st.robber));
+    ok(!st.hexes.some((h) => h.nums), 'the 2 is not moved onto the 12');
+  }
+});
+test('the new river (mountains, pasture, pasture) has bridge sites and pays gold like the others', () => {
+  const st = big(5);
+  const r3 = st.layout.rivers[2];
+  eq(r3.map((h) => st.hexes[h].terrain), ['mountains', 'pasture', 'pasture']);
+  const e = T(st).sharedEdge(r3[0], r3[1]);
+  ok(st.layout.bridgeSites.includes(e));
+  const a = T(st).edges[e].a;
+  B(st, a, 0);
+  setHand(st, 0, { brick: 2, wood: 1 });
+  ok(E.actions(st).some((x) => x.t === 'build_bridge' && x.e === e));
+  E.apply(st, { t: 'build_bridge', e });
+  eq([st.bridges[e], st.players[0].gold], [0, 3]);
+  // a settlement on any river tile earns 1 gold
+  const v = T(st).hexes[r3[2]].v.find((x) => !st.buildings[x] && !T(st).verts[x].adj.some((u) => st.buildings[u]) && E.vertexOk(st, x));
+  const road = T(st).verts[v].edges.find((x) => E.roadEdgeOk(st, x) && !st.layout.bridgeSites.includes(x));
+  st.roads[road] = 0;
+  setHand(st, 0, { wood: 1, brick: 1, wool: 1, wheat: 1 });
+  E.apply(st, { t: 'build_settlement', v });
+  eq(st.players[0].gold, 4);
+});
+test('player 2 buys resources with coins, trades resources for gold and builds bridges in their part', () => {
+  for (const n of [5, 6]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    st.players[p2].gold = 5;
+    const { e, a } = innerSite(st);
+    B(st, a, p2);
+    setHand(st, p2, { brick: 2, wood: 5 });
+    E.apply(st, { t: 'end_turn' });
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    E.apply(st, { t: 'gold_for_resource', get: 'ore' });
+    E.apply(st, { t: 'gold_for_resource', get: 'ore' });
+    refuses(st, { t: 'gold_for_resource', get: 'ore' }, 'twice per part');
+    E.apply(st, { t: 'buy_gold', give: 'wood' });
+    E.apply(st, { t: 'build_bridge', e });
+    eq([st.players[p2].gold, st.players[p2].hand.ore, st.bridges[e]], [1 + 1 + 3, 2, p2]);
+    refuses(st, { t: 'offer_trade', to: (p2 + 1) % n, give: { gold: 1 }, get: { ore: 1 } });
+  }
+});
+test('Wealthiest and Poor are counted over all six seats', () => {
+  const st = big(6);
+  st.players.forEach((pl, i) => { pl.gold = [3, 1, 1, 5, 2, 1][i]; });
+  eq([0, 1, 3].map((p) => items(st, p)), [[], ['poor:-2'], ['wealthiest:1']]);
+});
+
+console.log('Rivers of Catan with 7 and 8 players');
+test('set-up 7-8: four rivers, 14 bridge sites, 3 bridges each, coins, the 2 stays off the 12, robber on a swamp, 43 cards', () => {
+  for (const n of [7, 8]) {
+    const st = E.newGame({ seed: 4, scenario: 'rivers', players: seatsOf(n) });
+    eq([st.coins, st.layout.rivers.length, st.layout.bridgeSites.length, E.pieces(st, n - 1).bridges, st.target, st.devDeck.length], [true, 4, 14, 3, 10, 43]);
+    eq(st.players.map((p) => p.gold), new Array(n).fill(0));
+    ok(st.layout.swamps.includes(st.robber));
+    ok(!st.hexes.some((h) => h.nums), 'the 2 is not moved onto the 12');
+  }
+});
+test('the fourth river (mountains, hills, fields, pasture) has bridge sites and pays gold like the others', () => {
+  const st = big(7);
+  const r4 = st.layout.rivers[3];
+  eq(r4.map((h) => st.hexes[h].terrain), ['mountains', 'hills', 'fields', 'pasture']);
+  const e = T(st).sharedEdge(r4[1], r4[2]);
+  ok(st.layout.bridgeSites.includes(e));
+  B(st, T(st).edges[e].a, 0);
+  setHand(st, 0, { brick: 2, wood: 1 });
+  E.apply(st, { t: 'build_bridge', e });
+  eq([st.bridges[e], st.players[0].gold], [0, 3]);
+});
+test('player 2 (four seats on) buys with coins and builds bridges in their part with 7 and 8', () => {
+  for (const n of [7, 8]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    eq(p2, 4);
+    st.players[p2].gold = 5;
+    const { e, a } = innerSite(st);
+    B(st, a, p2);
+    setHand(st, p2, { brick: 2, wood: 5 });
+    E.apply(st, { t: 'end_turn' });
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    E.apply(st, { t: 'gold_for_resource', get: 'ore' });
+    E.apply(st, { t: 'buy_gold', give: 'wood' });
+    E.apply(st, { t: 'build_bridge', e });
+    eq([st.players[p2].gold, st.bridges[e]], [3 + 1 + 3, p2]);
+  }
+});
+test('Wealthiest and Poor are counted over all eight seats', () => {
+  const st = big(8);
+  st.players.forEach((pl, i) => { pl.gold = [3, 1, 1, 2, 2, 1, 6, 2][i]; });
+  eq([0, 1, 6].map((p) => items(st, p)), [[], ['poor:-2'], ['wealthiest:1']]);
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

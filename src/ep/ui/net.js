@@ -11,6 +11,7 @@
   const ui = U.ui, net = U.net, esc = U.esc, btn = U.btn, ACT = U.ACT, store = U.store;
   const $ = (s) => document.querySelector(s);
   const Net = (EP.Net = {});
+  const Chat = root.BH.Chat; // the room chat, shared by every game (src/ui/chat.js)
 
   const GAME = 'explorers';
   const KEY = 'corsair.room';          // { code, token, seat, name }: this browser's seat, kept across reloads
@@ -20,6 +21,7 @@
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   const PAGES = { cities: 'cities.html', seafarers: 'seafarers.html', classic: 'classic.html', traders: 'traders.html' }; // where a room of another game is played
   const TARGETS = [12, 13, 14, 15, 16, 17, 18, 19, 20];
+  const SEATS = [4, 5, 6, 7, 8];       // players in a room (5 and 6 play the extension, 7 and 8 this game's own 7-8 box)
   const NOT_SET_UP = 'Online play is not set up on this server yet.';
   const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
   const cleanCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -40,7 +42,7 @@
     let p;
     try {
       p = fetch(ENDPOINT, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ game: GAME }, body)),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ game: GAME, chat: Chat.last() }, body)),
         cache: 'no-store', signal: ctl ? ctl.signal : undefined,
       }).then(
         (res) => res.json().then((j) => (j && typeof j === 'object' ? j : lostReply(res.status)), () => lostReply(res.status)),
@@ -57,6 +59,23 @@
   // separate answer for a request only the host may make). A room of another game is no seat here either.
   const isOut = (op, r) => r.reason === 'not_found' || r.reason === 'forbidden' || r.reason === 'wrong_game';
   const QUIET = { ok: false, quiet: true };
+
+  // The people in the room talk through the chat every game shares (src/ui/chat.js). A line goes
+  // straight to the server and never waits for a move: it is not part of the game. Bots do not chat.
+  Chat.bind({
+    say(text, id) {
+      if (!net.on) return Promise.resolve(null);
+      const room = net.code;
+      return request({ op: 'say', code: net.code, token: net.token, text, id }).then((r) => {
+        if (!net.on || net.code !== room) return null;
+        if (!r.ok && isOut('say', r)) { quit(r); return null; }
+        return r;
+      });
+    },
+    color: (c) => (Art.COLORS[c] || Art.COLORS.crimson).fill,
+    me: () => (net.view && net.view.seats[net.view.you]) || null,
+    toast: (msg) => U.toast(msg, ''),
+  });
 
   // A request the player made that must not be sent twice: input is blocked until it is answered.
   function call(body) {
@@ -103,10 +122,10 @@
   };
   // resolves to { hint } for the position on screen, or null if there is nothing to show
   Net.hint = function () {
-    const v0 = net.v;
+    const v0 = net.view ? net.view.v : -1;
     return call({ op: 'hint' }).then((r) => {
       if (!r.ok) { if (!r.quiet) U.toast(r.error || UNREACHABLE, 'err'); return null; }
-      return net.on && net.v === v0 ? { hint: r.hint || null } : null; // the table moved on while we asked
+      return net.on && net.view && net.view.v === v0 ? { hint: r.hint || null } : null; // the table moved on while we asked
     });
   };
 
@@ -114,6 +133,7 @@
   // Every answer that carries a view comes through here. Only a newer version is taken.
   function take(view) {
     if (!net.on || !view || view.code !== net.code) return false;
+    Chat.hear(view.chat); // lines are told apart by their number, so even a stale view may bring some
     if (net.view && view.v <= net.v) return false;
     const prev = net.view;
     // most views carry no presence for people (it is only read with a heartbeat): keep what we knew
@@ -124,6 +144,7 @@
     });
     net.view = view;
     net.v = view.v;
+    Chat.room(view);
     net.vAt = Date.now();
     net.seat = view.you;
     if (view.state) {
@@ -139,6 +160,8 @@
       U.render();
       Net.plan();
     }
+    // the seating is drawn when a game starts: a reload should ask for the seat we hold now
+    if (prev && prev.you !== view.you) store.set(KEY, { code: net.code, token: net.token, seat: view.you, name: net.name });
     return true;
   }
   function presence(list) {
@@ -199,7 +222,11 @@
           else if (++net.quick >= 3) net.plain = true;
         }
         if (r.view) take(r.view);
-        else if (r.online) presence(r.online);
+        else {
+          // only the chat moved: nothing is redrawn, and the next poll waits on the new version
+          if (r.chat) { Chat.hear(r.chat); if (Number.isInteger(r.v) && r.v > net.v) net.v = r.v; }
+          if (r.online) presence(r.online);
+        }
       } else if (isOut('poll', r)) {
         quit(r);
         return;
@@ -280,6 +307,7 @@
     });
     Object.assign(ui, { modal: null, mode: null, hint: null, trade: null, peek: false, sel: null });
     setLost(false);
+    Chat.enter(code);
   }
   // after a successful create or join
   function enter(r, name) {
@@ -309,6 +337,7 @@
     Object.assign(net, { on: false, solo: null, view: null, v: -1, code: null, token: null, seat: -1, ticking: false });
     store.del(KEY);
     setLost(false);
+    Chat.leave();
     U.setBusy(false);
     if (U.playable(st)) {
       U.state = st;
@@ -420,18 +449,28 @@
     }
     const host = v.host === v.you;
     return `<div class="ng-preview lobby-chart"><svg viewBox="${chartCache.vb}" class="preview-board ep-preview" id="lobby-chart" role="img" aria-label="The chart this game will be played on">${chartCache.svg}</svg>` +
-      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on. Parrot waters and Goose waters stay unexplored until a ship gets there.</span></div></div>`;
+      `<div class="quick">${host ? btn('Deal again', 'lobby-redeal', 'small') : ''}<span class="muted">This is the chart you will play on. Parrot hexes and Goose hexes stay unexplored until a ship gets there.</span></div></div>`;
   }
 
   function optsHTML(v) {
     const host = v.host === v.you, o = v.opts;
     const lock = host ? '' : ' disabled';
     const check = (k, label, small) => `<label class="check"><input type="checkbox" id="ro-${k}" data-ropt="${k}"${o[k] ? ' checked' : ''}${lock}><span><strong>${label}</strong>${small ? `<small>${small}</small>` : ''}</span></label>`;
+    const n = v.seats.length;
+    const big = n >= 5, huge = n >= 7;
+    // 4 to 8 seats: the server adds or drops the last seats and deals the chart for that many
+    const count = `<div class="field"><span>Players</span><div class="seg" role="group" aria-label="Number of players">` +
+      SEATS.map((k) => btn(String(k), 'lobby-players', n === k ? 'on small' : 'small', `data-n="${k}" aria-pressed="${n === k}" aria-label="${k} players" title="${k} players"` + (host ? '' : ' disabled'))).join('') + `</div>` +
+      `<small class="ng-56">${huge
+        ? 'Seven or eight: this game\'s own bigger chart still (no 7-8 box is in print), and the paired turn with player 2 four seats to the left.'
+        : big
+          ? 'Five or six: the bigger chart, and each turn a second player (three seats to the left) takes an action phase and a movement phase, trading with the supply only.'
+          : 'Five to eight players get a bigger chart and a paired turn.'}</small></div>`;
     return (
-      chartHTML(v) +
+      chartHTML(v) + count +
       `<div class="field"><span>The starting island</span>` +
-      check('shuffleTiles', 'Shuffle the island terrain', 'The rulebook shuffles the 14 land hexes of the starting island.') +
-      check('shuffleNumbers', 'Shuffle the island numbers', 'Off: the number discs lie where the rulebook prints them.') +
+      check('shuffleTiles', 'Shuffle the island terrain', huge ? 'Deal the 28 land hexes of the starting island at random, as the rulebook does with fewer players.' : 'The rulebook shuffles the ' + (big ? 21 : 14) + ' land hexes of the starting island.') +
+      check('shuffleNumbers', 'Shuffle the island numbers', huge ? 'Off: the number discs lie where the 7-8 chart prints them.' : 'Off: the number discs lie where the rulebook prints them.') +
       check('fair', 'Keep it fair', 'No clumps of one terrain, no 6 beside an 8, and every resource gets a share of the good numbers.') + `</div>` +
       `<label class="field"><span>Points to win</span><select id="ro-target" data-ropt="target"${lock}>` +
       TARGETS.map((n) => `<option value="${n}"${o.target === n ? ' selected' : ''}>${n}${n === EP.TARGET ? ' (the rulebook)' : ''}</option>`).join('') + `</select></label>` +
@@ -446,8 +485,8 @@
     const hostName = v.seats[v.host] ? v.seats[v.host].name : 'the host';
     const body =
       codeBlock() +
-      `<div class="lobby ep-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of 4</p>${seatsHTML(v, true)}` +
-      `<p class="muted">Who goes first is drawn when the game starts.</p></div>` +
+      `<div class="lobby ep-lobby"><div class="lobby-col"><p class="dlg-label">Players <b>${people}</b> of ${v.seats.length}</p>${seatsHTML(v, true)}` +
+      `<p class="muted" id="lobby-order">The turn order is drawn at random when the game starts.</p><div class="chat-slot" id="chat-slot"></div></div>` +
       `<div class="lobby-col"><p class="dlg-label">Game options</p>${optsHTML(v)}</div></div>`;
     // the line that says what happens next sits beside the buttons, where it is always in view
     const next = host
@@ -486,7 +525,7 @@
 
   Net.onlineModal = function (m) {
     const body =
-      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with up to three friends. Bots fill any empty seats.'}</p>` +
+      `<p>${m.invited ? 'You have been invited to a game. Pick a name and join.' : 'Explore the Reach with friends: four to eight at the table, and bots fill any empty seats.'}</p>` +
       `<label class="field"><span>Your name</span><input id="on-name" type="text" maxlength="14" value="${esc(m.name)}" autocomplete="off"></label>` +
       (m.err ? `<p class="warnline" id="on-err" role="alert">${esc(m.err)}</p>` : '') +
       `<div class="on-choices">` +
@@ -564,7 +603,7 @@
       const m = readEntry(), s = U.settings;
       if (!m) return;
       // the room starts from the options of the solo New game dialog
-      const opts = { target: EP.TARGET, shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, fair: s.fair };
+      const opts = { target: EP.TARGET, shuffleTiles: s.shuffleTiles, shuffleNumbers: s.shuffleNumbers, fair: s.fair, players: SEATS.includes(s.players) ? s.players : 4 };
       enterWith({ op: 'create', name: m.name, opts }, m, false);
     },
     'on-join'() {
@@ -583,6 +622,7 @@
     'lobby-start': () => { op({ op: 'start' }); },
     'lobby-color': (ds) => { set({ op: 'me', color: ds.c }); },
     'lobby-redeal': () => { set({ op: 'opts', opts: {}, redeal: true }); },
+    'lobby-players': (ds) => { const n = parseInt(ds.n, 10); if (SEATS.includes(n)) set({ op: 'opts', opts: { players: n } }); },
     'room-copy'() {
       const text = link();
       const copied = () => {

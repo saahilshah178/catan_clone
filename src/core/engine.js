@@ -6,13 +6,23 @@
  * state.pending is a queue of decisions that interrupt normal play (discards, relocations...).
  * state.steps is a queue of engine steps (event die, production...) that run whenever nothing
  * is pending.
+ *
+ * Five or six players (state.paired) play the paired players turn: player 1 (state.cur) takes a
+ * normal turn, then player 2, the third seat to their left, takes an action phase of their own
+ * (state.p2 is set while it lasts): no roll, no trading with other players, everything else as
+ * usual, Alchemy excepted. Either can win during their own part. They play on the 30-hex island
+ * (state.big). Seven or eight players (this project's own 7–8 box, not a published one) play the
+ * same paired turn with player 2 the fourth seat to the left, on the 44-hex island (state.huge, with
+ * state.big also set); get the island for any state with BH.topoFor(state) (also E.topo).
  */
 (function (root) {
   'use strict';
   const BH = root.BH;
   const E = (BH.E = {});
   const { RES, GOODS, ALL, TERRAIN, TRACKS, TRACK_IDS, COST, LIMITS, CARDS, LABEL } = BH;
-  const topo = BH.topo();
+  // the island a game is played on: BH.topo() for 3–4 players, BH.topo(true) for 5–6 (state.big),
+  // BH.topo('huge') for 7–8 (state.huge)
+  const T = BH.topoFor;
 
   // ---------------------------------------------------------------- helpers
   const emptyHand = () => ({ wood: 0, brick: 0, wool: 0, wheat: 0, ore: 0, paper: 0, cloth: 0, coin: 0 });
@@ -20,7 +30,7 @@
   const sumHand = (h) => { let n = h.hidden || 0; for (const k of ALL) n += h[k] || 0; return n; };
   const fail = (msg) => { const e = new Error(msg); e.rule = true; throw e; };
   const need = (cond, msg) => { if (!cond) fail(msg); };
-  const other = (e, v) => (topo.edges[e].a === v ? topo.edges[e].b : topo.edges[e].a);
+  const other = (topo, e, v) => (topo.edges[e].a === v ? topo.edges[e].b : topo.edges[e].a);
   const name = (state, p) => state.players[p].name;
   const cardName = (id) => CARDS[id].name;
   const listCards = (cards) => ALL.filter((k) => cards[k]).map((k) => cards[k] + ' ' + LABEL[k].toLowerCase()).join(', ');
@@ -47,6 +57,17 @@
   E.newGame = function (opts) {
     opts = opts || {};
     const seed = (opts.seed == null ? Math.floor(Math.random() * 4294967296) : opts.seed) >>> 0;
+    const defs = opts.players || [
+      { name: 'You', color: 'crimson', bot: null },
+      { name: 'Wren', color: 'azure', bot: 'medium' },
+      { name: 'Osric', color: 'ivory', bot: 'medium' },
+      { name: 'Maud', color: 'violet', bot: 'medium' },
+    ];
+    if (defs.length > BH.MAX_PLAYERS) throw new Error('At most ' + BH.MAX_PLAYERS + ' players can play.');
+    // five or six players: the 5–6 player box (bigger island and supply) and the paired players turn;
+    // seven or eight: the 7–8 box, the huge island and a bigger supply again, with the same paired turn
+    const box = BH.boxFor(defs.length);
+    const topo = BH.topo(box.huge ? 'huge' : box.big);
     const state = {
       version: 1, seed, rng: seed, artSeed: (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) % 9973, target: opts.target || 13,
       hexes: null, ports: null, players: [],
@@ -55,21 +76,16 @@
       knights: new Array(topo.verts.length).fill(null),
       robber: -1, caravan: null, fleet: 0, raids: 0, lastRaid: null,
       decks: {}, halls: { science: null, trade: null, politics: null },
-      greatRoad: null, roadLen: [],
-      bank: Object.assign({}, BH.BANK_START),
+      longestRoute: null, roadLen: [],
+      supply: Object.assign({}, box.supply),
+      big: box.big, huge: box.huge, paired: box.big, p2: null,
       phase: 'setup', setup: null, cur: 0, first: 0, turn: 0,
       dice: null, rolls: new Array(13).fill(0), flags: { winds: [], offers: 0 },
       pending: [], steps: [], winner: null, log: [], seq: 0,
     };
-    const board = BH.generateBoard(state, opts.board || {});
+    const board = BH.generateBoard(state, box.big ? Object.assign({}, opts.board, { big: true, huge: box.huge }) : opts.board || {});
     state.hexes = board.hexes;
     state.ports = board.ports;
-    const defs = opts.players || [
-      { name: 'You', color: 'crimson', bot: null },
-      { name: 'Wren', color: 'azure', bot: 'medium' },
-      { name: 'Osric', color: 'ivory', bot: 'medium' },
-      { name: 'Maud', color: 'violet', bot: 'medium' },
-    ];
     defs.forEach((d, i) => {
       state.players.push({
         id: i, name: d.name, color: d.color, bot: d.bot || null,
@@ -147,6 +163,18 @@
     if (Object.prototype.hasOwnProperty.call(state, 'bandit') && !Object.prototype.hasOwnProperty.call(state, 'robber')) {
       state.robber = state.bandit; delete state.bandit; dirty = true;
     }
+    // a game saved before the bank became the supply and the award the Longest Route
+    if (state.bank && !state.supply) { state.supply = state.bank; delete state.bank; dirty = true; }
+    if (Object.prototype.hasOwnProperty.call(state, 'greatRoad')) {
+      if (!Object.prototype.hasOwnProperty.call(state, 'longestRoute')) state.longestRoute = state.greatRoad;
+      delete state.greatRoad; dirty = true;
+    }
+    // a game saved before five and six players were possible: four or fewer, the 19-hex island
+    if (state.big == null) state.big = false;
+    if (state.paired == null) state.paired = false;
+    // and before seven and eight: not the huge island
+    if (state.huge == null) state.huge = false;
+    if (state.p2 === undefined) state.p2 = null;
     return walkOld(state) || dirty;
   };
 
@@ -178,6 +206,16 @@
   };
 
   // ---------------------------------------------------------------- queries
+  E.topo = T;
+  // the seat that is (or will be) player 2 this turn: the third to the left of player 1 (the fourth
+  // with seven or eight, so the pair sits across the table); -1 unless paired
+  E.second = (state) => (state.paired ? (state.cur + (state.huge ? 4 : 3)) % state.players.length : -1);
+  // whose part of the turn it is: player 2 during their action phase, otherwise player 1
+  E.actor = (state) => (state.p2 != null ? state.p2 : state.cur);
+  // what the supply held at the start, and how many Defender of Catan tokens the game has
+  E.supplyStart = (state) => (state.huge ? BH.SUPPLY_HUGE : state.big ? BH.SUPPLY_BIG : BH.SUPPLY_START);
+  E.defenderTokens = (state) => (state.huge ? BH.DEFENDER_TOKENS_HUGE : state.big ? BH.DEFENDER_TOKENS_BIG : BH.DEFENDER_TOKENS);
+
   E.handSize = (state, p) => sumHand(state.players[p].hand);
 
   E.pieces = function (state, p) {
@@ -214,7 +252,7 @@
     const pl = state.players[p];
     out.tokens = pl.tokens;
     out.cards = pl.vpCards.length;
-    if (state.greatRoad === p) out.road = 2;
+    if (state.longestRoute === p) out.road = 2;
     if (state.caravan && state.caravan.p === p) out.caravan = 1;
     out.total = out.settlements + out.cities + out.halls + out.tokens + out.cards + out.road + out.caravan;
     return out;
@@ -242,7 +280,7 @@
   E.ports = function (state, p) {
     const out = {};
     for (const port of state.ports) {
-      const e = topo.edges[port.edge];
+      const e = T(state).edges[port.edge];
       for (const v of [e.a, e.b]) {
         const b = state.buildings[v];
         if (b && b.p === p) out[port.type] = true;
@@ -257,7 +295,7 @@
     if (ports[res]) r = 2;
     if (GOODS.includes(res) && state.players[p].tracks.trade >= 3) r = 2;
     if (state.caravan && state.caravan.p === p && TERRAIN[state.hexes[state.caravan.hex].terrain].res === res) r = 2;
-    if (p === state.cur && state.flags.winds.includes(res)) r = 2;
+    if (p === E.actor(state) && state.flags.winds.includes(res)) r = 2;
     return r;
   };
 
@@ -275,10 +313,11 @@
     const g = state.knights[v];
     return !!(g && g.p !== p);
   }
-  const touchesOwnRoad = (state, v, p) => topo.verts[v].edges.some((e) => state.roads[e] === p);
+  const touchesOwnRoad = (state, v, p) => T(state).verts[v].edges.some((e) => state.roads[e] === p);
 
   E.roadSpots = function (state, p) {
     if (E.pieces(state, p).roads <= 0) return [];
+    const topo = T(state);
     const out = [];
     for (const e of topo.edges) {
       if (state.roads[e.id] != null) continue;
@@ -296,19 +335,19 @@
 
   function distanceOk(state, v) {
     if (state.buildings[v]) return false;
-    return !topo.verts[v].adj.some((u) => state.buildings[u]);
+    return !T(state).verts[v].adj.some((u) => state.buildings[u]);
   }
 
   E.setupSpots = function (state) {
     const out = [];
-    for (const v of topo.verts) if (distanceOk(state, v.id)) out.push(v.id);
+    for (const v of T(state).verts) if (distanceOk(state, v.id)) out.push(v.id);
     return out;
   };
 
   E.settlementSpots = function (state, p) {
     if (E.pieces(state, p).settlements <= 0) return [];
     const out = [];
-    for (const v of topo.verts) {
+    for (const v of T(state).verts) {
       if (occupied(state, v.id) || !distanceOk(state, v.id)) continue;
       if (touchesOwnRoad(state, v.id, p)) out.push(v.id);
     }
@@ -335,7 +374,7 @@
 
   function postSpots(state, p) {
     const out = [];
-    for (const v of topo.verts) if (!occupied(state, v.id) && touchesOwnRoad(state, v.id, p)) out.push(v.id);
+    for (const v of T(state).verts) if (!occupied(state, v.id) && touchesOwnRoad(state, v.id, p)) out.push(v.id);
     return out;
   }
   E.recruitSpots = function (state, p) {
@@ -364,6 +403,7 @@
 
   // crossings reachable from v along p's roads: { moves: empty ones, displace: weaker rival knights }
   function knightReach(state, p, v, rank) {
+    const topo = T(state);
     const seen = new Set([v]);
     const stack = [v];
     const moves = [];
@@ -372,7 +412,7 @@
       const u = stack.pop();
       for (const e of topo.verts[u].edges) {
         if (state.roads[e] !== p) continue;
-        const w = other(e, u);
+        const w = other(topo, e, u);
         if (seen.has(w)) continue;
         seen.add(w);
         const b = state.buildings[w];
@@ -391,7 +431,7 @@
   }
   E.knightMoves = (state, p, v) => (E.canAct(state, p, v) ? knightReach(state, p, v, null).moves : []);
   E.knightDisplacements = (state, p, v) => (E.canAct(state, p, v) ? knightReach(state, p, v, state.knights[v].rank).displace : []);
-  E.canChase = (state, p, v) => E.canAct(state, p, v) && state.robber >= 0 && topo.hexes[state.robber].v.includes(v);
+  E.canChase = (state, p, v) => E.canAct(state, p, v) && state.robber >= 0 && T(state).hexes[state.robber].v.includes(v);
 
   E.improveInfo = function (state, p, track, discount) {
     const pl = state.players[p];
@@ -416,7 +456,7 @@
 
   E.robberVictims = function (state, p, hex) {
     const set = new Set();
-    for (const v of topo.hexes[hex].v) {
+    for (const v of T(state).hexes[hex].v) {
       const b = state.buildings[v];
       if (b && b.p !== p && E.handSize(state, b.p) > 0) set.add(b.p);
     }
@@ -425,6 +465,7 @@
 
   // a road has a loose end if one end touches nothing else belonging to its owner
   E.openRoads = function (state) {
+    const topo = T(state);
     const out = [];
     state.roads.forEach((o, e) => {
       if (o == null) return;
@@ -443,6 +484,7 @@
 
   // ---------------------------------------------------------------- longest route
   E.roadLength = function (state, p) {
+    const topo = T(state);
     let best = 0;
     const used = new Set();
     const walk = (v, start) => {
@@ -451,7 +493,7 @@
       for (const e of topo.verts[v].edges) {
         if (state.roads[e] !== p || used.has(e)) continue;
         used.add(e);
-        const l = 1 + walk(other(e, v), false);
+        const l = 1 + walk(other(topo, e, v), false);
         used.delete(e);
         if (l > m) m = l;
       }
@@ -468,21 +510,21 @@
   function updateGreatRoad(state) {
     const lens = state.players.map((pl) => E.roadLength(state, pl.id));
     state.roadLen = lens;
-    const holder = state.greatRoad;
+    const holder = state.longestRoute;
     const max = Math.max.apply(null, lens);
     if (max < 5) {
       if (holder != null) log(state, name(state, holder) + ' loses the Longest Route.', { kind: 'award', p: holder });
-      state.greatRoad = null;
+      state.longestRoute = null;
       return;
     }
     if (holder != null && lens[holder] === max) return;
     const leaders = state.players.filter((pl) => lens[pl.id] === max).map((pl) => pl.id);
     if (leaders.length === 1) {
-      state.greatRoad = leaders[0];
+      state.longestRoute = leaders[0];
       log(state, name(state, leaders[0]) + ' holds the Longest Route (' + max + ' roads, 2 points).', { kind: 'award', p: leaders[0] });
     } else {
       if (holder != null) log(state, name(state, holder) + ' loses the Longest Route. Nobody holds it.', { kind: 'award', p: holder });
-      state.greatRoad = null;
+      state.longestRoute = null;
     }
   }
 
@@ -492,11 +534,11 @@
     for (const k in cost) {
       need((h[k] || 0) >= cost[k], 'Not enough ' + LABEL[k].toLowerCase() + '.');
     }
-    for (const k in cost) { h[k] -= cost[k]; state.bank[k] += cost[k]; }
+    for (const k in cost) { h[k] -= cost[k]; state.supply[k] += cost[k]; }
   }
   function gain(state, p, res, n) {
-    const got = Math.min(n, state.bank[res]);
-    state.bank[res] -= got;
+    const got = Math.min(n, state.supply[res]);
+    state.supply[res] -= got;
     state.players[p].hand[res] += got;
     return got;
   }
@@ -549,7 +591,7 @@
       const sec = {};
       sec[p] = name(state, p) + ' draws ' + cardName(id) + ' (' + TRACKS[deck].name + ').';
       log(state, name(state, p) + ' draws a ' + TRACKS[deck].name + ' card.', { kind: 'card', p, secret: sec });
-      if (p !== state.cur && pl.cards.length > LIMITS.cards) {
+      if (p !== E.actor(state) && pl.cards.length > LIMITS.cards) {
         state.pending.push({ type: 'discard_progress', player: p, count: pl.cards.length - LIMITS.cards });
       }
     }
@@ -594,7 +636,7 @@
       if (max > 0) {
         const top = order.filter((p) => fc.contrib[p] === max);
         const given = state.players.reduce((n, q) => n + q.tokens, 0);
-        if (top.length === 1 && given >= BH.DEFENDER_TOKENS) {
+        if (top.length === 1 && given >= E.defenderTokens(state)) {
           log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' contributed the most, but every VP token has already been handed out.', { kind: 'raid', p: top[0] });
         } else if (top.length === 1) {
           res.hero = top[0];
@@ -645,7 +687,7 @@
         return;
       }
       const gains = state.players.map(() => emptyHand());
-      for (const h of topo.hexes) {
+      for (const h of T(state).hexes) {
         const hx = state.hexes[h.id];
         if (hx.num !== sum || state.robber === h.id) continue;
         const T = TERRAIN[hx.terrain];
@@ -660,9 +702,9 @@
       for (const r of ALL) {
         const want = gains.map((g) => g[r]);
         const total = want.reduce((a, b) => a + b, 0);
-        if (!total || total <= state.bank[r]) continue;
+        if (!total || total <= state.supply[r]) continue;
         const takers = want.filter((w) => w > 0).length;
-        if (takers === 1) gains[want.findIndex((w) => w > 0)][r] = state.bank[r];
+        if (takers === 1) gains[want.findIndex((w) => w > 0)][r] = state.supply[r];
         else {
           for (const g of gains) g[r] = 0;
           log(state, 'The supply is short of ' + LABEL[r].toLowerCase() + ': nobody receives any.', { kind: 'info' });
@@ -680,9 +722,17 @@
       }
     },
     tomain(state) { state.phase = 'main'; },
+    // player 1 is done: player 2 takes their action phase, with this turn's flags settled as at a turn's end
+    pair(state) {
+      for (const g of state.knights) if (g) { g.fresh = false; g.promoted = false; }
+      state.flags = { winds: [], offers: 0 };
+      state.p2 = E.second(state);
+      log(state, name(state, state.p2) + ' takes their action phase as player 2 (no roll, no trading with other players).', { kind: 'pair', p: state.p2 });
+    },
     endturn(state) {
       for (const g of state.knights) if (g) { g.fresh = false; g.promoted = false; }
       state.flags = { winds: [], offers: 0 };
+      if (state.p2 != null) state.p2 = null;
       state.cur = (state.cur + 1) % state.players.length;
       state.turn++;
       state.phase = 'preroll';
@@ -690,14 +740,16 @@
     },
   };
 
+  // only the player whose part of the turn it is can win (player 1, or player 2 during their part)
   function checkWin(state) {
     if (state.phase === 'setup' || state.phase === 'over') return;
-    if (E.vp(state, state.cur) >= state.target) {
+    const p = E.actor(state);
+    if (E.vp(state, p) >= state.target) {
       state.phase = 'over';
-      state.winner = state.cur;
+      state.winner = p;
       state.pending = [];
       state.steps = [];
-      log(state, name(state, state.cur) + ' wins with ' + E.vp(state, state.cur) + ' victory points!', { kind: 'win', p: state.cur });
+      log(state, name(state, p) + ' wins with ' + E.vp(state, p) + ' victory points!', { kind: 'win', p });
     }
   }
 
@@ -713,7 +765,7 @@
         return false;
       }
       case 'pick_resource':
-        if (!RES.some((r) => state.bank[r] > 0)) { state.pending.shift(); return true; }
+        if (!RES.some((r) => state.supply[r] > 0)) { state.pending.shift(); return true; }
         return false;
       case 'deck_choice':
         if (!TRACK_IDS.some((t) => state.decks[t].length)) { state.pending.shift(); return true; }
@@ -768,6 +820,7 @@
       return { type: s.stage === 'building' ? 'setup_building' : 'setup_road', player: s.order[s.i], kind: s.i < n ? 'settlement' : 'city', v: s.v };
     }
     if (state.phase === 'preroll') return { type: 'preroll', player: state.cur };
+    if (state.p2 != null) return { type: 'main', player: state.p2, paired: true };
     return { type: 'main', player: state.cur };
   };
 
@@ -777,7 +830,7 @@
 
   function moveRobberTo(state, p, hex, reason) {
     need(state.robber >= 0, 'The robber is not on the board yet.');
-    need(Number.isInteger(hex) && topo.hexes[hex], 'Pick a hex.');
+    need(Number.isInteger(hex) && T(state).hexes[hex], 'Pick a hex.');
     need(hex !== state.robber, 'The robber must move to a different hex.');
     state.robber = hex;
     log(state, name(state, p) + ' sends the robber to the ' + TERRAIN[state.hexes[hex].terrain].name.toLowerCase() + (state.hexes[hex].num ? ' (' + state.hexes[hex].num + ')' : '') + '.', { kind: 'robber', p, hex });
@@ -841,7 +894,7 @@
       for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) out.push({ dice: [a, b] });
       return out;
     }
-    if (state.phase !== 'main' || state.pending.length || state.cur !== p) return [];
+    if (state.phase !== 'main' || state.pending.length || E.actor(state) !== p) return [];
     const rivals = state.players.filter((q) => q.id !== p).map((q) => q.id);
     switch (card) {
       case 'crane':
@@ -878,7 +931,7 @@
         const set = new Set();
         state.buildings.forEach((b, v) => {
           if (!b || b.p !== p) return;
-          for (const h of topo.verts[v].hexes) set.add(h);
+          for (const h of T(state).verts[v].hexes) set.add(h);
         });
         if (state.caravan && state.caravan.p === p) set.delete(state.caravan.hex);
         return Array.from(set).map((hex) => ({ hex }));
@@ -899,7 +952,7 @@
       }
       case 'taxation':
         if (state.robber < 0) return [];
-        return topo.hexes.filter((h) => h.id !== state.robber).map((h) => ({ hex: h.id }));
+        return T(state).hexes.filter((h) => h.id !== state.robber).map((h) => ({ hex: h.id }));
       case 'treason':
         return rivals.filter((q) => E.myKnights(state, q).length > 0).map((target) => ({ target }));
       default:
@@ -934,6 +987,7 @@
     const card = a.card;
     const idx = pl.cards.indexOf(card);
     need(idx >= 0, 'You do not hold that card.');
+    need(!(state.p2 === p && CARDS[card].when === 'preroll'), 'Player 2 cannot play ' + cardName(card) + ': it is played before the roll.');
     const params = Object.assign({}, a);
     delete params.t; delete params.card;
     if (Array.isArray(params.knights)) params.knights = params.knights.slice().sort((x, y) => x - y);
@@ -969,7 +1023,7 @@
         const set = new Set();
         state.buildings.forEach((b, v) => {
           if (!b || b.p !== p) return;
-          for (const h of topo.verts[v].hexes) if (state.hexes[h].terrain === terr) set.add(h);
+          for (const h of T(state).verts[v].hexes) if (state.hexes[h].terrain === terr) set.add(h);
         });
         const got = gain(state, p, res, 2 * set.size);
         log(state, name(state, p) + ' takes ' + got + ' ' + LABEL[res].toLowerCase() + '.', { kind: 'gain', p });
@@ -1110,7 +1164,7 @@
       log(state, name(state, d.player) + ' founds a ' + d.kind + '.', { kind: 'build', p: d.player, v: a.v });
       if (d.kind === 'city') {
         const g = emptyHand();
-        for (const h of topo.verts[a.v].hexes) {
+        for (const h of T(state).verts[a.v].hexes) {
           const r = TERRAIN[state.hexes[h].terrain].res;
           if (r) g[r] += gain(state, d.player, r, 1);
         }
@@ -1119,7 +1173,7 @@
     },
     setup_road(state, d, a) {
       need(a.t === 'place_road', 'Place a road beside your new ' + d.kind + '.');
-      const e = topo.edges[a.e];
+      const e = T(state).edges[a.e];
       need(e && state.roads[a.e] == null && (e.a === d.v || e.b === d.v), 'The road must touch the building you just placed.');
       state.roads[a.e] = d.player;
       const s = state.setup;
@@ -1141,13 +1195,13 @@
     discard(state, d, a) {
       need(a.t === 'discard', 'Discard ' + d.count + ' cards.');
       checkCards(state, d.player, a.cards, d.count);
-      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.bank[k] += a.cards[k]; }
+      for (const k in a.cards) { state.players[d.player].hand[k] -= a.cards[k]; state.supply[k] += a.cards[k]; }
       state.pending.shift();
       log(state, name(state, d.player) + ' discards ' + d.count + ' card' + (d.count === 1 ? '' : 's') + '.', { kind: 'discard', p: d.player, cards: a.cards });
     },
     move_robber(state, d, a) {
       need(a.t === 'move_robber', 'Move the robber.');
-      need(Number.isInteger(a.hex) && a.hex !== state.robber && topo.hexes[a.hex], 'The robber must move to a different hex.');
+      need(Number.isInteger(a.hex) && a.hex !== state.robber && T(state).hexes[a.hex], 'The robber must move to a different hex.');
       state.pending.shift();
       moveRobberTo(state, d.player, a.hex, d.reason);
     },
@@ -1158,7 +1212,7 @@
     },
     pick_resource(state, d, a) {
       need(a.t === 'pick' && RES.includes(a.res), 'Choose a resource.');
-      need(state.bank[a.res] > 0, 'The supply has none of that left.');
+      need(state.supply[a.res] > 0, 'The supply has none of that left.');
       state.pending.shift();
       gain(state, d.player, a.res, 1);
       log(state, name(state, d.player) + ' takes 1 ' + LABEL[a.res].toLowerCase() + ' with the Aqueduct.', { kind: 'gain', p: d.player });
@@ -1373,18 +1427,19 @@
           need(TRACK_IDS.includes(a.track), 'Unknown track.');
           doImprove(state, p, a.track, 0);
           break;
-        case 'bank_trade': {
+        case 'supply_trade': {
           need(ALL.includes(a.give) && ALL.includes(a.get) && a.give !== a.get, 'Choose what to give and what to take.');
           const ratio = E.tradeRatio(state, p, a.give);
           need(pl.hand[a.give] >= ratio, 'You need ' + ratio + ' ' + LABEL[a.give].toLowerCase() + ' for that trade.');
-          need(state.bank[a.get] > 0, 'The supply has no ' + LABEL[a.get].toLowerCase() + ' left.');
+          need(state.supply[a.get] > 0, 'The supply has no ' + LABEL[a.get].toLowerCase() + ' left.');
           pl.hand[a.give] -= ratio;
-          state.bank[a.give] += ratio;
+          state.supply[a.give] += ratio;
           gain(state, p, a.get, 1);
           log(state, name(state, p) + ' trades ' + ratio + ' ' + LABEL[a.give].toLowerCase() + ' to the supply for 1 ' + LABEL[a.get].toLowerCase() + '.', { kind: 'trade', p });
           break;
         }
         case 'offer_trade': {
+          need(state.p2 == null, 'Player 2 may not trade with other players, only with the supply.');
           need(state.players[a.to] && a.to !== p, 'Choose a player to trade with.');
           need(state.flags.offers < 24, 'That is enough haggling for one turn.');
           const give = a.give || {}, get = a.get || {};
@@ -1409,7 +1464,8 @@
           if (pl.cards.length > LIMITS.cards) {
             state.pending.push({ type: 'discard_progress', player: p, count: pl.cards.length - LIMITS.cards });
           }
-          state.steps.push({ t: 'endturn' });
+          // in a paired game player 1's end hands over to player 2; player 2's end passes the turn on
+          state.steps.push({ t: state.paired && state.p2 == null ? 'pair' : 'endturn' });
           break;
         default:
           fail('Unknown action.');
@@ -1469,7 +1525,7 @@
         for (const v of E.setupSpots(state)) out.push({ t: 'place_building', v });
         break;
       case 'setup_road':
-        for (const e of topo.verts[d.v].edges) if (state.roads[e] == null) out.push({ t: 'place_road', e });
+        for (const e of T(state).verts[d.v].edges) if (state.roads[e] == null) out.push({ t: 'place_road', e });
         break;
       case 'preroll':
         out.push({ t: 'roll' });
@@ -1478,13 +1534,13 @@
         }
         break;
       case 'move_robber':
-        for (const h of topo.hexes) if (h.id !== state.robber) out.push({ t: 'move_robber', hex: h.id });
+        for (const h of T(state).hexes) if (h.id !== state.robber) out.push({ t: 'move_robber', hex: h.id });
         break;
       case 'steal':
         for (const q of d.options) out.push({ t: 'steal', target: q });
         break;
       case 'pick_resource':
-        for (const r of RES) if (state.bank[r] > 0) out.push({ t: 'pick', res: r });
+        for (const r of RES) if (state.supply[r] > 0) out.push({ t: 'pick', res: r });
         break;
       case 'raze_choice':
         for (const v of d.options) out.push({ t: 'raze', v });
@@ -1545,7 +1601,7 @@
         for (const t of TRACK_IDS) if (E.improveInfo(state, p, t, 0).ok) out.push({ t: 'improve', track: t });
         for (const g of ALL) {
           if (pl.hand[g] < E.tradeRatio(state, p, g)) continue;
-          for (const r of ALL) if (r !== g && state.bank[r] > 0) out.push({ t: 'bank_trade', give: g, get: r });
+          for (const r of ALL) if (r !== g && state.supply[r] > 0) out.push({ t: 'supply_trade', give: g, get: r });
         }
         for (const c of new Set(pl.cards)) {
           for (const o of E.playOptions(state, p, c)) out.push(Object.assign({ t: 'play', card: c }, o));

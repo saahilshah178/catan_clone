@@ -40,7 +40,7 @@
   // what is in the box (per player)
   TB.LIMITS = { roads: 15, settlements: 5, cities: 4 };
   TB.SC_LIMITS = { rivers: { bridges: 3 }, barbarians: { knights: 6 }, traders: { wagons: 1 } };
-  TB.BANK_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
+  TB.SUPPLY_START = { wood: 19, brick: 19, wool: 19, wheat: 19, ore: 19 };
   TB.TILE_BAG = [
     'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'pasture',
     'fields', 'fields', 'fields', 'fields', 'hills', 'hills', 'hills', 'mountains', 'mountains', 'mountains', 'desert',
@@ -59,12 +59,12 @@
   TB.TARGETS = { base: 10, fishing: 10, rivers: 10, caravans: 12, barbarians: 12, traders: 13 };
   TB.TARGET = 10;
   TB.ARMY_MIN = 3;    // knights needed for Largest Army
-  TB.ROAD_MIN = 5;    // road segments needed for Longest Road
+  TB.ROAD_MIN = 5;    // road segments needed for Longest Route
   TB.AWARD_VP = 2;
   TB.HAND_LIMIT = 7;  // more than this when a 7 is rolled and you discard half
-  TB.PORTS_MIN = 3;   // harbors variant: Strongest Ports needs 3 VP of buildings on harbors
+  TB.PORTS_MIN = 3;   // ports variant: Strongest Ports needs 3 VP of buildings on ports
   TB.PORTS_VP = 2;
-  TB.HARBORS_TARGET_BONUS = 1;
+  TB.PORTS_TARGET_BONUS = 1;
   TB.FRIENDLY_VP = 2; // friendly robber: players with this many points or fewer are left alone
 
   // ------------------------------------------------------------------ coins (rivers, barbarians, traders)
@@ -78,11 +78,11 @@
   TB.DEV = {
     // the classic 25
     knight: { kind: 'knight', name: 'Knight',
-      text: 'Move the robber, then take 1 random resource card from a player with a settlement or city beside it. Stays face up in front of you and counts toward Largest Army.' },
+      text: 'Activate the robber: move it, then take 1 random resource card from a player with a settlement or city beside it. Stays face up in front of you and counts toward Largest Army.' },
     victory_point: { kind: 'vp', name: 'Victory Point',
       text: 'Worth 1 victory point. Keep it hidden; it counts toward your total the moment you draw it, so it can win you the game on your turn.' },
-    road_building: { kind: 'progress', name: 'Road Building', text: 'Place 2 roads for free, following the normal rules for roads.' },
-    year_of_plenty: { kind: 'progress', name: 'Year of Plenty', text: 'Take any 2 resource cards from the bank. You may use them to build this turn.' },
+    road_building: { kind: 'progress', name: 'Road Building', text: 'Build 2 roads at no cost, following the normal rules for roads.' },
+    invention: { kind: 'progress', name: 'Invention', text: 'Take any 2 resource cards from the supply. You may use them to build this turn.' },
     monopoly: { kind: 'progress', name: 'Monopoly', text: 'Name 1 resource. Every other player must give you all of their cards of that resource.' },
     // Barbarian Attack (each is played the moment it is bought)
     capture: { kind: 'progress', name: 'Capture',
@@ -95,7 +95,7 @@
     swift_journey: { kind: 'progress', name: 'Swift Journey', text: 'After you move your wagon this turn, you may move it a second time.' },
   };
   TB.DEV_DECKS = {
-    base: { knight: 14, victory_point: 5, road_building: 2, year_of_plenty: 2, monopoly: 2 },
+    base: { knight: 14, victory_point: 5, road_building: 2, invention: 2, monopoly: 2 },
     barbarians: { capture: 4, knighthood: 14, swift_knight: 4, treason: 4 },
     traders: { knight: 16, road_building: 3, swift_journey: 3, victory_point: 3 },
   };
@@ -106,9 +106,7 @@
       victory_point: 'Worth 1 victory point. Keep it hidden; it counts toward your total the moment you draw it.',
     },
   };
-  TB.DEV_IDS = ['knight', 'victory_point', 'road_building', 'year_of_plenty', 'monopoly'];
-  TB.VP_NAMES = ['Guildhall', 'Lighthouse', 'Granary', 'Scriptorium', 'Clocktower'];
-  TB.VP_NAMES_TRADERS = ['Stonecutting', 'Glassblowing', 'Toolmaking'];
+  TB.DEV_IDS = ['knight', 'victory_point', 'road_building', 'invention', 'monopoly'];
   /* The cards of a deck in a fixed order (base: exactly the classic order). */
   TB.devDeckList = function (deck) {
     const counts = TB.DEV_DECKS[deck] || TB.DEV_DECKS.base;
@@ -126,16 +124,16 @@
   // ------------------------------------------------------------------ event cards (variant)
   TB.EVENTS = {
     beautiful_day: { name: 'A Beautiful Day', text: 'Nothing special happens. Hexes produce as normal.' },
-    plentiful_year: { name: 'Plentiful Year', text: 'Every player takes 1 resource of their choice from the bank.' },
+    plentiful_year: { name: 'Plentiful Year', text: 'Every player takes 1 resource of their choice from the supply.' },
     conflict: { name: 'Conflict', text: 'The Largest Army holder takes 1 random resource from a player of their choice. Without a holder, a player with more knights than everyone else does so.' },
     robber_flees: { name: 'Robber Flees', text: 'The robber goes back to the desert without stealing (off the board if there is no desert).' },
-    trade_advantage: { name: 'Trade Advantage', text: 'The Longest Road holder takes 1 random resource from a player of their choice.' },
-    tournament: { name: 'Tournament', text: 'The player(s) with the most knights face up each take 1 resource of their choice from the bank.' },
+    trade_advantage: { name: 'Trade Advantage', text: 'The Longest Route holder takes 1 random resource from a player of their choice.' },
+    tournament: { name: 'Tournament', text: 'The player(s) with the most knights face up each take 1 resource of their choice from the supply.' },
     epidemic: { name: 'Epidemic', text: 'This time cities only produce 1 resource each.' },
-    earthquake: { name: 'Earthquake', text: 'Each player damages one of their own roads. You cannot build roads until all yours are repaired (1 brick and 1 wood each), and nobody may settle on a corner of a damaged road. Damaged roads still count for Longest Road.' },
+    earthquake: { name: 'Earthquake', text: 'Each player damages one of their own roads. You cannot build roads until all yours are repaired (1 brick and 1 wood each), and nobody may settle on a corner of a damaged road. Damaged roads still count for Longest Route.' },
     good_neighbors: { name: 'Good Neighbors', text: 'Every player gives 1 resource of their choice to the player on their left (if they have any).' },
     robber_attacks: { name: 'Robber Attacks', text: 'Resolve a 7: big hands lose half, then the robber moves.' },
-    calm_seas: { name: 'Calm Seas', text: 'The player(s) with the most buildings on harbors each take 1 resource of their choice from the bank.' },
+    calm_seas: { name: 'Calm Seas', text: 'The player(s) with the most buildings on ports each take 1 resource of their choice from the supply.' },
     helpful_neighbor: { name: 'Helpful Neighbor', text: 'The player(s) with the most points each give 1 resource of their choice to a player with fewer points.' },
     new_year: { name: 'New Year', text: 'The deck is rebuilt and the next card is revealed.' },
   };
@@ -161,6 +159,107 @@
   ];
   TB.NEW_YEAR = { num: 0, ev: 'new_year' };
   TB.EVENT_DEAL_UNDER = 5; // cards dealt face down under the New Year card when the deck is built
+
+  // ------------------------------------------------------------------ five and six players
+  /* What the 5–6 player boxes add (CATAN 5–6 and Traders & Barbarians 5–6). A game with 5 or 6 players uses
+   * these automatically; 3–4 player games and Catan for Two never read them. */
+  TB.MAX_PLAYERS = 8; // 7 and 8: this project's own 7–8 box, below
+  // the scenarios that can be played with 5 to 8 players (TB.supportsBig(id) in engine.js)
+  TB.BIG_READY = ['base', 'fishing', 'rivers', 'caravans', 'barbarians', 'traders'];
+  TB.BIG = {
+    supply: { wood: 24, brick: 24, wool: 24, wheat: 24, ore: 24 },
+    // the second player of a paired turn is the third seat to the left of the first
+    pairOffset: 3,
+  };
+  // development decks with 5 or 6 players: the 5–6 box makes the classic deck 34 cards; Traders & Barbarians
+  // 5–6 adds 6 Knights, 3 Road Building and 3 Swift Journey to that scenario's deck; Barbarian Attack's own
+  // deck is unchanged
+  TB.DEV_DECKS.base_big = { knight: 20, victory_point: 5, road_building: 3, invention: 3, monopoly: 3 };
+  TB.DEV_DECKS.traders_big = { knight: 22, road_building: 6, swift_journey: 6, victory_point: 3 };
+  TB.DEV_TEXT.traders_big = TB.DEV_TEXT.traders;
+  TB.FISH_TOKENS_BIG = { 1: 15, 2: 15, 3: 13, boot: 1 };  // + 4 one-fish, 5 two-fish, 5 three-fish
+  TB.FISH_GROUND_NUMS_BIG = [4, 5, 5, 6, 8, 9, 9, 10];     // + two grounds showing 5 and 9
+  TB.LAKE_NUMS_BIG = [[2, 3, 11, 12], [4, 10]];           // the second lake fishes on 4 and 10
+  // Rivers 5–6: the island besides the 10 river hexes (2 hills, 3 pasture, 3 mountains and both deserts out)
+  TB.RIVER_TILES_BIG = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture',
+    'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'hills', 'hills', 'hills', 'mountains', 'mountains',
+  ];
+  TB.CARAVAN_WAGONS_BIG = 33;       // + 11 trade wagons
+  // Barbarian Attack 5–6: + 12 barbarians, 6 knights per player as before; terrain and the printed discs
+  TB.BARB_BIG = {
+    barbarians: 48,
+    coastalTiles: ['hills', 'hills', 'hills', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'fields', 'fields', 'mountains', 'mountains'],
+    innerTiles: ['hills', 'hills', 'forest', 'forest', 'pasture', 'pasture', 'pasture', 'fields', 'fields', 'fields', 'fields', 'mountains', 'mountains', 'mountains'],
+    coastalNums: [12, 9, 3, 4, 8, 5, 9, 6, 10, 2, 5, 11],
+    innerNums: [5, 10, 11, 6, 3, 8, 10, 4, 6, 3, 8, 11, 4, 9],
+  };
+  // Traders & Barbarians 5–6: + 18 commodity tokens (3 of each kind per stack); still 3 barbarians
+  TB.STACKS_BIG = { quarry: { sand: 9, marble: 9 }, glassworks: { glass: 9, tools: 9 }, ccastle: { tools: 9, sand: 9 } };
+  TB.fishTokenListBig = function () {
+    const out = [];
+    for (const k of [1, 2, 3]) for (let i = 0; i < TB.FISH_TOKENS_BIG[k]; i++) out.push(k);
+    out.push('boot');
+    return out;
+  };
+  TB.stackListBig = function (hex) {
+    const out = [];
+    const s = TB.STACKS_BIG[hex];
+    for (const k in s) for (let i = 0; i < s[k]; i++) out.push(k);
+    return out;
+  };
+
+  // ------------------------------------------------------------------ seven and eight players
+  /* The 7–8 player box is this project's own design: no 7–8 extension is in print for this game. It grows
+   * everything again by about as much as the 5–6 box grew the base game, and keeps every 5–6 rule (the paired
+   * turn above all; a 7–8 game is `paired` and `huge`). Every scenario is laid on the 44-hex island of the
+   * shared 7–8 box (CL.GRID_HUGE, its tiles, 42 discs and 13 ports); Traders & Barbarians on a 52-hex island of
+   * its own (TB.GRID_TBH). Player 2 of a paired turn is the fourth seat to the left of player 1. */
+  TB.HUGE = {
+    supply: { wood: 30, brick: 30, wool: 30, wheat: 30, ore: 30 },
+    pairOffset: 4,
+  };
+  // the classic deck grows to 43 (as the shared 7–8 box); the Traders & Barbarians deck to 46; Barbarian
+  // Attack keeps its 26 (it is shuffled again from the discards, so it never runs out)
+  TB.DEV_DECKS.base_huge = { knight: 26, victory_point: 5, road_building: 4, invention: 4, monopoly: 4 };
+  TB.DEV_DECKS.traders_huge = { knight: 27, road_building: 8, swift_journey: 8, victory_point: 3 };
+  TB.DEV_TEXT.traders_huge = TB.DEV_TEXT.traders;
+  TB.FISH_TOKENS_HUGE = { 1: 19, 2: 20, 3: 18, boot: 1 };          // + 4 one-fish, 5 two-fish, 5 three-fish again
+  TB.FISH_GROUND_NUMS_HUGE = [4, 4, 5, 5, 6, 8, 9, 9, 10, 10];    // + two grounds showing 4 and 10
+  TB.LAKE_NUMS_HUGE = TB.LAKE_NUMS_BIG;                           // still the two deserts' worth of lakes
+  // Rivers 7–8: four rivers (14 hexes, the same 2 swamps); the island besides them
+  TB.RIVER_TILES_HUGE = [
+    'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+    'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+    'hills', 'hills', 'hills', 'hills', 'hills', 'mountains', 'mountains', 'mountains', 'mountains',
+  ];
+  TB.CARAVAN_WAGONS_HUGE = 44;      // three watering holes, nine trains: + 11 wagons again
+  // Barbarian Attack 7–8: three castles and one desert on the coast, 16 coastal and 24 inner hexes, 60 barbarians
+  TB.BARB_HUGE = {
+    barbarians: 60,
+    coastalTiles: ['hills', 'hills', 'hills', 'hills', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture',
+      'fields', 'fields', 'fields', 'mountains', 'mountains'],
+    innerTiles: ['hills', 'hills', 'hills', 'hills', 'forest', 'forest', 'forest', 'forest', 'forest', 'pasture', 'pasture', 'pasture',
+      'pasture', 'pasture', 'fields', 'fields', 'fields', 'fields', 'fields', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains'],
+    // the printed discs (boardgen.js places them): one 2 and one 12 on the coast, as with 3–6 players
+    coastalNums: [2, 3, 3, 4, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11, 11, 12],
+    innerNums: [2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 12],
+  };
+  // Traders & Barbarians 7–8: + 18 commodity tokens again (4 a stack of each kind) and a fourth barbarian
+  TB.STACKS_HUGE = { quarry: { sand: 12, marble: 12 }, glassworks: { glass: 12, tools: 12 }, ccastle: { tools: 12, sand: 12 } };
+  TB.TRADERS_BARBARIANS_HUGE = 4;
+  TB.fishTokenListHuge = function () {
+    const out = [];
+    for (const k of [1, 2, 3]) for (let i = 0; i < TB.FISH_TOKENS_HUGE[k]; i++) out.push(k);
+    out.push('boot');
+    return out;
+  };
+  TB.stackListHuge = function (hex) {
+    const out = [];
+    const s = TB.STACKS_HUGE[hex];
+    for (const k in s) for (let i = 0; i < s[k]; i++) out.push(k);
+    return out;
+  };
 
   // ------------------------------------------------------------------ Catan for Two
   TB.TWO = { tokensEach: 5, tokenSupply: 10, desertTokens: 2, coastTokens: 1, knightTokens: 2 };

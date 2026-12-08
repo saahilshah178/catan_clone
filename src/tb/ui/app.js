@@ -59,12 +59,15 @@
   const decision = () => (net.on && !(net.view && net.view.state) ? { type: 'wait', player: -1 } : E().decision(U.state));
   U.decision = decision;
   U.settings = {
-    speed: 'normal', name: 'Player', color: 'crimson', levels: ['medium', 'medium', 'medium'],
-    scenario: 'base', variants: { friendlyRobber: false, harbors: false, events: false, two: false },
+    speed: 'normal', name: 'Player', color: 'crimson', players: 4, levels: ['medium', 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'],
+    scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false },
     shuffleTiles: true, shuffleNumbers: true, numberMode: 'spiral', shufflePorts: true, fair: true, target: 0, strictPhases: false,
   };
   const SPEED = { relaxed: 1100, normal: 560, fast: 220, instant: 0 };
-  U.BOT_NAMES = ['Wren', 'Osric', 'Maud'];
+  // the rivals, seat by seat; the fifth to eighth seats take the names the room server gives them online
+  U.BOT_NAMES = ['Wren', 'Osric', 'Maud', 'Quill', 'Rosa', 'Silas', 'Thea'];
+  U.PLAYER_COUNTS = [4, 5, 6, 7, 8];
+  U.MAX_RIVALS = 7;
   const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   U.LEVEL_LABEL = LEVEL_LABEL;
   U.SCENARIO_NOTES = {
@@ -75,11 +78,55 @@
     barbarians: 'Barbarians land on the coast. Send knights from the castle to drive them off.',
     traders: 'Drive your wagon between the quarry, glassworks and castle to deliver goods for gold and points.',
   };
+  // what the 5–6 extension changes on each island (the New game dialog and the lobby say it in a line)
+  U.BIG_NOTES = {
+    base: 'a 30-hex island with two deserts, 28 number discs and 11 ports',
+    fishing: 'two lakes and eight fishing grounds on a 30-hex island',
+    rivers: 'three rivers with ten bridge sites on a 30-hex island',
+    caravans: 'two watering holes and six merchant trains on a 30-hex island',
+    barbarians: 'two castles and two deserts on a 30-hex island; a barbarian roll of 5 or 9 lands on two coasts',
+    traders: 'a 37-hex island: three quarries, three glassworks and the castle in the middle',
+  };
+  // and what this project's own 7-8 box changes (the 44-hex island; 52 hexes for Traders & Barbarians)
+  U.HUGE_NOTES = {
+    base: 'a 44-hex island with two deserts, 42 number discs and 13 ports',
+    fishing: 'two lakes and ten fishing grounds on a 44-hex island',
+    rivers: 'four rivers with fourteen bridge sites on a 44-hex island',
+    caravans: 'three watering holes and nine merchant trains on a 44-hex island',
+    barbarians: 'three castles and a desert on a 44-hex island; a barbarian roll of 3, 4, 5, 9, 10 or 11 lands on two coasts',
+    traders: 'a 52-hex island: three quarries, three glassworks and two castles in the middle',
+  };
+  // the line for a table of `n` (5 to 8) in the New game dialog and the lobby
+  U.tableNote = (scen, n) => (n >= 7 ? U.HUGE_NOTES[scen] : U.BIG_NOTES[scen]) || 'the bigger island';
+  // how far on player 2 sits: three seats, four with seven or eight
+  U.pairOffset = (st) => (st && st.huge ? 4 : 3);
+  U.seatsOn = (st) => (st && st.huge ? 'four' : 'three') + ' seats on';
   U.plug = () => (U.state && U.scenarios[U.state.scenario]) || {};
   const plug = U.plug;
   const mcfg = (k, dflt) => { const m = TB.SC && U.state && TB.SC[U.state.scenario]; return m && m[k] !== undefined ? m[k] : dflt; };
   U.mcfg = mcfg;
   U.awardOn = (k) => Board.cfgOn(U.state, k);
+
+  // ------------------------------------------------------------ the paired turn (5–8 players)
+  /* With five to eight players every turn has two parts: player 1 (state.cur) plays a whole turn, then player 2
+   * (state.p2, three seats on; four with seven or eight) takes an action phase of building and supply trades.
+   * These read the engine fields and stand in for the engine helpers in saves from before they existed. */
+  const actorOf = (st) => (st && st.p2 != null ? st.p2 : st ? st.cur : -1);
+  U.actor = actorOf;
+  U.secondOf = (st) => (st && st.paired ? safeSecond(st) : -1);
+  function safeSecond(st) {
+    try { return TB.E.second ? TB.E.second(st) : (st.cur + U.pairOffset(st)) % st.players.length; } catch (err) { return -1; }
+  }
+  // is the human player 2 right now, taking their part of someone else's turn?
+  U.asSecond = (st, d) => !!(st && st.p2 != null && d && d.player === st.p2 && d.player === U.me && st.phase !== 'over');
+  U.P2_TRADE_WHY = 'As player 2 you trade with the supply only, not with other players.';
+  // a small "1" / "2" marker by a name during a paired turn
+  U.pairMark = function (st, p) {
+    if (!st || !st.paired || st.phase === 'setup' || st.phase === 'over') return '';
+    if (p === st.cur) return `<span class="tb-pm one${st.p2 == null ? ' on' : ''}" title="Player 1 this turn: a full turn, rolling and trading with anyone">1</span>`;
+    if (p === U.secondOf(st)) return `<span class="tb-pm two${st.p2 != null ? ' on' : ''}" title="Player 2 this turn: after player 1, builds and trades with the supply only">2</span>`;
+    return '';
+  };
 
   // ------------------------------------------------------------ storage
   const SAVE = 'traders.save', SETTINGS = 'traders.settings';
@@ -187,26 +234,10 @@
   U.safe = safe;
   const DEV_NAME = (c) => { const d = safe(() => E().devDef(U.state, c), null); return (d && d.name) || (TB.DEV[c] && TB.DEV[c].name) || c; };
   U.DEV_NAME = DEV_NAME;
-  const DEV_ICON = { knight: 'army', victory_point: 'star', road_building: 'road', year_of_plenty: 'cards', monopoly: 'swap', capture: 'prisoner', knighthood: 'horseknight', swift_knight: 'horseknight', treason: 'barbarian', swift_journey: 'wagon' };
+  const DEV_ICON = { knight: 'army', victory_point: 'star', road_building: 'road', invention: 'cards', monopoly: 'swap', capture: 'prisoner', knighthood: 'horseknight', swift_knight: 'horseknight', treason: 'barbarian', swift_journey: 'wagon' };
   U.DEV_ICON = DEV_ICON;
   const humanize = (t) => { const s = String(t).replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
   U.humanize = humanize;
-
-  /* Each victory point card shows a different name. The engine only counts them, so the names are dealt
-   * here: a fixed order per game, your own cards first, then the others' once turned face up at the end. */
-  U.vpNames = function (st, p) {
-    const names = (st.scenario === 'traders' ? TB.VP_NAMES_TRADERS : TB.VP_NAMES).slice();
-    const box = { rng: ((st.artSeed || 0) * 2654435761 + 7) >>> 0 };
-    BH.shuffle(box, names);
-    const order = [U.me].concat(st.players.map((x) => x.id).filter((q) => q !== U.me));
-    let k = 0;
-    for (const q of order) {
-      const n = st.players[q].vpCards || 0;
-      if (q === p) return names.slice(k, k + n).concat(new Array(Math.max(0, k + n - names.length)).fill('Victory Point'));
-      k += n;
-    }
-    return [];
-  };
 
   // a few words on where a corner, a path or a hex is, for buttons and labels
   const terrWord = (h) => {
@@ -278,10 +309,10 @@
   U.isTwo = () => !!U.settings.variants.two;
   U.newGameOptions = function (seed) {
     const s = U.settings;
-    const v = Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, s.variants);
+    const v = Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, s.variants);
     const colors = Object.keys(Art.COLORS).filter((c) => c !== s.color);
     const players = [{ name: (s.name || 'Player').slice(0, 14), color: s.color, bot: null }];
-    const n = v.two ? 1 : 3;
+    const n = v.two ? 1 : U.playerCount() - 1;
     for (let i = 0; i < n; i++) players.push({ name: U.BOT_NAMES[i], color: colors[i], bot: s.levels[i] || 'medium' });
     const o = {
       seed, players, scenario: TB.SCENARIOS.includes(s.scenario) || (TB.SC && TB.SC[s.scenario]) ? s.scenario : 'base', variants: v, strictPhases: !!s.strictPhases,
@@ -290,9 +321,11 @@
     if (s.target) o.target = s.target;
     return o;
   };
+  // how many play (Catan for Two aside): 4 to 8
+  U.playerCount = () => (U.PLAYER_COUNTS.includes(U.settings.players) ? U.settings.players : 4);
   U.defaultTarget = function (scenario, variants) {
     const m = TB.SC && TB.SC[scenario];
-    return ((m && m.target) || TB.TARGETS[scenario] || TB.TARGET) + (variants && variants.harbors ? TB.HARBORS_TARGET_BONUS : 0);
+    return ((m && m.target) || TB.TARGETS[scenario] || TB.TARGET) + (variants && variants.ports ? TB.PORTS_TARGET_BONUS : 0);
   };
   U.newGame = function (seed) {
     if (seed == null) seed = Math.floor(Math.random() * 4294967296);
@@ -326,8 +359,13 @@
   U.boot = function () {
     const saved = store.get(SETTINGS);
     if (saved) Object.assign(U.settings, saved);
-    U.settings.variants = Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, U.settings.variants || {});
-    if (!Array.isArray(U.settings.levels) || U.settings.levels.length !== 3) U.settings.levels = ['medium', 'medium', 'medium'];
+    const sv = U.settings.variants;
+    if (sv && sv.harbors != null) { if (sv.ports == null) sv.ports = !!sv.harbors; delete sv.harbors; } // the variant's name before it was `ports`
+    U.settings.variants = Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, U.settings.variants || {});
+    // settings from before five to eight players had fewer levels and no player count
+    const lv = Array.isArray(U.settings.levels) ? U.settings.levels.filter((l) => LEVEL_LABEL[l]) : [];
+    U.settings.levels = lv.concat(new Array(U.MAX_RIVALS).fill('medium')).slice(0, U.MAX_RIVALS);
+    if (!U.PLAYER_COUNTS.includes(U.settings.players)) U.settings.players = 4;
     if (!TB.SCENARIOS.includes(U.settings.scenario)) U.settings.scenario = 'base';
     if ([1, 1.6, 2.2].includes(U.settings.zoom)) ui.zoom = U.settings.zoom;
     if (!TB.E || !TB.E.newGame) {
@@ -338,6 +376,7 @@
     let resumed = false;
     if (playable(st)) {
       try {
+        if (E().migrate(st)) store.set(SAVE, st);
         U.state = st;
         if (!st.log) st.log = [];
         U.me = 0;
@@ -402,9 +441,9 @@
       if (own && en.kind === 'steal') U.toast(U.toYou(own, me), en.p === me ? 'good' : 'warn');
       if (own && en.kind === 'trade' && en.q === me && en.p !== me && !en.accepted && en.accepted !== false) U.toast(U.toYou(own, me), 'good');
       if (en.kind === 'steal' && en.res && en.p !== me && en.from && en.from[me]) U.toast(U.nameOf(en.p) + ' plays Monopoly on ' + low(en.res) + ' and takes your ' + en.from[me] + '.', 'warn');
-      if (en.kind === 'gain' && en.p === me && en.cards && st.cur !== me && st.phase !== 'setup') U.toast('You collect ' + U.listCards(en.cards) + '.', 'good');
+      if (en.kind === 'gain' && en.p === me && en.cards && actorOf(st) !== me && st.phase !== 'setup') U.toast('You collect ' + U.listCards(en.cards) + '.', 'good');
       if (en.kind === 'award' && en.p === me) U.toast(en.text, 'good');
-      if (en.kind === 'damage' && en.p === me && st.cur !== me) U.toast('The earthquake damages one of your roads: repair it (1 brick, 1 wood) before building roads again.', 'warn');
+      if (en.kind === 'damage' && en.p === me && actorOf(st) !== me) U.toast('The earthquake damages one of your roads: repair it (1 brick, 1 wood) before building roads again.', 'warn');
       const mc = ui.myCounter;
       if (mc && en.kind === 'trade' && en.p === mc.from && en.n > mc.n && !en.reply && (en.accepted || en.q == null)) {
         if (en.accepted && en.q === me) U.toast(U.nameOf(mc.from) + ' takes your counter-offer.', 'good');
@@ -527,7 +566,7 @@
 
   // ------------------------------------------------------------ the generic chooser
   // action types the table handles with its own controls (everything else is listed generically)
-  const CORE_ACTIONS = ['end_turn', 'build_road', 'build_settlement', 'build_city', 'buy_dev', 'bank_trade', 'play', 'repair_road',
+  const CORE_ACTIONS = ['end_turn', 'build_road', 'build_settlement', 'build_city', 'buy_dev', 'supply_trade', 'play', 'repair_road',
     'buy_gold', 'gold_for_resource', 'spend_tokens', 'knight_tokens', 'offer_trade', 'roll'];
   U.CORE_DECISIONS = ['setup_building', 'setup_road', 'preroll', 'main', 'discard', 'move_robber', 'steal', 'free_road', 'trade_response',
     'trade_choose', 'event_pick', 'event_give', 'helpful_give', 'damage_road', 'neutral_road', 'neutral_settlement', 'forced_give', 'over'];
@@ -733,7 +772,7 @@
 
   function rollSummary() {
     const st = U.state, log = st.log;
-    if (st.cur !== U.me) return '';
+    if (st.cur !== U.me || st.p2 != null) return ''; // your own roll, while your part of the turn lasts
     const ent = [];
     for (let i = log.length - 1; i >= 0 && log[i].turn === st.turn; i--) ent.unshift(log[i]);
     const got = RES.reduce((o, k) => { o[k] = 0; return o; }, {});
@@ -764,9 +803,11 @@
       detail = 'Final score ' + E_.vp(st, w) + ' points after ' + st.turn + ' turns.';
       btns = btn('Final scores', 'show-over') + btn('New game', 'open-new', 'primary');
     } else if (!mine) {
-      title = esc(U.nameOf(d.player)) + ' ' + (BOT_VERB[d.type] || (P.botVerb && P.botVerb[d.type]) || 'is deciding: ' + humanize(d.type).toLowerCase());
+      const verb = d.paired && d.type === 'main' ? 'is taking the second part of the turn' : BOT_VERB[d.type] || (P.botVerb && P.botVerb[d.type]) || 'is deciding: ' + humanize(d.type).toLowerCase();
+      title = esc(U.nameOf(d.player)) + ' ' + verb;
       if (st.phase === 'setup') detail = 'Setting up: everyone places a building and a road, then a second pair in reverse order.';
-      else if (st.cur === me) detail = 'Waiting on them before your turn continues.';
+      else if (d.paired && d.type === 'main') detail = 'As player 2 they build, buy and trade with the supply only; then the turn passes on. ';
+      else if (actorOf(st) === me) detail = 'Waiting on them before your turn continues.';
       else {
         // what came up this turn, so a phone (dice tray far below) sees it too
         const tr = (st.diceTurn || []).map((x) => (x.ev ? (TB.EVENTS[x.ev] ? TB.EVENTS[x.ev].name + ' (' + x.num + ')' : String(x.num)) : x.a + ' + ' + x.b + ' = ' + (x.a + x.b)));
@@ -817,7 +858,7 @@
         case 'helpful_give': title = 'Helpful Neighbor: give a card away'; break;
         case 'damage_road':
           title = 'Earthquake: choose one of your roads to damage';
-          detail = 'Click one of your roads (outlined in red). Until you repair it (1 brick and 1 wood) you cannot build roads, and nobody may settle at its ends. It still counts for Longest Road.';
+          detail = 'Click one of your roads (outlined in red). Until you repair it (1 brick and 1 wood) you cannot build roads, and nobody may settle at its ends. It still counts for Longest Route.';
           break;
         case 'neutral_road':
         case 'neutral_settlement': {
@@ -853,6 +894,7 @@
     if (mine && st.phase !== 'over' && !detail && ui.bannerSaw) {
       detail = ui.bannerSaw === 'peek' ? 'You are looking at the board: "Back to" (at the bottom) returns to your choice.' : 'Answer in the dialog.' + (ui.shown && ui.shown.peekable ? ' "View board" (or Esc) steps it aside to look at the island first.' : '');
     }
+    if (st.paired && st.phase !== 'setup' && st.phase !== 'over') detail += pairLine(st);
     if (st.phase === 'setup' && st.setup && st.setup.i < st.players.length) detail += `<span class="rolloff">${icon('dice', 'sm')} ${U.rollOffHTML(st)}</span>`;
     let hint = '';
     const inDialog = mine && ['discard', 'steal', 'trade_response', 'trade_choose', 'event_pick', 'event_give', 'helpful_give', 'forced_give'].includes(d.type);
@@ -865,20 +907,43 @@
       `<div class="banner-text"><strong>${title}</strong>${detail ? `<span>${detail}</span>` : ''}</div>` +
       `<div class="banner-actions">${btns}</div></div>${hint}`;
   }
+  // who is player 1 and player 2 this turn, and whose part is under way
+  function pairLine(st) {
+    const p1 = st.cur, p2 = U.secondOf(st);
+    if (p2 < 0) return '';
+    const who = (p, n, on) => `<span class="tb-pl${on ? ' on' : ''}" style="--pc:${U.colorOf(p).fill}">${U.pairMark(st, p)}${p === U.me ? 'you' : esc(U.nameOf(p))}</span>`;
+    return `<span class="tb-pairline" title="${st.huge ? 'Seven or eight' : 'Five or six'} players: player 1 takes a whole turn, then player 2 (${U.seatsOn(st)}) builds and trades with the supply">This turn: ${who(p1, 1, st.p2 == null)} then ${who(p2, 2, st.p2 != null)}</span>`;
+  }
+  U.pairLine = pairLine;
   const dialogShown = () => (document.querySelector('#modal-root .dialog') ? 'dialog' : document.querySelector('#modal-root .peek-pill') ? 'peek' : '');
   // plug-in buttons flagged for the banner
   function scBannerBtns() {
     return (ui.scButtons || []).map((b, i) => (b.banner && !b.why ? btn(esc(b.label), 'sc-btn', b.primary ? 'primary' : '', `data-i="${i}"`) : '')).join('');
   }
 
+  // what player 2 may do in their part, per scenario (the paired-players rule and the scenario's own additions)
+  U.P2_EXTRA = {
+    fishing: ' You may spend fish and hand on the old boot.',
+    rivers: ' You may use gold: buy it at your supply rate, or pay 2 gold for a resource.',
+    caravans: ' If you build a settlement or city, a voting round for a wagon follows your part, with you as the active player.',
+    barbarians: ' Gold works as usual, and at the end of your part you move your knights and the barbarians are expelled.',
+    traders: ' Gold works as usual, and at the end of your part you drive your wagon.',
+  };
+  U.endLabel = (d) => (d && d.paired ? 'End your part' : 'End turn');
   function mainBanner(d) {
     const st = U.state, m = ui.mode;
-    const done = btn('Done', 'mode-off') + btn('End turn', 'end', 'primary', 'title="Shortcut: E"');
+    const endB = btn(U.endLabel(d), 'end', 'primary', 'title="Shortcut: E"');
+    const done = btn('Done', 'mode-off') + endB;
+    if (!m && d.paired) {
+      const what = 'Player 1 has finished; this is your part of their turn: no roll, and no trading with other players. Trade with the supply, build, buy, and play one development card (not one bought now), then end your part.' + (U.P2_EXTRA[st.scenario] || '');
+      return ['Your part as player 2', what, scBannerBtns(d) + endB];
+    }
     if (!m) {
       let what = 'Trade, build, buy or play a development card in any order, then end your turn.';
       if (st.strictPhases) what = st.flags && st.flags.built ? 'Build phase: trading is over for this turn (strict turn order). Build, buy, play a card, then end your turn.' : 'Trade phase: trade first. Once you build or buy, trading ends for this turn (strict turn order).';
       if (E().hasDamaged && E().hasDamaged(st, U.me)) what += ' One of your roads is damaged: repair it before building new roads.';
-      return ['Your move', rollSummary() + what, scBannerBtns(d) + btn('End turn', 'end', 'primary', 'title="Shortcut: E"')];
+      if (st.paired && U.secondOf(st) >= 0) what += ' After you, ' + esc(U.nameOf(U.secondOf(st))) + ' takes the second part of the turn.';
+      return ['Your move', rollSummary() + what, scBannerBtns(d) + endB];
     }
     switch (m.type) {
       case 'road': return ['Build a road', 'Click a glowing path. A road must join one of your roads, settlements or cities.', done];
@@ -902,16 +967,16 @@
     if (mcfg('devImmediate', false)) return 'In this scenario a card is played the moment it is bought.';
     const held = (pl.dev || []).filter((c) => c === card).length;
     const fresh = (pl.devNew || []).filter((c) => c === card).length;
-    if (!held && fresh) return 'You bought this card this turn. You can play it from your next turn on.';
+    if (!held && fresh) return st.p2 != null && st.p2 === me ? 'You bought this card in this part. You can play it from your next turn (or part) on.' : 'You bought this card this turn. You can play it from your next turn on.';
     if (!held) return 'You do not hold this card.';
     if (st.phase === 'setup') return 'Development cards are played once the game is under way.';
-    if (d.player !== me || st.cur !== me || (d.type !== 'preroll' && d.type !== 'main')) return 'You can play development cards on your own turn, before or after rolling.';
-    if (st.flags && st.flags.devPlayed) return 'You have already played a development card this turn. One per turn.';
+    if (d.player !== me || actorOf(st) !== me || (d.type !== 'preroll' && d.type !== 'main')) return 'You can play development cards on your own turn, before or after rolling' + (st.paired ? ', or in your part as player 2.' : '.');
+    if (st.flags && st.flags.devPlayed) return d.paired ? 'You have already played a development card in this part. One per part.' : 'You have already played a development card this turn. One per turn.';
     if (card === 'road_building') {
       if (E().pieces(st, me).roads <= 0) return 'You have no roads left to place.';
       if (!E().roadSpots(st, me, 'free').length) return 'There is nowhere to place a road right now.';
     }
-    if (card === 'year_of_plenty' && RES.every((k) => !st.bank[k])) return 'The bank is empty.';
+    if (card === 'invention' && RES.every((k) => !st.supply[k])) return 'The supply is empty.';
     if (!safe(() => E().playOptions(st, me, card).length, 0)) return 'This card cannot be played right now.';
     return '';
   };
@@ -975,7 +1040,8 @@
         `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Total">${d ? a + b : ''}</span></div>`;
     }
     const devTotal = devDeckTotal(st);
-    const bank = RES.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the bank: ${st.bank[k]} of 19">${icon(k, 'sm')}${st.bank[k]}</span>`).join('') +
+    const full = st.huge && TB.HUGE && TB.HUGE.supply ? TB.HUGE.supply : st.paired && TB.BIG && TB.BIG.supply ? TB.BIG.supply : null;
+    const bank = RES.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]} of ${full ? full[k] : 19}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('') +
       `<span class="bk" title="Development cards left in the deck: ${(st.devDeck || []).length} of ${devTotal}">${icon('devcard', 'sm')}${(st.devDeck || []).length}</span>`;
     const rolls = st.rolls || [];
     const total = rolls.reduce((x, y) => x + (y || 0), 0);
@@ -1000,14 +1066,16 @@
     return (
       `<div class="panel-head"><h2>${head}</h2><span class="muted">${who}</span></div>` + top +
       `<p class="tray-cap">${cap}</p>` +
-      `<p class="dlg-label cl-banklabel">Bank and development deck</p>` +
-      `<div class="bank cl-bank" aria-label="Cards left in the bank">${bank}</div>` + hist
+      `<p class="dlg-label cl-supplylabel">Supply and development deck</p>` +
+      `<div class="supply cl-supply" aria-label="Cards left in the supply">${bank}</div>` + hist
     );
   }
   function devDeckTotal(st) {
     // the size of this scenario's deck as printed (counting cards in play double-counts a revealed victory point card)
     const sc = TB.SC && TB.SC[st.scenario];
     const id = sc && typeof sc.devDeck === 'string' ? sc.devDeck : !sc || sc.devDeck == null ? 'base' : null;
+    if (id && st.huge && TB.DEV_DECKS[id + '_huge']) return TB.devDeckList(id + '_huge').length; // the 7–8 deck
+    if (id && st.paired && TB.DEV_DECKS[id + '_big']) return TB.devDeckList(id + '_big').length; // the 5–6 deck
     if (id && TB.DEV_DECKS[id]) return TB.devDeckList(id).length;
     let n = (st.devDeck || []).length + (st.devDiscard || []).length + (st.devAside || []).length;
     for (const p of st.players) n += (p.dev || []).length + (p.devNew || []).length + (p.vpCards || 0) + (p.played || []).length;
@@ -1026,15 +1094,16 @@
         `<small><span class="award-pts">${pts || 2} VP</span> · ${holder != null ? U.pname(holder) + ' · ' + best(holder) + ' ' + unit : 'needs ' + need}</small></div></div>`;
     };
     let s = '';
-    if (U.awardOn('longestRoad')) s += card('road', 'Longest Road', 'road', st.longestRoad, '5 in a row', (p) => lens[p] || 0, 'roads');
+    if (U.awardOn('longestRoute')) s += card('road', 'Longest Route', 'road', st.longestRoute, '5 in a row', (p) => lens[p] || 0, 'roads');
     if (U.awardOn('largestArmy')) s += card('army', 'Largest Army', 'army', st.largestArmy, '3 knights', (p) => (st.players[p] ? st.players[p].knights || 0 : 0), 'knights');
-    if (st.variants.harbors) s += card('ports', 'Strongest Ports', 'anchor', st.strongestPorts, '3 VP on harbors', (p) => safe(() => E().portBuildings(st, p).vp, 0), 'VP on harbors', TB.PORTS_VP);
-    return s ? `<div class="awards${st.variants.harbors ? ' three' : ''}">${s}</div>` : '';
+    if (st.variants.ports) s += card('ports', 'Strongest Ports', 'anchor', st.strongestPorts, '3 VP on ports', (p) => safe(() => E().portBuildings(st, p).vp, 0), 'VP on ports', TB.PORTS_VP);
+    return s ? `<div class="awards${st.variants.ports ? ' three' : ''}">${s}</div>` : '';
   }
 
   function standingsHTML(d) {
     const st = U.state, E_ = E();
     const P = plug();
+    const second = st.phase !== 'setup' ? U.secondOf(st) : -1;
     let rows = '';
     for (const p of st.players) {
       const c = U.colorOf(p.id);
@@ -1042,7 +1111,7 @@
       const v = safe(() => E_.vpBreakdown(st, p.id), {});
       const devHeld = (p.dev || []).length + (p.devNew || []).length + (p.vpCards || 0);
       const tags = [];
-      if (st.longestRoad === p.id) tags.push('<span class="tag gold" title="Longest Road: 2 points">Longest Road</span>');
+      if (st.longestRoute === p.id) tags.push('<span class="tag gold" title="Longest Route: 2 points">Longest Route</span>');
       if (st.largestArmy === p.id) tags.push('<span class="tag gold" title="Largest Army: 2 points">Largest Army</span>');
       if (st.strongestPorts === p.id) tags.push('<span class="tag gold" title="Strongest Ports: 2 points">Strongest Ports</span>');
       if (p.id === U.me && p.vpCards && st.phase !== 'over') tags.push(`<span class="tag" title="Your victory point cards: they count for you but the others cannot see them">${p.vpCards} hidden VP</span>`);
@@ -1059,15 +1128,15 @@
       if ((p.id === U.me || st.phase === 'over') && v.vpCards) parts.push(v.vpCards + ' VP card' + (v.vpCards === 1 ? '' : 's'));
       const extra = P.standings ? safe(() => P.standings(st, p.id), '') : '';
       rows +=
-        `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}" style="--pc:${c.fill}" data-p="${p.id}">` +
-        `<div class="prow-top"><span class="pdot"></span><span class="pname">${esc(p.name)}</span>` +
+        `<li class="prow${d.player === p.id && st.phase !== 'over' ? ' acting' : ''}${st.cur === p.id && st.phase !== 'setup' ? ' current' : ''}${second === p.id ? ' second' : ''}" style="--pc:${c.fill}" data-p="${p.id}">` +
+        `<div class="prow-top"><span class="pdot"></span>${U.pairMark(st, p.id)}<span class="pname">${esc(p.name)}</span>` +
         ((net.on && TB.Net && TB.Net.seatLabel && TB.Net.seatLabel(p)) || `<span class="plevel">${p.bot ? LEVEL_LABEL[p.bot] || p.bot : p.id === U.me ? 'you' : 'player'}</span>`) +
         `<span class="pvp" title="${p.id === U.me ? 'Your victory points, counting your hidden victory point cards' : 'Victory points everyone can see (hidden victory point cards are not counted)'}">${vp}<small>/${tgt}</small></span></div>` +
         `<div class="prow-stats">` +
         `<span title="Resource cards in hand">${icon('cards', 'sm')}${handSize(st, p.id)}</span>` +
         `<span title="Development cards held, unplayed (victory point cards included)">${icon('devcard', 'sm')}${devHeld}</span>` +
         (U.awardOn('largestArmy') ? `<span title="Knights played (Largest Army needs 3, and more than anyone else)">${icon('army', 'sm')}${p.knights || 0}</span>` : '') +
-        (U.awardOn('longestRoad') ? `<span title="Longest unbroken road">${icon('road', 'sm')}${(st.roadLen && st.roadLen[p.id]) || 0}</span>` : '') +
+        (U.awardOn('longestRoute') ? `<span title="Longest unbroken road">${icon('road', 'sm')}${(st.roadLen && st.roadLen[p.id]) || 0}</span>` : '') +
         (st.coins ? `<span title="Gold coins">${icon('gold', 'sm')}${p.gold || 0}</span>` : '') +
         (st.variants.two && p.tradeTokens != null ? `<span title="Trade tokens">${icon('handshake', 'sm')}${p.tradeTokens}</span>` : '') +
         (Array.isArray(p.fish) ? `<span title="Fish tokens${p.boot ? ', and the old boot (needs 1 more point)' : ''}">${icon('fish', 'sm')}${p.fish.length}${p.boot ? icon('boot', 'sm') : ''}</span>` : '') +
@@ -1087,11 +1156,12 @@
       rows += `<li class="prow neutral" style="--pc:${c.fill}"><div class="prow-top"><span class="pdot"></span><span class="pname">${esc(n.name)}</span><span class="plevel">neutral</span><span class="pvp" title="Neutral players never win">–</span></div>` +
         `<div class="prow-stats"><span title="Neutral settlements">${icon('settlement', 'sm')}${nb}</span><span title="Neutral roads">${icon('road', 'sm')}${nr}</span>` +
         `<span title="Longest unbroken neutral road">longest ${(st.roadLen && st.roadLen[n.id]) || 0}</span></div>` +
-        (st.longestRoad === n.id ? `<div class="prow-tags"><span class="tag gold">Longest Road</span></div>` : '') + `</li>`;
+        (st.longestRoute === n.id ? `<div class="prow-tags"><span class="tag gold">Longest Route</span></div>` : '') + `</li>`;
       void pc;
     }
     const sub = TB.SCENARIO_NAMES[st.scenario] || st.scenario;
-    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${esc(sub)} · first to ${st.target} on their own turn</span></div>` + awardsHTML() + `<ul class="prows">${rows}</ul>`;
+    const pairNote = st.paired ? `<p class="muted small tb-pairnote"><span class="tb-pm one">1</span> takes the turn, then <span class="tb-pm two">2</span> (${U.seatsOn(st)}) builds and trades with the supply.</p>` : '';
+    return `<div class="panel-head"><h2>Standings</h2><span class="muted">${esc(sub)} · first to ${st.target} on their own ${st.paired ? 'turn or part' : 'turn'}</span></div>` + awardsHTML() + `<ul class="prows${st.players.length > 4 ? ' many' : ''}${st.players.length > 6 ? ' crowd' : ''}">${rows}</ul>` + pairNote;
   }
 
   function logHTML() {
@@ -1124,7 +1194,7 @@
     );
   }
 
-  // gold coins (Rivers, Barbarian Attack, Traders & Barbarians): buy at your bank rate, spend 2 for a resource
+  // gold coins (Rivers, Barbarian Attack, Traders & Barbarians): buy at your supply rate, spend 2 for a resource
   function coinsHTML(d) {
     const st = U.state, me = U.me, pl = st.players[me], E_ = E();
     const myMain = d.type === 'main' && d.player === me;
@@ -1134,7 +1204,7 @@
     let s = `<div class="panel-head"><h2>Gold</h2><span class="muted">${plural(pl.gold || 0, 'coin')}</span></div>`;
     s += `<div class="coins-row"><span class="coin-pile">${Art.standalone(Art.goldStack(pl.gold || 0), 15, 40, 40)}<b>${pl.gold || 0}</b><span>gold</span></span>` +
       `<p class="muted small">Gold is not part of your hand: it cannot be stolen or lost to a 7, and you may offer it in trades.</p>` +
-      `<div class="coin-acts"><p class="dlg-label">Buy 1 gold (your bank rate)</p><div class="chips mini-chips">` +
+      `<div class="coin-acts"><p class="dlg-label">Buy 1 gold (your supply rate)</p><div class="chips mini-chips">` +
       RES.map((k) => {
         const r = E_.tradeRatio(st, me, k);
         const ok = open && pl.hand[k] >= r;
@@ -1142,7 +1212,7 @@
       }).join('') + `</div>` +
       `<p class="dlg-label">Pay ${TB.GOLD_FOR_RESOURCE} gold for 1 resource <span class="muted">(${left} of ${TB.GOLD_BUYS_PER_TURN} left this turn)</span></p><div class="chips mini-chips">` +
       RES.map((k) => {
-        const ok = open && left > 0 && (pl.gold || 0) >= TB.GOLD_FOR_RESOURCE && st.bank[k] > 0;
+        const ok = open && left > 0 && (pl.gold || 0) >= TB.GOLD_FOR_RESOURCE && st.supply[k] > 0;
         return `<button class="chip pickable mini r-${k}" data-act="gold-res" data-k="${k}" ${ok ? '' : 'disabled'} title="Pay ${TB.GOLD_FOR_RESOURCE} gold for 1 ${low(k)}">${icon(k)}<b>+1</b><span>${LABEL[k]}</span></button>`;
       }).join('') + `</div></div></div>`;
     return s;
@@ -1218,11 +1288,12 @@
       s += `<div class="sc-acts">` + scb.map((b, i) => btn((b.icon ? icon(b.icon, 'sm') + ' ' : '') + esc(b.label), 'sc-btn', b.primary && !b.why ? 'primary' : '', `data-i="${i}"` + (b.why ? ` aria-disabled="true" data-why="${esc(b.why)}"` : ''))).join('') + generic + `</div>`;
     }
     const canTrade = myMain && safe(() => E_.canTrade(st, me), false);
-    const tradeWhy = !myMain ? 'You can trade during your own turn, after rolling.' : 'Trading is over for this turn: with strict turn order you trade before you build.';
+    const tradeTip = U.asSecond(st, d) ? 'Shortcut: T. ' + U.P2_TRADE_WHY : 'Shortcut: T';
+    const tradeWhy = !myMain ? 'You can trade during your own turn, after rolling' + (st.paired ? ', or with the supply in your part as player 2.' : '.') : 'Trading is over for this turn: with strict turn order you trade before you build.';
     s += `<div class="me-actions">` +
-      `<button class="btn" data-act="open-trade" ${canTrade ? 'title="Shortcut: T"' : `aria-disabled="true" data-why="${tradeWhy}" title="${tradeWhy}"`}>${icon('swap', 'sm')} Trade</button>` +
+      `<button class="btn" data-act="open-trade" ${canTrade ? `title="${tradeTip}"` : `aria-disabled="true" data-why="${tradeWhy}" title="${tradeWhy}"`}>${icon('swap', 'sm')} Trade</button>` +
       `<button class="btn" data-act="hint" ${d.player === me && st.phase !== 'over' ? 'title="Shortcut: H"' : 'disabled'}>${icon('bulb', 'sm')} Hint</button>` +
-      `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>End turn</button></div>`;
+      `<button class="btn primary" data-act="end" ${myMain ? '' : 'disabled'}>${U.endLabel(d)}</button></div>`;
     return s;
   }
   // "Island actions": one button per kind of action the table has no control for
@@ -1249,25 +1320,23 @@
     const played = (pl.played || []).length;
     const immediate = mcfg('devImmediate', false);
     let s = `<div class="panel-head"><h2>Development cards</h2><span class="muted">${total ? plural(total, 'card') : 'none yet'}${U.awardOn('largestArmy') ? ' · knights played ' + (pl.knights || 0) : ''}</span></div>`;
-    const ids = Array.from(new Set(Object.keys(count).concat(Object.keys(fresh)))).filter((c) => c !== 'victory_point');
-    if (!ids.length && !pl.vpCards) {
+    const ids = Array.from(new Set(Object.keys(count).concat(Object.keys(fresh)).concat(pl.vpCards ? ['victory_point'] : [])));
+    if (!ids.length) {
       s += `<p class="empty">${immediate ? 'In this scenario every card is played the moment you buy it.' : 'Buy one for ' + U.costHTML(cost('dev')) + '. You may play one per turn, never on the turn you bought it.'}</p>`;
     } else {
       s += `<div class="devs">`;
       for (const c of ids) {
         const C = safe(() => E().devDef(st, c), null) || { name: c, text: '' };
-        const n = (count[c] || 0) + (fresh[c] || 0);
+        const n = c === 'victory_point' ? pl.vpCards : (count[c] || 0) + (fresh[c] || 0);
         const why = U.devWhy(c);
-        const newNote = fresh[c] ? `<span class="dv-new" title="Bought this turn: playable from your next turn">${fresh[c]} new</span>` : '';
-        const kind = C.kind === 'knight' || C.army ? 'knight' : 'progress';
-        s += `<div class="dv dv-${esc(c)} dk-${kind}${!why ? ' playable' : ''}${!count[c] ? ' unplayable' : ''}"><div class="dv-head">${icon(DEV_ICON[c] || 'devcard', 'sm')}<strong>${esc(C.name)}</strong><b>×${n}</b>${newNote}</div>` +
+        const newNote = fresh[c] && c !== 'victory_point' ? `<span class="dv-new" title="Bought this turn: playable from your next turn">${fresh[c]} new</span>` : '';
+        const kind = C.kind === 'vp' ? 'vp' : C.kind === 'knight' || C.army ? 'knight' : 'progress';
+        s += `<div class="dv dv-${esc(c)} dk-${kind}${c !== 'victory_point' && !why ? ' playable' : ''}${c !== 'victory_point' && !count[c] ? ' unplayable' : ''}"><div class="dv-head">${icon(DEV_ICON[c] || 'devcard', 'sm')}<strong>${esc(C.name)}</strong><b>×${n}</b>${newNote}</div>` +
           `<p>${esc(C.text || '')}</p>` +
-          btn('Play', 'play-dev', 'small' + (why ? '' : ' primary'), `data-card="${esc(c)}"` + (why ? ` aria-disabled="true" data-why="${esc(C.name + ': ' + why)}"` : '')) +
-          (why && !/own turn|under way/.test(why) ? `<p class="dv-why">${esc(why)}</p>` : '') + `</div>`;
-      }
-      for (const nm of U.vpNames(st, me)) {
-        s += `<div class="dv dv-victory_point"><div class="dv-head">${icon('star', 'sm')}<strong>${esc(nm)}</strong><b>1 VP</b></div>` +
-          `<p>Victory Point card. It counts for you now; the others will not see it until the game ends.</p><p class="dv-why">Hidden from the others</p></div>`;
+          (c === 'victory_point'
+            ? `<p class="dv-why">Hidden from the others</p>`
+            : btn('Play', 'play-dev', 'small' + (why ? '' : ' primary'), `data-card="${esc(c)}"` + (why ? ` aria-disabled="true" data-why="${esc(C.name + ': ' + why)}"` : '')) +
+              (why && !/own turn|under way/.test(why) ? `<p class="dv-why">${esc(why)}</p>` : '')) + `</div>`;
       }
       s += `</div>`;
     }
@@ -1358,7 +1427,7 @@
     const w = [];
     if (v.two) w.push('for two');
     if (v.friendlyRobber) w.push('friendly robber');
-    if (v.harbors) w.push('harbors');
+    if (v.ports) w.push('ports');
     if (v.events) w.push('event cards');
     return w.length ? ' · ' + w.join(', ') : '';
   }
@@ -1404,8 +1473,7 @@
         if (!ok) return;
         const pl = U.state.players[U.me];
         if ((pl.vpCards || 0) > vp0) {
-          const names = U.vpNames(U.state, U.me);
-          U.toast('You drew a Victory Point card (' + names[names.length - 1] + '): 1 point for you, hidden from the others.', 'good');
+          U.toast('You drew a Victory Point card: 1 point for you, hidden from the others.', 'good');
         } else if ((pl.devNew || []).length > n0) U.toast('You drew ' + DEV_NAME(pl.devNew[pl.devNew.length - 1]) + '. You can play it from your next turn.', 'good');
       });
     },

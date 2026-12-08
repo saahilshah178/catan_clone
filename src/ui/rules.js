@@ -19,6 +19,7 @@
     { id: 'guilds', name: 'City improvement tracks' },
     { id: 'cards', name: 'Progress cards' },
     { id: 'strategy', name: 'Strategy' },
+    { id: 'five', name: 'Five to eight players' },
   ];
 
   const PAGES = {
@@ -29,13 +30,13 @@
         <tr><td>Settlement</td><td>1 VP each (5 pieces)</td></tr>
         <tr><td>City</td><td>2 VPs each (4 pieces)</td></tr>
         <tr><td>Metropolis</td><td>+2 VPs on one of your cities (3 exist, one per city improvement track)</td></tr>
-        <tr><td>VP token</td><td>1 VP per token, won by contributing the most active knight strength when the barbarians attack (6 tokens exist)</td></tr>
+        <tr><td>VP token</td><td>1 VP per token, won by contributing the most active knight strength when the barbarians attack (6 tokens exist, 8 with five or six players, 10 with seven or eight)</td></tr>
         <tr><td>Longest Route</td><td>2 VPs for the longest unbroken route of 5 or more roads</td></tr>
         <tr><td>Merchant</td><td>1 VP while you control it</td></tr>
         <tr><td>Victory point cards</td><td>Printing and Constitution, 1 VP each</td></tr>
       </tbody></table>
       <h3>The island</h3>
-      <p>Nineteen hexes. Each carries a number disc; when the two production dice add up to that number, every building on the hex's corners is paid. The bar under each number shows how often it comes up: 6 and 8 are the best (5 rolls in 36), 2 and 12 the worst (1 in 36).</p>
+      <p>Nineteen hexes (thirty when five or six play, forty-four when seven or eight do: see <b>Five to eight players</b>). Each carries a number disc; when the two production dice add up to that number, every building on the hex's corners is paid. The bar under each number shows how often it comes up: 6 and 8 are the best (5 rolls in 36), 2 and 12 the worst (1 in 36).</p>
       <table class="rt"><thead><tr><th>Hex</th><th>Settlement earns</th><th>City earns</th></tr></thead><tbody>
         <tr><td>Forest</td><td>${icon('wood', 'sm')} wood</td><td>${icon('wood', 'sm')} wood + ${icon('paper', 'sm')} paper</td></tr>
         <tr><td>Pasture</td><td>${icon('wool', 'sm')} wool</td><td>${icon('wool', 'sm')} wool + ${icon('cloth', 'sm')} cloth</td></tr>
@@ -84,7 +85,7 @@
       <h3>The Longest Route</h3>
       <p>The longest unbroken route of at least 5 roads is worth 2 points. Another player's building or knight on an intersection cuts a route in two there. If the holder is tied, they keep it; if their route is cut and others tie for longest, nobody holds it.</p>
       <h3>Winning</h3>
-      <p>The moment you have 13 points on your own turn, you win. Points gained on someone else's turn count once your turn starts.</p>`,
+      <p>The moment you have 13 points on your own turn, you win. Points gained on someone else's turn count once your turn starts. With five or six players you can also win during your part as the second player.</p>`,
 
     knights: () => `
       <h3>Knights</h3>
@@ -154,8 +155,8 @@
       </ul>
       <h3>The first barbarian attack</h3>
       <ul>
-        <li>The barbarian ship needs 7 ship results and half of all rolls are ships, so the first attack lands around turn 14 of the table, roughly your fourth turn.</li>
-        <li>At the start there are four cities and no knights. If nobody acts, everyone tied on zero loses their only city, and with it all commodity income.</li>
+        <li>The barbarian ship needs 7 ship results and half of all rolls are ships, so the first attack lands around the 14th roll of the table: roughly your fourth turn at a four-player table, and fewer turns of your own with five or more.</li>
+        <li>At the start there is one city per player and no knights. If nobody acts, everyone tied on zero loses their only city, and with it all commodity income.</li>
         <li>A basic knight (wool + ore) activated (wheat) before that attack is the single most important early purchase. You do not need to save the island: you only need not to be the weakest.</li>
         <li>Winning the defense is worth a VP token every time. Two basic knights active often does it early.</li>
       </ul>
@@ -176,6 +177,43 @@
       </ul>
       <p class="muted">Stuck? The Hint button shows what the strongest bot would do in your position and why.</p>`,
   };
+
+  PAGES.five = () => `
+      <h3>Playing with five or six</h3>
+      <p>Choose 5 or 6 in the New game dialog (or set the room to 5 or 6 players online) and the game is played with the extension: a bigger island, a bigger supply, and a second player who acts in every turn. Everything else, the 13 points to win, the pieces each player owns, the 54 progress cards and the barbarians, works as in a game for four.</p>
+      <h3>The bigger island</h3>
+      <p>Thirty hexes in rows of 3, 4, 5, 6, 5, 4 and 3: six forests, six pastures, six fields, five hills, five mountains and <b>two deserts</b>. There are 28 number discs (2 and 12 twice, every other number three times, 7 never), and <b>11 harbours</b>: five 3:1 harbours and six 2:1 harbours (two for wool, one each for wood, brick, wheat and ore). Everything about placing, producing and the robber is as on the small island. The robber still waits on a desert, and the first barbarian attack still sends it there.</p>
+      <h3>What the extension adds</h3>
+      <table class="rt"><tbody>
+        <tr><td>Resource cards</td><td>24 of each kind in the supply (19 in a game for four)</td></tr>
+        <tr><td>Commodity cards</td><td>18 each of paper, cloth and coin in the supply (12 for four)</td></tr>
+        <tr><td>VP tokens</td><td>8 for the defenders of Catan (6 for four)</td></tr>
+        <tr><td>Players</td><td>up to six colours: crimson, azure, ivory, onyx, violet and amber</td></tr>
+        <tr><td>Progress cards</td><td>the same 54, 18 in each deck</td></tr>
+      </tbody></table>
+      <p>A bigger island has more cities, so the barbarians are stronger and the defenders need more knights to hold them off. Watch the strength figures in the Barbarians panel.</p>
+      <h3>The paired players turn</h3>
+      <p>With five or more players every turn is taken by two people. <b>Player 1</b> is the player whose turn it is and plays a completely normal turn: roll, produce, resolve the event die, trade with anyone, build, play progress cards. If player 1 reaches the target, the game ends and player 2 does not play.</p>
+      <p>When player 1 ends the turn, <b>player 2</b>, the third player to their left (the fourth with seven or eight), takes an <b>action phase</b> of their own. The small <b>1</b> and <b>2</b> beside the names in the Standings show who is who; the banner and the log announce when player 2's part begins. Then the turn passes to the next player, who is player 1 in turn, with a new player 2 three seats on from them (four with seven or eight).</p>
+      <p>In their part, player 2:</p>
+      <ul>
+        <li>does <b>not roll</b>, and nothing that happens before or because of the roll happens (no production, no event die; Alchemy cannot be played);</li>
+        <li>may <b>trade with the supply</b>: the 4:1 rate, ports, the merchant, the Merchant Guild and Merchant Fleet, but <b>not with other players</b> (nobody can offer them a trade during their part either);</li>
+        <li>may <b>build</b> anything: roads, settlements, cities, city walls and knights, and <b>build city improvements</b>;</li>
+        <li>may <b>recruit, promote and activate knights</b>, and use knights that are already active when their part begins: move, displace a weaker knight, or chase away the robber;</li>
+        <li>may <b>play any number of progress cards</b>, except Alchemy.</li>
+        <li>can <b>win</b>: reaching the target during their part ends the game at once.</li>
+      </ul>
+      <p>As the second player you cannot use the Players tab of the trade dialog, and the roll button does not appear. Everything else works as in your own turn, and the button that finishes your part reads <b>End my part</b>. Cards you draw or buy in either role can be played in the other.</p>
+      <h3>Playing with seven or eight</h3>
+      <p>No 7–8 player extension has been published for this game, so the seven and eight player game here is <b>this project's own design</b>, made in the spirit of the 5–6 extension. Choose 7 or 8 in the New game dialog (or set the room to 7 or 8 players online). Every rule of the five and six player game above applies, the paired players turn included, with these changes:</p>
+      <ul>
+        <li><b>The huge island</b>: forty-four hexes in rows of 4, 5, 6, 7, 7, 6, 5 and 4: nine forests, nine pastures, eight fields, eight hills, eight mountains and <b>two deserts</b>. There are 42 number discs (2 and 12 three times, 3, 6, 8 and 11 four times, 4, 5, 9 and 10 five times), and <b>13 harbours</b>: six 3:1 harbours and seven 2:1 harbours (two for wool, two for wheat, one each for wood, brick and ore).</li>
+        <li><b>Player 2 is the fourth player</b> to player 1's left, so the pair sits across the table from each other. The next turn's player 2 is again four seats on from the next player 1.</li>
+        <li><b>A bigger supply</b>: 30 of each resource, 24 each of paper, cloth and coin, and <b>10 VP tokens</b> for the defenders of Catan.</li>
+        <li>Two more colours, teal and rose, for eight in all.</li>
+      </ul>
+      <p>The 13 points to win, the pieces each player owns, the 54 progress cards and the barbarians (one strength per city on the board, against every active knight) are as in any other game.</p>`;
 
   R.html = (tab) => (PAGES[tab] || PAGES.basics)();
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -1,11 +1,12 @@
 // Bot-vs-bot tournament harness.
 // Usage: node test/sim.js <games> <levelsCSV> [seedBase] [--quiet]
 //   e.g. node test/sim.js 200 hard,medium,medium,medium
+//   Five or six levels seat five or six bots: the 30-hex island and the paired players turn.
+//   Seven or eight levels seat seven or eight: the 44-hex island, player 2 four seats on.
 // Levels rotate through the seats from game to game so seat order cannot bias the result.
 // Every bot action is validated with E.tryApply and the fuzz-test invariants are checked after each one.
 const BH = require('./load.js');
 const E = BH.E;
-const topo = BH.topo();
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const flags = process.argv.slice(2).filter((a) => a.startsWith('--'));
@@ -16,21 +17,24 @@ const verbose = flags.includes('--verbose');
 const CAP = 600; // player-turns
 const ACTION_CAP = 60000;
 
-if (levels.length !== 4 || levels.some((l) => !BH.Bot.PROFILE[l])) {
-  console.error('levels must be four of: ' + Object.keys(BH.Bot.PROFILE).join(', '));
+const NS = levels.length; // seats
+if (NS < 4 || NS > 8 || levels.some((l) => !BH.Bot.PROFILE[l])) {
+  console.error('levels must be four to eight of: ' + Object.keys(BH.Bot.PROFILE).join(', '));
   process.exit(2);
 }
 
 function check(state, where) {
   const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
+  const topo = BH.topoFor(state);
+  const start = E.supplyStart(state);
   for (const r of BH.ALL) {
-    let n = state.bank[r];
+    let n = state.supply[r];
     for (const p of state.players) {
       if (p.hand[r] < 0) bad('negative hand ' + r);
       n += p.hand[r];
     }
-    if (state.bank[r] < 0) bad('negative bank ' + r);
-    if (n !== BH.BANK_START[r]) bad('card count drift for ' + r + ': ' + n);
+    if (state.supply[r] < 0) bad('negative bank ' + r);
+    if (n !== start[r]) bad('card count drift for ' + r + ': ' + n);
   }
   let cards = 0;
   for (const t of BH.TRACK_IDS) cards += state.decks[t].length;
@@ -60,14 +64,24 @@ function check(state, where) {
     }
   }
   if (state.fleet < 0 || state.fleet >= BH.FLEET_STEPS) bad('fleet position ' + state.fleet);
+  let tokens = 0;
+  for (const p of state.players) tokens += p.tokens;
+  if (tokens > E.defenderTokens(state)) bad('too many defender tokens handed out');
+  if (state.paired !== (state.players.length >= 5)) bad('paired flag');
+  if (state.huge !== (state.players.length >= 7)) bad('huge flag');
+  if (topo.hexes.length !== (state.huge ? 44 : state.big ? 30 : 19)) bad('island size');
+  if (state.p2 != null && state.p2 !== E.second(state)) bad('player 2 is not the right seat to the left');
+  if (state.p2 != null && state.p2 !== (state.cur + (state.huge ? 4 : 3)) % state.players.length) bad('player 2 offset');
+  if (state.phase === 'over' && E.vp(state, state.winner) < state.target) bad('winner below the target');
 }
 
 const uniq = Array.from(new Set(levels));
 const mk = () => Object.fromEntries(uniq.map((l) => [l, 0]));
 const wins = mk(), seatsOf = mk(), vpSum = mk(), timeSum = mk(), timeMax = mk(), decisions = mk();
-const winsBySeat = [0, 0, 0, 0];
-const winsByLevelSeat = Object.fromEntries(uniq.map((l) => [l, [0, 0, 0, 0]]));
+const winsBySeat = new Array(NS).fill(0);
+const winsByLevelSeat = Object.fromEntries(uniq.map((l) => [l, new Array(NS).fill(0)]));
 const lengths = [];
+let p2Wins = 0, p2Parts = 0;
 let draws = 0, illegal = 0, exceptions = 0, invariantFails = 0, stuck = 0, totalActions = 0, raids = 0;
 const vpSources = Object.fromEntries(uniq.map((l) => [l, { settlements: 0, cities: 0, halls: 0, tokens: 0, cards: 0, road: 0, caravan: 0 }]));
 const typeCount = {};
@@ -76,12 +90,12 @@ const t0 = Date.now();
 const slow = [];
 
 for (let g = 0; g < games; g++) {
-  const seat = [0, 1, 2, 3].map((s) => levels[(s + g) % 4]);
+  const seat = levels.map((x, s) => levels[(s + g) % NS]);
   const seed = seedBase + g;
   const state = E.newGame({
     seed,
     board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true },
-    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet'][i], bot: lv })),
+    players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber', 'teal', 'rose'][i], bot: lv })),
   });
   let n = 0;
   let failed = false;
@@ -120,6 +134,7 @@ for (let g = 0; g < games; g++) {
     }
     if (failed) break;
     if (ok) typeCount[a.t] = (typeCount[a.t] || 0) + 1;
+    if (ok && d.paired && a.t === 'end_turn') p2Parts++;
     if (!ok) E.apply(state, E.randomAction(state, box)); // keep the game going so the run still finishes
     try {
       check(state, 'seed ' + seed + ' action ' + n + ' ' + JSON.stringify(a));
@@ -136,6 +151,7 @@ for (let g = 0; g < games; g++) {
   const turns = Math.min(state.turn, CAP);
   if (state.phase === 'over') {
     const w = state.winner;
+    if (state.p2 === w) p2Wins++;
     wins[seat[w]]++;
     winsBySeat[w]++;
     winsByLevelSeat[seat[w]][w]++;
@@ -147,7 +163,7 @@ for (let g = 0; g < games; g++) {
     draws++;
     console.error('-- draw (turn cap) seed ' + seed + ' VPs ' + state.players.map((p) => E.vp(state, p.id)).join(','));
   }
-  for (let s = 0; s < 4; s++) {
+  for (let s = 0; s < NS; s++) {
     seatsOf[seat[s]]++;
     const bd = E.vpBreakdown(state, s);
     vpSum[seat[s]] += bd.total;
@@ -174,6 +190,7 @@ for (const l of uniq) {
   console.log('          VP from: ' + Object.keys(src).map((k) => k + ' ' + (src[k] / seatsOf[l]).toFixed(2)).join(', '));
 }
 console.log('wins by seat (all levels): [' + winsBySeat.join(', ') + ']');
+if (NS >= 5) console.log('player 2 action phases ' + p2Parts + ', games won during a player 2 part ' + p2Wins);
 if (verbose) console.log(Object.entries(typeCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join('  '));
 if (slow.length) console.log('decisions over 100 ms: ' + slow.length + ' e.g. ' + JSON.stringify(slow.slice(0, 5)));
 const bs = BH.Bot.stats;

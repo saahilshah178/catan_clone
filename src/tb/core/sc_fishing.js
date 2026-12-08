@@ -149,7 +149,9 @@
   }
 
   const groundsAt = (state, v) => state.layout.fishGrounds.filter((g) => g.verts.includes(v));
-  const lakeAt = (state, v) => E.topo(state).verts[v].hexes.includes(state.layout.lake);
+  // the lakes: one with 3-4 players, two with 5-8 (layout.lakes; layout.lake is the first)
+  const lakesOf = (state) => state.layout.lakes || (state.layout.lake >= 0 ? [state.layout.lake] : []);
+  const lakeAt = (state, v) => E.topo(state).verts[v].hexes.some((h) => lakesOf(state).includes(h));
 
   // ---------------------------------------------------------------- actions
   function fishOptions(state, p) {
@@ -160,7 +162,7 @@
       if (!pay) continue;
       if (what === 'remove_robber') { if (state.robber >= 0) out.push({ t: 'fish', what, pay }); }
       else if (what === 'steal') { for (const q of K.orderFrom(state, p).slice(1)) if (E.handSize(state, q) > 0) out.push({ t: 'fish', what, target: q, pay }); }
-      else if (what === 'take') { for (const r of RES) if (state.bank[r] > 0) out.push({ t: 'fish', what, res: r, pay }); }
+      else if (what === 'take') { for (const r of RES) if (state.supply[r] > 0) out.push({ t: 'fish', what, res: r, pay }); }
       else if (what === 'road') { for (const e of E.roadSpots(state, p, 'free')) out.push({ t: 'fish', what, e, pay }); }
       else if (what === 'dev') { if (state.devDeck.length) out.push({ t: 'fish', what, pay }); }
     }
@@ -182,7 +184,7 @@
         break;
       case 'take':
         K.need(RES.includes(a.res), 'Choose a resource.');
-        K.need(state.bank[a.res] > 0, 'The bank has no ' + K.low(a.res) + ' left.');
+        K.need(state.supply[a.res] > 0, 'The supply has no ' + K.low(a.res) + ' left.');
         break;
       case 'road':
         K.need(E.pieces(state, p).roads > 0, 'You have no roads left.');
@@ -203,7 +205,7 @@
       case 'steal': K.stealRandom(state, a.target, p); break;
       case 'take':
         K.gain(state, p, a.res, 1);
-        K.log(state, K.name(state, p) + ' takes 1 ' + K.low(a.res) + ' from the bank.', { kind: 'gain', p, cards: { [a.res]: 1 } });
+        K.log(state, K.name(state, p) + ' takes 1 ' + K.low(a.res) + ' from the supply.', { kind: 'gain', p, cards: { [a.res]: 1 } });
         break;
       case 'road':
         if (state.strictPhases) state.flags.built = true;
@@ -235,10 +237,10 @@
 
   TB.SC.fishing = {
     tradeTokens: false, // Catan for Two: trade tokens are not used
-    fishCost, bestPay, fishTotal,
+    fishCost, bestPay, fishTotal, lakesOf,
 
     init(state) {
-      state.fishSupply = BH.shuffle(state, TB.fishTokenList());
+      state.fishSupply = BH.shuffle(state, state.huge ? TB.fishTokenListHuge() : state.paired ? TB.fishTokenListBig() : TB.fishTokenList());
       state.fishDiscard = [];
       for (const pl of state.players) { pl.fish = []; pl.boot = false; }
       if (state.variants.two) {
@@ -271,8 +273,8 @@
         if (b && b.p < state.players.length) want[b.p] += b.type === 'city' ? 2 : 1;
       };
       for (const g of state.layout.fishGrounds) if (g.num === sum) for (const v of g.verts) add(v);
-      const lake = state.layout.lake;
-      if (lake >= 0 && E.hexNums(state.hexes[lake]).includes(sum)) {
+      for (const lake of lakesOf(state)) {
+        if (!E.hexNums(state.hexes[lake]).includes(sum)) continue;
         if (state.robber === lake) K.log(state, 'The robber on the lake scares the fish away.', { kind: 'info' });
         else for (const v of E.topo(state).hexes[lake].v) add(v);
       }

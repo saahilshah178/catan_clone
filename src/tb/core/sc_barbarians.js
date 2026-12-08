@@ -5,7 +5,7 @@
  * phase (and, in Catan for Two, every neutral settlement) triggers a barbarian attack: up to 3 distinct non-7
  * rolls, +1 barbarian on that coastal hex if it has fewer than 3 (from the supply of 36); 3 = conquered. A
  * conquered hex produces nothing and nothing may be built on its corners or sides (cities included); a building
- * whose land hexes are all conquered gives no VP and no harbor. A 7: discard, then steal 1 random card from a
+ * whose land hexes are all conquered gives no VP and no port. A 7: discard, then steal 1 random card from a
  * player of your choice. The 26 development cards are played the moment they are bought; the deck is rebuilt
  * from the discards. End of turn: move knights, then expel barbarians clockwise from the hex beside the castle.
  *
@@ -173,14 +173,17 @@
         if (sum !== 7 && !rolled.includes(sum)) break;
       }
       rolled.push(sum);
-      const h = coastal(s).find((x) => s.hexes[x].num === sum);
-      if (h == null) continue;
-      if (barbs(s, h) < CONQ) {
-        s.barbSupply--;
-        K.log(s, 'Barbarians land: ' + sum + ' (' + a + ' and ' + b + '), one more barbarian on the ' + K.hexWord(s, h) + '.', { kind: 'attack', hex: h, dice: { a, b }, placed: true });
-        setBarbs(s, h, barbs(s, h) + 1);
-      } else {
-        K.log(s, 'Barbarians roll ' + sum + ' (' + a + ' and ' + b + '): the ' + K.hexWord(s, h) + ' is already conquered.', { kind: 'attack', hex: h, dice: { a, b }, placed: false });
+      // with 5-6 players two coastal hexes show 5 and two show 9 (with 7-8 most numbers are on two): a barbarian
+      // lands on each
+      for (const h of coastal(s).filter((x) => s.hexes[x].num === sum)) {
+        if (barbs(s, h) < CONQ) {
+          if (s.barbSupply <= 0) { K.log(s, 'There are no barbarians left in the supply.', { kind: 'info' }); break; }
+          s.barbSupply--;
+          K.log(s, 'Barbarians land: ' + sum + ' (' + a + ' and ' + b + '), one more barbarian on the ' + K.hexWord(s, h) + '.', { kind: 'attack', hex: h, dice: { a, b }, placed: true });
+          setBarbs(s, h, barbs(s, h) + 1);
+        } else {
+          K.log(s, 'Barbarians roll ' + sum + ' (' + a + ' and ' + b + '): the ' + K.hexWord(s, h) + ' is already conquered.', { kind: 'attack', hex: h, dice: { a, b }, placed: false });
+        }
       }
     }
   }
@@ -195,7 +198,7 @@
       if (kn.length <= n) continue;
       const counts = new Map();
       for (const e of kn) counts.set(s.knights[e], (counts.get(s.knights[e]) || 0) + 1);
-      const order = K.orderFrom(s, s.cur).concat(two(s) ? [neutralId(s)] : []);
+      const order = K.orderFrom(s, E.actor(s)).concat(two(s) ? [neutralId(s)] : []);
       const owners = order.filter((o) => counts.has(o));
       K.log(s, 'The knights defeat the ' + K.plural(n, 'barbarian') + ' on the ' + K.hexWord(s, h) + '.', { kind: 'expel', hex: h, prisoners: n, knights: kn.slice() });
       setBarbs(s, h, 0);
@@ -413,7 +416,7 @@
     init(s) {
       let out = 0;
       s.hexes.forEach((hx) => { if (hx.terrain !== 'sea') { hx.barbarians = hx.barbarians || 0; hx.conquered = hx.barbarians >= CONQ; out += hx.barbarians; } });
-      s.barbSupply = TB.BARBARIANS.barbarians - out;
+      s.barbSupply = (s.huge ? TB.BARB_HUGE.barbarians : s.paired ? TB.BARB_BIG.barbarians : TB.BARBARIANS.barbarians) - out;
       s.knights = {};
       s.neutralKnight = false;
       s.neutralPrisoners = 0;

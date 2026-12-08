@@ -1,5 +1,5 @@
 // Traders & Barbarians: rules tests for the "Barbarian Attack" scenario module (src/tb/core/sc_barbarians.js),
-// alone and combined with the variants (event cards, Catan for Two, friendly robber, harbors).
+// alone and combined with the variants (event cards, Catan for Two, friendly robber, ports).
 // Usage: node test/tb/sc_barbarians.js
 const TB = require('./load.js');
 const E = TB.E;
@@ -34,7 +34,7 @@ const T = (st) => E.topo(st);
 const H = (st, q, r) => T(st).hexAt(q, r);
 const B = (st, v, p, type) => { st.buildings[v] = { p, type: type || 'settlement' }; };
 function setHand(st, p, cards) {
-  for (const r of RES) { const n = cards[r] || 0; st.bank[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
+  for (const r of RES) { const n = cards[r] || 0; st.supply[r] += st.players[p].hand[r] - n; st.players[p].hand[r] = n; }
 }
 const hand = (st, p) => { const o = {}; for (const r of RES) if (st.players[p].hand[r]) o[r] = st.players[p].hand[r]; return o; };
 const coastalNum = (st, n) => st.layout.coastal.find((h) => st.hexes[h].num === n);
@@ -66,7 +66,7 @@ test('config: target 12, coins, no robber, no Largest Army, the 26-card deck; ba
   eq(st.barbSupply, 34);
   eq(st.players.map((p) => p.prisoners), [0, 0, 0, 0]);
   eq(E.pieces(st, 0).knights, 6);
-  eq(game({ variants: { harbors: true } }).target, 13);
+  eq(game({ variants: { ports: true } }).target, 13);
 });
 test('setup: the second placement is a city with 1 card per hex', () => {
   const st = game();
@@ -135,9 +135,9 @@ test('a conquered hex produces nothing and nothing is built on its corners or si
   for (const v of E.settlementSpots(st, 1)) ok(!T(st).verts[v].hexes.includes(h), 'no settlement on a conquered corner');
   ok(E.roadSpots(st, 1).length > 0);
 });
-test('a building touching only conquered hexes and the sea gives no points and no harbor; liberation restores it', () => {
+test('a building touching only conquered hexes and the sea gives no points and no port; liberation restores it', () => {
   const st = blank();
-  // a harbor corner whose land hexes are all coastal
+  // a port corner whose land hexes are all coastal
   let port = null, v = -1;
   for (const p of st.ports) {
     const ed = T(st).edges[p.edge];
@@ -147,7 +147,7 @@ test('a building touching only conquered hexes and the sea gives no points and n
     }
     if (port) break;
   }
-  ok(port, 'a harbor on coastal hexes');
+  ok(port, 'a port on coastal hexes');
   B(st, v, 0);
   eq(E.vp(st, 0), 1);
   ok(E.ports(st, 0)[port.type]);
@@ -593,7 +593,7 @@ test('two players: the token action "Move Robber" moves a barbarian between coas
 
 console.log('random play');
 test('every listed action is accepted and refused ones change nothing (all variants, two players)', () => {
-  for (const variants of [{}, { events: true, harbors: true, friendlyRobber: true }, { two: true, events: true }]) {
+  for (const variants of [{}, { events: true, ports: true, friendlyRobber: true }, { two: true, events: true }]) {
     const st = E.newGame({ seed: 77, scenario: 'barbarians', variants });
     const box = { rng: 3 };
     for (let n = 0; n < 2500 && st.phase !== 'over'; n++) {
@@ -621,6 +621,159 @@ test('viewFor keeps knights, barbarians and prisoners public', () => {
   st.players[1].prisoners = 3;
   const v = E.viewFor(st, 0);
   eq([v.knights, v.players[1].prisoners, v.barbSupply], [st.knights, 3, 34]);
+});
+
+console.log('Barbarian Attack with 5 and 6 players');
+const seatsOf = (n) => ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'].slice(0, n).map((nm, i) => ({ name: nm, color: 'c' + i }));
+const big = (n, o) => blank(Object.assign({ players: seatsOf(n) }, o || {}));
+const coastalNums = (st, n) => st.layout.coastal.filter((h) => st.hexes[h].num === n);
+const sortN = (a) => a.slice().sort((x, y) => x - y);
+test('config 5-6: 48 barbarians (2 on the island), 6 knights each, two castles, the 26-card deck, target 12', () => {
+  for (const n of [5, 6]) {
+    const st = game({ players: seatsOf(n) });
+    eq([st.target, st.coins, st.robber, st.devDeck.length, st.barbSupply], [12, true, -1, 26, 46]);
+    eq(barbs(st).reduce((a, b) => a + b, 0), 2);
+    eq(st.players.map((p) => E.pieces(st, p.id).knights), new Array(n).fill(6));
+    eq(castle(st).length, 12, 'six sides on each of the two castles');
+    eq([coastalNums(st, 5).length, coastalNums(st, 9).length], [2, 2]);
+  }
+});
+test('a 5 or a 9 in an attack lands a barbarian on both coastal hexes with that number (up to 5 per attack)', () => {
+  const st = big(5);
+  const h = st.layout.inner[0];
+  const v = readyToSettle(st, h, 0);
+  st.diceQueue = [[1, 4], [4, 5], [5, 5]];
+  const before = st.barbSupply;
+  E.apply(st, { t: 'build_settlement', v });
+  for (const x of coastalNums(st, 5).concat(coastalNums(st, 9))) eq(st.hexes[x].barbarians, 1);
+  eq(st.hexes[coastalNums(st, 10)[0]].barbarians, 1);
+  eq(st.barbSupply, before - 5);
+  eq(st.log.filter((l) => l.kind === 'attack').length, 5);
+});
+test('Knighthood puts a knight on an empty side of either castle', () => {
+  const st = big(6);
+  const sides = castle(st);
+  for (const e of sides.slice(0, 6)) st.knights[e] = 1;
+  setHand(st, 0, { wool: 1, wheat: 1, ore: 1 });
+  st.devDeck.unshift('knighthood');
+  E.apply(st, { t: 'buy_dev' });
+  eq(E.decision(st).type, 'place_knight');
+  const spots = E.actions(st).map((a) => a.e);
+  eq(sortN(spots), sortN(sides.slice(6)), 'the other castle\'s sides');
+  E.apply(st, { t: 'place_knight', e: spots[0] });
+  eq(st.knights[spots[0]], 0);
+});
+test('player 2 builds (setting off an attack), moves their knights at the end of their part, and the barbarians are expelled', () => {
+  for (const n of [5, 6]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    const h = st.layout.coastOrder[0];
+    st.hexes[h].barbarians = 1;
+    // a knight of player 2 two sides away, ready to join one already on the hex
+    const es = T(st).hexes[h].e.filter((e) => E.roadEdgeOk(st, e));
+    st.knights[es[0]] = p2;
+    const away = M.knightDests(st, es[1], 2).find((x) => x.dist === 2 && !T(st).hexes[h].e.includes(x.to));
+    st.knights[away.to] = p2;
+    endTurn(st);
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    const v = readyToSettle(st, st.layout.inner[3], p2);
+    st.diceQueue = [[3, 3], [4, 4], [2, 2]];
+    E.apply(st, { t: 'build_settlement', v });
+    ok(st.log.some((l) => l.kind === 'attack'), 'player 2\'s building sets off an attack');
+    E.apply(st, { t: 'end_turn' });
+    eq(E.decision(st).type, 'knights');
+    eq(E.decision(st).player, p2);
+    ok(E.actions(st).some((a) => a.t === 'knight_move' && a.from === away.to && a.to === es[1]));
+    st.dieQueue = [1];
+    E.apply(st, { t: 'knight_move', from: away.to, to: es[1] });
+    if (E.decision(st).type === 'knights') E.apply(st, { t: 'knights_done' });
+    eq(st.hexes[h].barbarians, 0, 'expelled at the end of player 2\'s part');
+    eq(st.players[p2].prisoners, 1);
+    eq([st.cur, st.p2, st.phase], [1, null, 'preroll']);
+  }
+});
+test('5-6 expel order: from the 5 beside the left castle clockwise round all twelve coastal hexes', () => {
+  const st = big(6);
+  const order = st.layout.coastOrder;
+  // two knights of player 1 on each of the first and last coastal hex in the order
+  for (const h of [order[0], order[11]]) {
+    st.hexes[h].barbarians = 1;
+    const es = T(st).hexes[h].e.filter((e) => E.roadEdgeOk(st, e) && st.knights[e] == null);
+    st.knights[es[0]] = 0; st.knights[es[1]] = 0;
+  }
+  st.dieQueue = [1, 1];
+  endTurn(st);
+  const ex = st.log.filter((l) => l.kind === 'expel').map((l) => l.hex);
+  eq(ex, [order[0], order[11]]);
+});
+
+console.log('Barbarian Attack with 7 and 8 players');
+test('config 7-8: 60 barbarians (2 on the island), 6 knights each, three castles, the 26-card deck, target 12', () => {
+  for (const n of [7, 8]) {
+    const st = game({ players: seatsOf(n) });
+    eq([st.target, st.coins, st.robber, st.devDeck.length, st.barbSupply], [12, true, -1, 26, 58]);
+    eq(barbs(st).reduce((a, b) => a + b, 0), 2);
+    eq(st.players.map((p) => E.pieces(st, p.id).knights), new Array(n).fill(6));
+    eq(castle(st).length, 18, 'six sides on each of the three castles');
+    eq(st.layout.coastal.length, 16);
+    // every number but 2, 6, 8 and 12 is on two coastal hexes
+    eq([2, 3, 4, 5, 6, 8, 9, 10, 11, 12].map((x) => coastalNums(st, x).length), [1, 2, 2, 2, 1, 1, 2, 2, 2, 1]);
+  }
+});
+test('7-8: an attack of 3, 4 and 5 lands six barbarians, two on each pair of coastal hexes', () => {
+  const st = big(8);
+  const v = readyToSettle(st, st.layout.inner[5], 0);
+  st.diceQueue = [[1, 2], [1, 3], [1, 4]];
+  const before = st.barbSupply;
+  E.apply(st, { t: 'build_settlement', v });
+  for (const x of [3, 4, 5]) for (const h of coastalNums(st, x)) eq(st.hexes[h].barbarians, 1);
+  eq(st.barbSupply, before - 6);
+});
+test('Knighthood puts a knight on an empty side of any of the three castles', () => {
+  const st = big(7);
+  const sides = castle(st);
+  for (const e of sides.slice(0, 12)) st.knights[e] = 1;
+  setHand(st, 0, { wool: 1, wheat: 1, ore: 1 });
+  st.devDeck.unshift('knighthood');
+  E.apply(st, { t: 'buy_dev' });
+  eq(E.decision(st).type, 'place_knight');
+  eq(sortN(E.actions(st).map((a) => a.e)), sortN(sides.slice(12)), 'the third castle\'s sides');
+});
+test('7-8: player 2 (four seats on) builds, moves knights at the end of their part, and the barbarians are expelled', () => {
+  for (const n of [7, 8]) {
+    const st = big(n);
+    const p2 = E.second(st);
+    eq(p2, 4);
+    const h = st.layout.coastOrder[3];
+    st.hexes[h].barbarians = 1;
+    const es = T(st).hexes[h].e.filter((e) => E.roadEdgeOk(st, e));
+    st.knights[es[0]] = p2;
+    const away = M.knightDests(st, es[1], 2).find((x) => x.dist === 2 && !T(st).hexes[h].e.includes(x.to));
+    st.knights[away.to] = p2;
+    endTurn(st);
+    eq(E.decision(st), { type: 'main', player: p2, paired: true });
+    E.apply(st, { t: 'end_turn' });
+    eq([E.decision(st).type, E.decision(st).player], ['knights', p2]);
+    st.dieQueue = [1];
+    E.apply(st, { t: 'knight_move', from: away.to, to: es[1] });
+    if (E.decision(st).type === 'knights') E.apply(st, { t: 'knights_done' });
+    eq(st.hexes[h].barbarians, 0, 'expelled at the end of player 2\'s part');
+    eq(st.players[p2].prisoners, 1);
+    eq([st.cur, st.p2, st.phase], [1, null, 'preroll']);
+  }
+});
+test('7-8 expel order: from beside the left castle clockwise round all sixteen coastal hexes', () => {
+  const st = big(8);
+  const order = st.layout.coastOrder;
+  eq(order.length, 16);
+  for (const h of [order[0], order[15]]) {
+    st.hexes[h].barbarians = 1;
+    const es = T(st).hexes[h].e.filter((e) => E.roadEdgeOk(st, e) && st.knights[e] == null && !M.castleEdges(st).includes(e));
+    st.knights[es[0]] = 0; st.knights[es[1]] = 0;
+  }
+  st.dieQueue = [1, 1];
+  endTurn(st);
+  eq(st.log.filter((l) => l.kind === 'expel').map((l) => l.hex), [order[0], order[15]]);
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

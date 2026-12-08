@@ -10,6 +10,10 @@
  *
  * The level comes from state.players[p].bot ('easy' | 'medium' | 'hard'; a human seat is advised as hard).
  *
+ * With 5 to 8 players a bot that is player 2 of someone's turn (three seats on, four with 7 or 8) plays its
+ * part with the same planner as its own turn (building, supply trades, one card, one ship move) but makes
+ * no offers to other players; the deck odds count the 34-card deck, or the 43-card one with 7 or 8.
+ *
  * The bots read only what a player at the table could know: the board, the pieces, everyone's hand SIZE,
  * how many development cards each rival holds (never which), the cards played, the dice and their own hand.
  * Rivals' scores are counted without their hidden victory point cards. The fog bag and the deck order are
@@ -44,7 +48,7 @@
       id: 'medium',
       noise: 0.25, // how much its valuations wobble from turn to turn
       plan: 0.6, // how heavily a purchase is charged for delaying what it is saving for
-      maxBank: 2, // bank trades per turn
+      maxSupply: 2, // bank trades per turn
       offers: 1, offer2: 0, // one plain 1-for-1 offer a turn at most
       tradeMargin: 0.8, accept2: 0, refuseGap: 1, // incoming offers: how good they must be; refuses who is within refuseGap of winning
       deep: false, // robber/pirate: simple "hit the leader"; no ship moves; plain dev-card timing
@@ -57,7 +61,7 @@
       id: 'hard',
       noise: 0,
       plan: 1,
-      maxBank: 6,
+      maxSupply: 6,
       offers: 4, offer2: 1, perRival: 2, // up to four offers a turn (two per bot, one to a human), 2-for-1 when it has cards to burn
       tradeMargin: 1.2, accept2: 1, refuseGap: 2,
       deep: true,
@@ -96,7 +100,7 @@
     let m = MEM.get(k);
     if (m && state.seq < m.seq) { MEM.delete(k); m = null; } // the game went back in time: a restart or an undo
     if (!m) {
-      m = { bank: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0, moved: 0, seq: state.seq };
+      m = { supply: 0, got: {}, gave: {}, tries: {}, asked: {}, nOffers: 0, acts: 0, plays: 0, moved: 0, seq: state.seq };
       if (create) {
         MEM.set(k, m);
         if (MEM.size > 60) MEM.delete(MEM.keys().next().value);
@@ -111,13 +115,16 @@
     return m ? JSON.parse(JSON.stringify(m)) : null;
   };
   Bots.loadMem = function (state, p, m) {
-    if (m && typeof m === 'object') MEM.set(memKey(state, p), JSON.parse(JSON.stringify(m)));
+    if (!m || typeof m !== 'object') return;
+    const c = JSON.parse(JSON.stringify(m));
+    if (c.supply == null && c.bank != null) { c.supply = c.bank; delete c.bank; } // notes taken before the bank became the supply
+    MEM.set(memKey(state, p), c);
   };
   function note(mem, d, a, state) {
     mem.seq = state.seq;
     if (!a || d.type !== 'main') return;
     mem.acts++;
-    if (a.t === 'bank_trade') { mem.bank++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
+    if (a.t === 'supply_trade') { mem.supply++; mem.got[a.get] = 1; mem.gave[a.give] = 1; }
     if (a.t === 'play') mem.plays++;
     if (a.t === 'move_ship') mem.moved++;
     if (a.t === 'offer_trade') {
@@ -156,7 +163,9 @@
     const P = state.players.length;
     const c = { state, p, L, mem, T, P, pl: state.players[p], hand: state.players[p].hand };
     c.box = { rng: (seedOf(state) ^ Math.imul(state.turn + 1, 2654435761) ^ Math.imul(state.seq + 1, 97) ^ Math.imul(p + 1, 7919)) | 0 };
-    c.myTurn = state.phase === 'main' && state.cur === p && !state.pending.length;
+    // my own action phase: my turn, or (with 5 to 8 players) my part as the second player of someone's turn
+    c.myTurn = state.phase === 'main' && E.actor(state) === p && !state.pending.length;
+    c.second = state.p2 === p; // as player 2: no trades with other players
     c.setup = state.phase === 'setup';
     c.sizes = []; c.vp = []; c.rivals = []; c.devCount = [];
     for (let q = 0; q < P; q++) {
@@ -308,7 +317,7 @@
     return c.access;
   }
   function winBonus(c, vpGain) {
-    return c.state.cur === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
+    return E.actor(c.state) === c.p && c.state.phase === 'main' && c.myVp + vpGain >= c.state.target ? 1000 : 0;
   }
 
   // ---------------------------------------------------------------- routes: roads, ships, the mist
@@ -389,7 +398,7 @@
   }
   function plans(c) { if (!c.plans) c.plans = routePlans(c); return c.plans; }
 
-  /* Longest Trade Route: which free edge (road or ship) lengthens my route most, and what that is worth. */
+  /* Longest Route: which free edge (road or ship) lengthens my route most, and what that is worth. */
   function longRoute(c, rSpots, sSpots) {
     const st = c.state, p = c.p;
     const lens = st.routeLen && st.routeLen.length ? st.routeLen : st.players.map((x) => E.routeLength(st, x.id));
@@ -438,7 +447,8 @@
   function deckOdds(c) {
     const st = c.state;
     const left = {};
-    for (const id of DEV_IDS) left[id] = DEV[id].n;
+    const n = SF.boxFor(st.players.length).dev; // 25 cards, 34 with the 5-6 box, 43 with the 7-8 one
+    for (const id of DEV_IDS) left[id] = n[id];
     for (const q of st.players) for (const card of q.played) left[card]--;
     for (const card of c.pl.dev) left[card]--;
     for (const card of c.pl.devNew) left[card]--;
@@ -470,7 +480,7 @@
     if (!tot) return 2;
     const vpV = winBonus(c, 1) ? 1000 : 10;
     const knightV = 4 + armyValue(c, 1);
-    const v = (left.victory_point * vpV + left.knight * knightV + left.road_building * 8 + left.year_of_plenty * 6 + left.monopoly * 6) / tot;
+    const v = (left.victory_point * vpV + left.knight * knightV + left.road_building * 8 + left.invention * 6 + left.monopoly * 6) / tot;
     return v * (c.L.devW || 1);
   }
 
@@ -597,7 +607,7 @@
       goals.push({ kind: 'settlement', key: 'settlement', cost: COST.settlement, value: bs + winBonus(c, 1 + isl * st.islandBonus),
         a: { t: 'build_settlement', v: bv },
         why: isl ? 'Settle on this new island: a point, more income and +' + st.islandBonus * isl + ' island bonus points.'
-          : 'Found a settlement here: a point and more income' + (c.vport[bv] ? ', plus a harbor.' : '.') });
+          : 'Found a settlement here: a point and more income' + (c.vport[bv] ? ', plus a port.' : '.') });
     }
 
     // roads and ships
@@ -621,8 +631,8 @@
       const lr = longRoute(c, rSpots, sSpots);
       if (lr) {
         per[lr.mode][lr.e] = (per[lr.mode][lr.e] || 0) + lr.value;
-        whyOf[lr.mode][lr.e] = st.longestRoute === p ? 'Lengthen your trade route: a rival is close to taking the Longest Trade Route from you.'
-          : lr.takes ? 'This gives you the Longest Trade Route, worth 2 points.' : 'Lengthen your line of roads and ships towards the Longest Trade Route (2 points).';
+        whyOf[lr.mode][lr.e] = st.longestRoute === p ? 'Lengthen your trade route: a rival is close to taking the Longest Route from you.'
+          : lr.takes ? 'This gives you the Longest Route, worth 2 points.' : 'Lengthen your line of roads and ships towards the Longest Route (2 points).';
       }
       for (const mode of ['road', 'ship']) {
         let be = -1, bv = 0;
@@ -663,10 +673,10 @@
     const missing = [];
     for (const k in cost) for (let i = hand[k]; i < cost[k]; i++) missing.push(k);
     if (!missing.length) return { trades: [], waste: 0 };
-    if (missing.length > c.L.maxBank - mem.bank) return null;
+    if (missing.length > c.L.maxSupply - mem.supply) return null;
     const needN = {};
     for (const k of missing) needN[k] = (needN[k] || 0) + 1;
-    for (const k in needN) if (st.bank[k] < needN[k] || mem.gave[k]) return null;
+    for (const k in needN) if (st.supply[k] < needN[k] || mem.gave[k]) return null;
     const sets = [];
     for (const k of RES) {
       if (mem.got[k]) continue;
@@ -681,7 +691,7 @@
     const trades = [];
     let waste = 0;
     for (let i = 0; i < missing.length; i++) {
-      trades.push({ t: 'bank_trade', give: sets[i].k, get: missing[i] });
+      trades.push({ t: 'supply_trade', give: sets[i].k, get: missing[i] });
       waste += sets[i].waste;
     }
     return { trades, waste };
@@ -770,7 +780,7 @@
     }
     return out;
   }
-  /* `n` cards to take from `pool` (the bank) that help me most. */
+  /* `n` cards to take from `pool` (the supply) that help me most. */
   function mostUseful(c, pool, n) {
     const h = Object.assign({}, c.hand), lim = Object.assign({}, pool), out = {};
     for (let i = 0; i < n; i++) {
@@ -825,8 +835,8 @@
         if (best <= 0) continue;
         out.push({ a: { t: 'play', card }, score: 1.8 * best + 2 - 6,
           why: 'Play Road Building: two free roads or ships, straight towards your next settlement site.' });
-      } else if (card === 'year_of_plenty') {
-        const take = mostUseful(c, st.bank, 2);
+      } else if (card === 'invention') {
+        const take = mostUseful(c, st.supply, 2);
         const res = [];
         for (const k in take) for (let i = 0; i < take[k]; i++) res.push(k);
         if (res.length !== 2) continue;
@@ -842,7 +852,7 @@
         }
         s = Math.max(s, 4) - 5;
         out.push({ a: { t: 'play', card, res }, score: s,
-          why: 'Play Year of Plenty for ' + E.listCards(take) + (G ? ': it gets you closer to ' + goalName(G) + '.' : '.') });
+          why: 'Play Invention for ' + E.listCards(take) + (G ? ': it gets you closer to ' + goalName(G) + '.' : '.') });
       } else if (card === 'monopoly') {
         let bk = null, bv = -Infinity, best = 0;
         for (const k of RES) {
@@ -931,7 +941,7 @@
 
   function tryOffer(c, gets, gives, forWhat) {
     const mem = c.mem, st = c.state;
-    if (!c.L.offers || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers || st.flags.offers >= 20) return null;
+    if (c.second || !c.L.offers || Math.max(mem.nOffers, st.flags.offers) >= c.L.offers || st.flags.offers >= 20) return null;
     const lt = st.lastTrade;
     const justDeclined = st.flags.offers > 0 && lt && lt.from === c.p && !lt.accepted ? lt.to : -1;
     let best = null;
@@ -950,7 +960,7 @@
     }
     if (!best) return null;
     return { a: { t: 'offer_trade', to: best.q, give: one(best.give, best.n), get: one(best.get) },
-      why: 'Offer ' + pname(st, best.q) + ' ' + best.n + ' ' + lc(best.give) + ' for 1 ' + lc(best.get) + ': cheaper than the bank, and it gets you closer to ' + forWhat + '.' };
+      why: 'Offer ' + pname(st, best.q) + ' ' + best.n + ' ' + lc(best.give) + ' for 1 ' + lc(best.get) + ': cheaper than the supply, and it gets you closer to ' + forWhat + '.' };
   }
 
   function spareKinds(c, G) {
@@ -990,18 +1000,18 @@
   /* Bank trades that only make progress (or shrink a hand that a 7 would halve). */
   function progressTrade(c) {
     const mem = c.mem, st = c.state;
-    if (mem.bank >= c.L.maxBank) return null;
+    if (mem.supply >= c.L.maxSupply) return null;
     const over = c.handSize > 7;
     const f1 = c.F1, f2 = c.F2;
     const wants = [];
     for (const G of [f1, f2]) {
       if (!G) continue;
-      for (const k in G.cost) if (c.hand[k] < G.cost[k] && st.bank[k] > 0 && !mem.gave[k] && wants.indexOf(k) < 0) wants.push(k);
+      for (const k in G.cost) if (c.hand[k] < G.cost[k] && st.supply[k] > 0 && !mem.gave[k] && wants.indexOf(k) < 0) wants.push(k);
     }
     if (!wants.length) {
       if (!over) return null;
       let lk = null;
-      for (const k of RES) if (st.bank[k] > 0 && !mem.gave[k] && (lk == null || c.rate[k] < c.rate[lk])) lk = k;
+      for (const k of RES) if (st.supply[k] > 0 && !mem.gave[k] && (lk == null || c.rate[k] < c.rate[lk])) lk = k;
       if (lk) wants.push(lk);
     }
     let best = null;
@@ -1020,7 +1030,7 @@
     const get = wants.find((k) => k !== best.k);
     if (!get) return null;
     const G = f1 && f1.cost[get] ? f1 : f2;
-    return { a: { t: 'bank_trade', give: best.k, get },
+    return { a: { t: 'supply_trade', give: best.k, get },
       why: 'Trade ' + c.ratio[best.k] + ' spare ' + lc(best.k) + ' for 1 ' + lc(get) + (over ? ': you hold more than 7 cards, so a 7 would cost you half' : '') + (G ? ', and it moves you towards ' + goalName(G) + '.' : '.') };
   }
 
@@ -1048,7 +1058,7 @@
           if (off) return off;
         }
         const more = g.plan.trades.length > 1 ? ' (' + g.plan.trades.length + ' trades needed)' : '';
-        return { a: tr, why: 'Trade ' + c.ratio[tr.give] + ' ' + lc(tr.give) + ' to the bank for 1 ' + lc(tr.get) + ': that lets you afford ' + goalName(g) + ' this turn' + more + '.' };
+        return { a: tr, why: 'Trade ' + c.ratio[tr.give] + ' ' + lc(tr.give) + ' to the supply for 1 ' + lc(tr.get) + ': that lets you afford ' + goalName(g) + ' this turn' + more + '.' };
       }
       return { a: g.a, why: g.why };
     }
@@ -1160,7 +1170,7 @@
       if (s > bs) { bs = s; bv = v; }
     }
     return { a: { t: 'place_building', v: bv }, why: 'Found your settlement here: the best mix of likely numbers and different resources still open'
-      + (c.vport[bv] ? ', with a harbor' : '') + '.' };
+      + (c.vport[bv] ? ', with a port' : '') + '.' };
   }
 
   function setupRoute(c, d) {
@@ -1219,7 +1229,7 @@
         return { a: { t: 'discard', cards: leastUseful(c, c.hand, d.count) }, why: 'Discard the cards your plans need least.' };
       case 'gold_pick': {
         prepare(c);
-        const cards = mostUseful(c, st.bank, d.count);
+        const cards = mostUseful(c, st.supply, d.count);
         return { a: { t: 'gold', cards }, why: 'Take ' + E.listCards(cards) + ': ' + (c.F1 ? 'it brings ' + goalName(c.F1) + ' closer.' : 'the cards you are shortest of.') };
       }
       case 'move_thief':
@@ -1246,7 +1256,7 @@
   /* Easy: counts the dots (with a little thought for variety), builds whatever it can afford in a sensible
    * order, heads for the nearest site by road or ship (picking among the closer ones at random), buys a
    * development card now and then, plays cards when it has them, sends the robber anywhere off its own
-   * hexes, swaps its biggest pile at the bank when a card or two short and asks a rival for a straight swap. */
+   * hexes, swaps its biggest pile at the supply when a card or two short and asks a rival for a straight swap. */
   function easyDecide(c, d) {
     const st = c.state, p = c.p, box = c.box;
     const coin = (kind) => hash01(seedOf(st), st.turn * 8 + p, strHash(kind));
@@ -1303,7 +1313,7 @@
       }
       case 'gold_pick': {
         // whatever it has least of
-        const h = Object.assign({}, c.hand), lim = Object.assign({}, st.bank), out = {};
+        const h = Object.assign({}, c.hand), lim = Object.assign({}, st.supply), out = {};
         for (let i = 0; i < d.count; i++) {
           let bk = null;
           for (const k of RES) if (lim[k] > 0 && (bk == null || h[k] < h[bk] || (h[k] === h[bk] && BH.rand(box) < 0.4))) bk = k;
@@ -1360,16 +1370,16 @@
     if (wishes.length > 1 && coin('muddle') < 0.25) wishes.push(wishes.shift());
     for (const w of wishes) if (E.canAfford(st, p, w.cost)) { const a = w.a(); return { a, why: Bots.describe(st, a) + '.' }; }
 
-    // a card or two short: swap the biggest spare pile at the bank (only when that finishes the job, or the hand is fat)
+    // a card or two short: swap the biggest spare pile at the supply (only when that finishes the job, or the hand is fat)
     const fat = c.handSize >= 8;
     const missingOf = (cost) => { let m = 0; for (const k in cost) m += Math.max(0, cost[k] - c.hand[k]); return m; };
-    if (mem.bank < (fat ? 3 : 2) && coin('bank') < 0.9) {
+    if (mem.supply < (fat ? 3 : 2) && coin('bank') < 0.9) {
       const order = wishes.slice().sort((a, b) => missingOf(a.cost) - missingOf(b.cost));
       for (const w of order) {
         const missing = [];
         for (const k in w.cost) for (let j = c.hand[k]; j < w.cost[k]; j++) missing.push(k);
-        if (!missing.length || st.bank[missing[0]] <= 0 || mem.gave[missing[0]]) continue;
-        if (!fat && missing.length > 2 - mem.bank) continue;
+        if (!missing.length || st.supply[missing[0]] <= 0 || mem.gave[missing[0]]) continue;
+        if (!fat && missing.length > 2 - mem.supply) continue;
         let give = null, pile = 0, sets = 0;
         for (const k of RES) {
           if (mem.got[k]) continue;
@@ -1378,13 +1388,13 @@
           if (spare >= c.ratio[k] && spare > pile) { pile = spare; give = k; }
         }
         if (give && (fat || sets >= missing.length)) {
-          const a = { t: 'bank_trade', give, get: missing[0] };
+          const a = { t: 'supply_trade', give, get: missing[0] };
           return { a, why: Bots.describe(st, a) + '.' };
         }
       }
     }
     // one card short: ask a rival, any rival, for a straight swap (once a turn at most)
-    if (!mem.nOffers && st.flags.offers < 20 && coin('offer') < 0.6) {
+    if (!c.second && !mem.nOffers && st.flags.offers < 20 && coin('offer') < 0.6) {
       for (const w of wishes) {
         if (missingOf(w.cost) !== 1) continue;
         let get = null;
@@ -1442,7 +1452,7 @@
     if (d.type === 'trade_response') tries.push({ t: 'respond', accept: false });
     if (d.type === 'free_route') tries.push({ t: 'skip' });
     if (d.type === 'discard') tries.push({ t: 'discard', cards: E.sampleCards(state.players[d.player].hand, d.count, { rng: state.seq | 0 }) });
-    if (d.type === 'gold_pick') tries.push({ t: 'gold', cards: E.sampleCards(state.bank, d.count, { rng: state.seq | 0 }) });
+    if (d.type === 'gold_pick') tries.push({ t: 'gold', cards: E.sampleCards(state.supply, d.count, { rng: state.seq | 0 }) });
     for (const a of tries) if (legal(state, a)) return a;
     const box = { rng: (seedOf(state) ^ Math.imul(state.seq + 3, 40503)) | 0 };
     for (let i = 0; i < 12; i++) {
@@ -1540,12 +1550,12 @@
       case 'play': {
         const nm = DEV[a.card] ? DEV[a.card].name : a.card;
         let s = 'Play ' + nm;
-        if (a.card === 'year_of_plenty' && a.res) s += ' (' + a.res.map(lc).join(' and ') + ')';
+        if (a.card === 'invention' && a.res) s += ' (' + a.res.map(lc).join(' and ') + ')';
         else if (a.card === 'monopoly' && a.res) s += ' on ' + lc(a.res);
         return s;
       }
       case 'discard': return 'Discard ' + E.listCards(a.cards);
-      case 'gold': return 'Take ' + E.listCards(a.cards) + ' from the bank';
+      case 'gold': return 'Take ' + E.listCards(a.cards) + ' from the supply';
       case 'move_robber': return 'Send the robber to the ' + hexText(st, a.hex);
       case 'move_pirate': return 'Send the pirate to these waters';
       case 'steal': return 'Rob ' + pname(st, a.target);
@@ -1557,7 +1567,7 @@
       case 'build_city': return 'Raise a settlement into a city';
       case 'buy_dev': return 'Buy a development card';
       case 'move_ship': return 'Move a ship';
-      case 'bank_trade': return 'Trade ' + E.tradeRatio(st, me, a.give) + ' ' + lc(a.give) + ' to the bank for 1 ' + lc(a.get);
+      case 'supply_trade': return 'Trade ' + E.tradeRatio(st, me, a.give) + ' ' + lc(a.give) + ' to the supply for 1 ' + lc(a.get);
       case 'offer_trade': return 'Offer ' + pname(st, a.to) + ' ' + E.listCards(a.give) + ' for ' + E.listCards(a.get);
       case 'end_turn': return 'End your turn';
       default: return String(a.t || '');

@@ -52,7 +52,7 @@
     }
     const decks = TRACK_IDS.map((t) =>
       `<div class="deck d-${t}" title="${TRACKS[t].name} deck: ${st.decks[t].length} cards left"><span class="deck-back">${icon(t)}</span><b>${st.decks[t].length}</b><small>${TRACKS[t].name}</small></div>`).join('');
-    const bank = ALL.map((k) => `<span class="bk r-${k}${st.bank[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.bank[k]}">${icon(k, 'sm')}${st.bank[k]}</span>`).join('');
+    const bank = ALL.map((k) => `<span class="bk r-${k}${st.supply[k] ? '' : ' out'}" title="${LABEL[k]} left in the supply: ${st.supply[k]}">${icon(k, 'sm')}${st.supply[k]}</span>`).join('');
     return (
       `<div class="panel-head"><h2>Dice tray</h2><span class="muted">${d ? esc(st.players[st.cur].name) + ' rolled' : 'no roll yet'}</span></div>` +
       `<div class="felt${rolling ? ' rolling' : ''}${d ? '' : ' idle'}">` +
@@ -60,7 +60,7 @@
       `<span class="tray-sum${d && a + b === 7 ? ' seven' : ''}" title="Red plus yellow">${d ? a + b : ''}</span></div>` +
       `<p class="tray-cap">${cap}</p>` +
       `<div class="decks" aria-label="Progress card decks">${decks}</div>` +
-      `<div class="bank" aria-label="Cards left in the supply">${bank}</div>`
+      `<div class="supply" aria-label="Cards left in the supply">${bank}</div>`
     );
   };
 
@@ -101,7 +101,7 @@
     return (
       `<div class="panel-head"><h2>Barbarians</h2><span class="muted">${left} space${left === 1 ? '' : 's'} left on the track · about ${left * 2} rolls</span></div>` +
       `<div class="forecast"><span class="tok raid${holds ? '' : ' bad'}" title="Barbarians' strength: one per city on the board, including metropolises"><b>${fc.strength}</b><small>barbarians</small></span>` +
-      `<span class="fc-vs">against</span><span class="tok knight" title="Defenders' strength: total of every active knight"><b>${fc.defense}</b><small>defenders</small></span><span class="gchips">${chips}</span></div>` +
+      `<span class="fc-vs">against</span><span class="tok knight" title="Defenders' strength: total of every active knight"><b>${fc.defense}</b><small>defenders</small></span><span class="gchips${st.players.length > 4 ? ' many' : ''}">${chips}</span></div>` +
       warn + hist
     );
   };
@@ -140,6 +140,7 @@
     const pl = st.players[me];
     const myMain = d.type === 'main' && d.player === me;
     const myCol = Art.COLORS[pl.color];
+    const many = st.players.length > 4 ? ' many' : '';
     const cubeEl = `<span class="gb-cube" style="--pc:${myCol.fill};--pd:${myCol.dark}" title="Your marker"></span>`;
     const pegs = (t, n) => st.players.filter((q) => q.id !== me && q.tracks[t] === n)
       .map((q) => `<i class="gb-peg" style="--pc:${Art.COLORS[q.color].fill}" title="${esc(q.name)} is at ${TRACKS[t].name} level ${n}"></i>`).join('');
@@ -165,17 +166,17 @@
           `<span class="gb-lv">${n}</span><span class="gb-name">${esc(T.levels[n - 1])}</span>` +
           `<span class="gb-cost">${U.costHTML(cost)}</span>` +
           `<span class="gb-draw" title="When the ${T.name} icon is rolled, this level draws a progress card if the red die shows ${range}"><i class="mini-die"></i>${range}</span>${extra}` +
-          `<span class="gb-pegs">${pegs(t, n)}</span>${n === lvl ? cubeEl : ''}`;
+          `<span class="gb-pegs${many}">${pegs(t, n)}</span>${n === lvl ? cubeEl : ''}`;
         if (n === lvl + 1) {
           const can = myMain && info.ok;
-          const why = !myMain ? 'You can build city improvements during your own turn, after rolling.' : info.reason;
+          const why = !myMain ? (st.paired ? 'You can build city improvements during your own turn, after rolling, or in your part as player 2.' : 'You can build city improvements during your own turn, after rolling.') : info.reason;
           cells += `<button class="gb-cell next${can ? ' can' : ''}" data-act="improve" data-track="${t}" aria-label="Build ${esc(T.levels[n - 1])}, ${T.name} level ${n}" ${can ? '' : `aria-disabled="true" data-why="${esc(T.levels[n - 1]) + ': ' + esc(why.charAt(0).toLowerCase() + why.slice(1))}"`}>${inner}</button>`;
         } else {
           cells += `<div class="gb-cell${n <= lvl ? ' done' : ''}">${inner}</div>`;
         }
       }
       rows += `<div class="gb-row t-${t}"><div class="gb-head">${icon(t)}<strong>${T.name}</strong><small>${hallTxt}</small>` +
-        `<span class="gb-pegs">${pegs(t, 0)}</span>${lvl === 0 ? cubeEl : ''}</div>${cells}</div>`;
+        `<span class="gb-pegs${many}">${pegs(t, 0)}</span>${lvl === 0 ? cubeEl : ''}</div>${cells}</div>`;
     }
     return (
       `<div class="gb-title"><h2>City improvement board</h2><span>Pay the commodities shown to move your cube one space along a track. Small pegs mark the other players.</span></div>` +

@@ -150,21 +150,41 @@
     let marks = '', edges = '', pieces = '', top = '';
     const d = E().decision(st);
     const mine = d.player === U.me && st.phase !== 'over';
-    // commodity stacks beside their hexes
+    // commodity stacks: beside their hex on the 19-hex island; on the 5–6 and 7–8 islands every hex of a kind
+    // draws from one stack, so the three stacks sit in the corners of the frame, named, and each hex gets a small tag
+    const big = (st.layout.commodityList || []).length > KEYS.length;
+    const corner = { quarry: [0.1, 0.1], glassworks: [0.9, 0.1], ccastle: [0.1, 0.88] };
     for (const k of KEYS) {
       const h = st.layout.commodity[k];
       if (h == null || !T.hexes[h]) continue;
       const hx = T.hexes[h];
-      const l = Math.hypot(hx.x, hx.y) || 1;
-      const ux = hx.x / l, uy = hx.y / l;
-      const x = +ctx.hx(h) + ux * 96, y = +ctx.hy(h) + uy * 96;
+      let x, y;
+      if (big) {
+        x = ctx.box.x + ctx.box.w * corner[k][0]; y = ctx.box.y + ctx.box.h * corner[k][1];
+      } else {
+        const l = Math.hypot(hx.x, hx.y) || 1;
+        x = +ctx.hx(h) + (hx.x / l) * 96; y = +ctx.hy(h) + (hx.y / l) * 96;
+      }
       const n = (st.stacks && st.stacks[k] ? st.stacks[k].length : 0);
       const wants = TB.WANTS[k];
       const ww = wants.length * 17 + 6;
-      pieces += `<g class="tbt-stack" transform="translate(${f(x)},${f(y)}) scale(1.25)"><title>${esc(PLACE[k])}: ${n} commodity tokens left (${PROVIDES[k].map(CN).join(' and ')}). It wants ${wants.map(CN).join(' and ')}: deliver here for 1 point and gold.</title>` +
+      const where = big ? ' Every ' + PLACE[k].toLowerCase() + ' on the island draws from this stack.' : '';
+      pieces += `<g class="tbt-stack" transform="translate(${f(x)},${f(y)}) scale(${big ? 1.7 : 1.25})"><title>${esc(PLACE[k])}: ${n} commodity tokens left (${PROVIDES[k].map(CN).join(' and ')}). It wants ${wants.map(CN).join(' and ')}: deliver here for 1 point and gold.${esc(where)}</title>` +
+        (big ? `<text y="-33" text-anchor="middle" class="tbt-sn">${esc(PLACE[k])}</text>` : '') +
         `<g transform="translate(0 -8)">${Art.commodityBack(k)}</g><g transform="translate(14 -24)"><circle r="9"/><text y="3.6" text-anchor="middle">${n}</text></g>` +
         `<g transform="translate(0 22)"><rect x="${f(-ww / 2 - 18)}" y="-9" width="${f(ww + 18)}" height="18" rx="9" class="tbt-wants"/><text x="${f(-ww / 2 - 13)}" y="3.4" class="tbt-wl">wants</text>` +
         wants.map((c, i) => `<g transform="translate(${f(-ww / 2 + 12 + i * 17 + 10)},0) scale(.5)">${Art.commodity(c)}</g>`).join('') + `</g></g>`;
+    }
+    if (big) {
+      // what each commodity hex wants, on a tag at its foot
+      for (const c of st.layout.commodityList) {
+        if (!T.hexes[c.hex]) continue;
+        const wants = TB.WANTS[c.key] || [];
+        const ww = wants.length * 12 + 4;
+        marks += `<g class="tbt-tag" transform="translate(${f(+ctx.hx(c.hex))},${f(+ctx.hy(c.hex) + S0 * 0.78)})"><title>${esc(PLACE[c.key])}: wants ${wants.map(CN).join(' and ')}</title>` +
+          `<rect x="${f(-ww / 2 - 4)}" y="-7" width="${f(ww + 8)}" height="14" rx="7" class="tbt-wants"/>` +
+          wants.map((x, i) => `<g transform="translate(${f(-ww / 2 + 8 + i * 12)},0) scale(.36)">${Art.commodity(x)}</g>`).join('') + `</g>`;
+      }
     }
     // wagons: level and cargo badges
     const moving = mine && d.type === 'wagon';
@@ -416,6 +436,8 @@
 .tbt-stack text { font: 800 10px var(--font-display); fill: #fff; }
 .tbt-wants { fill: rgba(252, 248, 240, .94); stroke: #6b4a26; stroke-width: 1; }
 .tbt-stack .tbt-wl { font: 700 8px var(--font-body); fill: #6b4a26; }
+.tbt-stack .tbt-sn { font: 800 9.5px var(--font-display); fill: #f4e2b4; paint-order: stroke; stroke: rgba(10, 30, 50, .75); stroke-width: 2.6px; }
+.tbt-tag { pointer-events: none; }
 .tbt-lv circle { fill: #2b2118; stroke: #fff; stroke-width: 1.2; }
 .tbt-lv text { font: 800 9px var(--font-display); fill: #ffd45a; }
 .tbt-ring { fill: rgba(255, 212, 90, .3); stroke: #ffd45a; stroke-width: 3; }

@@ -13,10 +13,20 @@ const fs = require('fs');
 const { chromium } = require('playwright');
 const { start } = require('../../server/dev.js');
 const { getStore } = require('../../server/store.js');
-const { handle } = require('../../server/rooms.js');
+const { handle, seating } = require('../../server/rooms.js');
+
+// The seating is drawn when a game starts, so the order of play owes nothing to who joined when.
+// The first room's long scenario names seats by number and keeps everyone where they joined. The
+// six-seat room is dealt an order in which both people (and every bot) move, so each page has to
+// find its new seat, play from it and come back to it after a reload.
+const asJoined = (n) => Array.from({ length: n }, (_, i) => i);
+const MOVED6 = [2, 3, 1, 5, 0, 4]; // MOVED6[i] is the lobby seat that takes seat i: nobody stays put
+seating.order = asJoined;
 
 const SHOTS = process.env.SHOT_DIR || '';
 const FULL_MS = parseInt(process.env.FULL_MS || '240000', 10);
+// SLOW=n stretches the click timeouts n times, for a machine busy with other work
+const SLOW = Math.max(1, parseFloat(process.env.SLOW || '1') || 1);
 const DESK = { width: 1360, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -85,10 +95,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     return who;
   }
   const shot = async (who, name, full) => { if (SHOTS) await who.page.screenshot({ path: path.join(SHOTS, 'net-' + name + '.png'), fullPage: !!full }); };
-  const click = async (who, sel, ms) => { try { await who.page.click(sel, { timeout: ms || 1500 }); return true; } catch (e) { return false; } };
+  const click = async (who, sel, ms) => { try { await who.page.click(sel, { timeout: (ms || 1500) * SLOW }); return true; } catch (e) { return false; } };
   const has = (who, sel) => who.page.evaluate((s) => Array.from(document.querySelectorAll(s)).some((el) => !el.disabled && !el.dataset.why && el.getClientRects().length > 0), sel);
   const idle = (who) => who.page.waitForFunction(() => !EP.UI.ui.busy, null, { timeout: 15000 });
-  const until = async (who, fn, arg, ms) => { try { await who.page.waitForFunction(fn, arg, { timeout: ms || 8000 }); return true; } catch (e) { return false; } };
+  const until = async (who, fn, arg, ms) => { try { await who.page.waitForFunction(fn, arg, { timeout: (ms || 8000) * SLOW }); return true; } catch (e) { return false; } };
   const text = (who, sel) => who.page.evaluate((s) => { const el = document.querySelector(s); return el ? el.textContent : null; }, sel);
   const overflow = (who) => who.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const snap = (who) => who.page.evaluate(() => {
@@ -109,7 +119,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const total = (h) => Object.keys(h).reduce((n, k) => n + h[k], 0);
   // wait until the table is waiting for a person and every page holds the same version of it
   async function settled(people, ms) {
-    const end = Date.now() + (ms || 15000);
+    const end = Date.now() + (ms || 15000) * SLOW;
     let s = [];
     while (Date.now() < end) {
       s = await Promise.all(people.map(snap));
@@ -334,9 +344,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         q2 = await until(B, () => !!document.querySelector('.dialog [data-act="respond"][data-ok="0"]'));
         await click(B, '.dialog [data-act="respond"][data-ok="0"]');
       } else {
-        // a bot first: when the queue reaches the person, they decline
-        q2 = await until(B, () => !!document.querySelector('.dialog [data-act="respond"][data-ok="0"]') || !(EP.E.decision(EP.UI.state).type === 'trade_response'), null, 10000);
-        if (await has(B, '.dialog [data-act="respond"][data-ok="0"]')) await click(B, '.dialog [data-act="respond"][data-ok="0"]');
+        // a bot first: when the queue reaches the person, they decline. The asking stops early if a bot
+        // accepts, so wait for whichever comes: the person's dialog, or the asker's round being over
+        // (looking at the person's page alone would pass before their offer has arrived)
+        const asked = '.dialog [data-act="respond"][data-ok="0"]';
+        const over = () => A.page.evaluate(() => { const t = EP.UI.ui.trade; return !!t && !t.waiting && !t.queue && !EP.UI.ui.busy && !document.querySelector('.waitline'); });
+        q2 = false;
+        for (const end = Date.now() + 10000 * SLOW; Date.now() < end && !q2;) {
+          if (await has(B, asked)) { q2 = await click(B, asked); break; }
+          if (await over()) q2 = true; else await A.page.waitForTimeout(100);
+        }
       }
       const q3 = await until(A, () => { const t = EP.UI.ui.trade; return !t.waiting && !t.queue && !EP.UI.ui.busy && !document.querySelector('.waitline') && EP.E.decision(EP.UI.state).player === EP.UI.me; }, null, 15000);
       const msgs = await A.page.evaluate(() => EP.UI.ui.trade.msgs.map((m) => ({ ok: m.ok, text: m.text.replace(/<[^>]+>/g, '') })));
@@ -520,6 +537,149 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     && (await until(H, () => !EP.UI.net.on && localStorage.getItem('corsair.room') === null, null, 20000));
   note('when the host leaves the lobby the other person becomes host and can start', passed);
   await shot(G, 'lobby-new-host-phone-dark');
+
+  // ============================================================ six seats and the paired turn
+  // A new room set to 6 players: the lobby grows to six seats on the bigger chart; two people and four
+  // bots play until the guest is player 2, and both pages show that part the same way.
+  const H6 = await sit('host6', DESK);
+  await openOnline(H6, 'Ines');
+  await click(H6, '[data-act="on-create"]');
+  await H6.page.waitForSelector('#room-code');
+  const code6 = (await text(H6, '#room-code')).trim();
+  const cells0 = await H6.page.evaluate(() => EP.UI.net.view.preview.grid.length);
+  await click(H6, '[data-act="lobby-players"][data-n="6"]');
+  const six = await until(H6, () => EP.UI.net.view.seats.length === 6 && EP.UI.net.view.preview.grid.length === 97 && document.querySelectorAll('.seats .seat').length === 6 && /of 6/.test(document.querySelector('.lobby .dlg-label').textContent));
+  const G6 = await sit('guest6', PHONE, base + '?room=' + code6 + '&game=explorers', 'dark');
+  await G6.page.waitForSelector('#on-code');
+  await G6.page.fill('#on-name', 'Joss');
+  await click(G6, '[data-act="on-join"]');
+  await G6.page.waitForSelector('#room-code');
+  const lobby6 = await G6.page.evaluate(() => ({
+    seats: document.querySelectorAll('.seats .seat').length, swatches: document.querySelectorAll('.seats [data-act="lobby-color"]').length, me: EP.UI.net.view.you,
+    chart: document.querySelectorAll('#lobby-chart .ep-hidden').length, pressed: (document.querySelector('[data-act="lobby-players"][aria-pressed="true"]') || {}).textContent,
+    locked: Array.from(document.querySelectorAll('[data-act="lobby-players"]')).every((b) => b.disabled),
+  }));
+  await shot(H6, 'lobby-6-host-desktop');
+  await shot(G6, 'lobby-6-guest-phone-dark', true);
+  note('the host sets 6 players: six seats with their controls, the colour swatches (all eight), the 5-6 chart in the lobby, the same on the guest\'s page (read-only)',
+    cells0 > 0 && cells0 < 97 && six && lobby6.seats === 6 && lobby6.swatches === 8 && lobby6.chart === 40 && lobby6.pressed === '6' && lobby6.locked && lobby6.me === 1, JSON.stringify({ cells0, six, lobby6 }));
+  note('the 6-seat lobby at 390x844 has no horizontal overflow', (await overflow(G6)) === 0, 'overflow ' + (await overflow(G6)));
+  await H6.page.selectOption('#sel-speed', 'instant');
+  // the seating is drawn at the start: MOVED6 moves both people and every bot
+  const drawNote6 = [await text(H6, '#lobby-order'), await text(G6, '#lobby-order')];
+  note('the lobby tells everyone that the turn order is drawn at random at the start', drawNote6.every((t) => /turn order is drawn at random/.test(t || '')), String(drawNote6[1]));
+  const LOBBY6 = ['Ines', 'Joss', 'Caspian', 'Delphine', 'Emeric', 'Fleur'];
+  const lobbyHues6 = await H6.page.evaluate(() => EP.UI.net.view.seats.map((s) => s.color));
+  const TABLE6 = MOVED6.map((i) => LOBBY6[i]).join(), HUES6 = MOVED6.map((i) => lobbyHues6[i]).join();
+  const SEAT_H6 = MOVED6.indexOf(0), SEAT_G6 = MOVED6.indexOf(1);
+  seating.order = () => MOVED6.slice();
+  await click(H6, '[data-act="lobby-start"]');
+  const started6 = (await onBoard(H6)) && (await onBoard(G6));
+  seating.order = asJoined;
+  // each page, from what it shows and holds: its seat, the names and colours round the table, its own hand, the seat it would ask for after a reload
+  const drawn6 = await Promise.all([H6, G6].map((who) => who.page.evaluate(() => {
+    const U = EP.UI, v = U.net.view, st = U.state, me = U.me;
+    return {
+      me, you: v.you, host: v.host, name: st.players[me].name,
+      table: st.players.map((p) => p.name).join(), hues: st.players.map((p) => p.color).join(), seats: v.seats.map((s) => s.name).join(), seatHues: v.seats.map((s) => s.color).join(),
+      rows: Array.from(document.querySelectorAll('#standings .pname')).map((e) => e.textContent).join(),
+      own: !('hidden' in st.players[me].hand), others: st.players.every((p, i) => i === me || Number.isInteger(p.hand.hidden)),
+      kept: JSON.parse(localStorage.getItem('corsair.room')).seat,
+    };
+  })));
+  note('the start draws the seating: both pages find themselves in their new seats, under their own names and colours, holding their own hands',
+    started6 && drawn6[0].me === SEAT_H6 && drawn6[1].me === SEAT_G6 && drawn6[0].name === LOBBY6[0] && drawn6[1].name === LOBBY6[1]
+      && drawn6.every((d) => d.you === d.me && d.kept === d.me && d.host === SEAT_H6 && d.table === TABLE6 && d.seats === TABLE6 && d.hues === HUES6 && d.seatHues === HUES6 && d.rows === TABLE6 && d.own && d.others),
+    JSON.stringify(drawn6));
+  const st6 = await H6.page.evaluate(() => ({ n: EP.UI.state.players.length, paired: EP.UI.state.paired, cells: EP.UI.state.grid.length, names: EP.UI.state.players.map((p) => p.name) }));
+  note('the 6-player room starts on the 97-cell chart with the paired turn, the bots named by seat', started6 && st6.n === 6 && st6.paired && st6.cells === 97 && st6.names.join() === TABLE6, JSON.stringify(st6));
+  // play until the guest is player 2 and it is their move (player 1 then sits three seats before them)
+  const CUR_G6 = (SEAT_G6 + 3) % 6;
+  const guestP2 = (who) => who.page.evaluate((g) => { const st = EP.UI.state; return !!st && st.phase === 'play' && st.p2 === g && EP.E.decision(st).player === g && !EP.UI.ui.busy && !document.querySelector('.dialog'); }, SEAT_G6);
+  r = await play([H6, G6], async () => (await guestP2(G6)) && (await guestP2(H6)), null, 300000);
+  const seen = async (who) => who.page.evaluate(() => {
+    const st = EP.UI.state, rows = Array.from(document.querySelectorAll('#standings .prow'));
+    return {
+      cur: st.cur, p2: st.p2, banner: document.querySelector('#banner strong').textContent, pair: (document.querySelector('.pair-line') || {}).textContent,
+      marks: rows.map((r) => (r.querySelector('.pmark') || {}).textContent || '').join(','), steps: Array.from(document.querySelectorAll('.phasebar li')).map((l) => l.textContent).join(','),
+    };
+  });
+  const [sH6, sG6] = [await seen(H6), await seen(G6)];
+  await shot(H6, 'paired-host-desktop');
+  await shot(G6, 'paired-guest-phone-dark');
+  note('both pages show the paired turn the same way: the guest is player 2 (the 1/2 markers, the pair line, Action and Movement)',
+    r.ok && sH6.p2 === SEAT_G6 && sH6.cur === CUR_G6 && sH6.marks === sG6.marks && sH6.pair === sG6.pair && /player 2/.test(sH6.banner) && /Your part as player 2/.test(sG6.banner) && sG6.steps === 'Action,Movement' && sH6.marks.split(',')[SEAT_G6] === '2' && sH6.marks.split(',')[CUR_G6] === '1',
+    (r.why || '') + ' ' + JSON.stringify([sH6, sG6]));
+  // the guest's trade dialog: the supply only
+  await click(G6, '#build [data-act="open-trade"]');
+  await click(G6, '.dialog [data-act="trade-tab"][data-tab="rivals"]');
+  const gTrade = await G6.page.evaluate(() => ({ tab: EP.UI.ui.trade && EP.UI.ui.trade.tab, asks: document.querySelectorAll('.dialog [data-act="tr-ask"]').length }));
+  await click(G6, '.dlg-actions [data-act="close-modal"]');
+  note('online, player 2 trades with the supply only', gTrade.tab === 'supply' && gTrade.asks === 0, JSON.stringify(gTrade));
+  // the guest plays out their part (Hint and "Do it", the banner, the board) and the turn moves on
+  const acts0 = Object.assign({}, G6.acts);
+  r = await play([H6, G6], async () => (await H6.page.evaluate((next) => EP.UI.state.cur === next || EP.UI.state.phase === 'over', (CUR_G6 + 1) % 6)), null, 120000);
+  const p2acts = Object.keys(G6.acts).filter((k) => (G6.acts[k] || 0) > (acts0[k] || 0));
+  note('the guest plays their part as player 2 through the page (action and movement phases, then End your part) and the next turn begins',
+    r.ok && p2acts.includes('end_actions') && p2acts.includes('end_turn') && !p2acts.includes('offer_trade') && !p2acts.includes('roll'), (r.why || '') + ' ' + p2acts.join(','));
+  note('no page errors in the 6-player room', !errors.length, errors.slice(0, 2).join(' | '));
+  await click(H6, '#btn-online');
+  await click(H6, '.dialog [data-act="room-leave"]');
+  await click(H6, '[data-act="confirm-yes"]');
+  await H6.ctx.close();
+  await G6.ctx.close();
+
+  // ============================================================ eight seats (this game's own 7-8 box)
+  // A room set to 8 players: eight seats on the 7-8 chart, two people and six bots, seated as they joined;
+  // play until the guest is player 2 (four seats after player 1) and let them play their part.
+  const H8 = await sit('host8', DESK);
+  await openOnline(H8, 'Ula');
+  await click(H8, '[data-act="on-create"]');
+  await H8.page.waitForSelector('#room-code');
+  const code8 = (await text(H8, '#room-code')).trim();
+  await click(H8, '[data-act="lobby-players"][data-n="8"]');
+  const eight = await until(H8, () => EP.UI.net.view.seats.length === 8 && EP.UI.net.view.preview.grid.length === 124 && document.querySelectorAll('.seats .seat').length === 8 && /of 8/.test(document.querySelector('.lobby .dlg-label').textContent));
+  const G8 = await sit('guest8', PHONE, base + '?room=' + code8 + '&game=explorers');
+  await G8.page.waitForSelector('#on-code');
+  await G8.page.fill('#on-name', 'Vik');
+  await click(G8, '[data-act="on-join"]');
+  await G8.page.waitForSelector('#room-code');
+  const lobby8 = await G8.page.evaluate(() => ({
+    seats: document.querySelectorAll('.seats .seat').length, swatches: document.querySelectorAll('.seats [data-act="lobby-color"]').length, me: EP.UI.net.view.you,
+    chart: document.querySelectorAll('#lobby-chart .ep-hidden').length, pressed: (document.querySelector('[data-act="lobby-players"][aria-pressed="true"]') || {}).textContent,
+    note: (document.querySelector('.ng-56') || {}).textContent || '', counts: Array.from(document.querySelectorAll('[data-act="lobby-players"]')).map((b) => b.dataset.n).join(),
+  }));
+  await shot(H8, 'lobby-8-host-desktop');
+  await shot(G8, 'lobby-8-guest-phone', true);
+  note('the host sets 8 players: eight seats, eight colour swatches, the 7-8 chart in the lobby, a note that it is this game\'s own box; the same on the guest\'s page',
+    eight && lobby8.seats === 8 && lobby8.swatches === 8 && lobby8.chart === 52 && lobby8.pressed === '8' && lobby8.counts === '4,5,6,7,8' && /own bigger chart/.test(lobby8.note) && lobby8.me === 1, JSON.stringify({ eight, lobby8 }));
+  note('the 8-seat lobby at 390x844 has no horizontal overflow', (await overflow(G8)) === 0, 'overflow ' + (await overflow(G8)));
+  await H8.page.selectOption('#sel-speed', 'instant');
+  await click(H8, '[data-act="lobby-start"]');
+  const started8 = (await onBoard(H8)) && (await onBoard(G8));
+  const st8 = await G8.page.evaluate(() => ({ n: EP.UI.state.players.length, paired: EP.UI.state.paired, huge: EP.UI.state.huge, cells: EP.UI.state.grid.length, me: EP.UI.me, hues: EP.UI.state.players.map((p) => p.color).join(), rows: document.querySelectorAll('#standings .prow').length }));
+  note('the 8-player room starts on the 124-cell chart, paired and huge, eight standings rows', started8 && st8.n === 8 && st8.paired && st8.huge && st8.cells === 124 && st8.rows === 8 && new Set(st8.hues.split(',')).size === 8, JSON.stringify(st8));
+  const SEAT_G8 = st8.me, CUR_G8 = (st8.me + 4) % 8;
+  const guestP2b = (who) => who.page.evaluate((g) => { const st = EP.UI.state; return !!st && st.phase === 'play' && st.p2 === g && EP.E.decision(st).player === g && !EP.UI.ui.busy && !document.querySelector('.dialog'); }, SEAT_G8);
+  r = await play([H8, G8], async () => (await guestP2b(G8)) && (await guestP2b(H8)), null, 400000);
+  const [sH8, sG8] = [await seen(H8), await seen(G8)];
+  await shot(H8, 'paired-8-host-desktop');
+  await shot(G8, 'paired-8-guest-phone');
+  note('with eight, the guest is player 2 four seats after player 1, and both pages show it the same way',
+    r.ok && sH8.p2 === SEAT_G8 && sH8.cur === CUR_G8 && sH8.marks === sG8.marks && /Your part as player 2/.test(sG8.banner) && sH8.marks.split(',')[SEAT_G8] === '2' && sH8.marks.split(',')[CUR_G8] === '1',
+    (r.why || '') + ' ' + JSON.stringify([sH8, sG8]));
+  const acts8 = Object.assign({}, G8.acts);
+  // the next seats are bots that move at once, so the host's page may never see seat CUR_G8 + 1 roll: wait for the turn to move on
+  r = await play([H8, G8], async () => (await H8.page.evaluate((cur) => EP.UI.state.cur !== cur || EP.UI.state.phase === 'over', CUR_G8)), null, 180000);
+  const p2acts8 = Object.keys(G8.acts).filter((k) => (G8.acts[k] || 0) > (acts8[k] || 0));
+  note('the guest plays their part as player 2 in the 8-player room and the next turn begins',
+    r.ok && p2acts8.includes('end_actions') && p2acts8.includes('end_turn') && !p2acts8.includes('offer_trade') && !p2acts8.includes('roll'), (r.why || '') + ' ' + p2acts8.join(','));
+  note('no page errors in the 8-player room', !errors.length, errors.slice(0, 2).join(' | '));
+  await click(H8, '#btn-online');
+  await click(H8, '.dialog [data-act="room-leave"]');
+  await click(H8, '[data-act="confirm-yes"]');
+  await H8.ctx.close();
+  await G8.ctx.close();
 
   // ============================================================ the wrong game's page
   const ck = (await handle({ op: 'create', name: 'Kit', game: 'cities' }, store)).json.code;

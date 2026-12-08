@@ -8,6 +8,7 @@
 
 const TTL = 60 * 60 * 24; // a room lives one day past its last change
 const BEAT = 25;          // seconds one heartbeat keeps a seat "online"
+const SEATS = [0, 1, 2, 3, 4, 5, 6, 7]; // a room has at most eight seats
 
 function memoryStore() {
   const rooms = new Map();
@@ -45,7 +46,7 @@ function memoryStore() {
     },
     async del(code) { rooms.delete(code); wake(code); },
     async beat(code, seat) { beats.set(code + ':' + seat, Date.now()); },
-    async online(code) { return [0, 1, 2, 3].map((s) => Date.now() - (beats.get(code + ':' + s) || 0) < BEAT * 1000); },
+    async online(code) { return SEATS.map((s) => Date.now() - (beats.get(code + ':' + s) || 0) < BEAT * 1000); },
   };
 }
 
@@ -128,7 +129,7 @@ function upstashStore(url, token) {
     async del(code) { await cmd('DEL', rk(code), vk(code)); await cmd('PUBLISH', ck(code), 'gone'); },
     async beat(code, seat) { await cmd('SET', 'bh:on:' + code + ':' + seat, '1', 'EX', String(BEAT)); },
     async online(code) {
-      const r = await cmd('MGET', 'bh:on:' + code + ':0', 'bh:on:' + code + ':1', 'bh:on:' + code + ':2', 'bh:on:' + code + ':3');
+      const r = await cmd.apply(null, ['MGET'].concat(SEATS.map((s) => 'bh:on:' + code + ':' + s)));
       return (r || []).map((x) => x != null);
     },
   };

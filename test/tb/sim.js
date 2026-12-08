@@ -1,12 +1,14 @@
 // Traders & Barbarians bot-vs-bot tournament harness (like test/classic/sim.js).
 // Usage: node test/tb/sim.js <games> <levelsCSV> [scenario] [variants] [seedBase] [--verbose] [--hints] [--full] [--strict] [--cap=400] [--set=level.key=value ...]
 //   e.g. node test/tb/sim.js 40 hard,medium,medium,easy
-//        node test/tb/sim.js 40 hard,medium,medium,easy base harbors,events
+//        node test/tb/sim.js 40 hard,medium,medium,easy base ports,events
 //        node test/tb/sim.js 40 hard,easy base two          (Catan for Two: exactly 2 levels)
 //        node test/tb/sim.js 20 hard,medium,medium,easy traders all
+//        node test/tb/sim.js 8 hard,hard,medium,medium,easy,easy barbarians   (5-6 levels: the 5-6 player game)
+//        node test/tb/sim.js 4 hard,hard,medium,medium,medium,easy,easy,easy traders   (7-8 levels: the 7-8 player game)
 //   scenario: base | fishing | rivers | caravans | barbarians | traders (default base)
-//   variants: none | all (friendly robber, harbors, events) | a CSV of friendlyRobber,harbors,events,two
-//             (short forms: friendly, harbors, events, two)
+//   variants: none | all (friendly robber, ports, events) | a CSV of friendlyRobber,ports,events,two
+//             (short forms: friendly, ports, events, two)
 // Levels rotate through the seats from game to game. A level may be `human`: that seat plays whatever
 // TB.Bots.hint advises. By default every bot decides on E.viewFor(state, p) — the information that player
 // could have — and the action is applied to the real game (--full lets them see the whole state instead).
@@ -35,17 +37,17 @@ if (!TB.Bots) { console.error('src/tb/ai/bots.js did not load'); process.exit(2)
 const variants = {};
 if (varArg !== 'none' && varArg !== '') {
   for (const v of varArg.split(',')) {
-    if (v === 'all') Object.assign(variants, { friendlyRobber: true, harbors: true, events: true });
+    if (v === 'all') Object.assign(variants, { friendlyRobber: true, ports: true, events: true });
     else if (v === 'friendly' || v === 'friendlyrobber') variants.friendlyRobber = true;
-    else if (v === 'harbors' || v === 'harbours') variants.harbors = true;
+    else if (v === 'ports' || v === 'harbours') variants.ports = true;
     else if (v === 'events') variants.events = true;
     else if (v === 'two') variants.two = true;
     else { console.error('unknown variant ' + v); process.exit(2); }
   }
 }
 if (!TB.SCENARIOS.includes(scenario)) { console.error('scenario must be one of ' + TB.SCENARIOS.join(', ')); process.exit(2); }
-if (levels.length < 2 || levels.length > 4 || levels.some((l) => l !== 'human' && !TB.Bots.PROFILE[l])) {
-  console.error('levels must be 2-4 of: human, ' + Object.keys(TB.Bots.PROFILE).join(', '));
+if (levels.length < 2 || levels.length > 8 || levels.some((l) => l !== 'human' && !TB.Bots.PROFILE[l])) {
+  console.error('levels must be 2-8 of: human, ' + Object.keys(TB.Bots.PROFILE).join(', '));
   process.exit(2);
 }
 if (variants.two && levels.length !== 2) { console.error('Catan for Two needs exactly 2 levels'); process.exit(2); }
@@ -61,13 +63,13 @@ for (const f of flags) {
 function check(state, where, start) {
   const bad = (msg) => { throw new Error('invariant: ' + msg + ' @ ' + where); };
   for (const r of TB.RES) {
-    let n = state.bank[r];
-    if (state.bank[r] < 0) bad('negative bank ' + r);
+    let n = state.supply[r];
+    if (state.supply[r] < 0) bad('negative bank ' + r);
     for (const p of state.players) {
       if (p.hand[r] < 0) bad('negative hand ' + r);
       n += p.hand[r];
     }
-    if (n !== TB.BANK_START[r]) bad('card count drift for ' + r + ': ' + n);
+    if (n !== start.supply[r]) bad('card count drift for ' + r + ': ' + n);
   }
   for (const p of state.players) if (!(p.gold >= 0)) bad('negative gold');
   let cards = state.devDeck.length + state.devDiscard.length + (state.devAside ? state.devAside.length : 0);
@@ -78,6 +80,11 @@ function check(state, where, start) {
     for (const k in pc) if (pc[k] < 0) bad('piece limit broken ' + JSON.stringify(pc));
   }
   if (state.phase === 'over' && E.vp(state, state.winner) < E.target(state, state.winner)) bad('winner below target');
+  if (state.paired !== (state.players.length >= 5)) bad('paired turn not set for ' + state.players.length + ' players');
+  if (!!state.huge !== (state.players.length >= 7)) bad('huge box not set for ' + state.players.length + ' players');
+  if (state.p2 != null && state.p2 !== E.second(state)) bad('player 2 is not three (7-8: four) seats left of player 1');
+  if (state.p2 != null && (state.p2 - state.cur + state.players.length) % state.players.length !== (state.huge ? 4 : 3)) bad('player 2 at the wrong offset');
+  if (state.phase === 'over' && state.winner !== (state.p2 != null ? state.p2 : state.cur)) bad('the winner won outside their own turn-part');
 }
 
 const uniq = Array.from(new Set(levels));
@@ -94,7 +101,7 @@ const decTypes = {};
 const box = { rng: 12345 };
 const t0 = Date.now();
 const slow = [];
-const COLORS = ['crimson', 'azure', 'ivory', 'violet'];
+const COLORS = ['crimson', 'azure', 'ivory', 'violet', 'onyx', 'amber', 'teal', 'rose'];
 
 for (let g = 0; g < games; g++) {
   const seat = levels.map((_, s) => levels[(s + g) % N]);
@@ -102,13 +109,13 @@ for (let g = 0; g < games; g++) {
   const state = E.newGame({
     seed, strictPhases: strict, scenario, variants,
     // a scenario without its rules module plays base rules, so it gets the base target
-    target: TB.SC[scenario] || scenario === 'base' ? undefined : TB.TARGET + (variants.harbors ? 1 : 0),
+    target: TB.SC[scenario] || scenario === 'base' ? undefined : TB.TARGET + (variants.ports ? 1 : 0),
     board: { shuffleTiles: true, shuffleNumbers: true, shufflePorts: true, fair: true, numberMode: g % 2 ? 'random' : 'spiral' },
     players: seat.map((lv, i) => ({ name: lv[0].toUpperCase() + lv.slice(1) + ' ' + (i + 1), color: COLORS[i], bot: lv === 'human' ? null : lv })),
   });
   let dev = state.devDeck.length + state.devDiscard.length;
   for (const p of state.players) dev += p.dev.length + p.devNew.length + p.vpCards + p.played.length;
-  const start = { dev };
+  const start = { dev, supply: Object.assign({}, state.huge ? TB.HUGE.supply : state.paired ? TB.BIG.supply : TB.SUPPLY_START) };
   let n = 0, failed = false;
   while (state.phase !== 'over' && state.turn <= CAP && n < ACTION_CAP) {
     const d = E.decision(state);
@@ -164,7 +171,7 @@ for (let g = 0; g < games; g++) {
       typeCount[a.t] = (typeCount[a.t] || 0) + 1;
       for (let i = log0; i < state.log.length; i++) {
         const l = state.log[i];
-        if (l.kind === 'trade' && l.accepted && !l.bank && l.give && seat[l.p]) tot.offersDone[seat[l.p]]++;
+        if (l.kind === 'trade' && l.accepted && !l.supply && l.give && seat[l.p]) tot.offersDone[seat[l.p]]++;
       }
     }
     if (!ok) { randomFill++; E.apply(state, E.randomAction(state, box)); }

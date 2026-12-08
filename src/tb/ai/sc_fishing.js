@@ -4,7 +4,7 @@
  * - Corners by the water: a corner on a fishing ground or the lake is worth its expected fish tokens per roll
  *   (a token is about 1.8 fish, roughly four fifths of a resource card), in setup, settling and cities.
  * - Spending fish (hard / medium): take the one resource that completes a build (4), a free road where the
- *   planner wants one (5, towards a site or the Longest Road), a development card (7), a steal from the leader
+ *   planner wants one (5, towards a site or the Longest Route), a development card (7), a steal from the leader
  *   when the tokens pile up (3), and taking the robber off the board when it blocks your hexes (2, before the
  *   roll). Payments always use the cheapest set of tokens (least overpay, then fewest tokens).
  * - The 7-token cap: swap the smallest token when a fresh draw is worth more (the unseen tokens are counted
@@ -29,6 +29,8 @@
   const sum = (a) => a.reduce((s, x) => s + x, 0);
   const pname = (st, q) => (st.players[q] ? st.players[q].name : 'a neutral player');
 
+  // one lake with 3-4 players, two with 5-8
+  const lakesOf = (st) => (st.layout.lakes || (st.layout.lake != null && st.layout.lake >= 0 ? [st.layout.lake] : []));
   const myFish = (c) => (c.pl.fish || []).filter((x) => typeof x === 'number');
 
   /* Fish pips of a corner: expected tokens per roll x 36 (the lake under the robber counts half). */
@@ -39,8 +41,8 @@
     s = 0;
     const st = c.state, lay = st.layout || {};
     for (const g of lay.fishGrounds || []) if (g.verts.includes(v)) s += PIPS[g.num] || 0;
-    const lake = lay.lake;
-    if (lake != null && lake >= 0 && c.T.verts[v].hexes.includes(lake)) {
+    for (const lake of lakesOf(st)) {
+      if (!c.T.verts[v].hexes.includes(lake)) continue;
       let lp = 0;
       for (const n of E.hexNums(st.hexes[lake])) lp += PIPS[n] || 0;
       s += st.robber === lake ? lp * 0.5 : lp;
@@ -90,7 +92,7 @@
     const st = c.state;
     if (h == null || h < 0) return 0;
     const stakes = H.hexStakes(c)[h];
-    const isLake = h === st.layout.lake;
+    const isLake = lakesOf(st).includes(h);
     let pp = H.hexPips(c, h);
     if (isLake) { pp = 0; for (const n of E.hexNums(st.hexes[h])) pp += PIPS[n] || 0; pp *= fishW(c); }
     let s = 0;
@@ -111,13 +113,14 @@
     const score = (net / 36) * 6 * 2.2 - pf.paid * fishPt(c);
     if (score <= 0.6) return null;
     return { a: { t: 'fish', what: 'remove_robber', pay: pf.pay }, score,
-      why: 'Spend ' + fishWords(pf.paid) + ' to take the robber off your ' + (st.robber === st.layout.lake ? 'lake' : 'hex') + ' before it costs you more.' };
+      why: 'Spend ' + fishWords(pf.paid) + ' to take the robber off your ' + (lakesOf(st).includes(st.robber) ? 'lake' : 'hex') + ' before it costs you more.' };
   }
 
   function lakeRobber(c, h) {
-    const st = c.state, lake = st.layout.lake;
-    if (lake == null || lake < 0) return 0;
-    const val = () => {
+    const st = c.state;
+    const lakes = lakesOf(st);
+    if (!lakes.length) return 0;
+    const val = (lake) => {
       const stakes = H.hexStakes(c)[lake];
       let lp = 0;
       for (const n of E.hexNums(st.hexes[lake])) lp += PIPS[n] || 0;
@@ -130,8 +133,8 @@
       return s;
     };
     let s = 0;
-    if (h === lake) s += val();
-    if (st.robber === lake && h !== lake) s -= val();
+    if (lakes.includes(h)) s += val(h);
+    if (lakes.includes(st.robber) && h !== st.robber) s -= val(st.robber);
     return s;
   }
 
@@ -162,12 +165,12 @@
         const miss = missingOf(c, g);
         if (!miss || !miss.length || miss.length > (hard ? 2 : 1)) continue;
         const r = miss[0];
-        if (!(st.bank[r] > 0)) continue;
+        if (!(st.supply[r] > 0)) continue;
         const p1 = payFor(c, 'take', fish);
         if (!p1) continue;
         let paid = p1.paid;
         if (miss.length === 2) {
-          if (!(st.bank[miss[1]] > (miss[1] === r ? 1 : 0))) continue;
+          if (!(st.supply[miss[1]] > (miss[1] === r ? 1 : 0))) continue;
           const p2 = payFor(c, 'take', minus(fish, p1.pay));
           if (!p2) continue;
           paid += p2.paid;
@@ -200,7 +203,7 @@
       if (pf && spots.includes(c.roadGoal.a.e)) {
         const viaCards = H.holds(c, c.roadGoal.cost) ? 1.6 : 0;
         out.push({ a: { t: 'fish', what: 'road', e: c.roadGoal.a.e, pay: pf.pay }, score: c.roadGoal.value + 0.6 - pf.paid * fpt - viaCards,
-          why: 'Spend ' + fishWords(pf.paid) + ' on a free road: ' + (/Longest Road/.test(c.roadGoal.why || '') ? 'it lengthens your road towards the Longest Road.' : 'it heads for your next settlement site.') });
+          why: 'Spend ' + fishWords(pf.paid) + ' on a free road: ' + (/Longest Route/.test(c.roadGoal.why || '') ? 'it lengthens your road towards the Longest Route.' : 'it heads for your next settlement site.') });
       }
     }
 
@@ -225,7 +228,7 @@
 
     // tokens at the cap: turn fish into a useful card rather than waste the next catch
     if (fish.length >= TB.FISH_MAX && total >= 4 && c.handSize < 7) {
-      const take = H.mostUseful(c, st.bank, 1);
+      const take = H.mostUseful(c, st.supply, 1);
       const r = Object.keys(take)[0];
       const pf = payFor(c, 'take', fish);
       if (r && pf) out.push({ a: { t: 'fish', what: 'take', res: r, pay: pf.pay }, score: 0.9 + 0.1 * H.copyValue(c, r, c.hand[r] + 1),
@@ -276,8 +279,8 @@
     }
     if (total >= 7 && st.devDeck.length && coin('dev') < 0.6) return { a: { t: 'fish', what: 'dev' }, why: 'Trade fish for a development card.' };
     if (total >= 4 && (fish.length >= TB.FISH_MAX || coin('take') < 0.25)) {
-      const opts = RES.filter((k) => st.bank[k] > 0 && !c.prod.rate[p][k]);
-      const pool = opts.length ? opts : RES.filter((k) => st.bank[k] > 0);
+      const opts = RES.filter((k) => st.supply[k] > 0 && !c.prod.rate[p][k]);
+      const pool = opts.length ? opts : RES.filter((k) => st.supply[k] > 0);
       if (pool.length) return { a: { t: 'fish', what: 'take', res: pool[Math.floor(coin('res') * pool.length)] }, why: 'Trade fish for a resource.' };
     }
     return null;

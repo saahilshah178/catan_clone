@@ -3,9 +3,9 @@
  * A wagon location {train, e} is valued for every seat (W, points): +1 VP now for a building whose corner gets
  * its second wagon edge, a likely +1 later for a building on the new head of the train (the next wagon of that
  * train starts there), a little for buildings one step further, settlement sites between two wagons that the
- * seat can reach, and the Longest Road (a wagon on a road adds 1 to its length). My utility of a location is my
+ * seat can reach, and the Longest Route (a wagon on a road adds 1 to its length). My utility of a location is my
  * W minus the rivals' W weighted by how dangerous they are (a rival reaching the target is a loss), plus the
- * Longest Road change.
+ * Longest Route change.
  * - Placing (train_place): the location with the best utility.
  * - Bidding (train_bid): what controlling the wagon is worth to me (best location vs the one the likely
  *   controller would pick), against the wool/wheat it costs; the bids already made are public, later bids are
@@ -42,7 +42,7 @@
   }
   const live = (c) => (c.state.wagonsLeft || 0) > 0;
 
-  /* Effects of a wagon at spot {train, e}: per-seat points W, plus my Longest Road change. */
+  /* Effects of a wagon at spot {train, e}: per-seat points W, plus my Longest Route change. */
   function effects(c, spot) {
     if (!c.sc.eff) c.sc.eff = {};
     const key = spot.train + ':' + spot.e;
@@ -83,10 +83,10 @@
         }
       }
     }
-    // Longest Road: a wagon on a road edge adds 1 to that road
+    // Longest Route: a wagon on a road edge adds 1 to that road
     let lr = 0;
     const o = c.edgeOwner[spot.e];
-    if (o != null && H.cfg(st, 'longestRoad', true) !== false) {
+    if (o != null && H.cfg(st, 'longestRoute', true) !== false) {
       const lens0 = H.roadLens(c).slice();
       const had = st.wagons[spot.e];
       st.wagons[spot.e] = spot.train;
@@ -114,7 +114,7 @@
     const st = c.state, p = c.p;
     const k = c.L.id === 'hard' ? 0.15 : c.L.id === 'medium' ? 0.1 : 0;
     let u = ef.W[p] + ef.lr;
-    if (ef.vp[p] && c.myVp + ef.vp[p] >= c.target) u += st.cur === p ? 1000 : 200;
+    if (ef.vp[p] && c.myVp + ef.vp[p] >= c.target) u += E.actor(st) === p ? 1000 : 200;
     for (const q of c.rivals) {
       u -= k * (c.threat[q] || 0) * ef.W[q];
       if (ef.vp[q] && c.vp[q] + ef.vp[q] >= c.tgt[q]) u -= c.L.id === 'easy' ? 0 : 300;
@@ -143,7 +143,7 @@
     const ef = effects(c, s);
     const p = c.p;
     if (ef.vp[p]) return verb + ': one of your buildings ends up between two wagons, worth a point.';
-    if (ef.lr > 2) return verb + ': the wagon lengthens your road towards the Longest Road.';
+    if (ef.lr > 2) return verb + ': the wagon lengthens your road towards the Longest Route.';
     if (ef.W[p] > 3) return verb + ': the train heads towards your buildings, so they can earn a point later.';
     return verb + ': it gives your rivals the least.';
   }
@@ -161,7 +161,7 @@
     const spots = mod().wagonSpots(st);
     const zero = { a: { t: 'bid', wool: 0, wheat: 0 }, why: 'Bid nothing: the wagon is not worth your wool and wheat.' };
     if (!spots.length || !v) return zero;
-    const order = E.orderFrom(st, st.cur).filter((q) => isSeat(c, q));
+    const order = E.orderFrom(st, E.actor(st)).filter((q) => isSeat(c, q));
     const idx = order.indexOf(p);
     const prevQ = order.slice(0, idx), later = order.slice(idx + 1);
     let prev = 0, maxPrev = 0, maxPrevQ = -1;
@@ -180,7 +180,7 @@
       if (I > laterI) { laterI = I; laterQ = q; }
     }
     // who places if I stay out
-    let ctrl = st.cur;
+    let ctrl = E.actor(st);
     if (maxPrev > 0) ctrl = maxPrevQ;
     else if (laterQ >= 0 && laterI >= 4 && (hard ? maxLater > 0 : true)) ctrl = laterQ;
     const other = ctrl === p ? best.s : pickFor(c, ctrl, spots);
@@ -228,14 +228,14 @@
     const st = c.state, p = c.p, v = st.vote;
     const spots = mod().wagonSpots(st);
     if (!spots.length) return null;
-    const order = E.orderFrom(st, st.cur).filter((q) => isSeat(c, q));
+    const order = E.orderFrom(st, E.actor(st)).filter((q) => isSeat(c, q));
     const idx = order.indexOf(p);
     const later = order.slice(idx + 1).filter((q) => (v.bids[q] || 0) > 0 && !v.votes[q]);
     const keyOf = (s) => s.train + ':' + s.e;
     const bids = order.map((q) => v.bids[q] || 0);
     const mb = Math.max.apply(null, bids);
     const lead = order.filter((q, i) => bids[i] === mb);
-    const chooser = lead.length === 1 ? lead[0] : st.cur;
+    const chooser = lead.length === 1 ? lead[0] : E.actor(st);
     let best = null;
     for (const s of spots) {
       const tally = new Map();

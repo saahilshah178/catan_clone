@@ -20,7 +20,7 @@
   const ACTS = [
     { what: 'remove_robber', name: 'Chase the robber', text: 'The robber leaves the board until the next 7 or knight.', ic: 'robber' },
     { what: 'steal', name: 'Steal a resource', text: 'Take 1 random resource card from a player of your choice.', ic: 'swap' },
-    { what: 'take', name: 'Take a resource', text: '1 resource of your choice from the bank.', ic: 'cards' },
+    { what: 'take', name: 'Take a resource', text: '1 resource of your choice from the supply.', ic: 'cards' },
     { what: 'road', name: 'Build a free road', text: 'Place a road anywhere you could build one.', ic: 'road' },
     { what: 'dev', name: 'Free development card', text: 'Draw the top card; play it from your next turn.', ic: 'devcard' },
   ];
@@ -43,6 +43,7 @@
     while (el.children.length > 4) el.firstChild.remove();
   };
 
+  const lakesOf = (st) => { const L = st.layout || {}; return L.lakes || (L.lake != null ? [L.lake] : []); };
   const myTurn = (st, d, me) => d.player === me && st.phase !== 'over' && (d.type === 'main' || d.type === 'preroll');
   const fishSum = (f) => f.reduce((s, x) => s + (typeof x === 'number' ? x : 0), 0);
   const costOf = (st, me, what) => U.safe(() => SC().fishCost(st, me, what), TB.FISH_COST[what]);
@@ -58,7 +59,7 @@
     switch (what) {
       case 'remove_robber': return 'The robber is not on the board.';
       case 'steal': return 'Nobody else holds a resource card.';
-      case 'take': return 'The bank is out of every resource.';
+      case 'take': return 'The supply is out of every resource.';
       case 'road': return E().pieces(st, me).roads <= 0 ? 'You have no roads left.' : 'No open path touches your roads or buildings.';
       case 'dev': return 'The development deck is empty.';
     }
@@ -121,7 +122,7 @@
     }
     // the robber
     const rob = st.robber;
-    s += `<p class="tbf-robber">${icon('robber', 'sm')} ${rob >= 0 ? 'The robber stands on the ' + esc(U.hexWord(rob)) + (st.layout && rob === st.layout.lake ? ': no fish from the lake' : '') + '. 2 fish send it off the board.' : 'The robber is off the board: no hex is blocked. It comes back with the next 7 or knight.'}</p>`;
+    s += `<p class="tbf-robber">${icon('robber', 'sm')} ${rob >= 0 ? 'The robber stands on the ' + esc(U.hexWord(rob)) + (lakesOf(st).includes(rob) ? ': no fish from that lake' : '') + '. 2 fish send it off the board.' : 'The robber is off the board: no hex is blocked. It comes back with the next 7 or knight.'}</p>`;
     const sup = (st.fishSupply || []).length, dis = (st.fishDiscard || []).length;
     s += `<p class="muted small tbf-supply">${tok(0, 18)} ${plural(sup, 'token')} face down in the supply · ${dis} spent face up${!sup && dis ? ' (shuffled back in at the next catch)' : ''}</p>`;
     return s;
@@ -165,8 +166,8 @@
       ready = ready && m.target != null && tg.includes(m.target);
     } else if (m.what === 'take') {
       const rs = opts.map((a) => a.res);
-      body += `<p class="dlg-label">Take from the bank</p><div class="chips">` + RES.map((k) =>
-        `<button class="chip pickable r-${k}${m.res === k ? ' on' : ''}" data-act="tbf-res" data-k="${k}" ${rs.includes(k) ? '' : 'disabled'} title="${LABEL[k]}: ${st.bank[k]} in the bank">${icon(k)}<b>${st.bank[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>`;
+      body += `<p class="dlg-label">Take from the supply</p><div class="chips">` + RES.map((k) =>
+        `<button class="chip pickable r-${k}${m.res === k ? ' on' : ''}" data-act="tbf-res" data-k="${k}" ${rs.includes(k) ? '' : 'disabled'} title="${LABEL[k]}: ${st.supply[k]} in the supply">${icon(k)}<b>${st.supply[k]}</b><span>${LABEL[k]}</span></button>`).join('') + `</div>`;
       ready = ready && rs.includes(m.res);
     } else if (m.what === 'road') {
       body += `<p class="noteline">Next, click a glowing path on the board for your road. ${plural(opts.length, 'path')} ${opts.length === 1 ? 'is' : 'are'} open to you.</p>`;
@@ -220,8 +221,9 @@
       out.marks += `<g class="tbf-glow" transform="translate(${ctx.f(x)},${ctx.f(y)})"><title>Fishing ground ${g.num} is fishing</title><g class="tbf-glow-in"><circle r="30" class="tbf-glow-ring"/><circle r="22" class="tbf-glow-ring two"/></g></g>`;
       for (const v of g.verts) out.top += catchAt(v);
     }
-    const lake = L.lake;
-    if (lake != null && lake >= 0 && st.hexes[lake] && E().hexNums(st.hexes[lake]).includes(pulse) && st.robber !== lake) {
+    // the lake (two of them on the 5–6 and 7–8 islands), each with its own numbers
+    for (const lake of lakesOf(st)) {
+      if (!(lake >= 0 && st.hexes[lake] && E().hexNums(st.hexes[lake]).includes(pulse) && st.robber !== lake)) continue;
       out.marks += `<g class="tbf-glow" transform="translate(${ctx.hx(lake)},${ctx.hy(lake)})"><title>The lake is fishing</title><g class="tbf-glow-in"><polygon points="${Art.hexPoints(ctx.S - 4)}" class="tbf-glow-hex"/></g></g>`;
       for (const v of T.hexes[lake].v) out.top += catchAt(v);
     }

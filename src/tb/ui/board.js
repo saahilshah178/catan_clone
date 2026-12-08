@@ -5,7 +5,7 @@
  * commodity hexes with paths, plaza and X markers, fishing grounds on the frame notches, and the robber
  * beside the board when it is off it.
  *
- * Layer order: sea frame & shore -> harbors -> tiles -> rivers -> [tiles] -> discs -> fishing grounds,
+ * Layer order: sea frame & shore -> ports -> tiles -> rivers -> [tiles] -> discs -> fishing grounds,
  * bridge sites, X markers -> [marks] -> hex targets -> robber -> roads, bridges, trains -> [edges] -> edge
  * targets -> buildings, wagons, knights, barbarians -> [pieces] -> vertex targets -> hints -> [top].
  * The bracketed names are extra layers: the scenario UI plug-in (TB.UI.scenarios[id].layers(ctx, state))
@@ -84,6 +84,7 @@
     const robber = state.robber === id ? '. The robber is here, so it produces nothing' : '';
     const conq = h.conquered ? '. Conquered by the barbarians: it produces nothing and nothing may be built on it' : '';
     const barb = h.barbarians ? '. ' + h.barbarians + ' barbarian' + (h.barbarians === 1 ? '' : 's') + ' on its coast' : '';
+    if (h.terrain === 'lake') return 'A lake: on ' + nums(h).join(', ') + ' it gives fish to every building on its shore' + robber;
     if (SPECIAL[h.terrain] && !T.res) return SPECIAL[h.terrain] + robber + barb + conq;
     const ns = nums(h);
     if (!T.res || !ns.length) return T.name + ': produces nothing' + robber + barb + conq;
@@ -105,7 +106,7 @@
     const cx = mx + nx * 30, cy = my + ny * 30;
     const va = T.verts[e.a], vb = T.verts[e.b];
     const any = p.type === 'any';
-    const text = any ? '3:1 harbor: trade 3 matching cards of any one kind for 1 card' : label(p.type) + ' harbor: trade 2 ' + label(p.type).toLowerCase() + ' for 1 card of any kind';
+    const text = any ? '3:1 port: trade 3 matching cards of any one kind for 1 card' : label(p.type) + ' port: trade 2 ' + label(p.type).toLowerCase() + ' for 1 card of any kind';
     let s = `<g class="port"><title>${esc(text + '. A settlement or city on either end of this coast lets you use it.')}</title>`;
     s += `<path d="M${f(va.x * S)} ${f(va.y * S)}L${f(cx)} ${f(cy)}L${f(vb.x * S)} ${f(vb.y * S)}" class="pier"/>`;
     s += `<g transform="translate(${f(cx)},${f(cy)}) scale(${PK})"><rect x="-15" y="-15" width="30" height="30" rx="8" class="port-sign${any ? ' any' : ''}"/>`;
@@ -197,7 +198,7 @@
     for (const h of T.hexes) {
       if (!land[h.id]) continue;
       const hs = state.hexes[h.id];
-      const info = TB.TERRAIN[hs.terrain] && TB.TERRAIN[hs.terrain].commodity ? { paths: plazaCorners(state, h.id) } : null;
+      const info = TB.TERRAIN[hs.terrain] && TB.TERRAIN[hs.terrain].commodity ? { paths: plazaCorners(state, h.id) } : hs.terrain === 'lake' ? { nums: nums(hs) } : null;
       s += at(h.id, `<title>${esc(hexTitle(state, h.id))}</title>` + Art.tile(hs.terrain, seed0 + h.id * 7, info), ` class="hex t-${hs.terrain}"`);
     }
     // rivers, flowing hex to hex, spreading into a delta at the mouths
@@ -222,7 +223,10 @@
       }
       const pulse = !!(view.pulseNum && ns.includes(view.pulseNum) && !blocked);
       if (ns.length > 1) s += at(h.id, `<g class="tb-discs${blocked ? ' blocked' : ''}${pulse ? ' pulse' : ''}">${Art.discPair(ns[0], ns[1])}</g>`);
-      else s += at(h.id, CL.Art.disc(ns[0], { blocked, pulse, letter: view.letters ? hs.letter : null }));
+      else {
+        // the 5–6 island's discs run past Y to Za, Zb, Zc (the 7–8 islands' to Zq): CL.Art.disc draws a two-letter tab as a wider pill
+        s += at(h.id, CL.Art.disc(ns[0], { blocked, pulse, letter: view.letters ? hs.letter : null }));
+      }
     }
 
     // fishing grounds on the frame notches
@@ -419,7 +423,7 @@
     const m = TB.SC && TB.SC[state.scenario];
     if (m && m[k] !== undefined) return m[k] !== false;
     // the scenarios without a robber (or awards), before their module has loaded
-    const OFF = { robber: ['barbarians', 'traders'], largestArmy: ['barbarians'], longestRoad: ['traders'], gold: [] };
+    const OFF = { robber: ['barbarians', 'traders'], largestArmy: ['barbarians'], longestRoute: ['traders'], gold: [] };
     return !(OFF[k] && OFF[k].includes(state.scenario));
   }
   Board.cfgOn = cfgOn;

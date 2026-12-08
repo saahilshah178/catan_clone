@@ -217,7 +217,10 @@
     );
   }
 
-  function lake(rand) {
+  // where the printed numbers sit on the water: four in a square (2, 3, 11, 12), two side by side (the 5–6 lake)
+  const LAKE_SPOTS = { 4: [[-12.5, 13], [12.5, 13], [-12.5, -11], [12.5, -11]], 2: [[-12.5, 1], [12.5, 1]], 1: [[0, 1]], 3: [[-13, 13], [13, 13], [0, -11]] };
+  function lake(rand, nums) {
+    nums = nums && nums.length ? nums : [2, 3, 11, 12];
     let s = bgr('tb-g-meadow') + meadowBits(rand);
     s += `<path d="${blob(0, 3, 58, 54, rand, 14, 0.12)}" fill="#e6d7a0"/>`;
     s += `<path d="${blob(0, 3, 52, 48, rand, 14, 0.12)}" fill="#8cc9b4"/>`;
@@ -237,7 +240,8 @@
     // reeds round the shore
     s += reeds(-38, -22, rand, 5) + reeds(40, 4, rand, 4) + reeds(-20, 44, rand, 4) + reeds(22, -42, rand, 3);
     // the four numbers printed on the water
-    s += lakeNum(11, -12.5, -11) + lakeNum(12, 12.5, -11) + lakeNum(2, -12.5, 13) + lakeNum(3, 12.5, 13);
+    const spots = LAKE_SPOTS[nums.length] || LAKE_SPOTS[4];
+    nums.slice(0, 4).forEach((n, i) => { s += lakeNum(n, spots[i][0], spots[i][1]); });
     return s;
   }
 
@@ -467,10 +471,11 @@
     if (terrain === 'sea') return CA ? CA.tile('sea', seed) : '';
     if (!OWN[terrain] && !COMMODITY_HEX[terrain]) return BA.tile(terrain, seed);
     const paths = (info && info.paths) || [];
-    const key = terrain + ':' + seed + ':' + paths.join(',');
+    const nums = (info && info.nums) || null;
+    const key = terrain + ':' + seed + ':' + paths.join(',') + (nums ? ':' + nums.join(',') : '');
     if (!tileCache[key]) {
       const rand = rng(seed + 31);
-      const body = COMMODITY_HEX[terrain] ? commodityHex(terrain, rand, paths) : OWN[terrain](rand);
+      const body = COMMODITY_HEX[terrain] ? commodityHex(terrain, rand, paths) : OWN[terrain](rand, nums);
       tileCache[key] = `<g clip-path="url(#bh-hexclip)">${body}</g>` + rimLines();
     }
     return tileCache[key];
@@ -922,7 +927,7 @@
     strongestPorts: { title: ['Strongest', 'Ports'], vp: '2', band: '#2f6f9a' },
     wealthiest: { title: ['Wealthiest', 'Catanian'], vp: '+1', band: '#a8323e' },
     poor: { title: ['Poor', 'Catanian'], vp: '−2', band: '#6b5a3a' },
-    longestRoad: { title: ['Longest', 'Road'], vp: '2', band: '#8a5a2b' },
+    longestRoute: { title: ['Longest', 'Route'], vp: '2', band: '#8a5a2b' },
     largestArmy: { title: ['Largest', 'Army'], vp: '2', band: '#6a3a8a' },
     oldBoot: { title: ['Old Boot', 'needs +1 VP'], vp: '!', band: '#3a7a8a' },
   };
@@ -941,7 +946,7 @@
         return `<rect x="-28" y="-40" width="56" height="40" fill="#8a7a5a"/><path d="M-28 -10h56V0h-56z" fill="#5a4a32"/>` +
           `<path d="M-12 -10c-4 -1 -6 -8 -2 -13l4 -5h8l3 5c4 5 2 12 -2 13Z" fill="#c9b38a" stroke="#4a3a22" stroke-width="1"/><path d="M-8 -28q4 -4 8 0" stroke="#4a3a22" stroke-width="1" fill="none"/>` +
           `<path d="M-4 -18l2 2M2 -20l-2 3" stroke="#4a3a22" stroke-width=".8"/><path d="M10 -14q4 -6 9 -3" stroke="#3a2a14" stroke-width="1.2" fill="none"/><circle cx="16" cy="-24" r="1.2" fill="#3a2a14" opacity=".5"/>`;
-      case 'longestRoad':
+      case 'longestRoute':
         return `<rect x="-28" y="-40" width="56" height="40" fill="#9fd36a"/><path d="M-28 -28q28 -8 56 0V0h-56z" fill="#86bf52"/>` +
           `<path d="M-6 0L-2 -14Q2 -26 10 -30Q16 -34 28 -34" stroke="#c9a46a" stroke-width="9" fill="none"/><path d="M-6 0L-2 -14Q2 -26 10 -30Q16 -34 28 -34" stroke="#e9d3a2" stroke-width="5" fill="none" stroke-dasharray="3 3"/>` +
           `<path d="M-20 -14l-4 -10l-4 10Z" fill="#2f8a4c"/><path d="M20 -10l-3 -8l-3 8Z" fill="#2f8a4c"/>`;
@@ -955,7 +960,7 @@
     }
   }
   Art.award = function (kind) {
-    const a = AWARDS[kind] || AWARDS.longestRoad;
+    const a = AWARDS[kind] || AWARDS.longestRoute;
     const cid = uid('aw');
     const vpTxt = a.vp;
     const neg = vpTxt.charAt(0) === '−';
@@ -1180,7 +1185,7 @@
     return vignette(w, h, sc.defs, sc.body);
   };
   Art.DEV_IDS = Object.keys(DEV).concat(['victory_point']);
-  // variant (victory_point only): 0 stained glass, 1 marble statue, 2 tools — pick by card name
+  // variant (victory_point only): 0 stained glass, 1 marble statue, 2 tools
   Art.devArt = function (cardId, w, h, variant) {
     const mk = cardId === 'victory_point' ? VP_ART[(variant || 0) % VP_ART.length] : DEV[cardId] || DEV.knight;
     const sc = mk();

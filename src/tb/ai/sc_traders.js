@@ -49,7 +49,21 @@
 
   const lvl = (c) => c.L.id;
   const mpOf = (level) => W.mp[Math.max(0, Math.min(W.mp.length, level) - 1)];
-  const plazaV = (st, k) => { const pz = st.layout.plazas.find((x) => x.hex === st.layout.commodity[k]); return pz ? pz.v : -1; };
+  // the plazas of each kind of commodity hex (one each with 3-4 players; 5-6: three quarries, three glassworks;
+  // 7-8: three quarries, three glassworks, two castles)
+  const plazasOf = (st, k) => {
+    const list = st.layout.commodityList;
+    const hexes = list ? list.filter((x) => x.key === k).map((x) => x.hex) : [st.layout.commodity[k]];
+    const out = [];
+    for (const h of hexes) { const pz = st.layout.plazas.find((x) => x.hex === h); if (pz) out.push(pz.v); }
+    return out;
+  };
+  /* The plaza of kind k nearest by `dist` (the first one on a tie), or -1. */
+  const nearestOf = (st, k, dist) => {
+    let best = -1;
+    for (const v of plazasOf(st, k)) if (best < 0 || dist[v] < dist[best]) best = v;
+    return best;
+  };
   const stackLeft = (st, k) => (st.stacks && st.stacks[k] ? st.stacks[k].length : 0);
 
   // ------------------------------------------------------------------ routes
@@ -149,13 +163,13 @@
     const st = c.state;
     let s = 0, n = 0;
     for (const a of KEYS) {
-      const va = plazaV(st, a);
-      if (va < 0) continue;
-      const r = mpDist(c, q, va, extraOwn);
-      for (const b of KEYS) {
-        if (b === a) continue;
-        const vb = plazaV(st, b);
-        if (vb >= 0 && r.dist[vb] < INF) { s += r.dist[vb]; n++; }
+      for (const va of plazasOf(st, a)) {
+        const r = mpDist(c, q, va, extraOwn);
+        for (const b of KEYS) {
+          if (b === a) continue;
+          const vb = nearestOf(st, b, r.dist);
+          if (vb >= 0 && r.dist[vb] < INF) { s += r.dist[vb]; n++; }
+        }
       }
     }
     return n ? s / n : 18;
@@ -190,20 +204,20 @@
     const at = pl.wagon.v;
     if (pl.wagon.cargo) {
       const k = DEST[pl.wagon.cargo];
-      const v = plazaV(st, k);
+      const v = nearestOf(st, k, r.tt);
       if (v < 0 || r.tt[v] >= INF || v === at) return null;
       return { key: k, v, path: pathTo(c, r, v), t: r.tt[v], u: r.uu[v], turns: turnsOf(r.tt[v]), load: 'deliver', r, bk };
     }
     let best = null;
-    for (const k of KEYS) {
-      const v = plazaV(st, k);
+    for (const k of KEYS) for (const v of plazasOf(st, k)) {
       if (v < 0 || v === at || r.tt[v] >= INF || !stackLeft(st, k)) continue;
       // the trip after the pick-up, in moves of a full wagon
       let after = 0, n = 0;
       for (const cg of YIELD[k]) {
-        const to = plazaV(st, DEST[cg]);
+        const dv = mpDist(c, q, v).dist;
+        const to = nearestOf(st, DEST[cg], dv);
         if (to < 0) continue;
-        after += mpDist(c, q, v).dist[to]; n++;
+        after += dv[to]; n++;
       }
       after = n ? after / n / full : 3;
       let s = r.tt[v] + r.uu[v] / (full + 1);
@@ -274,13 +288,12 @@
     const tr = trip(c, p, null);
     if (tr) for (const e of tr.path) on.set(e, (on.get(e) || 0) + 1);
     // edges of the plaza-to-plaza routes
-    for (const a of KEYS) {
-      const va = plazaV(st, a);
-      if (va < 0) continue;
+    for (const a of KEYS) for (const va of plazasOf(st, a)) {
       const r = mpDist(c, p, va);
       for (const b of KEYS) {
         if (b === a) continue;
-        const vb = plazaV(st, b);
+        const vb = nearestOf(st, b, r.dist);
+        if (vb < 0) continue;
         let v = vb, guard = 0;
         while (v !== va && r.prevE[v] >= 0 && guard++ < 200) {
           const e = r.prevE[v];
@@ -548,10 +561,10 @@
       const st = c.state;
       let best = INF;
       for (const k of KEYS) {
-        const pv = plazaV(st, k);
-        if (pv < 0) continue;
-        const r = mpDist(c, c.p, v);
-        best = Math.min(best, r.dist[pv]);
+        for (const pv of plazasOf(st, k)) {
+          const r = mpDist(c, c.p, v);
+          best = Math.min(best, r.dist[pv]);
+        }
       }
       return best >= INF ? 0 : Math.max(0, 2.2 - 0.25 * best);
     },

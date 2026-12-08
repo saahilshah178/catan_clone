@@ -1,10 +1,14 @@
 // Traders & Barbarians UI test: plays whole games on the real page (traders.html) in headless Chromium, making
 // every one of the human's moves through the clicks a person would use (board targets, banner and panel
 // buttons, dialogs, the generic chooser): the base game, the base game with every variant (friendly robber,
-// harbors, event cards) and Catan for Two; then a smoke run of every scenario, then the individual flows
+// ports, event cards) and Catan for Two; then a smoke run of every scenario, then the individual flows
 // (event card display, every event decision, earthquake repair, Strongest Ports, friendly-robber shields,
 // neutral building, trade tokens and Forced Trade, gold, the generic chooser, new game dialog, rules, autosave)
 // and the layout at desktop and phone widths.
+// Five and six players: the Players choice in the New game dialog (and how it excludes Catan for Two), a whole
+// 6-player game started from the dialog, a smoke run of every scenario for six, the human as player 2 of a paired
+// turn (banner, disabled roll and player trades, supply trade, building, a development card, Hint and shortcuts),
+// the hand-over to player 2, old settings and a 6-player save, and the bigger islands at desktop and phone widths.
 // Usage: node test/tb/flows.js [games] [seed] [width] [height] [smokeTurns]
 const path = require('path');
 const fs = require('fs');
@@ -55,7 +59,7 @@ const SHOTS = process.env.SHOTS || '';
   const first = await ev(() => ({
     title: document.querySelector('#dlg-title') && document.querySelector('#dlg-title').textContent,
     scens: document.querySelectorAll('[data-act="ng-scen"]').length, modes: document.querySelectorAll('[data-act="ng-nums"]').length,
-    variants: ['friendlyRobber', 'harbors', 'events', 'two'].every((k) => document.querySelector('#ng-v-' + k)),
+    variants: ['friendlyRobber', 'ports', 'events', 'two'].every((k) => document.querySelector('#ng-v-' + k)),
     letters: document.querySelectorAll('.cl-preview .cl-letter').length,
     menu: !!document.querySelector('a.menu-link[href="index.html"]'), brand: document.querySelector('.brand h1').textContent,
   }));
@@ -83,9 +87,9 @@ const SHOTS = process.env.SHOTS || '';
     if (d.type === 'forced_give') return { t: 'give', cards: E.sampleCards(st.players[0].hand, d.count, box) };
     if (!list.length) return { t: '__random' };
     if (d.type === 'main') {
-      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 8, build_road: 6, play: 6, bank_trade: 1.2, end_turn: 3, repair_road: 30, buy_gold: 0.6, gold_for_resource: 2, spend_tokens: 1, knight_tokens: 1 };
+      const Wt = { build_city: 60, build_settlement: 60, buy_dev: 8, build_road: 6, play: 6, supply_trade: 1.2, end_turn: 3, repair_road: 30, buy_gold: 0.6, gold_for_resource: 2, spend_tokens: 1, knight_tokens: 1 };
       const pl = st.players[0];
-      if (E.canTrade(st, 0) && r() < 0.04) {
+      if ((E.canOfferTrade ? E.canOfferTrade(st, 0) : E.canTrade(st, 0)) && r() < 0.04) {
         const most = TB.RES.slice().sort((a, b) => pl.hand[b] - pl.hand[a])[0];
         const lack = TB.RES.find((k) => !pl.hand[k] && k !== most);
         const n = st.players.length;
@@ -191,7 +195,7 @@ const SHOTS = process.env.SHOTS || '';
       case 'knight_tokens': return go('#tokens [data-act="tok-knight"]');
       case 'play': {
         await go(`[data-act="play-dev"][data-card="${a.card}"]`);
-        if (a.card === 'year_of_plenty') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
+        if (a.card === 'invention') { const c = {}; for (const k of a.res) c[k] = (c[k] || 0) + 1; await pickCards(c); return go('[data-act="dev-yop"]'); }
         if (a.card === 'monopoly') return go(`[data-act="dev-mono"][data-k="${a.res}"]`);
         if (await ev(() => !!(TB.UI.ui.modal && TB.UI.ui.modal.type === 'dev'))) return pickListed(a);
         return true;
@@ -206,12 +210,12 @@ const SHOTS = process.env.SHOTS || '';
       case 'pick': return go(`.dialog [data-act="ev-pick"][data-k="${a.res}"]`);
       case 'respond': return go(`.dialog [data-act="respond"][data-ok="${a.accept ? 1 : 0}"]`);
       case 'choose_trade': return go(`.dialog [data-act="choose-trade"][data-i="${a.pick}"]`);
-      case 'bank_trade':
+      case 'supply_trade':
         await go('[data-act="open-trade"]');
-        await go('.dialog [data-act="trade-tab"][data-tab="bank"]');
-        await go(`.dialog [data-act="bank-give"][data-k="${a.give}"]`);
-        await go(`.dialog [data-act="bank-get"][data-k="${a.get}"]`);
-        await go('.dialog [data-act="bank-trade"]');
+        await go('.dialog [data-act="trade-tab"][data-tab="supply"]');
+        await go(`.dialog [data-act="supply-give"][data-k="${a.give}"]`);
+        await go(`.dialog [data-act="supply-get"][data-k="${a.get}"]`);
+        await go('.dialog [data-act="supply-trade"]');
         return go('.dialog [data-act="close-modal"]');
       case 'offer_trade': {
         await go('[data-act="open-trade"]');
@@ -233,7 +237,7 @@ const SHOTS = process.env.SHOTS || '';
     return st.phase === 'over' || TB.E.decision(st).player === 0;
   }, null, { timeout: 60000 });
 
-  const settings = (o) => Object.assign({ speed: 'instant', levels: ['hard', 'medium', 'easy'], numberMode: 'spiral', strictPhases: false, target: 0, scenario: 'base', variants: { friendlyRobber: false, harbors: false, events: false, two: false } }, o);
+  const settings = (o) => Object.assign({ speed: 'instant', players: 4, levels: ['hard', 'medium', 'easy', 'medium', 'hard'], numberMode: 'spiral', strictPhases: false, target: 0, scenario: 'base', variants: { friendlyRobber: false, ports: false, events: false, two: false } }, o);
   async function playGame(seed, opts, maxTurns) {
     await ev(([seed, opts]) => {
       const U = TB.UI;
@@ -242,6 +246,10 @@ const SHOTS = process.env.SHOTS || '';
       window.__box = { rng: seed };
       U.newGame(seed);
     }, [seed, settings(opts)]);
+    return playOn(maxTurns);
+  }
+  // play the game on the table on, the human by clicks
+  async function playOn(maxTurns) {
     let moves = 0, refused = 0;
     for (let i = 0; i < 6000; i++) {
       await waitMine();
@@ -265,15 +273,15 @@ const SHOTS = process.env.SHOTS || '';
     }
     return ev(() => {
       const st = TB.UI.state;
-      return { over: st.phase === 'over', winner: st.winner, turn: st.turn, vp: st.players.map((p) => TB.E.vp(st, p.id)), dialog: document.querySelector('#dlg-title') && document.querySelector('#dlg-title').textContent, reveal: document.querySelectorAll('.vpreveal .tag').length, vpCards: st.players.reduce((n, p) => n + p.vpCards, 0) };
+      return { over: st.phase === 'over', winner: st.winner, turn: st.turn, vp: st.players.map((p) => TB.E.vp(st, p.id)), dialog: document.querySelector('#dlg-title') && document.querySelector('#dlg-title').textContent, reveal: Array.from(document.querySelectorAll('.vpreveal .tag')).reduce((n, x) => n + (parseInt((x.textContent.match(/×\s*(\d+)/) || [])[1], 10) || 1), 0), vpCards: st.players.reduce((n, p) => n + p.vpCards, 0) };
     }).then((r) => Object.assign(r, { moves, refused }));
   }
 
   const GAMES = [
     { label: 'base game', o: {} },
-    { label: 'base game with friendly robber, harbors and event cards', o: { variants: { friendlyRobber: true, harbors: true, events: true, two: false }, numberMode: 'random' } },
-    { label: 'Catan for Two', o: { variants: { friendlyRobber: false, harbors: false, events: false, two: true }, levels: ['hard', 'hard', 'hard'] } },
-    { label: 'Catan for Two with event cards and harbors', o: { variants: { friendlyRobber: true, harbors: true, events: true, two: true } } },
+    { label: 'base game with friendly robber, ports and event cards', o: { variants: { friendlyRobber: true, ports: true, events: true, two: false }, numberMode: 'random' } },
+    { label: 'Catan for Two', o: { variants: { friendlyRobber: false, ports: false, events: false, two: true }, levels: ['hard', 'hard', 'hard'] } },
+    { label: 'Catan for Two with event cards and ports', o: { variants: { friendlyRobber: true, ports: true, events: true, two: true } } },
   ];
   for (let g = 0; g < games; g++) {
     const G = GAMES[g % GAMES.length];
@@ -295,7 +303,7 @@ const SHOTS = process.env.SHOTS || '';
     const before = Object.assign({}, used);
     const v = sc === 'rivers' ? { two: true } : sc === 'traders' ? { events: true } : {};
     try {
-      const r = await playGame(seed0 + 40, { scenario: sc, variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, v) }, SMOKE_TURNS);
+      const r = await playGame(seed0 + 40, { scenario: sc, players: 4, variants: Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, v) }, SMOKE_TURNS);
       const gen = Object.keys(used).filter((k) => k.startsWith('generic:') && used[k] !== before[k]).map((k) => k.slice(8) + '×' + (used[k] - (before[k] || 0)));
       note(`${sc}: ${SMOKE_TURNS} turns (or to the end) through the page; scenario moves made with its plug-in or the generic chooser`, (r.over || r.turn >= SMOKE_TURNS) && !errors.length, JSON.stringify({ turn: r.turn, over: r.over, moves: r.moves, refused: r.refused, generic: gen }));
     } catch (err) {
@@ -310,20 +318,21 @@ const SHOTS = process.env.SHOTS || '';
   const toMain = (opts) => ev((opts) => {
     const U = TB.UI, E = TB.E;
     U.ui.modal = null;
-    Object.assign(U.settings, { speed: 'instant', strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario || 'base', variants: Object.assign({ friendlyRobber: false, harbors: false, events: false, two: false }, opts.variants || {}) });
+    Object.assign(U.settings, { speed: 'instant', players: opts.players || 4, strictPhases: false, numberMode: 'spiral', target: 0, scenario: opts.scenario || 'base', variants: Object.assign({ friendlyRobber: false, ports: false, events: false, two: false }, opts.variants || {}) });
     U.newGame(opts.seed || 99);
     clearTimeout(U.ui.timer);
     const st = U.state, box = { rng: 5 };
     let n = 0;
-    while (n++ < 4000) {
+    while (n++ < 6000) {
       const d = E.decision(st);
-      if (d.player === 0 && d.type === (opts.stop || 'main') && st.turn >= (opts.turn || 1)) break;
+      // opts.p2: stop when the human is player 2 of a paired turn
+      if (d.player === 0 && d.type === (opts.stop || 'main') && st.turn >= (opts.turn || 1) && (!opts.p2 || d.paired)) break;
       let a = d.type === 'main' ? { t: 'end_turn' } : E.randomAction(st, box);
       if (a.t === 'offer_trade' || (a.t === 'respond' && a.counter)) a = d.type === 'main' ? { t: 'end_turn' } : { t: 'respond', accept: false };
       E.apply(st, a);
     }
     const me = st.players[0];
-    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(0, Math.min(want, st.bank[k])); st.bank[k] -= m; me.hand[k] += m; }
+    for (const k of TB.RES) { const want = (opts.hand == null ? 4 : opts.hand) - me.hand[k]; const m = Math.max(0, Math.min(want, st.supply[k])); st.supply[k] -= m; me.hand[k] += m; }
     U.ui.logN = st.seq; U.ui.mode = null; U.ui.trade = null; U.ui.modalHTML = ''; U.render();
     return E.decision(st).type;
   }, opts);
@@ -344,7 +353,7 @@ const SHOTS = process.env.SHOTS || '';
   let s0 = await snap();
   await go('.dialog [data-act="ev-pick"][data-k="ore"]');
   let s1 = await snap();
-  note('Plentiful Year: pick a resource from the bank in a dialog', /Plentiful Year/.test(s0.modal) && s1.hand.ore === s0.hand.ore + 1, s0.modal);
+  note('Plentiful Year: pick a resource from the supply in a dialog', /Plentiful Year/.test(s0.modal) && s1.hand.ore === s0.hand.ore + 1, s0.modal);
   await ev(() => { const st = TB.UI.state; st.gifts = []; st.steps.push({ k: 'gifts' }); });
   await pend({ type: 'event_give', player: 0, to: 1 });
   s0 = await snap();
@@ -376,9 +385,9 @@ const SHOTS = process.env.SHOTS || '';
   note('repair a damaged road from the cost card (1 brick, 1 wood)', await ev(() => !Object.keys(TB.UI.state.damaged).some((e) => TB.UI.state.damaged[e])));
 
   // Strongest Ports and friendly robber shields
-  await toMain({ seed: 31, turn: 3, variants: { harbors: true, friendlyRobber: true } });
+  await toMain({ seed: 31, turn: 3, variants: { ports: true, friendlyRobber: true } });
   const ports = await ev(() => ({ award: !!document.querySelector('#award-ports'), target: TB.UI.state.target }));
-  note('harbors: the Strongest Ports card shows with the awards and the target is one higher', ports.award && ports.target === 11, JSON.stringify(ports));
+  note('ports: the Strongest Ports card shows with the awards and the target is one higher', ports.award && ports.target === 11, JSON.stringify(ports));
   await pend({ type: 'move_robber', player: 0, reason: 'seven' });
   const fr = await ev(() => {
     const st = TB.UI.state;
@@ -498,7 +507,7 @@ const SHOTS = process.env.SHOTS || '';
     TB.UI.ui.overSeen = false; TB.UI.ui.modalHTML = ''; TB.UI.render();
   });
   const over = await ev(() => ({ t: document.querySelector('#dlg-title').textContent, tags: Array.from(document.querySelectorAll('.vpreveal .tag')).map((x) => x.textContent.trim()) }));
-  note('the game-over sheet reveals every victory point card by name', /wins/.test(over.t) && over.tags.length === 3 && new Set(over.tags).size === 3, JSON.stringify(over));
+  note('the game-over sheet reveals hidden victory point cards', /wins/.test(over.t) && over.tags.length === 2 && over.tags.every((t) => /Victory Point/.test(t)), JSON.stringify(over));
   await go('.dialog [data-act="close-over"]');
 
   // rules: every tab
@@ -509,7 +518,19 @@ const SHOTS = process.env.SHOTS || '';
   await go('[data-act="rules-tab"][data-tab="cards"]');
   const evRows = await ev(() => document.querySelectorAll('.rules table')[0].querySelectorAll('tbody tr').length);
   await go('.dialog [data-act="close-modal"]');
-  note('the rulebook opens on every tab (base, variants, two players, five scenarios, card lists, strategy, odds)', tabs.length === 11 && lens.every((n) => n > 400) && evRows === 11, tabs.join(',') + ' ' + lens.join(','));
+  note('the rulebook opens on every tab (base, variants, two players, five or six, seven or eight, five scenarios, card lists, strategy, odds)', tabs.length === 13 && tabs.includes('big') && tabs.includes('huge') && lens.every((n) => n > 400) && evRows === 11, tabs.join(',') + ' ' + lens.join(','));
+  await go('[data-act="open-rules"]');
+  await go('[data-act="rules-tab"][data-tab="big"]');
+  const bigRules = await ev(() => document.querySelector('.rules').textContent);
+  await go('.dialog [data-act="close-modal"]');
+  note('the rulebook explains five or six: the paired turn, what player 2 may do in each scenario, the bigger islands and counts',
+    /three seats to the left/.test(bigRules) && /may not trade with other players/.test(bigRules) && ['Fishing on Catan', 'Rivers of Catan', 'Merchant Trains', 'Barbarian Attack'].every((n) => bigRules.includes(n)) && /37 hexes/.test(bigRules) && /30 land hexes/.test(bigRules) && /\b34\b/.test(bigRules), bigRules.slice(0, 200));
+  await go('[data-act="open-rules"]');
+  await go('[data-act="rules-tab"][data-tab="huge"]');
+  const hugeRules = await ev(() => document.querySelector('.rules').textContent);
+  await go('.dialog [data-act="close-modal"]');
+  note('the rulebook explains seven or eight: this game\'s own design, player 2 four seats on, the 44- and 52-hex islands and the counts',
+    /own design/.test(hugeRules) && /four seats to the left/.test(hugeRules) && /44 land hexes/.test(hugeRules) && /52 hexes/.test(hugeRules) && /\b30\b/.test(hugeRules) && /\b58\b/.test(hugeRules) && /\b60\b/.test(hugeRules) && /\b43\b/.test(hugeRules) && /\b46\b/.test(hugeRules), hugeRules.slice(0, 200));
 
   // new game dialog: scenario, variants, rivals, options reach the game
   await go('[data-act="open-new"]');
@@ -537,6 +558,197 @@ const SHOTS = process.env.SHOTS || '';
   const after2 = await ev(() => ({ seq: TB.UI.state.seq, seed: TB.UI.state.seed, dialog: !!document.querySelector('.dialog'), saved: !!localStorage.getItem('traders.save'), settings: !!localStorage.getItem('traders.settings') }));
   note('the game saves itself (traders.save, traders.settings) and a reload resumes it', after2.saved && after2.settings && after2.seed === before.seed && after2.seq >= before.seq && !after2.dialog, JSON.stringify([before, after2]));
 
+
+  // ------------------------------------------------------------ five and six players
+  await ev(() => { window.__norm = (a) => JSON.stringify(a, Object.keys(a).sort()); }); // the page was reloaded above
+  // the Players choice: 4, 5 or 6, rivals and preview follow it, and it excludes Catan for Two
+  await go('[data-act="open-new"]');
+  await go('.dialog [data-act="ng-scen"][data-s="base"]');
+  if (await ev(() => document.querySelector('#ng-v-two').checked)) await page.uncheck('#ng-v-two');
+  const landIn = () => ev(() => document.querySelectorAll('.cl-preview .hex').length);
+  const pc4 = { rivals: await ev(() => document.querySelectorAll('.dialog [data-bind="level"]').length), land: await landIn() };
+  await go('.dialog [data-act="ng-players"][data-n="6"]');
+  const pc6 = await ev(() => ({ rivals: document.querySelectorAll('.dialog [data-bind="level"]').length, land: document.querySelectorAll('.cl-preview .hex').length, on: (document.querySelector('.dialog .pcount.on') || {}).dataset, note: document.querySelector('#ng-pnote').textContent, letters: Array.from(document.querySelectorAll('.cl-preview .cl-letter text')).map((t) => t.textContent) }));
+  await page.check('#ng-v-two');
+  const pcTwo = await ev(() => ({ on: document.querySelectorAll('.dialog .pcount.on').length, rivals: document.querySelectorAll('.dialog [data-bind="level"]').length, note: document.querySelector('#ng-pnote').textContent }));
+  await go('.dialog [data-act="ng-players"][data-n="5"]');
+  const pc5 = await ev(() => ({ two: document.querySelector('#ng-v-two').checked, rivals: document.querySelectorAll('.dialog [data-bind="level"]').length, land: document.querySelectorAll('.cl-preview .hex').length }));
+  note('new game: Players 4/5/6 — rivals follow the count (3, 5, 4), the preview grows to the 30-hex island with discs to Zc; Two players and 5–6 switch each other off, said in words',
+    pc4.rivals === 3 && pc4.land === 19 && pc6.rivals === 5 && pc6.land === 30 && pc6.on && pc6.on.n === '6' && /bigger island/.test(pc6.note) && pc6.letters.includes('Zc') &&
+    pcTwo.on === 0 && pcTwo.rivals === 1 && /switches it off/.test(pcTwo.note) && !pc5.two && pc5.rivals === 4 && pc5.land === 30, JSON.stringify({ pc4, pc6, pcTwo, pc5 }));
+  await go('.dialog [data-act="ng-players"][data-n="6"]');
+  await go('.dialog [data-act="ng-all"][data-l="easy"]');
+  await page.selectOption('#ng-l4', 'hard');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-newgame-6-${W}.png`) });
+  await go('.dialog [data-act="ng-start"]');
+  const six = await ev(() => { const st = TB.UI.state; return { n: st.players.length, paired: st.paired, names: st.players.map((p) => p.name), colors: st.players.map((p) => p.color), bots: st.players.map((p) => p.bot), land: st.hexes.filter((h) => h.terrain !== 'sea').length, supply: st.supply.wood, rows: document.querySelectorAll('#standings .prow').length }; });
+  note('the dialog starts a 6-player game: six seats in all six colours, Quill and Rosa join, levels as chosen, the 30-hex island, 24 of each resource',
+    six.n === 6 && six.paired && six.names[4] === 'Quill' && six.names[5] === 'Rosa' && new Set(six.colors).size === 6 && six.colors.includes('violet') && six.colors.includes('amber') && six.bots[5] === 'hard' && six.bots[1] === 'easy' && six.land === 30 && six.supply === 24 && six.rows === 6, JSON.stringify(six));
+  try {
+    await ev(() => { window.__box = { rng: 777 }; TB.UI.settings.speed = 'instant'; TB.UI.schedule(); });
+    const r = await playOn();
+    const parts = await ev(() => TB.UI.state.log.filter((en) => en.kind === 'pair').length);
+    note('a whole 6-player base game, started from the dialog, played through the page with paired turns', r.over && /wins|You win/.test(r.dialog || '') && parts > 10 && r.reveal === r.vpCards, JSON.stringify(Object.assign(r, { parts })));
+  } catch (err) { note('a whole 6-player base game through the page', false, err.message); }
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-over-6-${W}.png`) });
+
+  // every scenario for six (five for one of them), with the event cards on the base game
+  for (const [sc, n] of [['base', 6], ['fishing', 6], ['rivers', 6], ['caravans', 6], ['barbarians', 5], ['traders', 6]]) {
+    const before = Object.assign({}, used);
+    try {
+      const r = await playGame(seed0 + 60, { scenario: sc, players: n, variants: { friendlyRobber: sc === 'base', ports: sc === 'base', events: sc === 'base' || sc === 'traders', two: false } }, SMOKE_TURNS);
+      const p2 = await ev(() => TB.UI.state.log.filter((en) => en.kind === 'pair' && en.p === 0).length);
+      const gen = Object.keys(used).filter((k) => k.startsWith('generic:') && used[k] !== before[k]).map((k) => k.slice(8));
+      note(`${sc} for ${n}: ${SMOKE_TURNS} turns through the page, the human acting as player 2 too`, (r.over || r.turn >= SMOKE_TURNS) && p2 > 0 && !errors.length, JSON.stringify({ turn: r.turn, over: r.over, moves: r.moves, refused: r.refused, p2, gen }));
+    } catch (err) { note(sc + ' for ' + n + ': smoke run', false, err.message); }
+  }
+
+  // the human as player 2 of a paired turn, by clicks
+  await toMain({ seed: 81, turn: 3, players: 6, p2: true, hand: 6 });
+  const p2v = await ev(() => {
+    const st = TB.UI.state;
+    return {
+      d: TB.E.decision(st), cur: st.cur, banner: document.querySelector('#banner strong').textContent, detail: (document.querySelector('#banner .banner-text span') || {}).textContent,
+      end: document.querySelector('#banner [data-act="end"]').textContent, endPanel: document.querySelector('#build [data-act="end"]').textContent, roll: !!document.querySelector('[data-act="roll"]'),
+      marks: Array.from(document.querySelectorAll('#standings .prow .tb-pm')).map((x) => x.textContent + ':' + x.closest('.prow').dataset.p), pairline: !!document.querySelector('#banner .tb-pairline'),
+      tradeTip: document.querySelector('[data-act="open-trade"]').title,
+    };
+  });
+  note('as player 2: the banner says it is your part (no roll, supply trades only), the end button reads "End your part", 1 and 2 marks by the names',
+    p2v.d.paired && p2v.d.player === 0 && /player 2/.test(p2v.banner) && /no roll/.test(p2v.detail) && /End your part/.test(p2v.end) && /End your part/.test(p2v.endPanel) && !p2v.roll &&
+    p2v.marks.includes('1:' + p2v.cur) && p2v.marks.includes('2:0') && p2v.pairline && /supply only/.test(p2v.tradeTip), JSON.stringify(p2v));
+  await page.keyboard.press('r');
+  const noRoll = await ev(() => TB.E.decision(TB.UI.state).paired && !TB.UI.state.dice === !TB.UI.state.dice);
+  await page.keyboard.press('t');
+  const tdlg = await ev(() => ({ t: (document.querySelector('#dlg-title') || {}).textContent, tab: (document.querySelector('.dialog .tabs .on') || {}).dataset }));
+  await go('.dialog [data-act="trade-tab"][data-tab="rivals"]');
+  const riv = await ev(() => ({ why: (document.querySelector('.dialog .tb-p2why') || {}).textContent || '', asks: Array.from(document.querySelectorAll('.dialog [data-act="tr-ask"]')).map((b) => b.disabled), gives: Array.from(document.querySelectorAll('.dialog [data-act="tr-give-add"]')).every((b) => b.disabled) }));
+  await go('.dialog [data-act="trade-tab"][data-tab="supply"]');
+  s0 = await snap();
+  await go('.dialog [data-act="supply-give"][data-k="wool"]');
+  await go('.dialog [data-act="supply-get"][data-k="ore"]');
+  await go('.dialog [data-act="supply-trade"]');
+  await go('.dialog [data-act="close-modal"]');
+  s1 = await snap();
+  note('as player 2: T opens the trade on the supply tab; the player tab says why it is closed and every offer button is disabled; a supply trade works',
+    /Trade/.test(tdlg.t) && tdlg.tab && tdlg.tab.tab === 'supply' && /supply only/.test(riv.why) && riv.asks.length >= 5 && riv.asks.every(Boolean) && riv.gives && s1.hand.ore === s0.hand.ore + 1 && s1.hand.wool < s0.hand.wool && noRoll, JSON.stringify({ tdlg, riv }));
+  await page.keyboard.press('d');
+  const rd = await ev(() => { const el = document.querySelector('#board .tgt-e'); return el ? +el.dataset.e : null; });
+  s0 = await snap();
+  if (rd != null) await go(`#board [data-e="${rd}"]`);
+  s1 = await snap();
+  await go('[data-act="buy-dev"]');
+  const bought = await ev(() => (TB.UI.state.players[0].devNew || []).length + TB.UI.state.players[0].vpCards);
+  // a knight held from before this part: played now, the robber moved on the board
+  await ev(() => { const st = TB.UI.state; st.players[0].dev.push('knight'); TB.UI.render(); });
+  const freshWhy = await ev(() => { const c = (TB.UI.state.players[0].devNew || []).find((x) => x !== 'victory_point'); return c ? TB.UI.devWhy(c) : 'You bought this card in this part'; });
+  await go('[data-act="play-dev"][data-card="knight"]');
+  const kd6 = await ev(() => TB.E.decision(TB.UI.state));
+  const rh6 = await ev(() => TB.E.robberHexes(TB.UI.state).find((h) => h >= 0));
+  await go(`#board [data-h="${rh6}"]`);
+  for (let i = 0; i < 3 && (await snap()).type === 'steal'; i++) await go('.dialog [data-act="steal"]');
+  const second6 = await ev(() => { const st = TB.UI.state; st.players[0].dev.push('monopoly'); TB.UI.render(); return TB.UI.devWhy('monopoly'); });
+  note('as player 2: build a road by its shortcut and a click, buy a card (not playable in this part), play a knight held before and move the robber; a second card is refused with a reason',
+    rd != null && s1.roads === s0.roads + 1 && bought >= 1 && /in this part/.test(freshWhy) && kd6.type === 'move_robber' && kd6.player === 0 && (await ev((h) => TB.UI.state.robber === h, rh6)) && /in this part/.test(second6), JSON.stringify({ rd, bought, freshWhy, kd6, second6 }));
+  await page.keyboard.press('h');
+  const hint2 = await ev(() => (document.querySelector('.hintbox p') || {}).textContent || '');
+  await go('#banner [data-act="hint-x"]');
+  const cur0 = await ev(() => TB.UI.state.cur);
+  await ev(() => { TB.UI.settings.speed = 'relaxed'; }); // the bots wait, so the hand-over can be seen
+  await page.keyboard.press('e');
+  const after6 = await ev(() => { const st = TB.UI.state; return { cur: st.cur, p2: st.p2, turn: st.turn }; });
+  await ev(() => { TB.UI.settings.speed = 'instant'; });
+  note('as player 2: Hint (H) advises, and E ends your part: the turn passes to the next player 1', hint2.length > 5 && after6.cur === (cur0 + 1) % 6 && after6.p2 == null, JSON.stringify({ hint2, cur0, after6 }));
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-p2-${W}.png`) });
+
+  // as player 1: ending your turn hands over to player 2, a bot, who is announced
+  await toMain({ seed: 83, turn: 2, players: 6, hand: 0 });
+  await ev(() => { TB.UI.settings.speed = 'relaxed'; });
+  await go('#banner [data-act="end"]');
+  const hand6 = await ev(() => { const st = TB.UI.state, d = TB.E.decision(st); return { d, p2: st.p2, title: document.querySelector('#banner strong').textContent, second6: TB.UI.secondOf(st), log: st.log.slice(-3).map((e) => e.kind + ':' + e.text).join(' | ') }; });
+  await ev(() => { TB.UI.settings.speed = 'instant'; });
+  note('as player 1: ending your turn hands over to player 2 (three seats on), shown in the banner and the log', hand6.d.paired && hand6.p2 === 3 && hand6.d.player === 3 && /second part of the turn/.test(hand6.title) && /takes the second part/.test(hand6.log), JSON.stringify(hand6));
+
+  // ------------------------------------------------------------ seven and eight players
+  // the Players choice runs to 8: rivals and preview follow it, the note says the box is this game's own
+  await go('[data-act="open-new"]');
+  await go('.dialog [data-act="ng-scen"][data-s="base"]');
+  if (await ev(() => document.querySelector('#ng-v-two').checked)) await page.uncheck('#ng-v-two');
+  const pcN = () => ev(() => ({ rivals: document.querySelectorAll('.dialog [data-bind="level"]').length, land: document.querySelectorAll('.cl-preview .hex').length, on: ((document.querySelector('.dialog .pcount.on') || {}).dataset || {}).n, counts: Array.from(document.querySelectorAll('.dialog .pcount')).map((b) => b.dataset.n).join(','), note: document.querySelector('#ng-pnote').textContent, line: (document.querySelector('.scen-now .tb-56') || {}).textContent || '', letters: Array.from(document.querySelectorAll('.cl-preview .cl-letter text')).map((t) => t.textContent) }));
+  await go('.dialog [data-act="ng-players"][data-n="7"]');
+  const pc7 = await pcN();
+  await go('.dialog [data-act="ng-scen"][data-s="traders"]');
+  const pc7t = await pcN();
+  await go('.dialog [data-act="ng-scen"][data-s="base"]');
+  await go('.dialog [data-act="ng-players"][data-n="8"]');
+  const pc8 = await pcN();
+  const dlgWide = await ev(() => document.querySelector('.dialog').scrollWidth <= document.querySelector('.dialog').clientWidth + 1);
+  note('new game: Players 4 to 8 — with 7 and 8 the rivals follow (6, 7), the preview is the 44-hex island (52 for Traders & Barbarians) with discs to Zq, and the note says the 7–8 box is this game\'s own',
+    pc7.counts === '4,5,6,7,8' && pc7.rivals === 6 && pc7.land === 44 && pc7.on === '7' && /own 7–8 box/.test(pc7.note) && /four seats on/.test(pc7.note) && /44-hex/.test(pc7.line) &&
+    pc7t.land === 52 && /52-hex/.test(pc7t.line) && pc8.rivals === 7 && pc8.land === 44 && pc8.letters.includes('Zq') && dlgWide, JSON.stringify({ pc7, pc7t, pc8, dlgWide }));
+  await go('.dialog [data-act="ng-all"][data-l="easy"]');
+  await page.selectOption('#ng-l6', 'hard');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-newgame-8-${W}.png`) });
+  await go('.dialog [data-act="ng-start"]');
+  const eight = await ev(() => { const st = TB.UI.state; return { n: st.players.length, paired: st.paired, huge: st.huge, names: st.players.map((p) => p.name), colors: st.players.map((p) => p.color), bots: st.players.map((p) => p.bot), land: st.hexes.filter((h) => h.terrain !== 'sea').length, ports: st.ports.length, supply: st.supply.wood, deck: st.devDeck.length, rows: document.querySelectorAll('#standings .prow').length, bank: (document.querySelector('#tray .bk.r-wood') || {}).title }; });
+  note('the dialog starts an 8-player game: eight seats in all eight colours, Silas and Thea join, levels as chosen, the 44-hex island, 30 of each resource, 43 cards',
+    eight.n === 8 && eight.paired && eight.huge && eight.names[6] === 'Silas' && eight.names[7] === 'Thea' && new Set(eight.colors).size === 8 && eight.colors.includes('teal') && eight.colors.includes('rose') &&
+    eight.bots[7] === 'hard' && eight.bots[1] === 'easy' && eight.land === 44 && eight.ports === 13 && eight.supply === 30 && eight.deck === 43 && eight.rows === 8 && /of 30/.test(eight.bank || ''), JSON.stringify(eight));
+  try {
+    await ev(() => { window.__box = { rng: 778 }; TB.UI.settings.speed = 'instant'; TB.UI.schedule(); });
+    const r = await playOn();
+    const parts = await ev(() => TB.UI.state.log.filter((en) => en.kind === 'pair').length);
+    note('a whole 8-player base game, started from the dialog, played through the page with paired turns', r.over && /wins|You win/.test(r.dialog || '') && parts > 10 && r.reveal === r.vpCards, JSON.stringify(Object.assign(r, { parts })));
+  } catch (err) { note('a whole 8-player base game through the page', false, err.message); }
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-over-8-${W}.png`) });
+
+  // every scenario for seven and for eight, with the variants on some
+  for (const [sc, n] of [['base', 7], ['fishing', 8], ['rivers', 7], ['caravans', 8], ['barbarians', 7], ['traders', 8], ['traders', 7]]) {
+    const before = Object.assign({}, used);
+    try {
+      const r = await playGame(seed0 + 70, { scenario: sc, players: n, variants: { friendlyRobber: sc === 'base', ports: sc === 'base' || sc === 'caravans', events: sc === 'base' || sc === 'traders', two: false } }, SMOKE_TURNS);
+      const p2 = await ev(() => TB.UI.state.log.filter((en) => en.kind === 'pair' && en.p === 0).length);
+      const huge = await ev(() => TB.UI.state.huge);
+      const gen = Object.keys(used).filter((k) => k.startsWith('generic:') && used[k] !== before[k]).map((k) => k.slice(8));
+      note(`${sc} for ${n}: ${SMOKE_TURNS} turns through the page, the human acting as player 2 too`, huge && (r.over || r.turn >= SMOKE_TURNS) && p2 > 0 && !errors.length, JSON.stringify({ turn: r.turn, over: r.over, moves: r.moves, refused: r.refused, p2, gen }));
+    } catch (err) { note(sc + ' for ' + n + ': smoke run', false, err.message); }
+  }
+
+  // the human as player 2 of an eight-player turn: four seats on from player 1
+  await toMain({ seed: 85, turn: 3, players: 8, p2: true, hand: 6 });
+  const p2e = await ev(() => {
+    const st = TB.UI.state;
+    return {
+      d: TB.E.decision(st), cur: st.cur, banner: document.querySelector('#banner strong').textContent, end: document.querySelector('#banner [data-act="end"]').textContent,
+      pairTip: (document.querySelector('#banner .tb-pairline') || {}).title || '', note: (document.querySelector('.tb-pairnote') || {}).textContent || '',
+    };
+  });
+  await page.keyboard.press('e');
+  const after8 = await ev(() => { const st = TB.UI.state; return { cur: st.cur, p2: st.p2 }; });
+  note('as player 2 of eight: you are four seats on from player 1, the banner and standings say so, and E ends your part',
+    p2e.d.paired && p2e.d.player === 0 && (p2e.cur + 4) % 8 === 0 && /player 2/.test(p2e.banner) && /End your part/.test(p2e.end) && /four seats on/.test(p2e.pairTip) && /four seats on/.test(p2e.note) &&
+    after8.cur === (p2e.cur + 1) % 8 && after8.p2 == null, JSON.stringify({ p2e, after8 }));
+  await toMain({ seed: 87, turn: 2, players: 7, hand: 0 });
+  await ev(() => { TB.UI.settings.speed = 'relaxed'; });
+  await go('#banner [data-act="end"]');
+  const hand7 = await ev(() => { const st = TB.UI.state, d = TB.E.decision(st); return { d, p2: st.p2, title: document.querySelector('#banner strong').textContent }; });
+  await ev(() => { TB.UI.settings.speed = 'instant'; });
+  note('as player 1 of seven: ending your turn hands over to player 2, four seats on', hand7.d.paired && hand7.p2 === 4 && hand7.d.player === 4 && /second part of the turn/.test(hand7.title), JSON.stringify(hand7));
+
+  // settings saved before five and six players load; a 6-player game resumes after a reload
+  await toMain({ seed: 83, turn: 2, players: 6, hand: 0 });
+  await page.waitForTimeout(300);
+  await ev(() => { localStorage.setItem('traders.settings', JSON.stringify({ speed: 'instant', name: 'Old', color: 'azure', levels: ['easy', 'hard', 'easy'], scenario: 'rivers', variants: { friendlyRobber: false, harbors: true, events: false, two: false } })); });
+  await page.reload();
+  await page.waitForFunction(() => window.TB && TB.UI && TB.UI.state);
+  const old = await ev(() => ({ levels: TB.UI.settings.levels, players: TB.UI.settings.players, ports: TB.UI.settings.variants.ports, n: TB.UI.state.players.length, paired: TB.UI.state.paired, seq: TB.UI.state.seq }));
+  note('old settings (three levels, no player count) load: seven levels, 4 players; the saved 6-player game resumes after the reload',
+    old.levels.length === 7 && old.levels[1] === 'hard' && old.players === 4 && old.ports && old.n === 6 && old.paired, JSON.stringify(old));
+  await ev(() => { localStorage.removeItem('traders.save'); });
+  await page.reload();
+  await page.waitForFunction(() => window.TB && TB.UI && TB.UI.state);
+  await ev(() => { TB.UI.ui.modal = null; TB.UI.render(); });
+
   // layout: nothing spills sideways, at this width and on a phone, for every scenario
   const wideCheck = async (label) => {
     const r = await ev(() => ({ ok: document.documentElement.scrollWidth <= window.innerWidth + 1, sw: document.documentElement.scrollWidth, w: window.innerWidth }));
@@ -546,10 +758,42 @@ const SHOTS = process.env.SHOTS || '';
   for (const [w, h] of [[W, H], [390, 844]]) {
     await page.setViewportSize({ width: w, height: h });
     for (const sc of ['base', 'fishing', 'rivers', 'caravans', 'barbarians', 'traders']) {
-      await toMain({ seed: 71, turn: 4, scenario: sc, variants: sc === 'rivers' ? { two: true } : sc === 'base' ? { events: true, harbors: true } : {} });
+      await toMain({ seed: 71, turn: 4, scenario: sc, variants: sc === 'rivers' ? { two: true } : sc === 'base' ? { events: true, ports: true } : {} });
       const b = await wideCheck(sc + '@' + w);
       if (b) bad.push(b);
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-layout-${sc}-${w}.png`), fullPage: w < 600 });
+      // the 5–6 island: the board in the viewport's width, every hex inside the drawing, the side panels clear of it
+      await toMain({ seed: 72, turn: 3, scenario: sc, players: 6 });
+      const b6 = await wideCheck(sc + ' for six @' + w);
+      if (b6) bad.push(b6);
+      const fit = await ev(() => {
+        const svg = document.querySelector('#board'), r = svg.getBoundingClientRect();
+        const vb = svg.viewBox.baseVal;
+        const hexes = Array.from(svg.querySelectorAll('.hex')).map((g) => g.getBBox ? g.getBoundingClientRect() : null).filter(Boolean);
+        const out = hexes.filter((x) => x.left < r.left - 1 || x.right > r.right + 1 || x.top < r.top - 1 || x.bottom > r.bottom + 1).length;
+        const side = ['#build', '#standings', '#hand'].map((s) => document.querySelector(s)).filter(Boolean).map((el) => el.getBoundingClientRect());
+        const overlap = innerWidth > 900 ? side.filter((x) => x.right > r.left + 1 && x.left < r.right - 1 && x.bottom > r.top + 1 && x.top < r.bottom - 1).length : 0;
+        return { out, overlap, land: hexes.length, left: r.left, right: r.right, w: innerWidth, vb: vb.width };
+      });
+      if (fit.out || fit.overlap || fit.left < 0 || fit.right > fit.w + 0.5 || fit.land < 30) bad.push(sc + ' for six @' + w + ' ' + JSON.stringify(fit));
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-layout-${sc}-6-${w}.png`), fullPage: w < 600 });
+      // the 7–8 island with eight at the table: the same, and the eight standings rows inside their panel
+      await toMain({ seed: 73, turn: 3, scenario: sc, players: 8 });
+      const b8 = await wideCheck(sc + ' for eight @' + w);
+      if (b8) bad.push(b8);
+      const fit8 = await ev(() => {
+        const svg = document.querySelector('#board'), r = svg.getBoundingClientRect();
+        const hexes = Array.from(svg.querySelectorAll('.hex')).map((g) => g.getBoundingClientRect());
+        const out = hexes.filter((x) => x.left < r.left - 1 || x.right > r.right + 1 || x.top < r.top - 1 || x.bottom > r.bottom + 1).length;
+        const side = ['#build', '#standings', '#hand'].map((s) => document.querySelector(s)).filter(Boolean).map((el) => el.getBoundingClientRect());
+        const overlap = innerWidth > 900 ? side.filter((x) => x.right > r.left + 1 && x.left < r.right - 1 && x.bottom > r.top + 1 && x.top < r.bottom - 1).length : 0;
+        const st = document.querySelector('#standings'), sr = st.getBoundingClientRect();
+        const rows = Array.from(st.querySelectorAll('.prow')).map((x) => x.getBoundingClientRect());
+        const spill = rows.filter((x) => x.left < sr.left - 1 || x.right > sr.right + 1).length + (st.scrollWidth > st.clientWidth + 1 ? 1 : 0);
+        return { out, overlap, spill, rows: rows.length, land: hexes.length, left: r.left, right: r.right, w: innerWidth };
+      });
+      if (fit8.out || fit8.overlap || fit8.spill || fit8.rows !== 8 || fit8.left < 0 || fit8.right > fit8.w + 0.5 || fit8.land < 44) bad.push(sc + ' for eight @' + w + ' ' + JSON.stringify(fit8));
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-layout-${sc}-8-${w}.png`), fullPage: w < 600 });
     }
     await go('[data-act="open-new"]');
     const b = await wideCheck('new game dialog @' + w);
@@ -557,7 +801,7 @@ const SHOTS = process.env.SHOTS || '';
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `tb-newgame-${w}.png`) });
     await go('.dialog [data-act="close-modal"]');
   }
-  note('no horizontal scrolling at ' + W + 'px or 390px, in any scenario or the new-game dialog', !bad.length, bad.join('; '));
+  note('no horizontal scrolling at ' + W + 'px or 390px, in any scenario (for four, six and eight, the bigger islands inside the board and clear of the panels) or the new-game dialog', !bad.length, bad.join('; '));
 
   const failed = results.filter((x) => !x.ok).length;
   console.log(`\n${results.length - failed} passed, ${failed} failed`);

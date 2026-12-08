@@ -73,7 +73,7 @@
     const cx = mx + nx * 30, cy = my + ny * 30;
     const va = T.verts[e.a], vb = T.verts[e.b];
     const ratio = p.type === 'any' ? '3:1' : '2:1';
-    const text = p.type === 'any' ? '3:1 harbor: trade any 3 matching cards for 1' : label(p.type) + ' harbor: trade 2 ' + label(p.type).toLowerCase() + ' for 1';
+    const text = p.type === 'any' ? '3:1 port: trade any 3 matching cards for 1' : label(p.type) + ' port: trade 2 ' + label(p.type).toLowerCase() + ' for 1';
     let s = `<g class="port"><title>${esc(text + '. Build a settlement or city on either end of this edge to use it.')}</title>`;
     s += `<path d="M${f(va.x * S)} ${f(va.y * S)}L${f(cx)} ${f(cy)}L${f(vb.x * S)} ${f(vb.y * S)}" class="pier"/>`;
     s += `<g transform="translate(${f(cx)},${f(cy)}) scale(${PK})"><rect x="-15" y="-15" width="30" height="30" rx="8" class="port-sign"/>`;
@@ -174,7 +174,7 @@
       const flip = ed.x * S < box.x + box.w / 2; // ships on the west half face west, out to sea
       s += `<g class="ship-wake"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.line}" stroke-width="5" stroke-linecap="round" opacity=".55"/>` +
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.fill}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/></g>`;
-      s += `<g transform="translate(${f(ed.x * S)},${f(ed.y * S - 2)})" class="piece shipp${sel ? ' sel' : ''}"><title>${esc(state.players[p].name + "'s ship" + (newShips.has(e) && state.cur === p ? ' (placed this turn)' : ''))}</title>` +
+      s += `<g transform="translate(${f(ed.x * S)},${f(ed.y * S - 2)})" class="piece shipp${sel ? ' sel' : ''}"><title>${esc(state.players[p].name + "'s ship" + (newShips.has(e) && SF.E.actor(state) === p ? ' (placed this turn)' : ''))}</title>` +
         (sel ? `<circle r="24" class="sel-ring"/>` : '') + `<g class="${fresh.edges[e] ? 'pop' : ''}"><g transform="scale(${PK})">${Art.ship(c, { flip })}</g></g></g>`;
     });
 

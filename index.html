@@ -593,7 +593,7 @@ body {
 }
 .deck b { grid-area: n; font-family: var(--font-display); font-weight: 800; font-size: 18px; line-height: 1; align-self: end; font-variant-numeric: tabular-nums; }
 .deck small { grid-area: l; color: var(--ink-2); font-size: 11px; align-self: start; }
-.bank { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.supply { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bk { display: inline-flex; align-items: center; gap: 2px; }
 .bk.out { color: var(--warn); font-weight: 700; }
 
@@ -802,6 +802,122 @@ body {
 select:disabled { opacity: 0.75; }
 .dlg-note { flex: 1 1 190px; min-width: 0; align-self: center; margin-right: auto; font-size: 13px; color: var(--ink-2); }
 
+/* ================= five and six players (additions only) ================= */
+/* the bigger island is taller and wider than the usual one */
+#board.big { aspect-ratio: 747.5 / 852; width: min(100%, max(430px, calc((100vh - 200px) * 0.877))); }
+.preview-board.big { aspect-ratio: 747.5 / 852; max-width: min(100%, 62vh); justify-self: center; margin: 0 auto; }
+@media (max-width: 640px) { #board.big { width: 100%; } }
+/* the small 1 and 2 beside a name: who takes the turn and who follows with the action phase */
+.seatno {
+  display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--ink); color: var(--panel); border: 1.5px solid var(--ink);
+  font: 800 10.5px/1 var(--font-body); font-style: normal; font-variant-numeric: tabular-nums;
+}
+.seatno.two { background: transparent; color: var(--ink); }
+.turn-dot:has(.seatno) { width: 24px; height: 24px; display: grid; place-items: center; }
+.turn-dot .seatno { width: 100%; height: 100%; border: 0; background: transparent; color: #fff; font-size: 12px; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 3px #000; }
+.panel .tnote .seatno { vertical-align: -3px; }
+.p2-note { margin-top: 6px; }
+.l-pair { font-weight: 700; border-left: 3px solid var(--accent); padding-left: 6px; }
+/* a choice among a few numbers */
+.cnt { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: max-content; max-width: 100%; }
+.cnt-btn { min-width: 48px; min-height: 36px; padding: 4px 14px; background: var(--panel); color: var(--ink); border: 0; border-right: 1px solid var(--line); font: 700 15px var(--font-body); cursor: pointer; }
+.cnt-btn:last-child { border-right: 0; }
+.cnt-btn.on { background: var(--accent); color: var(--accent-ink); }
+.cnt-btn:disabled { cursor: default; opacity: 0.8; }
+.ng-note { display: block; max-width: 46ch; line-height: 1.35; }
+/* six seats and six colours */
+.gchips.many { flex-wrap: wrap; justify-content: flex-end; }
+.gb-pegs.many { flex-wrap: wrap; justify-content: flex-end; max-width: 70%; }
+.swatches.many { flex-wrap: wrap; }
+.tablewrap .score { min-width: 560px; }
+.prows.six { gap: 5px; }
+.prows.six .prow { padding: 6px 9px; }
+[aria-disabled='true'][role='tab'] { opacity: 0.55; cursor: pointer; }
+/* phone: the bigger island is drawn wider than the screen and pans sideways, so discs stay readable */
+@media (max-width: 640px) {
+  .board-wrap:has(#board.big) { overflow-x: auto; justify-items: start; -webkit-overflow-scrolling: touch; }
+  #board.big { width: 135%; max-width: none; flex: none; }
+}
+/* seven and eight players (Cities & Knights only, hence the ck- prefix: the other games load this file too):
+   the huge island is nearly square, and wider still on a phone */
+#board.ck-huge { aspect-ratio: 903.4 / 942; width: min(100%, max(430px, calc((100vh - 200px) * 0.959))); }
+.preview-board.ck-huge { aspect-ratio: 903.4 / 942; }
+@media (max-width: 640px) { #board.ck-huge { width: 165%; max-width: none; flex: none; } }
+
+/* ================= room chat (src/ui/chat.js) =================
+   The people in an online room talk here; bots do not. One element, in one of two places: a slot
+   in the lobby dialog, or docked in the corner of the table behind a Chat button. */
+.chat-box {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; min-width: 0; min-height: 0; overflow: hidden;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+}
+.chat-head { display: flex; align-items: center; gap: 8px; padding: 9px 9px 8px 14px; border-bottom: 1px solid var(--line); }
+.chat-head h2 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.chat-sub { font-size: 12px; margin-right: auto; }
+.chat-head .x { width: 30px; height: 30px; font-size: 18px; }
+.chat-list {
+  list-style: none; margin: 0; padding: 8px 14px; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.4;
+}
+.chat-list > :first-child { margin-top: auto; } /* a short talk sits at the foot, beside the box you write in */
+.chat-list:focus-visible { outline-offset: -2px; }
+.chat-line { overflow-wrap: anywhere; }
+.chat-line .pdot { display: inline-block; vertical-align: -1px; margin-right: 6px; }
+.chat-who { font-weight: 700; }
+.chat-line.pending { opacity: 0.55; }
+.chat-empty { margin: auto 0; color: var(--ink-2); font-size: 13px; text-align: center; text-wrap: balance; }
+.chat-note { margin: 0 12px 6px; padding: 5px 9px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 12.5px; font-weight: 600; }
+.chat-form { display: flex; gap: 6px; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
+.chat-form input[type='text'] { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 36px; }
+.chat-form .btn { flex: none; }
+
+/* at the table: a button in the corner, and the window it opens. Dialogs cover both. */
+.chat.dock {
+  position: fixed; z-index: 40; right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px));
+  display: grid; justify-items: end; pointer-events: none;
+}
+.chat.dock > * { pointer-events: auto; }
+.chat-fab {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 16px 8px 13px; border-radius: 99px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--ink); font-weight: 700; font-size: 14px; white-space: nowrap;
+  box-shadow: var(--shadow);
+}
+.chat-fab:hover { border-color: var(--accent); }
+.chat-fab.new { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chat-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center;
+  background: var(--accent-ink); color: var(--accent); font: 800 12px/1 var(--font-display); font-variant-numeric: tabular-nums;
+}
+/* the window is as tall as the talk, up to a limit, so a few lines cover little of the table */
+.chat.dock .chat-box {
+  display: none; width: min(340px, calc(100vw - 32px)); max-height: min(430px, calc(var(--chat-room, 100vh) - 32px));
+  box-shadow: var(--shadow), 0 14px 34px rgba(10, 25, 30, 0.2);
+}
+.chat.dock.open .chat-box { display: grid; }
+.chat.dock .chat-list { min-height: 112px; }
+/* room at the foot of the page, so the last panel can be scrolled clear of the button */
+body:has(.chat.dock:not([hidden])) .app { padding-bottom: 84px; }
+body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px)); }
+
+/* in the lobby: a block under the seats, like the others in that dialog */
+.chat-slot { height: 200px; min-width: 0; }
+.dialog:has(.chat-slot) { max-height: min(100%, 860px); } /* the lobby holds more now: let it use a tall screen */
+.chat.slot { height: 100%; }
+.chat.slot .chat-box { height: 100%; background: var(--panel-2); border-radius: 12px; }
+.chat.slot .chat-head { padding: 9px 12px 4px; border-bottom: 0; }
+.chat.slot .chat-head h2 { font: 700 12px/1.45 var(--font-body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); }
+.chat.slot .chat-head .x, .chat.slot .chat-sub { display: none; }
+.chat.slot .chat-list { padding: 4px 12px 8px; }
+.chat.slot .chat-form { border-top: 0; padding: 0 10px 10px; }
+
+@media (max-width: 640px) {
+  .chat.dock { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--chat-lift, 0px)); }
+  .chat.dock .chat-box { width: calc(100vw - 24px); max-height: min(430px, calc(var(--chat-room, 100vh) - 24px)); }
+  .chat-form input[type='text'] { font-size: 16px; } /* smaller, and a phone zooms the page on focus */
+}
+
 /* The main menu: five games side by side (three then two on medium screens), each a big card with a little painted scene. */
 .menu {
   max-width: 1320px; margin: 0 auto; min-height: 100vh; min-height: 100dvh;
@@ -892,7 +1008,7 @@ select:disabled { opacity: 0.75; }
     </svg>
     <div>
       <h1>Choose your game</h1>
-      <p>Five hex-island strategy games, each against computer players. Pick one to start or carry on.</p>
+      <p>Five hex-island strategy games, each against computer players, with up to eight at the table. Pick one to start or carry on.</p>
     </div>
   </header>
   <main class="games">
@@ -941,7 +1057,7 @@ select:disabled { opacity: 0.75; }
       <div class="game-text">
         <p class="kicker">Five scenarios · four variants</p>
         <h2>Traders &amp; Barbarians <span>for the classic island game</span></h2>
-        <p class="blurb">Fishing, rivers, merchant trains, barbarian raids and wagon trading, plus event cards, friendly robber, harbors and a two-player game.</p>
+        <p class="blurb">Fishing, rivers, merchant trains, barbarian raids and wagon trading, plus event cards, friendly robber, ports and a two-player game.</p>
         <p class="save" id="save-tb" hidden></p>
         <span class="btn primary go" id="go-tb-label">Play Traders &amp; Barbarians</span>
       </div>
@@ -1210,6 +1326,12 @@ select:disabled { opacity: 0.75; }
     azure: { fill: '#2f80ed', dark: '#174a94', line: '#0a1c3a', text: '#ffffff', name: 'Azure' },
     ivory: { fill: '#f5f0e3', dark: '#bdb49b', line: '#2b2a25', text: '#2b2a25', name: 'Ivory' },
     onyx: { fill: '#3a3f4a', dark: '#1c1f26', line: '#f1ede2', text: '#ffffff', name: 'Onyx' },
+    // the fifth and sixth colours, for games of five or six
+    violet: { fill: '#8f5bd8', dark: '#4d2a8c', line: '#1c0f38', text: '#ffffff', name: 'Violet' },
+    amber: { fill: '#f08c1e', dark: '#9a4f08', line: '#3a1d02', text: '#2b1a05', name: 'Amber' },
+    // the seventh and eighth, for games of seven or eight
+    teal: { fill: '#14a39a', dark: '#0a5c57', line: '#032624', text: '#ffffff', name: 'Teal' },
+    rose: { fill: '#f27fb0', dark: '#a8366a', line: '#3d0c22', text: '#2b0716', name: 'Rose' },
   };
 
   Art.settlement = function (c) {
@@ -1248,6 +1370,13 @@ select:disabled { opacity: 0.75; }
       `<path d="M-9 -9q3 -5 0 -9M2 -11q3 -5 0 -9" stroke="#444" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/>`
     );
   };
+  // Ink for marks drawn on a colour: white on dark fills, near-black on light ones.
+  function inkOn(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const lin = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    return L > 0.3 ? '#2b2a25' : '#ffffff';
+  }
   Art.knight = function (c, rank, active) {
     let s = `<g filter="url(#bh-shadow)" ${active ? '' : 'opacity=".78"'}>`;
     if (active) s += `<circle r="15.5" fill="none" stroke="#ffd45a" stroke-width="2.6"/><circle r="15.5" fill="#ffd45a" opacity=".22"/>`;
@@ -1256,7 +1385,7 @@ select:disabled { opacity: 0.75; }
     const y0 = rank === 1 ? 0 : rank === 2 ? -2.5 : -5;
     for (let i = 0; i < rank; i++) {
       const y = y0 + i * 5;
-      s += `<path d="M-5 ${y - 1.5}L0 ${y + 2.5}L5 ${y - 1.5}" fill="none" stroke="${active ? c.text : c.fill}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+      s += `<path d="M-5 ${y - 1.5}L0 ${y + 2.5}L5 ${y - 1.5}" fill="none" stroke="${active ? c.text : inkOn(c.dark)}" stroke-width="${active ? 2 : 2.2}" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
     return s + `</g>`;
   };
@@ -1349,7 +1478,7 @@ select:disabled { opacity: 0.75; }
 // ---- src/sf/ui/art.js
 /* Saltwind Isles — artwork for the seafaring game, drawn in SVG.
  * Land hexes reuse the illustrated terrain of BH.Art; this file adds the sea (shallow and deep),
- * gold fields, fog banks, ships, the pirate ship and the harbor signs. Every tile seeds its own
+ * gold fields, fog banks, ships, the pirate ship and the port signs. Every tile seeds its own
  * little RNG, so no two stretches of water look alike. */
 (function (root) {
   'use strict';
@@ -2085,7 +2214,7 @@ select:disabled { opacity: 0.75; }
 // ---- src/classic/ui/art.js
 /* Oakhaven — artwork for the classic island game, drawn in SVG.
  * Land hexes reuse the illustrated terrain of BH.Art; this file adds the water of the sea frame (each
- * stretch of it seeds its own little RNG, so no two look alike), the number discs, the harbor signs
+ * stretch of it seeds its own little RNG, so no two look alike), the number discs, the port signs
  * and the small icons the table uses. */
 (function (root) {
   'use strict';
@@ -2172,12 +2301,18 @@ select:disabled { opacity: 0.75; }
     let dots = '';
     const gap = 3.6;
     for (let i = 0; i < pips; i++) dots += `<circle cx="${f((i - (pips - 1) / 2) * gap)}" cy="9.6" r="1.35" class="cl-dot"/>`;
-    const tab = opts.letter ? `<g class="cl-letter" transform="translate(-15,-15)"><circle r="7.4"/><text y="3" text-anchor="middle">${opts.letter}</text></g>` : '';
-    return (
+    // the big island's discs run past Y into two-letter labels (Za, Zb, Zc): those get a wider pill
+    const wide = opts.letter && String(opts.letter).length > 1;
+    const tab = opts.letter
+      ? `<g class="cl-letter${wide ? ' wide' : ''}" transform="translate(-15,-15)">` + (wide ? `<rect x="-11" y="-7.4" width="22" height="14.8" rx="7.4"/>` : `<circle r="7.4"/>`) +
+        `<text y="3" text-anchor="middle">${opts.letter}</text></g>`
+      : '';
+    const body =
       `<g class="cl-disc${hot ? ' hot' : ''}${opts.blocked ? ' blocked' : ''}${opts.pulse ? ' pulse' : ''}">` +
       `<circle cy="1.8" r="17.6" class="cl-disc-edge"/><circle r="17.2" class="cl-disc-bg"/><circle r="14.4" class="cl-disc-rim"/>` +
-      `<text y="${hot ? 4.4 : 4}" text-anchor="middle" class="cl-disc-num">${num}</text>${dots}${tab}</g>`
-    );
+      `<text y="${hot ? 4.4 : 4}" text-anchor="middle" class="cl-disc-num">${num}</text>${dots}${tab}</g>`;
+    // `scale` draws the whole token larger (the big island's board)
+    return opts.scale && opts.scale !== 1 ? `<g transform="scale(${opts.scale})">${body}</g>` : body;
   };
 
   // ------------------------------------------------------------ small icons (sprite symbols, 24×24 like BH.Art)
@@ -2416,7 +2551,10 @@ select:disabled { opacity: 0.75; }
     );
   }
 
-  function lake(rand) {
+  // where the printed numbers sit on the water: four in a square (2, 3, 11, 12), two side by side (the 5–6 lake)
+  const LAKE_SPOTS = { 4: [[-12.5, 13], [12.5, 13], [-12.5, -11], [12.5, -11]], 2: [[-12.5, 1], [12.5, 1]], 1: [[0, 1]], 3: [[-13, 13], [13, 13], [0, -11]] };
+  function lake(rand, nums) {
+    nums = nums && nums.length ? nums : [2, 3, 11, 12];
     let s = bgr('tb-g-meadow') + meadowBits(rand);
     s += `<path d="${blob(0, 3, 58, 54, rand, 14, 0.12)}" fill="#e6d7a0"/>`;
     s += `<path d="${blob(0, 3, 52, 48, rand, 14, 0.12)}" fill="#8cc9b4"/>`;
@@ -2436,7 +2574,8 @@ select:disabled { opacity: 0.75; }
     // reeds round the shore
     s += reeds(-38, -22, rand, 5) + reeds(40, 4, rand, 4) + reeds(-20, 44, rand, 4) + reeds(22, -42, rand, 3);
     // the four numbers printed on the water
-    s += lakeNum(11, -12.5, -11) + lakeNum(12, 12.5, -11) + lakeNum(2, -12.5, 13) + lakeNum(3, 12.5, 13);
+    const spots = LAKE_SPOTS[nums.length] || LAKE_SPOTS[4];
+    nums.slice(0, 4).forEach((n, i) => { s += lakeNum(n, spots[i][0], spots[i][1]); });
     return s;
   }
 
@@ -2666,10 +2805,11 @@ select:disabled { opacity: 0.75; }
     if (terrain === 'sea') return CA ? CA.tile('sea', seed) : '';
     if (!OWN[terrain] && !COMMODITY_HEX[terrain]) return BA.tile(terrain, seed);
     const paths = (info && info.paths) || [];
-    const key = terrain + ':' + seed + ':' + paths.join(',');
+    const nums = (info && info.nums) || null;
+    const key = terrain + ':' + seed + ':' + paths.join(',') + (nums ? ':' + nums.join(',') : '');
     if (!tileCache[key]) {
       const rand = rng(seed + 31);
-      const body = COMMODITY_HEX[terrain] ? commodityHex(terrain, rand, paths) : OWN[terrain](rand);
+      const body = COMMODITY_HEX[terrain] ? commodityHex(terrain, rand, paths) : OWN[terrain](rand, nums);
       tileCache[key] = `<g clip-path="url(#bh-hexclip)">${body}</g>` + rimLines();
     }
     return tileCache[key];
@@ -3121,7 +3261,7 @@ select:disabled { opacity: 0.75; }
     strongestPorts: { title: ['Strongest', 'Ports'], vp: '2', band: '#2f6f9a' },
     wealthiest: { title: ['Wealthiest', 'Catanian'], vp: '+1', band: '#a8323e' },
     poor: { title: ['Poor', 'Catanian'], vp: '−2', band: '#6b5a3a' },
-    longestRoad: { title: ['Longest', 'Road'], vp: '2', band: '#8a5a2b' },
+    longestRoute: { title: ['Longest', 'Route'], vp: '2', band: '#8a5a2b' },
     largestArmy: { title: ['Largest', 'Army'], vp: '2', band: '#6a3a8a' },
     oldBoot: { title: ['Old Boot', 'needs +1 VP'], vp: '!', band: '#3a7a8a' },
   };
@@ -3140,7 +3280,7 @@ select:disabled { opacity: 0.75; }
         return `<rect x="-28" y="-40" width="56" height="40" fill="#8a7a5a"/><path d="M-28 -10h56V0h-56z" fill="#5a4a32"/>` +
           `<path d="M-12 -10c-4 -1 -6 -8 -2 -13l4 -5h8l3 5c4 5 2 12 -2 13Z" fill="#c9b38a" stroke="#4a3a22" stroke-width="1"/><path d="M-8 -28q4 -4 8 0" stroke="#4a3a22" stroke-width="1" fill="none"/>` +
           `<path d="M-4 -18l2 2M2 -20l-2 3" stroke="#4a3a22" stroke-width=".8"/><path d="M10 -14q4 -6 9 -3" stroke="#3a2a14" stroke-width="1.2" fill="none"/><circle cx="16" cy="-24" r="1.2" fill="#3a2a14" opacity=".5"/>`;
-      case 'longestRoad':
+      case 'longestRoute':
         return `<rect x="-28" y="-40" width="56" height="40" fill="#9fd36a"/><path d="M-28 -28q28 -8 56 0V0h-56z" fill="#86bf52"/>` +
           `<path d="M-6 0L-2 -14Q2 -26 10 -30Q16 -34 28 -34" stroke="#c9a46a" stroke-width="9" fill="none"/><path d="M-6 0L-2 -14Q2 -26 10 -30Q16 -34 28 -34" stroke="#e9d3a2" stroke-width="5" fill="none" stroke-dasharray="3 3"/>` +
           `<path d="M-20 -14l-4 -10l-4 10Z" fill="#2f8a4c"/><path d="M20 -10l-3 -8l-3 8Z" fill="#2f8a4c"/>`;
@@ -3154,7 +3294,7 @@ select:disabled { opacity: 0.75; }
     }
   }
   Art.award = function (kind) {
-    const a = AWARDS[kind] || AWARDS.longestRoad;
+    const a = AWARDS[kind] || AWARDS.longestRoute;
     const cid = uid('aw');
     const vpTxt = a.vp;
     const neg = vpTxt.charAt(0) === '−';
@@ -3379,7 +3519,7 @@ select:disabled { opacity: 0.75; }
     return vignette(w, h, sc.defs, sc.body);
   };
   Art.DEV_IDS = Object.keys(DEV).concat(['victory_point']);
-  // variant (victory_point only): 0 stained glass, 1 marble statue, 2 tools — pick by card name
+  // variant (victory_point only): 0 stained glass, 1 marble statue, 2 tools
   Art.devArt = function (cardId, w, h, variant) {
     const mk = cardId === 'victory_point' ? VP_ART[(variant || 0) % VP_ART.length] : DEV[cardId] || DEV.knight;
     const sc = mk();
@@ -3674,7 +3814,7 @@ select:disabled { opacity: 0.75; }
     s += at(sp.x, sp.y + 31, `<g transform="scale(1.4)">${A.crew(C.ivory)}</g>`);
     s += at(fl.x, fl.y, A.disc(8));
     s += at(fi.x, fi.y, A.shoalBadge(2) + `<g transform="translate(0,6) scale(1.45)">${A.fishHaul()}</g>`);
-    // a harbor on the gold field's shore, a ship with crews heading east, the pirate out on the water
+    // a port on the gold field's shore, a ship with crews heading east, the pirate out on the water
     s += at(g.x, g.y - S, `<g transform="scale(1.4)">${A.harbor(C.crimson)}</g>`);
     s += at(g.x + W / 2, g.y + 2, `<g transform="scale(1.5)">${A.ship(C.crimson, { cargo: ['crew', 'crew'] })}</g>`);
     s += at(pir.x, pir.y + 8, `<g transform="scale(1.5)">${A.pirate(C.onyx)}</g>`);
