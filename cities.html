@@ -5405,6 +5405,13 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       `<path d="M-9 -9q3 -5 0 -9M2 -11q3 -5 0 -9" stroke="#444" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/>`
     );
   };
+  // Ink for marks drawn on a colour: white on dark fills, near-black on light ones.
+  function inkOn(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const lin = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    return L > 0.3 ? '#2b2a25' : '#ffffff';
+  }
   Art.knight = function (c, rank, active) {
     let s = `<g filter="url(#bh-shadow)" ${active ? '' : 'opacity=".78"'}>`;
     if (active) s += `<circle r="15.5" fill="none" stroke="#ffd45a" stroke-width="2.6"/><circle r="15.5" fill="#ffd45a" opacity=".22"/>`;
@@ -5413,7 +5420,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     const y0 = rank === 1 ? 0 : rank === 2 ? -2.5 : -5;
     for (let i = 0; i < rank; i++) {
       const y = y0 + i * 5;
-      s += `<path d="M-5 ${y - 1.5}L0 ${y + 2.5}L5 ${y - 1.5}" fill="none" stroke="${active ? c.text : c.fill}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+      s += `<path d="M-5 ${y - 1.5}L0 ${y + 2.5}L5 ${y - 1.5}" fill="none" stroke="${active ? c.text : inkOn(c.dark)}" stroke-width="${active ? 2 : 2.2}" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
     return s + `</g>`;
   };
