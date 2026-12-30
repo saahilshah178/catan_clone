@@ -905,3 +905,15 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
   .chat.dock .chat-box { width: calc(100vw - 24px); max-height: min(430px, calc(var(--chat-room, 100vh) - 24px)); }
   .chat-form input[type='text'] { font-size: 16px; } /* smaller, and a phone zooms the page on focus */
 }
+
+/* the recap under the final scores (src/core/recap.js), the same in all five games */
+.dlg-body:has(> .recap) { grid-auto-rows: max-content; } /* the dialog scrolls; it must not squeeze the score table */
+.recap { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.recap h3 { font-size: 16px; font-weight: 800; }
+.rc-story { max-width: 68ch; }
+.rc-players { list-style: none; margin: 0; padding: 0; display: grid; }
+.rc-players li { display: grid; gap: 3px; padding: 9px 0; border-top: 1px solid var(--line); }
+.rc-name { font-size: 14px; }
+.rc-good, .rc-bad { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 8px; font-size: 14px; line-height: 1.45; }
+.rc-good b { color: var(--good); }
+.rc-bad b { color: var(--warn); }

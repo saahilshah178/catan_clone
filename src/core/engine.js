@@ -42,6 +42,7 @@
   function log(state, text, extra) {
     const entry = Object.assign({ n: state.seq++, turn: state.turn, text }, extra || {});
     if (state.log) state.log.push(entry);
+    if (BH.Recap) BH.Recap.note(E, state, entry); // the running tally behind the recap at the end
     return entry;
   }
 
@@ -104,10 +105,12 @@
   };
 
   E.clone = function (state, keepLog) {
-    const l = state.log;
+    const l = state.log, tally = state.tally;
     state.log = null;
+    if (!keepLog) state.tally = null; // a trial copy keeps no recap tally either
     const c = JSON.parse(JSON.stringify(state));
     state.log = l;
+    if (!keepLog) { if (tally === undefined) delete state.tally; else state.tally = tally; }
     c.log = keepLog ? l.slice() : null;
     return c;
   };
@@ -188,6 +191,7 @@
     state.log = l;
     delete v.rng;
     delete v.seed;
+    if (state.phase !== 'over') delete v.tally; // the recap tally counts hidden points
     const d = state.pending.length ? state.pending[0] : null;
     const openHand = d && d.type === 'audit_pick' && d.player === p ? d.target : -1;   // Guild Dues shows the target's hand
     const openCards = d && d.type === 'espionage_pick' && d.player === p ? d.target : -1;    // an informant shows their progress cards
@@ -286,6 +290,21 @@
         if (b && b.p === p) out[port.type] = true;
       }
     }
+    return out;
+  };
+
+  /* Expected pips for player p's buildings, ignoring the robber. A city's second card counts with its
+   * hex's resource even where it is a commodity. */
+  E.pips = function (state, p) {
+    const out = { wood: 0, brick: 0, wool: 0, wheat: 0, ore: 0 };
+    state.buildings.forEach((b, v) => {
+      if (!b || b.p !== p) return;
+      for (const h of T(state).verts[v].hexes) {
+        const hx = state.hexes[h];
+        const res = TERRAIN[hx.terrain].res;
+        if (res && hx.num) out[res] += (b.type === 'city' ? 2 : 1) * (BH.PIPS[hx.num] || 0);
+      }
+    });
     return out;
   };
 
@@ -570,7 +589,7 @@
         const sec = {};
         sec[to] = name(state, to) + ' takes 1 ' + LABEL[r].toLowerCase() + ' from ' + name(state, from) + '.';
         sec[from] = sec[to];
-        log(state, name(state, to) + ' takes a card from ' + name(state, from) + '.', { kind: 'steal', p: to, secret: sec });
+        log(state, name(state, to) + ' takes a card from ' + name(state, from) + '.', { kind: 'steal', p: to, q: from, secret: sec });
         return r;
       }
       k -= h[r];
@@ -608,7 +627,7 @@
     b.type = 'settlement';
     b.wall = false;
     b.ruin = !spare;
-    log(state, name(state, p) + '\'s city is pillaged and reduced to a settlement' + (hadWall ? ', city wall and all' : '') + '.', { kind: 'raid', p, v });
+    log(state, name(state, p) + '\'s city is pillaged and reduced to a settlement' + (hadWall ? ', city wall and all' : '') + '.', { kind: 'raid', p, v, razed: true });
   }
 
   function resolveRaid(state) {
@@ -641,7 +660,7 @@
         } else if (top.length === 1) {
           res.hero = top[0];
           state.players[top[0]].tokens++;
-          log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' takes a VP token (1 victory point).', { kind: 'raid', p: top[0] });
+          log(state, 'The defenders are victorious. ' + name(state, top[0]) + ' takes a VP token (1 victory point).', { kind: 'raid', p: top[0], hero: true });
         } else {
           res.tied = top;
           log(state, 'The defenders are victorious. ' + top.map((p) => name(state, p)).join(' and ') + ' tie and each draw a progress card.', { kind: 'raid' });
@@ -1008,7 +1027,7 @@
         break;
       case 'engineering':
         state.buildings[a.v].wall = true;
-        log(state, name(state, p) + ' raises a city wall.', { kind: 'build', p, v: a.v });
+        log(state, name(state, p) + ' raises a city wall.', { kind: 'build', p, v: a.v, piece: 'wall' });
         break;
       case 'invention': {
         const t = state.hexes[a.a].num;
@@ -1049,13 +1068,13 @@
       case 'resource_monopoly': {
         let n = 0;
         for (const q of rivals) n += transfer(state, q, p, a.res, 2);
-        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Resource Monopoly.', { kind: 'steal', p });
+        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Resource Monopoly.', { kind: 'steal', p, res: a.res, total: n });
         break;
       }
       case 'trade_monopoly': {
         let n = 0;
         for (const q of rivals) n += transfer(state, q, p, a.res, 1);
-        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Trade Monopoly.', { kind: 'steal', p });
+        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Trade Monopoly.', { kind: 'steal', p, res: a.res, total: n });
         break;
       }
       case 'commercial_harbor':
@@ -1071,7 +1090,7 @@
       case 'diplomacy': {
         const owner = state.roads[a.e];
         state.roads[a.e] = null;
-        log(state, name(state, p) + ' has ' + (owner === p ? 'one of their own roads' : 'one of ' + name(state, owner) + '\'s roads') + ' torn up.', { kind: 'build', p, e: a.e });
+        log(state, name(state, p) + ' has ' + (owner === p ? 'one of their own roads' : 'one of ' + name(state, owner) + '\'s roads') + ' torn up.', { kind: 'build', p, e: a.e, moved: true });
         if (owner === p) state.pending.unshift({ type: 'free_road', player: p, count: 1 });
         break;
       }
@@ -1137,7 +1156,7 @@
     need(E.citySpots(state, p).includes(v), b.ruin ? 'You have no city pieces left.' : 'Rebuild your pillaged city first.');
     b.type = 'city';
     b.ruin = false;
-    log(state, name(state, p) + ' raises a city.', { kind: 'build', p, v });
+    log(state, name(state, p) + ' raises a city.', { kind: 'build', p, v, piece: 'city' });
   }
 
   function rollDice(state, fixed) {
@@ -1161,7 +1180,7 @@
       state.buildings[a.v] = { p: d.player, type: d.kind, wall: false, hall: null, ruin: false };
       state.setup.v = a.v;
       state.setup.stage = 'road';
-      log(state, name(state, d.player) + ' founds a ' + d.kind + '.', { kind: 'build', p: d.player, v: a.v });
+      log(state, name(state, d.player) + ' founds a ' + d.kind + '.', { kind: 'build', p: d.player, v: a.v, piece: d.kind });
       if (d.kind === 'city') {
         const g = emptyHand();
         for (const h of T(state).verts[a.v].hexes) {
@@ -1274,7 +1293,7 @@
       state.roads[a.e] = d.player;
       d.count--;
       if (d.count <= 0) state.pending.shift();
-      log(state, name(state, d.player) + ' lays a road.', { kind: 'build', p: d.player, e: a.e });
+      log(state, name(state, d.player) + ' lays a road.', { kind: 'build', p: d.player, e: a.e, piece: 'road' });
     },
     espionage_pick(state, d, a) {
       state.pending.shift();
@@ -1288,7 +1307,7 @@
       const sec = {};
       sec[d.player] = name(state, d.player) + ' takes ' + cardName(a.card) + ' from ' + name(state, d.target) + '.';
       sec[d.target] = sec[d.player];
-      log(state, name(state, d.player) + ' takes a progress card from ' + name(state, d.target) + '.', { kind: 'steal', p: d.player, secret: sec });
+      log(state, name(state, d.player) + ' takes a progress card from ' + name(state, d.target) + '.', { kind: 'steal', p: d.player, q: d.target, progress: true, secret: sec });
     },
     audit_pick(state, d, a) {
       need(a.t === 'audit_take', 'Choose ' + d.count + ' cards to take.');
@@ -1298,7 +1317,7 @@
       const sec = {};
       sec[d.player] = name(state, d.player) + ' takes ' + listCards(a.cards) + ' from ' + name(state, d.target) + '.';
       sec[d.target] = sec[d.player];
-      log(state, name(state, d.player) + ' audits ' + name(state, d.target) + ' and takes ' + d.count + ' cards.', { kind: 'steal', p: d.player, secret: sec });
+      log(state, name(state, d.player) + ' audits ' + name(state, d.target) + ' and takes ' + d.count + ' cards.', { kind: 'steal', p: d.player, q: d.target, total: d.count, secret: sec });
     },
     give_cards(state, d, a) {
       need(a.t === 'give', 'Choose ' + d.count + ' cards to hand over.');
@@ -1308,7 +1327,7 @@
       const sec = {};
       sec[d.player] = name(state, d.player) + ' gives ' + listCards(a.cards) + ' to ' + name(state, d.to) + '.';
       sec[d.to] = sec[d.player];
-      log(state, name(state, d.player) + ' gives ' + d.count + ' card' + (d.count === 1 ? '' : 's') + ' to ' + name(state, d.to) + '.', { kind: 'steal', p: d.to, secret: sec });
+      log(state, name(state, d.player) + ' gives ' + d.count + ' card' + (d.count === 1 ? '' : 's') + ' to ' + name(state, d.to) + '.', { kind: 'steal', p: d.to, q: d.player, total: d.count, secret: sec });
     },
     fair_offer(state, d, a) {
       if (a.t === 'fair_done') { state.pending.shift(); return; }
@@ -1353,14 +1372,14 @@
           need(E.roadSpots(state, p).includes(a.e), 'Roads must connect to your own network.');
           pay(state, p, COST.road);
           state.roads[a.e] = p;
-          log(state, name(state, p) + ' lays a road.', { kind: 'build', p, e: a.e });
+          log(state, name(state, p) + ' lays a road.', { kind: 'build', p, e: a.e, piece: 'road' });
           break;
         case 'build_settlement':
           need(E.pieces(state, p).settlements > 0, 'You have no settlement pieces left.');
           need(E.settlementSpots(state, p).includes(a.v), 'Settlements need an empty intersection on your road, two edges from any other building.');
           pay(state, p, COST.settlement);
           state.buildings[a.v] = { p, type: 'settlement', wall: false, hall: null, ruin: false };
-          log(state, name(state, p) + ' founds a settlement.', { kind: 'build', p, v: a.v });
+          log(state, name(state, p) + ' founds a settlement.', { kind: 'build', p, v: a.v, piece: 'settlement' });
           break;
         case 'build_city':
           need(E.citySpots(state, p).includes(a.v), 'Pick one of your settlements to raise into a city.');
@@ -1371,14 +1390,14 @@
           need(E.wallSpots(state, p).includes(a.v), 'City walls go around a city that has none (3 at most).');
           pay(state, p, COST.wall);
           state.buildings[a.v].wall = true;
-          log(state, name(state, p) + ' raises a city wall.', { kind: 'build', p, v: a.v });
+          log(state, name(state, p) + ' raises a city wall.', { kind: 'build', p, v: a.v, piece: 'wall' });
           break;
         case 'recruit':
           need(E.pieces(state, p).knights[1] > 0, 'Both of your basic knights are in play. Promote one first.');
           need(E.recruitSpots(state, p).includes(a.v), 'Knights must stand on an empty intersection connected to one of your roads.');
           pay(state, p, COST.recruit);
           placeKnight(state, a.v, p, 1, false);
-          log(state, name(state, p) + ' recruits a Basic.', { kind: 'knight', p, v: a.v });
+          log(state, name(state, p) + ' recruits a Basic.', { kind: 'knight', p, v: a.v, recruit: true });
           break;
         case 'promote':
           need(E.canPromote(state, p, a.v), promoteWhyNot(state, p, a.v));
@@ -1435,7 +1454,7 @@
           pl.hand[a.give] -= ratio;
           state.supply[a.give] += ratio;
           gain(state, p, a.get, 1);
-          log(state, name(state, p) + ' trades ' + ratio + ' ' + LABEL[a.give].toLowerCase() + ' to the supply for 1 ' + LABEL[a.get].toLowerCase() + '.', { kind: 'trade', p });
+          log(state, name(state, p) + ' trades ' + ratio + ' ' + LABEL[a.give].toLowerCase() + ' to the supply for 1 ' + LABEL[a.get].toLowerCase() + '.', { kind: 'trade', p, paid: ratio });
           break;
         }
         case 'offer_trade': {

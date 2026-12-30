@@ -2,6 +2,7 @@
 const path = require('path');
 const files = [
   'core/boardgen.js', // shared: BH.rand, BH.randInt, BH.shuffle, BH.PIPS
+  'core/recap.js', // shared: BH.Recap, the recap of a finished game
   'classic/core/topology.js', 'classic/core/cards.js', 'classic/core/boardgen.js', 'classic/core/engine.js',
   'classic/ai/bots.js',
 ];

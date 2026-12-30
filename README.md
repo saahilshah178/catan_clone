@@ -115,6 +115,15 @@ Traders & Barbarians:
   board) and a strategy primer per scenario. **Hint** asks the hard bot what it would do and why.
 - The game saves itself after every move, and it has online rooms like the others.
 
+## The game recap
+
+When a game ends, the final scores say how it went: who was in front and when that changed, what swung it,
+and any dice far off the odds. Then each player gets a line of what they did well and a line of what they did
+badly (first to a city, a prize taken or lost, cards thrown away to 7s, a resource never settled on, cities
+pillaged, islands reached, loads delivered). It is written from the game itself, on the page, with no outside
+service, and it works the same online, where each player reads it with themselves as "you". A game saved before
+this was added gets a shorter recap from what is left of its log.
+
 ## Five and six players
 
 Each game has its official 5–6 player extension. Pick 5 or 6 players in **New game** (or, online,
@@ -357,6 +366,10 @@ node test/classic/online.js
 ```
 
 ```bash
+node test/recap.js 3 --print
+```
+
+```bash
 node test/chat.js
 ```
 
@@ -390,6 +403,7 @@ node test/tb/flows.js
 | `src/core/cards.js` | Constants, costs, city improvement tracks and the 54 progress cards |
 | `src/core/boardgen.js` | Seeded RNG and fair island generation |
 | `src/core/engine.js` | The rules: one JSON state, `E.decision(state)` and `E.apply(state, action)` |
+| `src/core/recap.js` | The game recap on the final scores, shared by all five games: a running tally fed by each engine's log, and the sentences written from it |
 | `src/ai/bots.js` | Easy, medium and hard bots, and the hint advisor |
 | `server/rooms.js` | Online rooms for all five games: create, join, seats, the random seating at the start, moves, bot turns, per-player views (one adapter per game) |
 | `server/core.js`, `server/sfcore.js`, `server/clcore.js`, `server/epcore.js`, `server/tbcore.js` | The five game cores loaded into Node for the room server |
@@ -400,6 +414,8 @@ node test/tb/flows.js
 | `src/classic/core/` | Oakhaven rules: hex geometry, constants and the 25-card deck (`cards.js`), the island in its sea frame with spiral or random discs (`boardgen.js`), the engine `CL.E` |
 | `src/classic/ai/bots.js` | Oakhaven bots (easy, medium, hard) and the hint advisor |
 | `src/classic/ui/` | Oakhaven artwork (sea frame, number discs, harbors), board renderer, table, dialogs (trading both ways), rulebook with almanac, strategy and odds (`rules.js`), online play (`net.js`), styles |
+| `test/recap.js` | The game recap: whole bot games of all five, with the sentences checked against the final board (`--print` shows them) |
+| `test/recap_ui.js` | The recap on the final scores of all five pages, at desktop and phone size (needs Playwright) |
 | `test/classic/rules.js`, `test/classic/fuzz.js` | Oakhaven rule scenarios and random-play fuzzing |
 | `test/classic/sim.js` | Oakhaven bot-versus-bot tournaments |
 | `test/classic/flows.js` | Whole Oakhaven games played through the page by clicks, plus every dialog: roll-off, building, each development card, robber, discards, bank trades, offers to everyone, choosing among acceptances, a rival's offer to you, game over (needs Playwright) |

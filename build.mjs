@@ -45,6 +45,7 @@ const ckScripts = [
   'src/core/topology.js',
   'src/core/cards.js',
   'src/core/boardgen.js',
+  'src/core/recap.js', // BH.Recap: the recap on the final scores, the same in all five games
   'src/core/engine.js',
   'src/ai/bots.js',
   'src/ui/art.js',
@@ -77,6 +78,7 @@ const ckPageMenu = ckPage.replace(NAV, NAV + '\n      ' + MENU_LINK);
 // ------------------------------------------------------------ Saltwind Isles
 const sfScripts = [
   'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
+  'src/core/recap.js', // BH.Recap: the recap on the final scores, the same in all five games
   'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
   'src/ui/chat.js', // BH.Chat: the room chat, the same in all five games
   'src/sf/core/topology.js',
@@ -111,6 +113,7 @@ SF.UI.init();
 // ------------------------------------------------------------ Oakhaven, the classic island game
 const clScripts = [
   'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
+  'src/core/recap.js', // BH.Recap: the recap on the final scores, the same in all five games
   'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
   'src/ui/chat.js', // BH.Chat: the room chat, the same in all five games
   'src/classic/core/topology.js',
@@ -144,6 +147,7 @@ CL.UI.init();
 // ------------------------------------------------------------ Corsair Reach, the explorers & pirates game
 const epScripts = [
   'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
+  'src/core/recap.js', // BH.Recap: the recap on the final scores, the same in all five games
   'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
   'src/ui/chat.js', // BH.Chat: the room chat, the same in all five games
   'src/ep/core/topology.js',
@@ -180,6 +184,7 @@ EP.UI.init();
 const scFiles = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((n) => /^sc_.*\.js$/.test(n)).sort().map((n) => dir + '/' + n) : []);
 const tbScripts = [
   'src/core/boardgen.js', // BH.rand, BH.shuffle, BH.PIPS
+  'src/core/recap.js', // BH.Recap: the recap on the final scores, the same in all five games
   'src/ui/art.js', // BH.Art terrain tiles, pieces, icons
   'src/ui/chat.js', // BH.Chat: the room chat, the same in all five games
   'src/classic/core/topology.js',

@@ -3,6 +3,7 @@
 // BH.randInt, BH.shuffle and BH.PIPS (it is the same module the Cities & Knights core loads, so it
 // is only read once). The paths are literal on purpose so a bundler can trace them.
 require('../src/core/boardgen.js');
+require('../src/core/recap.js');
 require('../src/classic/core/topology.js');
 require('../src/classic/core/cards.js');
 require('../src/classic/core/boardgen.js');

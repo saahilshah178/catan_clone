@@ -70,6 +70,7 @@
   function log(state, text, extra) {
     const entry = Object.assign({ n: state.seq++, turn: state.turn, text }, extra || {});
     if (state.log) state.log.push(entry);
+    if (BH.Recap) BH.Recap.note(E, state, entry); // the running tally behind the recap at the end
     return entry;
   }
 
@@ -152,10 +153,12 @@
   E.actor = (state) => (state.p2 != null ? state.p2 : state.cur);
 
   E.clone = function (state, keepLog) {
-    const l = state.log;
+    const l = state.log, tally = state.tally;
     state.log = null;
+    if (!keepLog) state.tally = null; // a trial copy keeps no recap tally either
     const c = JSON.parse(JSON.stringify(state));
     state.log = l;
+    if (!keepLog) { if (tally === undefined) delete state.tally; else state.tally = tally; }
     c.log = keepLog ? l.slice() : null;
     return c;
   };
@@ -171,6 +174,7 @@
     state.log = l;
     delete v.rng;
     delete v.seed;
+    if (state.phase !== 'over') delete v.tally; // the recap tally counts hidden points
     const over = state.phase === 'over';
     v.players.forEach((pl, q) => {
       if (q === p) return;
@@ -901,7 +905,7 @@
       case 'monopoly': {
         let n = 0;
         for (const q of orderFrom(state, p).slice(1)) n += transfer(state, q, p, a.res, state.players[q].hand[a.res]);
-        log(state, name(state, p) + ' claims every ' + low(a.res) + ' in the other players\' hands: ' + n + ' in all.', { kind: 'steal', p });
+        log(state, name(state, p) + ' claims every ' + low(a.res) + ' in the other players\' hands: ' + n + ' in all.', { kind: 'steal', p, res: a.res, total: n });
         break;
       }
     }
@@ -1086,7 +1090,7 @@
           pl.hand[a.give] -= ratio;
           state.supply[a.give] += ratio;
           gain(state, p, a.get, 1);
-          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p });
+          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p, paid: ratio });
           break;
         }
         case 'offer_trade': {

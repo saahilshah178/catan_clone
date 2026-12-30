@@ -1,7 +1,7 @@
 /* Oakhaven — dialogs: forced decisions, trading (both ways), development cards, new game, rules, final scores. */
 (function (root) {
   'use strict';
-  const CL = root.CL;
+  const CL = root.CL, BH = root.BH;
   const Art = CL.Art, Board = CL.Board, U = CL.UI;
   const E = () => CL.E;
   const RES = CL.RES, LABEL = CL.LABEL;
@@ -320,6 +320,7 @@
       `<p>${w === U.me ? 'Oakhaven is yours.' : esc(st.players[w].name) + ' reached ' + st.target + ' points first, on their own turn.'} The game took ${st.turn} turns. Every hidden victory point card is now turned face up.</p>` +
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Longest Route</th><th class="num">Largest Army</th><th class="num">VP cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     let actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary');
+    body += BH.Recap.html(E_, st, U.me, U.pname);
     if (net.on && net.view) {
       // in a room the table belongs to everyone: the host deals again, anyone may leave
       const v = net.view, host = v.host === v.you;

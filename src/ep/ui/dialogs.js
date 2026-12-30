@@ -3,7 +3,7 @@
  * dialog with its live chart preview, the rulebook and the final scores. */
 (function (root) {
   'use strict';
-  const EP = root.EP;
+  const EP = root.EP, BH = root.BH;
   const Art = EP.Art, Board = EP.Board, U = EP.UI;
   const E = () => EP.E;
   const RES = EP.RES, LABEL = EP.LABEL, GOODS = U.GOODS;
@@ -284,6 +284,7 @@
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num" title="1 point each">Settle&shy;ments</th><th class="num" title="2 points each">Harbors ×2</th><th class="num">Lairs</th><th class="num">Fish</th><th class="num">Spice</th><th class="num" title="Bonus tiles, 1 point each">Tiles</th><th class="num">Gold</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>` +
       `<p class="muted">Points by source: settlements 1 each, harbor settlements 2 each, each mission track by your space, 1 for each bonus tile. Gold does not score.</p>`;
     let actions = btn('Look at the board', 'close-over') + btn('Rematch', 'rematch') + btn('New game', 'open-new', 'primary');
+    body += BH.Recap.html(E_, st, U.me, U.pname);
     if (net.on && net.view) {
       const v = net.view, host = v.host === v.you;
       actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new') + btn('Leave room', 'room-leave', host ? '' : 'primary') + (host ? btn('Back to lobby', 'room-rematch', 'primary') : '');

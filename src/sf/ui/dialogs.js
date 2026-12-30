@@ -286,6 +286,7 @@
       `<p>${w === U.me ? 'The isles are yours.' : esc(st.players[w].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns on ${esc(U.scenarioOf(st).name)}.</p>` +
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Islands</th><th class="num">Army</th><th class="num">Route</th><th class="num">VP cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     let actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary');
+    body += BH.Recap.html(E_, st, U.me, U.pname);
     if (net.on && net.view) {
       // in a room the table belongs to everyone: the host deals again, anyone may leave
       const v = net.view, host = v.host === v.you;

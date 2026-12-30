@@ -3,6 +3,7 @@
 require('../src/core/topology.js');
 require('../src/core/cards.js');
 require('../src/core/boardgen.js');
+require('../src/core/recap.js');
 require('../src/core/engine.js');
 require('../src/ai/bots.js');
 

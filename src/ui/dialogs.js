@@ -291,6 +291,7 @@
     const body =
       `<p>${st.winner === U.me ? 'The island is yours.' : esc(st.players[st.winner].name) + ' reached ' + st.target + ' points first.'} The game took ${st.turn} turns and ${st.raids} barbarian attack${st.raids === 1 ? '' : 's'}.</p>` +
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Metropolises</th><th class="num">Tokens</th><th class="num">Route</th><th class="num">Merchant</th><th class="num">Cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    const recap = BH.Recap.html(E, st, U.me, U.pname);
     let actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary');
     let more = '';
     if (net.on && net.view) {
@@ -299,7 +300,7 @@
       actions = btn('Look at the board', 'close-over') + btn('New game', 'open-new') + btn('Leave room', 'room-leave', host ? '' : 'primary') + (host ? btn('Back to lobby', 'room-rematch', 'primary') : '');
       more = `<p class="noteline">${host ? 'Back to lobby keeps everyone in the room for another game.' : esc(v.seats[v.host].name) + ' can take everyone back to the lobby for another game.'} New game leaves the room and starts a solo game.</p>`;
     }
-    return { title: st.winner === U.me ? 'You win' : esc(st.players[st.winner].name) + ' wins', body: body + more, actions, locked: true, cls: 'wide' };
+    return { title: st.winner === U.me ? 'You win' : esc(st.players[st.winner].name) + ' wins', body: body + recap + more, actions, locked: true, cls: 'wide' };
   }
 
   // a yes/no question asked in the page

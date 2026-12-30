@@ -79,6 +79,7 @@
   function log(state, text, extra) {
     const entry = Object.assign({ n: state.seq++, turn: state.turn, text }, extra || {});
     if (state.log) state.log.push(entry);
+    if (BH.Recap) BH.Recap.note(E, state, entry); // the running tally behind the recap at the end
     return entry;
   }
 
@@ -166,10 +167,12 @@
   }
 
   E.clone = function (state, keepLog) {
-    const l = state.log;
+    const l = state.log, tally = state.tally;
     state.log = null;
+    if (!keepLog) state.tally = null; // a trial copy keeps no recap tally either
     const c = JSON.parse(JSON.stringify(state));
     state.log = l;
+    if (!keepLog) { if (tally === undefined) delete state.tally; else state.tally = tally; }
     c.log = keepLog && l ? l.slice() : null;
     return c;
   };
@@ -184,6 +187,7 @@
     state.log = l;
     delete v.rng;
     delete v.seed;
+    if (state.phase !== 'over') delete v.tally; // the recap tally counts hidden points
     v.players.forEach((pl, q) => {
       if (q === p) return;
       const n = sumHand(pl.hand);
@@ -1149,7 +1153,7 @@
           pl.hand[a.give] -= 3;
           state.supply[a.give] += 3;
           if (a.get === 'gold') pl.gold++; else gain(state, p, a.get, 1);
-          log(state, name(state, p) + ' trades 3 ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p });
+          log(state, name(state, p) + ' trades 3 ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p, paid: 3 });
           break;
         }
         case 'gold_buy':

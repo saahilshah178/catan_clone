@@ -5,6 +5,7 @@ const fs = require('fs');
 const src = (f) => path.join(__dirname, '..', '..', 'src', f);
 const files = [
   'core/boardgen.js', // shared: BH.rand, BH.randInt, BH.shuffle, BH.PIPS
+  'core/recap.js', // shared: BH.Recap, the recap of a finished game
   'classic/core/topology.js', 'classic/core/cards.js', 'classic/core/boardgen.js',
   'tb/core/topology.js', 'tb/core/cards.js', 'tb/core/boardgen.js', 'tb/core/engine.js',
 ];

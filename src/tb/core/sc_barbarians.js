@@ -141,7 +141,7 @@
   function givePrisoners(s, o, n) {
     if (n <= 0) return;
     if (E.isNeutral(s, o)) s.neutralPrisoners += n; else s.players[o].prisoners += n;
-    K.log(s, who(s, o) + ' takes ' + K.plural(n, 'prisoner') + '.', { kind: 'prisoners', p: o, n });
+    K.log(s, who(s, o) + ' takes ' + K.plural(n, 'prisoner') + '.', { kind: 'prisoners', p: o, n, total: n });
   }
   /* Order players by a die roll, highest first; ties re-roll; the neutral always rolls 3. */
   function rollOff(s, list, depth) {

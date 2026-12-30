@@ -3,7 +3,7 @@
  * chooser, new game (scenario, variants, rivals, island options, live preview), rules and final scores. */
 (function (root) {
   'use strict';
-  const TB = root.TB;
+  const TB = root.TB, BH = root.BH;
   const Art = TB.Art, Board = TB.Board, U = TB.UI;
   const E = () => TB.E;
   const RES = TB.RES, LABEL = TB.LABEL;
@@ -419,7 +419,7 @@
       `<p>${w === U.me ? 'The island is yours.' : esc(U.nameOf(w)) + ' reached ' + E_.target(st, w) + ' points first, on their own turn.'} The game took ${st.turn} turns. Every hidden victory point card is now turned face up.</p>` +
       `<div class="tablewrap"><table class="score"><thead><tr><th>Player</th><th class="num">Settlements</th><th class="num">Cities</th><th class="num">Awards</th><th class="num">Scenario</th><th class="num">VP cards</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     const room = U.net.on && TB.Net && TB.Net.overExtra ? TB.Net.overExtra() : null; // online: back to the lobby, or leave
-    return { title: w === U.me ? 'You win' : esc(U.nameOf(w)) + ' wins', body: body + (room ? room.note : ''), actions: room ? room.actions : btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary'), locked: true, cls: 'wide' };
+    return { title: w === U.me ? 'You win' : esc(U.nameOf(w)) + ' wins', body: body + BH.Recap.html(E_, st, U.me, U.pname) + (room ? room.note : ''), actions: room ? room.actions : btn('Look at the board', 'close-over') + btn('New game', 'open-new', 'primary'), locked: true, cls: 'wide' };
   }
 
   function confirmModal(m) {

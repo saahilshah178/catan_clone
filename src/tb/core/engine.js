@@ -174,6 +174,7 @@
   function log(state, text, extra) {
     const entry = Object.assign({ turn: state.turn, text }, extra || {}, { n: state.seq++ }); // n last: an extra can never overwrite the sequence number
     if (state.log) state.log.push(entry);
+    if (BH.Recap) BH.Recap.note(E, state, entry); // the running tally behind the recap at the end
     return entry;
   }
 
@@ -310,10 +311,12 @@
   };
 
   E.clone = function (state, keepLog) {
-    const l = state.log;
+    const l = state.log, tally = state.tally;
     state.log = null;
+    if (!keepLog) state.tally = null; // a trial copy keeps no recap tally either
     const c = JSON.parse(JSON.stringify(state));
     state.log = l;
+    if (!keepLog) { if (tally === undefined) delete state.tally; else state.tally = tally; }
     c.log = keepLog ? l.slice() : null;
     return c;
   };
@@ -328,6 +331,7 @@
     state.log = l;
     delete v.rng;
     delete v.seed;
+    if (state.phase !== 'over') delete v.tally; // the recap tally counts hidden points
     delete v.diceQueue;
     delete v.dieQueue;
     const over = state.phase === 'over';
@@ -988,7 +992,7 @@
           if (got) from[q] = got;
           n += got;
         }
-        log(state, name(state, p) + ' names ' + low(a.res) + ' and collects every card of it from the other players: ' + n + ' in all.', { kind: 'steal', p, res: a.res, n, from });
+        log(state, name(state, p) + ' names ' + low(a.res) + ' and collects every card of it from the other players: ' + n + ' in all.', { kind: 'steal', p, res: a.res, n, total: n, from });
       },
     },
   };
@@ -1752,7 +1756,7 @@
           pl.hand[a.give] -= ratio;
           state.supply[a.give] += ratio;
           gain(state, p, a.get, 1);
-          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p, supply: true });
+          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the supply for 1 ' + low(a.get) + '.', { kind: 'trade', p, supply: true, paid: ratio });
           break;
         }
         case 'buy_gold': {
@@ -1764,7 +1768,7 @@
           pl.hand[a.give] -= ratio;
           state.supply[a.give] += ratio;
           pl.gold += 1;
-          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the supply for 1 gold.', { kind: 'trade', p, supply: true, gold: 1 });
+          log(state, name(state, p) + ' trades ' + ratio + ' ' + low(a.give) + ' to the supply for 1 gold.', { kind: 'trade', p, supply: true, gold: 1, paid: ratio });
           break;
         }
         case 'gold_for_resource':
