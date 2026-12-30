@@ -35,27 +35,34 @@ const actorOf = (d) => (d.player != null ? d.player : d.p);
 
 /* Plays on to the end. Halfway in, the game goes through JSON as a save does, and the log is trimmed as both
  * the page and the room server trim it. */
-function play(K, seed, each) {
+function play(K, seed, each, wholeLog) {
   let st = newGame(K, seed);
-  const box = { rng: seed }, threw = {};
+  const box = { rng: seed }, threw = {}, hit = {};
   for (let n = 0; st.phase !== 'over' && n < 60000 && st.turn < 500; n++) {
     let a = null;
-    const d = K.E.decision(st), who = actorOf(d);
+    const d = K.E.decision(st), who = actorOf(d), was = st.robber;
     try { a = K.choose(st, who); } catch (err) { a = null; }
     if (!a || !K.E.tryApply(st, a).ok) K.E.apply(st, (a = K.E.randomAction(st, box)));
     if ((a.t || a.type) === 'discard' && d.type === 'discard') threw[who] = (threw[who] || 0) + Object.values(a.cards).reduce((x, y) => x + y, 0);
+    // (Cities & Knights first stands the robber on the desert by rule, after the first raid: nobody put it there)
+    if (st.robber >= 0 && st.robber !== was && !(K.E === BH.E && was < 0)) {
+      for (const p of new Set(K.E.topo(st).hexes[st.robber].v.map((v) => st.buildings[v] && st.buildings[v].p))) if (st.players[p]) hit[p] = (hit[p] || 0) + 1;
+    }
     if (n % 97 === 0) st = JSON.parse(JSON.stringify(st));
-    if (st.log.length > 200) st.log.splice(0, st.log.length - 200);
+    if (!wholeLog && st.log.length > 200) st.log.splice(0, st.log.length - 200);
     if (each && n % 50 === 0) each(st);
   }
-  st.threw = threw; // counted here, apart from the tally
+  st.threw = threw; st.hit = hit; // counted here, apart from the tally
   return st;
 }
+
+const rowsOf = (r) => { const out = {}; for (const g of r.stats) for (const x of g.rows) out[x.id] = x.values; return out; };
 
 function sound(r, st, where) {
   ok(r && r.story.length >= 2 && r.story.length <= 6, where + ': a story of a few sentences');
   if (!r) return;
   ok(r.players.length === st.players.length && r.players[0].p === st.winner, where + ': every player once, the winner first');
+  for (const g of r.stats) for (const x of g.rows) ok(x.values.length === st.players.length && x.values.every((n) => Number.isInteger(n) && n >= 0), where + ': a whole number for everybody: ' + x.label + ' ' + x.values);
   const all = r.story.slice();
   for (const x of r.players) {
     ok(x.good.length >= 1 && x.good.length <= 2 && x.bad.length >= 1 && x.bad.length <= 2, where + ': one or two lines a side for ' + x.p);
@@ -92,6 +99,23 @@ for (const K of KINDS) {
     if (st.rolls) ok(st.tally.cards || st.tally.rolls.join() === st.rolls.join(), where + ': every roll counted');
     ok(!st.tally.late, where + ': tallied from the first turn');
     ok(st.players.every((pl) => st.tally.p[pl.id].lost7 === (st.threw[pl.id] || 0)), where + ': every discard counted');
+    // the table of numbers
+    const rows = rowsOf(r), add = (a) => a.reduce((x, y) => x + y, 0);
+    ok(rows.lost7 && rows.deals && rows.swaps, where + ': 7s and trades are always in the table');
+    ok(st.players.every((pl) => (rows.robber ? rows.robber[pl.id] : 0) === (st.hit[pl.id] || 0)), where + ': robber placements ' + rows.robber + ' against ' + JSON.stringify(st.hit));
+    ok(add(rows.took || []) === add(rows.robbed || []), where + ': cards taken are cards lost, ' + rows.took + ' and ' + rows.robbed);
+    ok(add(rows.deals) % 2 === 0, where + ': every trade has two sides');
+    if (!st.tally.cards) ok(add(rows.rolled7 || []) === st.tally.sevens, where + ': every 7 has a roller');
+    // (with two players a knight already played can be handed in for trade tokens)
+    if (st.players[0].played && K.seats !== 2) ok(st.players.every((pl) => (rows.soldiers || [])[pl.id] === undefined || rows.soldiers[pl.id] === pl.played.filter((c) => c === 'knight').length), where + ': knight cards played');
+    if (print) for (const y of r.stats) console.log('  ' + y.name + '\n' + y.rows.map((x) => '    ' + x.label.padEnd(36) + x.values.map((n) => String(n).padStart(5)).join('')).join('\n'));
+    // a tally from the version before the table: the newer counts come from the log, or are left out
+    const v1 = JSON.parse(JSON.stringify(st));
+    v1.tally.v = 1;
+    for (const t of v1.tally.p) for (const k of ['robber', 'sent', 'rolled7', 'mono', 'buys', 'soldiers', 'drew']) delete t[k];
+    const r1 = BH.Recap.build(E, v1, 0);
+    sound(r1, st, where + ' (older tally)');
+    ok(!rowsOf(r1).robber && rowsOf(r1).lost7.join() === rows.lost7.join(), where + ': an older tally with a cut log leaves the short counts out');
     for (const x of r.players) {
       const said = x.good.concat(x.bad).join(' ');
       const has = (type) => st.buildings.some((b) => b && b.p === x.p && b.type === type);
@@ -113,6 +137,19 @@ for (const K of KINDS) {
     sound(q, st, where + ' (old save)');
     ok(/before recaps/.test(q.story.join(' ')), where + ': an old save says so');
   }
+}
+
+// with the whole log still there, an old save has the same numbers as a game tallied from the start
+for (const K of KINDS) {
+  const st = play(K, 4100, null, true);
+  if (st.phase !== 'over') continue;
+  const want = rowsOf(BH.Recap.build(K.E, st, 0));
+  delete want.blocked; // needs the board at every roll
+  const old = JSON.parse(JSON.stringify(st));
+  delete old.tally;
+  const got = BH.Recap.build(K.E, old, 0);
+  ok(JSON.stringify(rowsOf(got)) === JSON.stringify(want), K.id + ': the log alone gives the same numbers\n' + JSON.stringify(rowsOf(got)) + '\n' + JSON.stringify(want));
+  ok(!/missing/.test(got.story.join(' ')), K.id + ': and nothing is called missing');
 }
 
 // names are somebody's typing: they are escaped

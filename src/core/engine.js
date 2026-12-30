@@ -1067,14 +1067,16 @@
         break;
       case 'resource_monopoly': {
         let n = 0;
-        for (const q of rivals) n += transfer(state, q, p, a.res, 2);
-        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Resource Monopoly.', { kind: 'steal', p, res: a.res, total: n });
+        const from = {};
+        for (const q of rivals) n += from[q] = transfer(state, q, p, a.res, 2);
+        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Resource Monopoly.', { kind: 'steal', p, res: a.res, total: n, from });
         break;
       }
       case 'trade_monopoly': {
         let n = 0;
-        for (const q of rivals) n += transfer(state, q, p, a.res, 1);
-        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Trade Monopoly.', { kind: 'steal', p, res: a.res, total: n });
+        const from = {};
+        for (const q of rivals) n += from[q] = transfer(state, q, p, a.res, 1);
+        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Trade Monopoly.', { kind: 'steal', p, res: a.res, total: n, from });
         break;
       }
       case 'commercial_harbor':

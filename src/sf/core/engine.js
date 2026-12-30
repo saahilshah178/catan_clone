@@ -904,8 +904,9 @@
       }
       case 'monopoly': {
         let n = 0;
-        for (const q of orderFrom(state, p).slice(1)) n += transfer(state, q, p, a.res, state.players[q].hand[a.res]);
-        log(state, name(state, p) + ' claims every ' + low(a.res) + ' in the other players\' hands: ' + n + ' in all.', { kind: 'steal', p, res: a.res, total: n });
+        const from = {};
+        for (const q of orderFrom(state, p).slice(1)) n += from[q] = transfer(state, q, p, a.res, state.players[q].hand[a.res]);
+        log(state, name(state, p) + ' claims every ' + low(a.res) + ' in the other players\' hands: ' + n + ' in all.', { kind: 'steal', p, res: a.res, total: n, from });
         break;
       }
     }

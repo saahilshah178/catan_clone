@@ -124,6 +124,10 @@ pillaged, islands reached, loads delivered). It is written from the game itself,
 service, and it works the same online, where each player reads it with themselves as "you". A game saved before
 this was added gets a shorter recap from what is left of its log.
 
+Under that is a table with a column for each player: cards from the dice, cards the robber blocked, cards taken
+and lost, 7s rolled, cards thrown away to 7s, how often the robber was put on their hexes, trades with players and
+with the supply, and what they built and bought. Rows that do not apply to the game are left out.
+
 ## Five and six players
 
 Each game has its official 5–6 player extension. Pick 5 or 6 players in **New game** (or, online,

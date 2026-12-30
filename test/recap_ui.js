@@ -37,6 +37,9 @@ const PAGES = [['cities', 'BH'], ['classic', 'CL'], ['seafarers', 'SF'], ['explo
         const boxes = Array.from(body.children).map((x) => x.getBoundingClientRect());
         return {
           players: rec.querySelectorAll('.rc-players > li').length, lines: rec.querySelectorAll('.rc-good span, .rc-bad span').length,
+          stats: Array.from(rec.querySelectorAll('.rc-stats tbody tr:not(.rc-group)')).map((x) => x.querySelectorAll('td').length),
+          heads: Array.from(rec.querySelectorAll('.rc-stats .rc-group')).every((x) => x.querySelectorAll('th[scope="col"]').length === 4),
+          whole: rec.querySelector('.rc-stats').offsetWidth <= rec.querySelector('.tablewrap').clientWidth,
           table: wrap.clientHeight >= table.offsetHeight, clear: boxes.every((b, i) => !i || b.top >= boxes[i - 1].bottom - 0.5),
           fits: body.scrollWidth <= body.clientWidth, scrolls: body.scrollHeight > body.clientHeight,
         };
@@ -45,10 +48,17 @@ const PAGES = [['cities', 'BH'], ['classic', 'CL'], ['seafarers', 'SF'], ['explo
       note(!!r, at + 'the recap shows on the final scores');
       if (!r) continue;
       note(r.players === 4 && r.lines === 8, at + 'a good and a bad line for everybody');
+      note(r.stats.length >= 8 && r.stats.every((n) => n === 4) && r.heads, at + 'a stats table with a column for everybody (' + r.stats.length + ' rows)');
+      note(r.whole, at + 'all four columns fit without scrolling');
       note(r.table, at + 'the whole score table shows');
       note(r.clear, at + 'nothing overlaps');
       note(r.fits, at + 'no sideways scrolling');
-      if (shots) await page.screenshot({ path: path.join(shots, file + '-' + size + '.png') });
+      if (shots) {
+        await page.screenshot({ path: path.join(shots, file + '-' + size + '.png') });
+        await page.evaluate(() => { const b = document.querySelector('.dialog .dlg-body'); b.scrollTop = b.scrollHeight; });
+        await page.screenshot({ path: path.join(shots, file + '-' + size + '-stats.png') });
+        await page.evaluate(() => { document.querySelector('.dialog .dlg-body').scrollTop = 0; });
+      }
     }
     note(!errors.length, file + ': no page errors' + (errors.length ? ' ' + errors.join('; ') : ''));
   }));

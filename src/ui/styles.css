@@ -917,3 +917,13 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
 .rc-good, .rc-bad { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 8px; font-size: 14px; line-height: 1.45; }
 .rc-good b { color: var(--good); }
 .rc-bad b { color: var(--warn); }
+.rc-stats { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.rc-stats th { font-weight: 400; text-align: left; padding: 5px 6px 5px 0; }
+.rc-stats td, .rc-stats .rc-group th + th { text-align: right; padding: 5px 0 5px 10px; min-width: 52px; }
+.rc-stats tbody tr + tr > * { border-top: 1px solid var(--line); }
+.rc-stats th:first-child { position: sticky; left: 0; background: var(--panel); }
+.rc-stats .rc-group th { padding-top: 14px; vertical-align: bottom; font-weight: 700; }
+.rc-stats .pn { display: inline-block; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+@media (max-width: 640px) { .rc-stats .pn { max-width: 56px; font-size: 12.5px; } }
+.rc-stats td b { font-weight: 800; }
+.rc-key { font-size: 12.5px; }

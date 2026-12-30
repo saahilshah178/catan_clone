@@ -926,6 +926,16 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
 .rc-good, .rc-bad { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 8px; font-size: 14px; line-height: 1.45; }
 .rc-good b { color: var(--good); }
 .rc-bad b { color: var(--warn); }
+.rc-stats { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.rc-stats th { font-weight: 400; text-align: left; padding: 5px 6px 5px 0; }
+.rc-stats td, .rc-stats .rc-group th + th { text-align: right; padding: 5px 0 5px 10px; min-width: 52px; }
+.rc-stats tbody tr + tr > * { border-top: 1px solid var(--line); }
+.rc-stats th:first-child { position: sticky; left: 0; background: var(--panel); }
+.rc-stats .rc-group th { padding-top: 14px; vertical-align: bottom; font-weight: 700; }
+.rc-stats .pn { display: inline-block; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+@media (max-width: 640px) { .rc-stats .pn { max-width: 56px; font-size: 12.5px; } }
+.rc-stats td b { font-weight: 800; }
+.rc-key { font-size: 12.5px; }
 .menu-link { text-decoration: none; color: var(--ink-2); font-weight: 600; }
 .menu-link:hover { color: var(--ink); }
 </style>
@@ -1528,13 +1538,15 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
  * the end). When the game is over, build() turns the tally and the final board into plain sentences.
  *
  *   note(E, state, entry)     called by each engine's log(); does nothing on the bots' trial copies (tally null)
- *   build(E, state, me)       -> null | { story: [sentence], players: [{ p, good: [sentence], bad: [sentence] }] }
+ *   build(E, state, me)       -> null | { story: [sentence], players: [{ p, good: [sentence], bad: [sentence] }],
+ *                                           stats: [{ name, rows: [{ id, label, values: [one per seat] }] }] }
  *                                `me` is the seat to call "you" (-1 for nobody). Plain text: escape it for HTML.
  *   html(E, state, me, pname) the same as HTML for the final scores dialog; pname(p) gives a player's name tag
  *
  * The tally holds points and cards nobody may see during play, so each E.viewFor removes it until the game
- * is over. A game saved before recaps existed gets a tally read from whatever log it still has (`late`):
- * its counts may be short, so build() leaves out every claim that needs the whole game.
+ * is over. A game saved before recaps existed gets a tally read from whatever log it still has (`late`, and
+ * `cut` when the log no longer goes back to the start): its counts may be short, so build() leaves out every
+ * claim that needs the whole game. A tally from before the stats table (v 1) has the newer counts added.
  */
 (function (root) {
   'use strict';
@@ -1557,11 +1569,15 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     razed: 0, hero: 0, improved: 0, knights: 0,
     found: 0, islands: 0, fish: 0, spice: 0, lairs: 0, goods: 0, prisoners: 0, boot: 0,
     last: null,                           // the last thing that scored: [turn, what]
+    robber: 0, sent: 0, rolled7: 0,       // robber put on a hex of theirs, robber moved by them, 7s they rolled
+    mono: 0, buys: 0,                     // all cards taken by monopolies; supply trades that involved gold
+    soldiers: 0, drew: 0,                 // knight cards played, progress cards drawn
   });
+  const V2 = ['robber', 'sent', 'rolled7', 'mono', 'buys', 'soldiers', 'drew']; // counts a v 1 tally lacks
 
   function start(state) {
     return {
-      v: 1, late: false, rolls: new Array(13).fill(0), cards: false, sevens: 0, producing: false,
+      v: 2, late: false, rolls: new Array(13).fill(0), cards: false, sevens: 0, producing: false,
       open: null, hold: null, swaps: [], snaps: [], p: state.players.map(blank),
     };
   }
@@ -1583,6 +1599,8 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     const P = (p) => (Number.isInteger(p) ? tally.p[p] : null);
     const a = P(en.p), b = P(en.q);
     const early = !en.turn; // set-up
+    if ((en.kind === 'roll' || en.kind === 'event') && a && (en.kind === 'roll' ? en.dice.a + en.dice.b : en.num) === 7) a.rolled7++;
+    if (en.kind === 'card' && a) a.drew++;
     switch (en.kind) {
       case 'roll': tally.rolls[en.dice.a + en.dice.b]++; tally.producing = true; return;
       case 'event': tally.cards = true; if (en.num) { tally.rolls[en.num]++; tally.producing = true; } return;
@@ -1598,7 +1616,10 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       case 'steal':
         if (!a || en.progress) break;
         if (en.from || en.res) {
-          a.monopoly = Math.max(a.monopoly, en.total || sum(en.from));
+          const n = en.total || sum(en.from);
+          a.monopoly = Math.max(a.monopoly, n);
+          a.mono += n;
+          if (n && !en.from) tally.noFrom = true; // an old entry: who lost them was not written down
           for (const q in en.from || {}) if (P(+q)) P(+q).robbed += en.from[q];
         } else if (b && (en.secret || en.gold)) {
           const n = en.total || 1; // (never en.n: that is the entry's place in the log)
@@ -1608,9 +1629,11 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
       case 'trade':
         if (en.accepted && a && b) { a.deals++; b.deals++; }
         else if (a && en.paid) { a.swaps++; a.paid += en.paid; }
+        else if (a && en.supply) a.buys++;
         break;
       case 'dev':
         if (a && (en.bought || !en.card)) { a.bought++; a.did = true; }
+        if (a && en.card === 'knight') a.soldiers++;
         break;
       case 'build': {
         const who = en.by != null ? null : a; // a piece placed for a neutral player is nobody's
@@ -1644,19 +1667,81 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     }
   }
 
+  /* The robber arrives on a hex: once for each player with a building there. `after(v)` is true for a corner
+   * that was built on later (only an old log needs it: during play the board is as it was). */
+  function robberMoves(E, state, tally, en, after) {
+    if (en.kind !== 'robber') return;
+    const same = tally.spot === en.hex; // an event can send it home when it is there already
+    tally.spot = en.hex;
+    if (same || !(en.hex >= 0) || !E.topo) return; // (a hex of -1: off the board)
+    if (tally.p[en.p]) tally.p[en.p].sent++;
+    const on = new Set();
+    for (const v of E.topo(state).hexes[en.hex].v) {
+      const b = state.buildings[v];
+      if (b && tally.p[b.p] && !(after && after(v))) on.add(b.p);
+    }
+    for (const p of on) tally.p[p].robber++;
+  }
+
+  /* Entries written before the recap existed say some things only in their text. */
+  function mend(state, en) {
+    const s = en.text || '';
+    const seat = (who) => { const a = state.players.filter((pl) => pl.name === who); return a.length === 1 ? a[0].id : undefined; };
+    let m;
+    if (en.kind === 'trade' && en.paid == null && en.accepted == null) {
+      if ((m = / trades (\d+) .+ to the supply for 1 /.exec(s))) return Object.assign({}, en, { paid: +m[1] });
+      if (/ pays \d+ gold for 1 | for 1 gold \(Fast Gold\)\.$/.test(s)) return Object.assign({}, en, { supply: true });
+    }
+    if (en.kind === 'steal' && en.q == null && !en.from && !en.total) {
+      if ((m = / takes a card from (.+)\.$/.exec(s))) return Object.assign({}, en, { q: seat(m[1]) });
+      if ((m = / audits (.+) and takes (\d+) cards\.$/.exec(s))) return Object.assign({}, en, { q: seat(m[1]), total: +m[2] });
+      if ((m = /^(.+) gives (\d+) cards? to /.exec(s))) return Object.assign({}, en, { q: seat(m[1]), total: +m[2] });
+      if ((m = / takes (\d+) .+ with (?:Resource|Trade) Monopoly\.$| in the other players' hands: (\d+) in all\.$/.exec(s))) return Object.assign({}, en, { res: true, total: +(m[1] || m[2]) });
+    }
+    if (en.kind === 'build' && !en.piece) {
+      if (/ torn up\.$/.test(s)) return Object.assign({}, en, { moved: true });
+      m = / (?:founds|raises|lays) a (settlement|city wall|city|road)\.$/.exec(s);
+      if (m) return Object.assign({}, en, { piece: m[1] === 'city wall' ? 'wall' : m[1] });
+    }
+    if (en.kind === 'raid' && en.v != null) return Object.assign({}, en, { razed: true });
+    if (en.kind === 'raid' && / takes a VP token /.test(s)) return Object.assign({}, en, { hero: true });
+    if (en.kind === 'knight' && / recruits a Basic\.$/.test(s)) return Object.assign({}, en, { recruit: true });
+    return en;
+  }
+
   /* An old game's log, read once. */
-  function fromLog(state, upTo) {
+  function fromLog(E, state, upTo) {
     const tally = start(state);
     tally.late = true;
-    for (const en of state.log || []) if (en && en !== upTo) count(tally, en);
+    const log = (state.log || []).filter((en) => en && en !== upTo).map((en) => mend(state, en));
+    tally.cut = !log.length || log[0].n > 0;
+    if (!tally.cut && E.robberHome) tally.spot = E.robberHome(state); // where it started
+    const settled = {}; // corner -> when it was first built on
+    log.forEach((en, i) => { if (en.kind === 'build' && en.v != null && en.piece === 'settlement' && settled[en.v] == null) settled[en.v] = i; });
+    log.forEach((en, i) => { count(tally, en); robberMoves(E, state, tally, en, (v) => settled[v] > i); });
     return tally;
+  }
+
+  /* The game's tally as this version keeps it: read from the log if there is none, and brought up to date if it
+   * was started by the version before the stats table. `skip` marks newer counts that would have come out short. */
+  function current(E, state, upTo) {
+    const t = state.tally;
+    if (!t) return fromLog(E, state, upTo);
+    if (t.v >= 2 || !t.p) return t;
+    const read = fromLog(E, state, upTo);
+    return Object.assign({}, t, {
+      v: 2, skip: read.cut, noFrom: read.noFrom,
+      p: t.p.map((x, i) => { const out = Object.assign({}, x); for (const k of V2) out[k] = read.p[i][k]; return out; }),
+    });
   }
 
   Recap.note = function (E, state, en) {
     if (!state.log || state.tally === null || !state.players || !state.players.length) return;
-    if (!state.tally) state.tally = en.n > 0 && state.phase !== 'setup' ? fromLog(state, en) : start(state);
+    state.tally = state.tally || (en.n > 0 && state.phase !== 'setup') ? current(E, state, en) : start(state);
     const tally = state.tally;
     count(tally, en);
+    if (state.buildings) robberMoves(E, state, tally, en);
+    tally.spot = state.robber;
     if (state.phase === 'setup' || !en.turn || !state.buildings) return;
 
     const seats = state.players.map((pl) => pl.id);
@@ -1795,7 +1880,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
         out.push((odd.z > 0 ? 'The dice loved ' : 'The dice avoided ') + odd.n + 's: ' + (odd.got || 'none') + ' in ' + rolls + ' rolls, where about ' + odd.exp + ' would be normal.');
       }
     }
-    if (tally.late) out.push('This game was started before recaps were added, so some of the early turns are missing here.');
+    if (tally.late) out.push(tally.cut ? 'This game was started before recaps were added, so some of the early turns are missing here.' : 'This game was started before recaps were added, so this one is shorter than usual.');
     return out;
   }
 
@@ -1920,6 +2005,7 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     if (most((x) => x.took, 4)) G(35 + Math.min(8, t.took), 'thief', 'Stole ' + num(t.took) + ' cards, more than anyone.');
     if (most((x) => x.robbed, 4)) B(35 + Math.min(12, t.robbed), 'robbed', 'Had ' + num(t.robbed) + ' cards taken by the others, more than anyone.');
     if (t.blocked >= 5) B(33 + Math.min(14, t.blocked), 'blocked', 'Lost ' + num(t.blocked) + ' cards to the robber blocking good hexes.');
+    else if (!tally.skip && most((x) => x.robber, 4)) B(34 + Math.min(10, t.robber), 'blocked', 'Had the robber on their hexes ' + times(t.robber) + ', more than anyone.');
     if (most((x) => x.deals, 3)) G(33 + Math.min(12, t.deals), 'deals', 'Made ' + num(t.deals) + ' trades with other players, more than anyone.');
     else if (t.deals >= 3) G(20, 'deals', 'Made ' + num(t.deals) + ' trades with other players.');
     if (t.took >= 3) G(19, 'thief', 'Stole ' + num(t.took) + ' cards from the others.');
@@ -1985,15 +2071,62 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     return { p, good: keep(good), bad: keep(bad) };
   }
 
+  // ---------------------------------------------------------------- the numbers
+  /* One row per count, one value per seat. A row nobody scored in is dropped, except the few people look for. */
+  function tellStats(E, state, tally) {
+    const ep = state.game === 'explorers', cards = ep ? 'Cards or gold' : 'Cards';
+    const robber = state.robber >= 0;
+    const made = (k) => (t) => t.built[k] || 0;
+    const groups = [
+      ['Cards', [
+        ['prod', 'Cards from the dice', (t) => t.prod],
+        !tally.late && ['blocked', 'Cards the robber blocked', (t) => t.blocked],
+        ['took', cards + ' taken from others', (t) => t.took + t.mono, 0, 1],
+        !tally.noFrom && ['robbed', cards + ' others took from them', (t) => t.robbed, 0, 1],
+      ]],
+      [robber || (!tally.skip && tally.p.some((t) => t.sent || t.robber)) ? '7s and the robber' : '7s', [
+        ['rolled7', '7s rolled', (t) => t.rolled7, 0, 1],
+        ['lost7', 'Cards thrown away to 7s', (t) => t.lost7, 1],
+        ['times7', 'Times they had to throw cards away', (t) => t.times7],
+        ['robber', 'Robber put on their hexes', (t) => t.robber, robber, 1],
+        ['sent', 'Times they moved the robber', (t) => t.sent, robber, 1],
+      ]],
+      ['Trades', [
+        ['deals', 'Trades with players', (t) => t.deals, 1],
+        ['swaps', 'Trades with the supply', (t) => t.swaps + t.buys, 1, 1],
+        ['paid', 'Cards paid to the supply', (t) => t.paid],
+      ]],
+      ['Built and bought', [
+        ['road', 'Roads', made('road')],
+        ['ship', 'Ships', made('ship')],
+        ['settlement', 'Settlements', made('settlement')],
+        ['city', 'Cities', made('city')],
+        ['harbor', 'Harbor settlements', made('harbor')],
+        ['wall', 'City walls', made('wall')],
+        ['improved', 'City improvements', (t) => t.improved],
+        ['knights', 'Knights recruited', (t) => t.knights],
+        ['drew', 'Progress cards drawn', (t) => t.drew, 0, 1],
+        ['bought', 'Development cards bought', (t) => t.bought],
+        ['soldiers', 'Knight cards played', (t) => t.soldiers, 0, 1],
+        ['razed', 'Cities lost to barbarians', (t) => t.razed],
+      ]],
+    ];
+    return groups.map(([name, rows]) => ({
+      name,
+      rows: rows.filter((r) => r && !(tally.skip && r[4])).map(([id, label, f, always]) => ({ id, label, always, values: tally.p.map(f) }))
+        .filter((r) => r.always || r.values.some((n) => n)).map(({ id, label, values }) => ({ id, label, values })),
+    })).filter((g) => g.rows.length);
+  }
+
   /* The whole recap, or null when there is nothing to say (the game is not over, or has no winner). */
   Recap.build = function (E, state, me) {
     if (!state || state.phase !== 'over' || state.winner == null || !state.players || !state.players[state.winner]) return null;
-    const tally = state.tally || fromLog(state, null);
+    const tally = current(E, state, null);
     if (!tally.p || tally.p.length !== state.players.length) return null;
     const seen = me == null ? -1 : me;
     const order = state.players.map((pl) => pl.id).sort((a, b) => (b === state.winner) - (a === state.winner) || E.vp(state, b) - E.vp(state, a) || a - b);
     const used = {};
-    return { story: tellStory(E, state, tally, seen), players: order.map((p) => judge(E, state, tally, seen, p, used)) };
+    return { story: tellStory(E, state, tally, seen), players: order.map((p) => judge(E, state, tally, seen, p, used)), stats: tellStats(E, state, tally) };
   };
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2002,8 +2135,17 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
     try { r = Recap.build(E, state, me); } catch (err) { r = null; } // a recap must never keep the final scores from showing
     if (!r) return '';
     const line = (cls, label, a) => `<p class="rc-${cls}"><b>${label}</b><span>${a.map(esc).join(' ')}</span></p>`;
+    const seats = r.players.map((x) => x.p);
+    const row = (x) => {
+      const top = Math.max.apply(null, x.values), alone = top > 0 && x.values.filter((n) => n === top).length === 1;
+      return `<tr><th scope="row">${esc(x.label)}</th>${seats.map((p) => `<td>${alone && x.values[p] === top ? `<b>${top}</b>` : x.values[p]}</td>`).join('')}</tr>`;
+    };
+    // the names head every group, so they are never far off when the dialog is scrolled
+    const stats = `<h3>The numbers</h3><div class="tablewrap" tabindex="0" role="region" aria-label="Stats for each player"><table class="rc-stats">` +
+      r.stats.map((g) => `<tbody><tr class="rc-group"><th scope="rowgroup">${esc(g.name)}</th>${seats.map((p) => `<th scope="col">${pname(p)}</th>`).join('')}</tr>${g.rows.map(row).join('')}</tbody>`).join('') +
+      `</table></div><p class="muted rc-key">The highest in each row is in bold. Pieces placed in the setup are not counted.</p>`;
     return `<section class="recap" aria-label="Game recap"><h3>How it went</h3><p class="rc-story">${r.story.map(esc).join(' ')}</p>` +
-      `<ul class="rc-players">` + r.players.map((x) => `<li><div class="rc-name">${pname(x.p)}</div>${line('good', 'Good', x.good)}${line('bad', 'Bad', x.bad)}</li>`).join('') + `</ul></section>`;
+      `<ul class="rc-players">` + r.players.map((x) => `<li><div class="rc-name">${pname(x.p)}</div>${line('good', 'Good', x.good)}${line('bad', 'Bad', x.bad)}</li>`).join('') + `</ul>${stats}</section>`;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -3077,14 +3219,16 @@ body:has(.peek-pill) .chat.dock { bottom: calc(78px + env(safe-area-inset-bottom
         break;
       case 'resource_monopoly': {
         let n = 0;
-        for (const q of rivals) n += transfer(state, q, p, a.res, 2);
-        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Resource Monopoly.', { kind: 'steal', p, res: a.res, total: n });
+        const from = {};
+        for (const q of rivals) n += from[q] = transfer(state, q, p, a.res, 2);
+        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Resource Monopoly.', { kind: 'steal', p, res: a.res, total: n, from });
         break;
       }
       case 'trade_monopoly': {
         let n = 0;
-        for (const q of rivals) n += transfer(state, q, p, a.res, 1);
-        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Trade Monopoly.', { kind: 'steal', p, res: a.res, total: n });
+        const from = {};
+        for (const q of rivals) n += from[q] = transfer(state, q, p, a.res, 1);
+        log(state, name(state, p) + ' takes ' + n + ' ' + LABEL[a.res].toLowerCase() + ' with Trade Monopoly.', { kind: 'steal', p, res: a.res, total: n, from });
         break;
       }
       case 'commercial_harbor':

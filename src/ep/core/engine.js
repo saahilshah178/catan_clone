@@ -1164,7 +1164,7 @@
           pl.gold -= 2;
           gain(state, p, a.get, 1);
           state.flags.goldBuys++;
-          log(state, name(state, p) + ' pays 2 gold for 1 ' + low(a.get) + '.', { kind: 'trade', p });
+          log(state, name(state, p) + ' pays 2 gold for 1 ' + low(a.get) + '.', { kind: 'trade', p, supply: true });
           break;
         case 'fast_gold':
           need(RES.includes(a.give), 'Name a resource to sell.');
@@ -1174,7 +1174,7 @@
           state.supply[a.give]++;
           pl.gold++;
           state.flags.fastGold++;
-          log(state, name(state, p) + ' sells 1 ' + low(a.give) + ' for 1 gold (Fast Gold).', { kind: 'trade', p });
+          log(state, name(state, p) + ' sells 1 ' + low(a.give) + ' for 1 gold (Fast Gold).', { kind: 'trade', p, supply: true });
           break;
         case 'offer_trade': {
           need(state.p2 == null, 'As player 2 you may trade only with the supply, not with other players.');
