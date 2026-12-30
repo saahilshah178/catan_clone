@@ -595,8 +595,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   note('the 6-player room starts on the 97-cell chart with the paired turn, the bots named by seat', started6 && st6.n === 6 && st6.paired && st6.cells === 97 && st6.names.join() === TABLE6, JSON.stringify(st6));
   // play until the guest is player 2 and it is their move (player 1 then sits three seats before them)
   const CUR_G6 = (SEAT_G6 + 3) % 6;
-  const guestP2 = (who) => who.page.evaluate((g) => { const st = EP.UI.state; return !!st && st.phase === 'play' && st.p2 === g && EP.E.decision(st).player === g && !EP.UI.ui.busy && !document.querySelector('.dialog'); }, SEAT_G6);
-  r = await play([H6, G6], async () => (await guestP2(G6)) && (await guestP2(H6)), null, 300000);
+  const guestP2 = (who) => who.page.evaluate((g) => { const st = EP.UI.state; return !!st && st.phase === 'play' && st.p2 === g && EP.E.decision(st).player === g && EP.E.decision(st).type === 'action' && !EP.UI.ui.busy && !document.querySelector('.dialog'); }, SEAT_G6);
+  // (the guest holds still once it is their part: a guest with nothing to do would end their actions before anyone looked)
+  r = await play([H6, G6], async () => (await guestP2(G6)) && (await guestP2(H6)), async (who) => who === G6 && (await guestP2(G6)), 300000);
   const seen = async (who) => who.page.evaluate(() => {
     const st = EP.UI.state, rows = Array.from(document.querySelectorAll('#standings .prow'));
     return {
@@ -660,8 +661,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const st8 = await G8.page.evaluate(() => ({ n: EP.UI.state.players.length, paired: EP.UI.state.paired, huge: EP.UI.state.huge, cells: EP.UI.state.grid.length, me: EP.UI.me, hues: EP.UI.state.players.map((p) => p.color).join(), rows: document.querySelectorAll('#standings .prow').length }));
   note('the 8-player room starts on the 124-cell chart, paired and huge, eight standings rows', started8 && st8.n === 8 && st8.paired && st8.huge && st8.cells === 124 && st8.rows === 8 && new Set(st8.hues.split(',')).size === 8, JSON.stringify(st8));
   const SEAT_G8 = st8.me, CUR_G8 = (st8.me + 4) % 8;
-  const guestP2b = (who) => who.page.evaluate((g) => { const st = EP.UI.state; return !!st && st.phase === 'play' && st.p2 === g && EP.E.decision(st).player === g && !EP.UI.ui.busy && !document.querySelector('.dialog'); }, SEAT_G8);
-  r = await play([H8, G8], async () => (await guestP2b(G8)) && (await guestP2b(H8)), null, 400000);
+  const guestP2b = (who) => who.page.evaluate((g) => { const st = EP.UI.state; return !!st && st.phase === 'play' && st.p2 === g && EP.E.decision(st).player === g && EP.E.decision(st).type === 'action' && !EP.UI.ui.busy && !document.querySelector('.dialog'); }, SEAT_G8);
+  r = await play([H8, G8], async () => (await guestP2b(G8)) && (await guestP2b(H8)), async (who) => who === G8 && (await guestP2b(G8)), 400000);
   const [sH8, sG8] = [await seen(H8), await seen(G8)];
   await shot(H8, 'paired-8-host-desktop');
   await shot(G8, 'paired-8-guest-phone');
