@@ -130,7 +130,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   // into the Play online dialog, whether the page opened on the welcome dialog or on the table
   async function openOnline(who, name) {
-    if (!(await has(who, '#on-name'))) {
+    for (let i = 0; i < 5 && !(await has(who, '#on-name')); i++) { // a click can time out on a busy machine: try again
       if (await has(who, '.dlg-actions [data-act="open-online"]')) await click(who, '.dlg-actions [data-act="open-online"]');
       else await click(who, '#btn-online');
     }
